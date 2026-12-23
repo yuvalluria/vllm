@@ -421,9 +421,10 @@ def bmm_kernel(
     #   a_batch_ptr points to A[pid_b, 0, 0]
     #   b_batch_ptr points to B[pid_b, 0, 0]
     #   c_batch_ptr points to C[pid_b, 0, 0]
-    a_batch_ptr = a_ptr + pid_b * stride_ab
-    b_batch_ptr = b_ptr + pid_b * stride_bb
-    c_batch_ptr = c_ptr + pid_b * stride_cb
+    pid_b_offset = pid_b.to(tl.int64) if (A_LARGE or B_LARGE or C_LARGE) else pid_b
+    a_batch_ptr = a_ptr + pid_b_offset * stride_ab
+    b_batch_ptr = b_ptr + pid_b_offset * stride_bb
+    c_batch_ptr = c_ptr + pid_b_offset * stride_cb
 
     accumulator = tl.zeros((BLOCK_SIZE_M, BLOCK_SIZE_N), dtype=tl.float32)
     # number of K-blocks this tile iterates over
@@ -624,13 +625,16 @@ def mean_kernel(
 
     # Accumulate sum across reduction dimension
     acc = 0.0
+    m_idx_i64 = m_idx.to(tl.int64)
+    k_idx_i64 = k_idx.to(tl.int64)
     for n_start in range(0, N, BLOCK_SIZE):
         n_offsets = n_start + tl.arange(0, BLOCK_SIZE)
+        n_offsets_i64 = n_offsets.to(tl.int64)
         mask = n_offsets < N
 
-        # Calculate input indices
+        # Calculate input indices with int64 to prevent overflow
         input_idx = (
-            m_idx * input_stride0 + n_offsets * input_stride1 + k_idx * input_stride2
+            m_idx_i64 * input_stride0 + n_offsets_i64 * input_stride1 + k_idx_i64 * input_stride2
         )
 
         # Load and accumulate
@@ -639,7 +643,7 @@ def mean_kernel(
 
     # Compute mean and store
     mean_val = acc / N
-    output_idx = m_idx * output_stride0 + k_idx * output_stride1
+    output_idx = m_idx_i64 * output_stride0 + k_idx_i64 * output_stride1
     tl.store(output_ptr + output_idx, mean_val)
 
 
