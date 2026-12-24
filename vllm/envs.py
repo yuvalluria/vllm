@@ -9,7 +9,7 @@ import sys
 import tempfile
 import uuid
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, Optional
 
 if TYPE_CHECKING:
     VLLM_HOST_IP: str = ""
@@ -343,7 +343,7 @@ def get_default_config_root():
     )
 
 
-def maybe_convert_int(value: str | None) -> int | None:
+def maybe_convert_int(value: Optional[str]) -> Optional[int]:
     if value is None:
         return None
     return int(value)
