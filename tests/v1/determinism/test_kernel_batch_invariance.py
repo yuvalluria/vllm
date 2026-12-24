@@ -219,7 +219,7 @@ class TestActivationKernelBatchInvariance:
         assert y.shape == x.shape
 
 
-class TestCombinedKernelBatch Invariance:
+class TestCombinedKernelBatchInvariance:
     """Test combinations of kernels for batch invariance."""
 
     def test_linear_plus_norm(self):
