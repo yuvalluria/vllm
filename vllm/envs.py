@@ -13,24 +13,24 @@ from typing import TYPE_CHECKING, Any, Literal, Optional
 
 if TYPE_CHECKING:
     VLLM_HOST_IP: str = ""
-    VLLM_PORT: int | None = None
+    VLLM_PORT: Optional[int] = None
     VLLM_RPC_BASE_PATH: str = tempfile.gettempdir()
     VLLM_USE_MODELSCOPE: bool = False
     VLLM_USE_FASTOKENS: bool = False
     VLLM_RINGBUFFER_WARNING_INTERVAL: int = 60
-    VLLM_NCCL_SO_PATH: str | None = None
-    LD_LIBRARY_PATH: str | None = None
+    VLLM_NCCL_SO_PATH: Optional[str] = None
+    LD_LIBRARY_PATH: Optional[str] = None
     VLLM_ROCM_SLEEP_MEM_CHUNK_SIZE: int = 256
     LOCAL_RANK: int = 0
-    CUDA_VISIBLE_DEVICES: str | None = None
+    CUDA_VISIBLE_DEVICES: Optional[str] = None
     VLLM_ENGINE_ITERATION_TIMEOUT_S: int = 60
     VLLM_ENGINE_READY_TIMEOUT_S: int = 600
-    VLLM_API_KEY: str | None = None
+    VLLM_API_KEY: Optional[str] = None
     VLLM_DEBUG_LOG_API_SERVER_RESPONSE: bool = False
-    S3_ACCESS_KEY_ID: str | None = None
-    S3_SECRET_ACCESS_KEY: str | None = None
-    S3_ENDPOINT_URL: str | None = None
-    VLLM_MODEL_REDIRECT_PATH: str | None = None
+    S3_ACCESS_KEY_ID: Optional[str] = None
+    S3_SECRET_ACCESS_KEY: Optional[str] = None
+    S3_ENDPOINT_URL: Optional[str] = None
+    VLLM_MODEL_REDIRECT_PATH: Optional[str] = None
     VLLM_CACHE_ROOT: str = os.path.expanduser("~/.cache/vllm")
     VLLM_CONFIG_ROOT: str = os.path.expanduser("~/.config/vllm")
     VLLM_USAGE_STATS_SERVER: str = "https://stats.vllm.ai"
@@ -41,16 +41,16 @@ if TYPE_CHECKING:
     VLLM_LOGGING_LEVEL: str = "INFO"
     VLLM_LOGGING_PREFIX: str = ""
     VLLM_LOGGING_STREAM: str = "ext://sys.stdout"
-    VLLM_LOGGING_CONFIG_PATH: str | None = None
+    VLLM_LOGGING_CONFIG_PATH: Optional[str] = None
     VLLM_LOGGING_COLOR: str = "auto"
     NO_COLOR: bool = False
     VLLM_LOG_STATS_INTERVAL: float = 10.0
     VLLM_TRACE_FUNCTION: int = 0
     VLLM_USE_FLASHINFER_SAMPLER: bool = True
-    VLLM_PP_LAYER_PARTITION: str | None = None
-    VLLM_CPU_KVCACHE_SPACE: int | None = 0
+    VLLM_PP_LAYER_PARTITION: Optional[str] = None
+    VLLM_CPU_KVCACHE_SPACE: Optional[int] = 0
     VLLM_CPU_OMP_THREADS_BIND: str = "auto"
-    VLLM_CPU_NUM_OF_RESERVED_CPU: int | None = None
+    VLLM_CPU_NUM_OF_RESERVED_CPU: Optional[int] = None
     VLLM_CPU_CI_ENV: bool = False
     VLLM_CPU_ATTN_SPLIT_KV: bool = True
     VLLM_ZENTORCH_WEIGHT_PREPACK: bool = True
@@ -91,10 +91,10 @@ if TYPE_CHECKING:
     VLLM_MAIN_CUDA_VERSION: str = "13.0"
     VLLM_FLOAT32_MATMUL_PRECISION: Literal["highest", "high", "medium"] = "highest"
     VLLM_BATCH_INVARIANT: bool = False
-    VLLM_TRITON_USE_TD: bool | None = None
-    VLLM_GPU_SYNC_CHECK: Literal["warn", "error"] | None = None
-    MAX_JOBS: str | None = None
-    NVCC_THREADS: str | None = None
+    VLLM_TRITON_USE_TD: Optional[bool] = None
+    VLLM_GPU_SYNC_CHECK: Optional[Literal["warn", "error"]] = None
+    MAX_JOBS: Optional[str] = None
+    NVCC_THREADS: Optional[str] = None
     VLLM_USE_PRECOMPILED: bool = False
     VLLM_USE_PRECOMPILED_RUST: bool = False
     VLLM_SKIP_PRECOMPILED_VERSION_SUFFIX: bool = False
@@ -114,8 +114,8 @@ if TYPE_CHECKING:
     VLLM_MAX_NUM_BAD_WORDS: int = 128
     VLLM_MAX_BAD_WORDS_TOTAL_TOKENS: int = 1024
     VLLM_PLUGINS: list[str] | None = None
-    VLLM_LORA_RESOLVER_CACHE_DIR: str | None = None
-    VLLM_LORA_RESOLVER_HF_REPO_LIST: str | None = None
+    VLLM_LORA_RESOLVER_CACHE_DIR: Optional[str] = None
+    VLLM_LORA_RESOLVER_HF_REPO_LIST: Optional[str] = None
     VLLM_USE_AOT_COMPILE: bool = False
     VLLM_USE_BYTECODE_HOOK: bool = True
     VLLM_FORCE_AOT_LOAD: bool = False
@@ -164,13 +164,13 @@ if TYPE_CHECKING:
     V_SCALE_CONSTANT: int = 100
     VLLM_USE_RUST_FRONTEND: bool = False
     VLLM_USE_RUST_BENCH: bool = False
-    VLLM_RUST_FRONTEND_PATH: str | None = "auto"
+    VLLM_RUST_FRONTEND_PATH: Optional[str] = "auto"
     VLLM_SERVER_DEV_MODE: bool = False
     VLLM_V1_OUTPUT_PROC_CHUNK_SIZE: int = 128
     VLLM_MLA_DISABLE: bool = False
     VLLM_RAY_PER_WORKER_GPUS: float = 1.0
     VLLM_RAY_BUNDLE_INDICES: str = ""
-    VLLM_CUDART_SO_PATH: str | None = None
+    VLLM_CUDART_SO_PATH: Optional[str] = None
     VLLM_DP_RANK: int = 0
     VLLM_DP_RANK_LOCAL: int = -1
     VLLM_DP_SIZE: int = 1
@@ -185,9 +185,9 @@ if TYPE_CHECKING:
     VLLM_RAY_EXTRA_ENV_VAR_PREFIXES_TO_COPY: str = ""
     VLLM_RAY_EXTRA_ENV_VARS_TO_COPY: str = ""
     VLLM_MARLIN_USE_ATOMIC_ADD: bool = False
-    VLLM_MARLIN_INPUT_DTYPE: Literal["int8", "fp8"] | None = None
-    VLLM_HUMMING_ONLINE_QUANT_CONFIG: dict[str, Any] | None = None
-    VLLM_HUMMING_INPUT_QUANT_CONFIG: dict[str, Any] | None = None
+    VLLM_MARLIN_INPUT_DTYPE: Optional[Literal["warn", "error"]] = None
+    VLLM_HUMMING_ONLINE_QUANT_CONFIG: Optional[Dict[str, Any]] = None
+    VLLM_HUMMING_INPUT_QUANT_CONFIG: Optional[Dict[str, Any]] = None
     VLLM_HUMMING_USE_F16_ACCUM: bool = False
     VLLM_HUMMING_MOE_GEMM_TYPE: Literal["indexed", "grouped", "auto"] | None = None
     VLLM_B12X_MOE_FP4_FORCE_A16: bool = False
@@ -199,9 +199,9 @@ if TYPE_CHECKING:
     VLLM_USE_DEEP_GEMM_E8M0: bool = True
     VLLM_USE_DEEP_GEMM_TMA_ALIGNED_SCALES: bool = True
     VLLM_DCP_Q_REPLICATE: bool = False
-    VLLM_USE_DIRECT_DCP_A2A: bool | None = None
-    VLLM_USE_DIRECT_DCP_Q_GATHER: bool | None = None
-    VLLM_USE_DIRECT_DCP_KV_GATHER: bool | None = None
+    VLLM_USE_DIRECT_DCP_A2A: Optional[bool] = None
+    VLLM_USE_DIRECT_DCP_Q_GATHER: Optional[bool] = None
+    VLLM_USE_DIRECT_DCP_KV_GATHER: Optional[bool] = None
     VLLM_DEEP_GEMM_WARMUP: Literal[
         "skip",
         "full",
@@ -215,7 +215,7 @@ if TYPE_CHECKING:
     VLLM_KIMI_K3_GEMM_RS: bool = False
     VLLM_BLOCKSCALE_FP8_GEMM_FLASHINFER: bool = True
     VLLM_USE_FLASHINFER_MOE_INT4: bool = False
-    VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR: str | None = None
+    VLLM_FLASHINFER_AUTOTUNE_CACHE_DIR: Optional[str] = None
     VLLM_FLASHINFER_AUTOTUNE_SKIP_OPS: list[str] | None = None
     VLLM_FLASHINFER_ALLREDUCE_BACKEND: Literal["auto", "trtllm", "mnnvl"] = "auto"
     VLLM_FLASHINFER_WORKSPACE_BUFFER_SIZE: int = 394 * 1024 * 1024
@@ -234,8 +234,8 @@ if TYPE_CHECKING:
     VLLM_MOONCAKE_STORE_TIER_LOG: bool = False
     VLLM_MOONCAKE_LOAD_RECV_THREADS: int = 1
     VLLM_MOONCAKE_DISK_STAGING_USABLE_RATIO: float = 0.9
-    MOONCAKE_PREFERRED_SEGMENT: str | None = None
-    MOONCAKE_REQUESTER_LOCAL_HOSTNAME: str | None = None
+    MOONCAKE_PREFERRED_SEGMENT: Optional[str] = None
+    MOONCAKE_REQUESTER_LOCAL_HOSTNAME: Optional[str] = None
     VLLM_MAX_TOKENS_PER_EXPERT_FP4_MOE: int = 163840
     VLLM_TOOL_PARSE_REGEX_TIMEOUT_SECONDS: int = 1
     VLLM_ENFORCE_STRICT_TOOL_CALLING: bool = True
@@ -246,34 +246,34 @@ if TYPE_CHECKING:
         Literal["LBNHC", "LBHNC", "LHBNC", "NHD", "HND", "BLHNC", "BLNHC", "BHLNC"]
         | None
     ) = None
-    VLLM_SSM_CONV_STATE_LAYOUT: Literal["SD", "DS"] | None = None
+    VLLM_SSM_CONV_STATE_LAYOUT: Optional[Literal["warn", "error"]] = None
     VLLM_COMPUTE_NANS_IN_LOGITS: bool = False
     VLLM_RAISE_ON_LOGIT_NANS: bool = False
     VLLM_ROCM_QUICK_REDUCE_QUANTIZATION: Literal[
         "FP", "INT8", "INT6", "INT4", "INT3", "NONE"
     ] = "NONE"
     VLLM_ROCM_QUICK_REDUCE_CAST_BF16_TO_FP16: bool = True
-    VLLM_ROCM_QUICK_REDUCE_MAX_SIZE_BYTES_MB: int | None = None
-    VLLM_ROCM_QUICK_REDUCE_MIN_SIZE_BYTES_MB: int | None = None
-    VLLM_ROCM_QUICK_REDUCE_QUANTIZATION_MIN_SIZE_KB: int | None = None
+    VLLM_ROCM_QUICK_REDUCE_MAX_SIZE_BYTES_MB: Optional[int] = None
+    VLLM_ROCM_QUICK_REDUCE_MIN_SIZE_BYTES_MB: Optional[int] = None
+    VLLM_ROCM_QUICK_REDUCE_QUANTIZATION_MIN_SIZE_KB: Optional[int] = None
     VLLM_MOONCAKE_ABORT_REQUEST_TIMEOUT: int = 480
     VLLM_ENABLE_CUDAGRAPH_GC: bool = False
     VLLM_LOOPBACK_IP: str = ""
     VLLM_ALLOW_CHUNKED_LOCAL_ATTN_WITH_HYBRID_KV_CACHE: bool = True
     VLLM_ENABLE_RESPONSES_API_STORE: bool = False
     VLLM_ENABLE_COHERE_API: bool = False
-    VLLM_ENABLE_SCALE_OUT_ENDPOINTS: bool | None = None
+    VLLM_ENABLE_SCALE_OUT_ENDPOINTS: Optional[bool] = None
     VLLM_HAS_FLASHINFER_CUBIN: bool = False
     VLLM_ROCM_FP8_MFMA_PAGE_ATTN: bool = False
     VLLM_ALLREDUCE_USE_SYMM_MEM: bool = True
     VLLM_ALLREDUCE_USE_FLASHINFER: bool = True
     VLLM_ALLREDUCE_USE_FLASHINFER_PCIE_IPC: bool = False
-    VLLM_TUNED_CONFIG_FOLDER: str | None = None
+    VLLM_TUNED_CONFIG_FOLDER: Optional[str] = None
     VLLM_ENABLE_STARTUP_PLAN: bool = False
     VLLM_GPT_OSS_SYSTEM_TOOL_MCP_LABELS: set[str] = set()
     VLLM_USE_EXPERIMENTAL_PARSER_CONTEXT: bool = False
     VLLM_GPT_OSS_HARMONY_SYSTEM_INSTRUCTIONS: bool = False
-    VLLM_SYSTEM_START_DATE: str | None = None
+    VLLM_SYSTEM_START_DATE: Optional[str] = None
     VLLM_TOOL_JSON_ERROR_AUTOMATIC_RETRY: bool = False
     VLLM_CUSTOM_SCOPES_FOR_PROFILING: bool = False
     VLLM_NVTX_SCOPES_FOR_PROFILING: bool = False
@@ -286,12 +286,12 @@ if TYPE_CHECKING:
     VLLM_DEEPEP_V2_PREFER_OVERLAP: bool = False
     VLLM_DEEPEP_V2_ALLOW_MULTIPLE_REDUCTION: bool = False
     VLLM_DBO_COMM_SMS: int = 20
-    VLLM_PATTERN_MATCH_DEBUG: str | None = None
-    VLLM_DEBUG_DUMP_PATH: str | None = None
+    VLLM_PATTERN_MATCH_DEBUG: Optional[str] = None
+    VLLM_DEBUG_DUMP_PATH: Optional[str] = None
     VLLM_ENABLE_INDUCTOR_MAX_AUTOTUNE: bool = True
     VLLM_ENABLE_INDUCTOR_COORDINATE_DESCENT_TUNING: bool = True
     VLLM_USE_NCCL_SYMM_MEM: bool = False
-    VLLM_NCCL_INCLUDE_PATH: str | None = None
+    VLLM_NCCL_INCLUDE_PATH: Optional[str] = None
     VLLM_GC_DEBUG: str = ""
     VLLM_DEBUG_WORKSPACE: bool = False
     VLLM_DISABLE_SHARED_EXPERTS_STREAM: bool = False
@@ -299,7 +299,7 @@ if TYPE_CHECKING:
     VLLM_SHARED_EXPERTS_STREAM_TOKEN_THRESHOLD: int = 256
     VLLM_MULTI_STREAM_GEMM_TOKEN_THRESHOLD: int = 1024
     VLLM_COMPILE_CACHE_SAVE_FORMAT: Literal["binary", "unpacked"] = "binary"
-    VLLM_USE_V2_MODEL_RUNNER: bool | None = None
+    VLLM_USE_V2_MODEL_RUNNER: Optional[bool] = None
     VLLM_LOG_MODEL_INSPECTION: bool = False
     VLLM_DEBUG_MFU_METRICS: bool = False
     VLLM_WEIGHT_OFFLOADING_DISABLE_PIN_MEMORY: bool = False
@@ -309,7 +309,7 @@ if TYPE_CHECKING:
     VLLM_DISABLE_LOG_LOGO: bool = False
     VLLM_LORA_DISABLE_PDL: bool = False
     VLLM_ENABLE_CUDA_COMPATIBILITY: bool = False
-    VLLM_CUDA_COMPATIBILITY_PATH: str | None = None
+    VLLM_CUDA_COMPATIBILITY_PATH: Optional[str] = None
     VLLM_SKIP_MODEL_NAME_VALIDATION: bool = False
     """If set, vLLM will skip model name validation in API requests.
     This allows any model name to be accepted in the 'model' field of requests,
@@ -325,7 +325,7 @@ if TYPE_CHECKING:
     VLLM_LORA_ENABLE_DUAL_STREAM: bool = False
     VLLM_GPU_NIC_PCIE_MAPPING: str = ""
     VLLM_NIC_SELECTION_VARS: str = ""
-    VLLM_PREFIX_CACHE_RETENTION_INTERVAL: int | None = None
+    VLLM_PREFIX_CACHE_RETENTION_INTERVAL: Optional[int] = None
     VLLM_ENABLE_HPC_OPS: bool = False
 
 
@@ -349,13 +349,13 @@ def maybe_convert_int(value: Optional[str]) -> Optional[int]:
     return int(value)
 
 
-def maybe_convert_bool(value: str | None) -> bool | None:
+def maybe_convert_bool(value: Optional[str]) -> Optional[bool]:
     if value is None:
         return None
     return bool(int(value))
 
 
-def maybe_convert_scale_out_endpoints(value: str | None) -> bool | None:
+def maybe_convert_scale_out_endpoints(value: Optional[str]) -> Optional[bool]:
     if value is None:
         return None
     normalized = value.strip()
@@ -364,7 +364,7 @@ def maybe_convert_scale_out_endpoints(value: str | None) -> bool | None:
     return maybe_convert_bool(normalized)
 
 
-def maybe_convert_json_str_or_file(value: str | None) -> dict[str, Any] | None:
+def maybe_convert_json_str_or_file(value: Optional[str]) -> Optional[Dict[str, Any]]:
     if value is None:
         return None
     if os.path.exists(value):
@@ -401,7 +401,7 @@ def use_mega_aot_artifact():
 
 def env_with_choices(
     env_name: str,
-    default: str | None,
+    default: Optional[str],
     choices: list[str] | Callable[[], list[str]],
     case_sensitive: bool = True,
 ) -> Callable[[], str | None]:
@@ -418,7 +418,7 @@ def env_with_choices(
         Lambda function for environment_variables dict
     """
 
-    def _get_validated_env() -> str | None:
+    def _get_validated_env() -> Optional[str]:
         value = os.getenv(env_name)
         if value is None:
             return default
@@ -517,7 +517,7 @@ def env_set_with_choices(
     return _get_validated_env_set
 
 
-def get_vllm_port() -> int | None:
+def get_vllm_port() -> Optional[int]:
     """Get the port from VLLM_PORT environment variable.
 
     Returns:
@@ -575,7 +575,7 @@ def get_env_or_set_default(
 logger = logging.getLogger(__name__)
 
 
-def _resolve_rust_cli_path() -> str | None:
+def _resolve_rust_cli_path() -> Optional[str]:
     """Resolve the vllm-rs binary path.
 
     Returns None unless VLLM_USE_RUST_FRONTEND or VLLM_USE_RUST_BENCH is enabled.
