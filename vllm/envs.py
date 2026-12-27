@@ -447,7 +447,7 @@ def env_with_choices(
 def env_list_with_choices(
     env_name: str,
     default: list[str],
-    choices: list[str] | Callable[[], list[str]],
+    choices: Union[list[str], Callable[[], list[str]]],
     case_sensitive: bool = True,
 ) -> Callable[[], list[str]]:
     """
@@ -502,7 +502,7 @@ def env_list_with_choices(
 def env_set_with_choices(
     env_name: str,
     default: list[str],
-    choices: list[str] | Callable[[], list[str]],
+    choices: Union[list[str], Callable[[], list[str]]],
     case_sensitive: bool = True,
 ) -> Callable[[], set[str]]:
     """
