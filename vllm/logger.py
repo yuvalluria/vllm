@@ -14,7 +14,7 @@ from logging import Logger
 from logging.config import dictConfig
 from os import path
 from types import MethodType
-from typing import Optional, Any, Literal, cast
+from typing import Optional, Any, Literal, cast, Union
 
 import vllm.envs as envs
 from vllm.logging_utils import ColoredFormatter, NewLineFormatter
@@ -38,7 +38,7 @@ def _use_color() -> bool:
     return False
 
 
-DEFAULT_LOGGING_CONFIG: dict[str, dict[str, Any] | Any] = {
+DEFAULT_LOGGING_CONFIG: dict[str, Union[dict[str, Any], Any]] = {
     "formatters": {
         "vllm": {
             "class": "vllm.logging_utils.NewLineFormatter",
