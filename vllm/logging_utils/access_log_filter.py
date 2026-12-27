@@ -9,6 +9,7 @@ production environments.
 """
 
 import logging
+from typing import Optional
 from urllib.parse import urlparse
 
 
@@ -33,7 +34,7 @@ class UvicornAccessLogFilter(logging.Filter):
                        Example: ["/health", "/metrics"]
     """
 
-    def __init__(self, excluded_paths: list[str] | None = None):
+    def __init__(self, excluded_paths: Optional[list[str]] = None):
         super().__init__()
         self.excluded_paths = set(excluded_paths or [])
 
