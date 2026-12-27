@@ -9,7 +9,12 @@ from typing import Optional, Union, Any, ClassVar, Literal, overload
 
 import regex as re
 import torch
-from torch.library import Library, infer_schema
+from torch.library import Library
+
+try:
+    from torch.library import infer_schema
+except ImportError:
+    infer_schema = None
 
 from vllm.ir.tolerances import DEFAULT_TOLERANCES, ToleranceSpec
 from vllm.ir.util import hash_source, weak_cache
@@ -195,7 +200,7 @@ class IrOp:
             if p.name in activations
         ]
         self._priority_impls: list[IrOpImpl] = []
-        self._schema_str = infer_schema(native_impl, mutates_args=[])
+        self._schema_str = infer_schema(native_impl, mutates_args=[]) if infer_schema else ""
         self._input_generator: Optional[InputGenerator] = None
         self._tolerance_overrides: ToleranceSpec = {}
 
@@ -514,7 +519,7 @@ class IrOpInplaceOverload:
         self.name = f"{op.name}.maybe_inplace"
         self._schema_str = infer_schema(
             op.impls["native"].impl_fn, mutates_args=op.activations
-        )
+        ) if infer_schema else ""
 
         # torch registration (resolve ``torch.ops`` subtree from ``lib.ns``)
         lib = vllm_ir_torch_lib
@@ -560,8 +565,8 @@ class IrOpImpl:
 
         # Enforce the exact same schema as the native implementation.
         # This takes care of names, types, and defaults.
-        schema = infer_schema(impl_fn, mutates_args=[])
-        if schema != op._schema_str:
+        schema = infer_schema(impl_fn, mutates_args=[]) if infer_schema else ""
+        if infer_schema and schema != op._schema_str:
             raise ValueError(
                 f"Implementation for provider {provider} has schema '{schema}' which "
                 f"does not match native schema '{op._schema_str}' for op {op.name}."

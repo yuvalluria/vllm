@@ -14,7 +14,12 @@ import numpy.typing as npt
 import torch
 from packaging import version
 from packaging.version import Version
-from torch.library import Library, infer_schema
+from torch.library import Library
+
+try:
+    from torch.library import infer_schema
+except ImportError:
+    infer_schema = None
 
 import vllm.envs as envs
 from vllm.logger import init_logger
@@ -1069,7 +1074,11 @@ def direct_register_custom_op(
 
         dispatch_key = current_platform.dispatch_key
 
-    schema_str = infer_schema(op_func, mutates_args=mutates_args)
+    if infer_schema is not None:
+        schema_str = infer_schema(op_func, mutates_args=mutates_args)
+    else:
+        # Fallback for older PyTorch versions without infer_schema
+        schema_str = ""
 
     my_lib = target_lib or vllm_lib
     my_lib.define(op_name + schema_str, tags=tags)
