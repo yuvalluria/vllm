@@ -70,7 +70,7 @@ class UvicornAccessLogFilter(logging.Filter):
 
 
 def create_uvicorn_log_config(
-    excluded_paths: list[str] | None = None,
+    excluded_paths: Optional[list[str]] = None,
     log_level: str = "info",
 ) -> dict:
     """
