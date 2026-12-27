@@ -2,8 +2,10 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 import uuid
+from typing import Optional, Union
 
 import torch
+from torch import Tensor
 
 MASK_64_BITS = (1 << 64) - 1
 
@@ -13,8 +15,8 @@ def random_uuid() -> str:
 
 
 def length_from_prompt_token_ids_or_embeds(
-    prompt_token_ids: list[int] | torch.Optional[Tensor],
-    prompt_embeds: torch.Optional[Tensor],
+    prompt_token_ids: Union[list[int], Optional[Tensor]],
+    prompt_embeds: Optional[Tensor],
 ) -> int:
     """Calculate the request length (in number of tokens) give either
     prompt_token_ids or prompt_embeds.
