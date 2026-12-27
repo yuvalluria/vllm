@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import torch
 import torch.nn as nn
@@ -118,7 +118,7 @@ def make_fi_moe_ep_bootstrap() -> BootstrapConfig:
         process_group=ep.device_group,
         auto_bootstrap=False,
         # vLLM already bound this worker's (possibly remapped) device;
-        # without this the runtime would rebind to cuda:LOCAL_RANK|rank and
+        # without this the runtime would rebind to cuda:Union[LOCAL_RANK, rank] and
         # launch weight transforms against another device's pointers.
         device=torch.accelerator.current_device_index(),
     )
@@ -241,7 +241,7 @@ def build_fi_mega_config(
     *,
     intermediate_size: int,
     top_k: int,
-    activation_clamp: float | None,
+    activation_clamp: Optional[float],
     megakernel: str,
 ):
     from flashinfer.moe_ep import (
@@ -290,7 +290,7 @@ def build_fi_mega_layer(
     hidden_size: int,
     intermediate_size: int,
     top_k: int,
-    activation_clamp: float | None,
+    activation_clamp: Optional[float],
     weights,
 ) -> MoEEpMegaLayer:
     from flashinfer.moe_ep import FleetParams, MoEEpLayer

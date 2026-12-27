@@ -4,7 +4,7 @@
 # https://huggingface.co/nvidia/Eagle2.5-8B
 
 from collections.abc import Iterable
-from typing import Annotated, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Literal, TypeAlias
 
 import torch
 import torch.nn as nn
@@ -60,11 +60,11 @@ class Eagle2_5_VLImageEmbeddingInputs(TensorSchema):
     """
 
     type: Literal["image_embeds"]
-    data: Annotated[torch.Tensor | list[torch.Tensor], TensorShape("n", "f", "h")]
+    data: Annotated[torch.Union[Tensor, list][torch.Tensor], TensorShape("n", "f", "h")]
 
 
 Eagle2_5_VLImageInputs: TypeAlias = (
-    Eagle2_5_VLImagePixelInputs | Eagle2_5_VLImageEmbeddingInputs
+    Union[Eagle2_5_VLImagePixelInputs, Eagle2_5_VLImageEmbeddingInputs]
 )
 
 
@@ -139,7 +139,7 @@ class Eagle2_5_VLForConditionalGeneration(
     supports_encoder_tp_data = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<image>"
         raise ValueError("Only image modality is supported")
@@ -188,7 +188,7 @@ class Eagle2_5_VLForConditionalGeneration(
                 prefix=maybe_prefix(prefix, "language_model"),
             )
 
-        self.img_context_token_id: int | None = None
+        self.img_context_token_id: Optional[int] = None
 
         self.make_empty_intermediate_tensors = (
             self.language_model.make_empty_intermediate_tensors
@@ -197,7 +197,7 @@ class Eagle2_5_VLForConditionalGeneration(
     def _init_vision_model(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
     ):
         """Initialize SigLIP vision model."""
@@ -284,7 +284,7 @@ class Eagle2_5_VLForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Eagle2_5_VLImageInputs | None:
+    ) -> Optional[Eagle2_5_VLImageInputs]:
         """Parse and validate image inputs."""
         pixel_values_flat = kwargs.pop("pixel_values_flat", None)
         image_num_patches = kwargs.pop("image_num_patches", None)
@@ -360,9 +360,9 @@ class Eagle2_5_VLForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Embed input IDs with optional multimodal embeddings."""
         if multimodal_embeddings is None or is_multimodal is None:
@@ -376,10 +376,10 @@ class Eagle2_5_VLForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> IntermediateTensors:
         """Forward pass through the model."""
@@ -399,7 +399,7 @@ class Eagle2_5_VLForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """Compute logits from hidden states."""
         return self.language_model.compute_logits(hidden_states)
 

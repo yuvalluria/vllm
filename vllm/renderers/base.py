@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import ExitStack
 from functools import cached_property
-from typing import TYPE_CHECKING, Any, Generic, overload
+from typing import Optional, Union, TYPE_CHECKING, Any, Generic, overload
 
 from typing_extensions import TypeVar
 
@@ -72,7 +72,7 @@ _T = TypeVar("_T", bound=TokenizerLike, default=TokenizerLike)
 
 
 class BaseRenderer(ABC, Generic[_T]):
-    def __init__(self, config: "VllmConfig", tokenizer: _T | None) -> None:
+    def __init__(self, config: "VllmConfig", tokenizer: Optional[_T]) -> None:
         super().__init__()
 
         self.config = config
@@ -126,9 +126,9 @@ class BaseRenderer(ABC, Generic[_T]):
         )
         self._async_tokenizer_decode = make_async(self._decode, executor=self._executor)
 
-        self.mm_processor: BaseMultiModalProcessor | None = None
-        self._readonly_mm_processor: BaseMultiModalProcessor | None = None
-        self._mm_cache_stats: MultiModalCacheStats | None = None
+        self.mm_processor: Optional[BaseMultiModalProcessor] = None
+        self._readonly_mm_processor: Optional[BaseMultiModalProcessor] = None
+        self._mm_cache_stats: Optional[MultiModalCacheStats] = None
         self._clear_mm_cache_async = make_async(
             self.clear_mm_cache, executor=self._mm_executor
         )
@@ -198,13 +198,13 @@ class BaseRenderer(ABC, Generic[_T]):
         return self.mm_processor
 
     @property
-    def mm_processor_cache(self) -> "BaseMultiModalProcessorCache | None":
+    def mm_processor_cache(self) -> "Optional[BaseMultiModalProcessorCache]":
         if self.mm_processor is None:
             return None
 
         return self.mm_processor.cache
 
-    def stat_mm_cache(self) -> MultiModalCacheStats | None:
+    def stat_mm_cache(self) -> Optional[MultiModalCacheStats]:
         mm_cache_stats = self._mm_cache_stats
         if mm_cache_stats is None:
             return None
@@ -231,7 +231,7 @@ class BaseRenderer(ABC, Generic[_T]):
 
     @staticmethod
     def _clear_processor_cache(
-        processor: "BaseMultiModalProcessor | None",
+        processor: "Optional[BaseMultiModalProcessor]",
     ) -> None:
         if processor is None:
             return
@@ -389,7 +389,7 @@ class BaseRenderer(ABC, Generic[_T]):
         self._join_mm_warmup()
         self._resources.close()
 
-    def get_bos_token_id(self) -> int | None:
+    def get_bos_token_id(self) -> Optional[int]:
         if self.tokenizer is None:
             logger.warning_once(
                 "Using None for BOS token id because tokenizer is not initialized"
@@ -398,7 +398,7 @@ class BaseRenderer(ABC, Generic[_T]):
 
         return self.tokenizer.bos_token_id
 
-    def get_eos_token_id(self) -> int | None:
+    def get_eos_token_id(self) -> Optional[int]:
         if self.tokenizer is None:
             logger.warning_once(
                 "Using None for EOS token id because tokenizer is not initialized"
@@ -461,7 +461,7 @@ class BaseRenderer(ABC, Generic[_T]):
     # Step 1: Convert raw inputs to prompts
     def render_prompt(
         self,
-        prompt: DictPrompt | bytes,
+        prompt: Union[DictPrompt, bytes],
     ) -> DictPrompt:
         if isinstance(prompt, bytes):
             embeds = safe_load_prompt_embeds(self.model_config, prompt)
@@ -471,7 +471,7 @@ class BaseRenderer(ABC, Generic[_T]):
 
     def render_prompts(
         self,
-        prompts: Sequence[DictPrompt | bytes],
+        prompts: Sequence[Union[DictPrompt, bytes]],
     ) -> list[DictPrompt]:
         if len(prompts) == 0:
             raise ValueError("You must pass at least one prompt")
@@ -480,7 +480,7 @@ class BaseRenderer(ABC, Generic[_T]):
 
     async def _render_prompt_async(
         self,
-        prompt: DictPrompt | bytes,
+        prompt: Union[DictPrompt, bytes],
     ) -> DictPrompt:
         if isinstance(prompt, bytes):
             embeds = await self._safe_load_prompt_embeds_async(
@@ -492,7 +492,7 @@ class BaseRenderer(ABC, Generic[_T]):
 
     async def render_prompts_async(
         self,
-        prompts: Sequence[DictPrompt | bytes],
+        prompts: Sequence[Union[DictPrompt, bytes]],
     ) -> list[DictPrompt]:
         if len(prompts) == 0:
             raise ValueError("You must pass at least one prompt")
@@ -612,7 +612,7 @@ class BaseRenderer(ABC, Generic[_T]):
     @overload
     def _tokenize_singleton_prompt(
         self,
-        prompt: TextPrompt | TokensPrompt,
+        prompt: Union[TextPrompt, TokensPrompt],
         params: TokenizeParams,
     ) -> TokensPrompt: ...
 
@@ -652,7 +652,7 @@ class BaseRenderer(ABC, Generic[_T]):
     @overload
     async def _tokenize_singleton_prompt_async(
         self,
-        prompt: TextPrompt | TokensPrompt,
+        prompt: Union[TextPrompt, TokensPrompt],
         params: TokenizeParams,
     ) -> TokensPrompt: ...
 
@@ -847,7 +847,7 @@ class BaseRenderer(ABC, Generic[_T]):
         self,
         prompt: list[int],
         mm_data: MultiModalDataDict,
-        mm_uuids: MultiModalUUIDDict | None,
+        mm_uuids: Optional[MultiModalUUIDDict],
         mm_processor_kwargs: Mapping[str, object] | None,
         media_io_kwargs: Mapping[str, Mapping[str, object]] | None = None,
         *,
@@ -888,13 +888,13 @@ class BaseRenderer(ABC, Generic[_T]):
         prompt: TokensPrompt,
         *,
         skip_mm_cache: bool = False,
-    ) -> TokensInput | MultiModalInput:
+    ) -> Union[TokensInput, MultiModalInput]:
         """Process token inputs, with multimodal preprocessing offloaded
         to the shared thread pool in the async variant.
         """
         prompt_token_ids = prompt["prompt_token_ids"]
 
-        engine_input: TokensInput | MultiModalInput
+        engine_input: Union[TokensInput, MultiModalInput]
         if multi_modal_data := prompt.get("multi_modal_data"):
             engine_input = self._process_multimodal(
                 prompt_token_ids,
@@ -954,10 +954,10 @@ class BaseRenderer(ABC, Generic[_T]):
         prompt: TokensPrompt,
         *,
         skip_mm_cache: bool = False,
-    ) -> TokensInput | MultiModalInput:
+    ) -> Union[TokensInput, MultiModalInput]:
         prompt_token_ids = prompt["prompt_token_ids"]
 
-        engine_input: TokensInput | MultiModalInput
+        engine_input: Union[TokensInput, MultiModalInput]
         if multi_modal_data := prompt.get("multi_modal_data"):
             engine_input = await self._process_multimodal_async(
                 prompt_token_ids,
@@ -1104,8 +1104,8 @@ class BaseRenderer(ABC, Generic[_T]):
     # Top-level methods
     def render_cmpl(
         self,
-        prompts: Sequence[DictPrompt | bytes],
-        tok_params: TokenizeParams | None = None,
+        prompts: Sequence[Union[DictPrompt, bytes]],
+        tok_params: Optional[TokenizeParams] = None,
         *,
         prompt_extras: dict[str, Any] | None = None,
         skip_mm_cache: bool = False,
@@ -1127,8 +1127,8 @@ class BaseRenderer(ABC, Generic[_T]):
 
     async def render_cmpl_async(
         self,
-        prompts: Sequence[DictPrompt | bytes],
-        tok_params: TokenizeParams | None = None,
+        prompts: Sequence[Union[DictPrompt, bytes]],
+        tok_params: Optional[TokenizeParams] = None,
         *,
         prompt_extras: dict[str, Any] | None = None,
         skip_mm_cache: bool = False,
@@ -1156,7 +1156,7 @@ class BaseRenderer(ABC, Generic[_T]):
         self,
         conversations: Sequence[list["ChatCompletionMessageParam"]],
         chat_params: ChatParams,
-        tok_params: TokenizeParams | None = None,
+        tok_params: Optional[TokenizeParams] = None,
         *,
         prompt_extras: dict[str, Any] | None = None,
         skip_mm_cache: bool = False,
@@ -1194,7 +1194,7 @@ class BaseRenderer(ABC, Generic[_T]):
         self,
         conversations: Sequence[list["ChatCompletionMessageParam"]],
         chat_params: ChatParams,
-        tok_params: TokenizeParams | None = None,
+        tok_params: Optional[TokenizeParams] = None,
         *,
         prompt_extras: dict[str, Any] | None = None,
         skip_mm_cache: bool = False,

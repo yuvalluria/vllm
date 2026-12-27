@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from itertools import islice
-from typing import Annotated
+from typing import Optional, Union, Annotated
 
 import numpy as np
 import torch
@@ -104,7 +104,7 @@ class MolmoImageInputs(TensorSchema):
 
     images: Annotated[torch.Tensor, TensorShape("bnc", "np", "pd")]
 
-    image_masks: Annotated[torch.Tensor | None, TensorShape("bnc", "np")]
+    image_masks: Annotated[torch.Optional[Tensor], TensorShape("bnc", "np")]
 
     image_input_idx: Annotated[torch.Tensor, TensorShape("bnc", "tp")]
     """An index tensor that maps image features to their corresponding patch tokens."""
@@ -141,7 +141,7 @@ class ViTMLP(nn.Module):
     def __init__(
         self,
         config: VisionBackboneConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -178,7 +178,7 @@ class MultiHeadDotProductAttention(nn.Module):
         config: VisionBackboneConfig,
         use_bias: bool = True,
         nlayers: int = 1,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -240,7 +240,7 @@ class MultiHeadDotProductAttention(nn.Module):
         )
 
     def forward(
-        self, inputs_q: torch.Tensor, inputs_kv: torch.Tensor | None = None
+        self, inputs_q: torch.Tensor, inputs_kv: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         if inputs_kv is not None:
             inputs_k = inputs_kv
@@ -265,7 +265,7 @@ class ResidualAttentionBlock(nn.Module):
     def __init__(
         self,
         config: VisionBackboneConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -296,7 +296,7 @@ class BlockCollection(nn.Module):
     def __init__(
         self,
         config: VisionBackboneConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -327,7 +327,7 @@ class VisionTransformer(nn.Module):
     def __init__(
         self,
         config: VisionBackboneConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -409,8 +409,8 @@ class MolmoAttention(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -445,9 +445,9 @@ class MolmoAttention(nn.Module):
             prefix=f"{prefix}.qkv_proj",
         )
 
-        self.tp_rank: int | None = None
-        self.k_norm: nn.Module | None = None
-        self.q_norm: nn.Module | None = None
+        self.tp_rank: Optional[int] = None
+        self.k_norm: nn.Optional[Module] = None
+        self.q_norm: nn.Optional[Module] = None
         if config.attention_layer_norm:
             self.tp_rank = get_tensor_model_parallel_rank()
             self.k_norm = RMSNorm(
@@ -519,8 +519,8 @@ class LanguageModelMLP(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        input_dim: int | None = None,
-        quant_config: QuantizationConfig | None = None,
+        input_dim: Optional[int] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -561,8 +561,8 @@ class ImageProjectorMLP(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        input_dim: int | None = None,
-        quant_config: QuantizationConfig | None = None,
+        input_dim: Optional[int] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -602,8 +602,8 @@ class MolmoDecoderLayer(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -628,7 +628,7 @@ class MolmoDecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor] | None]:
         # Self Attention
         if residual is None:
@@ -651,7 +651,7 @@ class MolmoDecoderNormAfterLayer(MolmoDecoderLayer):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor] | None]:
         # Self Attention
         residual = hidden_states
@@ -686,7 +686,7 @@ class MolmoVisionBackbone(nn.Module, SupportsQuant):
         self,
         config: PretrainedConfig,
         vision_config: VisionBackboneConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -856,10 +856,10 @@ class MolmoModel(nn.Module, SupportsQuant):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
@@ -986,7 +986,7 @@ def select_tiling(
     return candidate_tilings[ix]
 
 
-def _as_2tuple(x: int | tuple[int, int]) -> tuple[int, int]:
+def _as_2tuple(x: Union[int, tuple][int, int]) -> tuple[int, int]:
     if isinstance(x, int):
         return x, x
 
@@ -994,7 +994,7 @@ def _as_2tuple(x: int | tuple[int, int]) -> tuple[int, int]:
 
 
 class MolmoProcessingInfo(BaseProcessingInfo):
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def select_tiling(
@@ -1318,7 +1318,7 @@ class MolmoForCausalLM(
     }
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return None
 
@@ -1348,7 +1348,7 @@ class MolmoForCausalLM(
                 vllm_config=vllm_config, prefix=maybe_prefix(prefix, "model")
             )
 
-        self.img_patch_id: int | None = None
+        self.img_patch_id: Optional[int] = None
 
         self.lm_head = ParallelLMHead(
             config.embedding_size or config.vocab_size,
@@ -1370,7 +1370,7 @@ class MolmoForCausalLM(
     def _parse_and_validate_image_input(
         self,
         **kwargs: object,
-    ) -> MolmoImageInputs | None:
+    ) -> Optional[MolmoImageInputs]:
         images = kwargs.pop("images", None)
         image_masks = kwargs.pop("image_masks", None)
         image_input_idx = kwargs.pop("image_input_idx", None)
@@ -1433,8 +1433,8 @@ class MolmoForCausalLM(
         self,
         input_ids: torch.LongTensor,
         positions: torch.LongTensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> torch.Tensor:
         if intermediate_tensors is not None:

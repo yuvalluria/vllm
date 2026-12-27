@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import threading
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 import torch.distributed as dist
@@ -74,8 +74,7 @@ class AgRsAll2AllManager(All2AllManagerBase):
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         """
         Gather hidden_states and router_logits from all dp ranks.
@@ -106,8 +105,7 @@ class AgRsAll2AllManager(All2AllManagerBase):
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         """
         Gather hidden_states and router_logits from all dp ranks.
@@ -190,8 +188,7 @@ class DeepEPAll2AllManagerBase(All2AllManagerBase):
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         raise NotImplementedError
 
@@ -274,8 +271,8 @@ class DeepEPLLAll2AllManager(DeepEPAll2AllManagerBase):
     """
 
     _buffer: Any = None
-    _mask: torch.Tensor | None = None
-    _last_mask: torch.Tensor | None = None
+    _mask: torch.Optional[Tensor] = None
+    _last_mask: torch.Optional[Tensor] = None
 
     def __init__(self, cpu_group, tcp_store_group=None):
         super().__init__(cpu_group, tcp_store_group)
@@ -343,7 +340,7 @@ class DeepEPLLAll2AllManager(DeepEPAll2AllManagerBase):
         return handle
 
     # DeepEP LL uses RDMA so no SMs are used for communication
-    def max_sms_used(self) -> int | None:
+    def max_sms_used(self) -> Optional[int]:
         return 0
 
     def query_active_mask(self) -> torch.Tensor:
@@ -387,10 +384,10 @@ class NixlEPAll2AllManager(All2AllManagerBase):
     This backend supports elastic EP with dynamic rank connection/disconnection.
     """
 
-    _buffer: _NixlEPBufferState | None = None
+    _buffer: Optional[_NixlEPBufferState] = None
     _lock = threading.RLock()
-    _mask: torch.Tensor | None = None
-    _last_mask: torch.Tensor | None = None
+    _mask: torch.Optional[Tensor] = None
+    _last_mask: torch.Optional[Tensor] = None
 
     def __init__(self, cpu_group, tcp_store_group=None):
         if tcp_store_group is None:
@@ -538,8 +535,7 @@ class NixlEPAll2AllManager(All2AllManagerBase):
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         raise NotImplementedError
 
@@ -556,7 +552,7 @@ class NixlEPAll2AllManager(All2AllManagerBase):
         buffer.set_tcp_store_group(None)
 
     # NIXL EP uses RDMA so no SMs are used for communication
-    def max_sms_used(self) -> int | None:
+    def max_sms_used(self) -> Optional[int]:
         return 0
 
     def query_active_mask(self) -> torch.Tensor:
@@ -720,7 +716,7 @@ class FlashInferNVLinkOneSidedManager(All2AllManagerBase):
             self.world_size,
         )
         self.initialized = False
-        self.moe_alltoall: MoeAlltoAll | None = None
+        self.moe_alltoall: Optional[MoeAlltoAll] = None
         self.mapping = None
         self.workspace_size = 0
         self.max_num_tokens = 0
@@ -1016,7 +1012,7 @@ class DeepEPV2All2AllManager(All2AllManagerBase):
         super().__init__(cpu_group, tcp_store_group)
         self._device_group = device_group
         self.handle_cache = Cache()
-        self._num_sms: int | None = None
+        self._num_sms: Optional[int] = None
         self._gin_checked = False
 
     def _make_all2all_kwargs(
@@ -1082,7 +1078,7 @@ class DeepEPV2All2AllManager(All2AllManagerBase):
             )
         return handle
 
-    def max_sms_used(self) -> int | None:
+    def max_sms_used(self) -> Optional[int]:
         return self._num_sms
 
     def destroy(self):

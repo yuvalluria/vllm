@@ -2,13 +2,13 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypeVar
+from typing import Union, TypeVar
 
 import torch
 
 from vllm.pooling_params import PoolingParams
 
-_T = TypeVar("_T", bound=torch.Tensor | list[torch.Tensor])
+_T = TypeVar("_T", bound=torch.Union[Tensor, list][torch.Tensor])
 
 ProjectorFn = Callable[[torch.Tensor], torch.Tensor]
 ClassifierFn = Callable[[torch.Tensor], torch.Tensor]

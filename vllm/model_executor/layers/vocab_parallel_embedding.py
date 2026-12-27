@@ -73,7 +73,7 @@ class UnquantizedEmbeddingMethod(QuantizeMethodBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if envs.VLLM_BATCH_INVARIANT and (
             current_platform.is_cuda_alike() or current_platform.is_xpu()
@@ -195,7 +195,7 @@ def get_masked_input_and_mask(
     valid_offset = (org_vocab_start_index * org_vocab_mask) + (
         added_offset * added_vocab_mask
     )
-    vocab_mask = org_vocab_mask | added_vocab_mask
+    vocab_mask = Union[org_vocab_mask, added_vocab_mask]
     input_ = vocab_mask * (input_ - valid_offset)
     return input_, ~vocab_mask
 
@@ -219,19 +219,11 @@ class VocabParallelEmbedding(PluggableLayer):
     Therefore, the tensor format looks like the following:
     TP1, rank 0 (no sharding):
                             |< --------BASE-------- >|< -BASE PADDING-- >|< -----LORA------ >|< -LORA PADDING-- >|
-    corresponding token_id: |  0  |  1  | ... | 1009 |  -1  | ... |  -1  | 1010 | ... | 1025 |  -1  | ... |  -1  |
-                     index: |  0  |  1  | ... | 1009 | 1010 | ... | 1023 | 1024 | ... | 1039 | 1040 | ... | 1087 |
-
-    TP2, rank 0:
+    corresponding token_id: |  Union[0, 1]  | ... | 1009 |  -1  | ... |  -Union[1, 1010] | ... | 1025 |  -1  | ... |  -Union[1, index]: |  Union[0, 1]  | ... | Union[1009, 1010] | ... | Union[1023, 1024] | ... | Union[1039, 1040] | ... | Union[1087, TP2], rank 0:
                             |< --------------------BASE--------------------- >|< -----LORA------ >|< -LORA PADDING- >|
-    corresponding token_id: |  0  |  1  |  2  | ... | 497  | 498 | ...  | 511 | 1010 | ... | 1025 |  -1  | ... |  -1 |
-                     index: |  0  |  1  |  2  | ... | 497  | 498 | ...  | 511 | 512  | ... | 527  |  528 | ... | 543 |
-    TP2, rank 1:
+    corresponding token_id: |  Union[0, 1]  |  2  | ... | Union[497, 498] | ...  | Union[511, 1010] | ... | 1025 |  -1  | ... |  -Union[1, index]: |  Union[0, 1]  |  2  | ... | Union[497, 498] | ...  | Union[511, 512]  | ... | Union[527, 528] | ... | Union[543, TP2], rank 1:
                             |< -----------BASE----------- >|< -BASE PADDING- >|< -----------LORA PADDING----------- >|
-    corresponding token_id: | 512 | 513 | 514 | ... | 1009 | -1  | ...  | -1  |  -1  | ... |  -1  | -1  | ... |   -1 |
-                     index: |  0  |  1  |  2  | ... | 497  | 498 | ...  | 511 | 512  | ... | 527  | 528 | ... |  543 |
-
-    Args:
+    corresponding token_id: | Union[512, 513] | 514 | ... | 1009 | -1  | ...  | -1  |  -1  | ... |  -1  | -1  | ... |   -Union[1, index]: |  Union[0, 1]  |  2  | ... | Union[497, 498] | ...  | Union[511, 512]  | ... | Union[527, 528] | ... |  Union[543, Args]:
         num_embeddings: vocabulary size.
         embedding_dim: size of hidden state.
         params_dtype: type of the parameters.
@@ -250,15 +242,15 @@ class VocabParallelEmbedding(PluggableLayer):
         self,
         num_embeddings: int,
         embedding_dim: int,
-        params_dtype: torch.dtype | None = None,
-        org_num_embeddings: int | None = None,
+        params_dtype: torch.Optional[dtype] = None,
+        org_num_embeddings: Optional[int] = None,
         padding_size: int = DEFAULT_VOCAB_PADDING_SIZE,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         *,
         disable_tp: bool = False,
-        quant_method: QuantizeMethodBase | None = None,
-        parallel_group: GroupCoordinator | None = None,
+        quant_method: Optional[QuantizeMethodBase] = None,
+        parallel_group: Optional[GroupCoordinator] = None,
     ):
         super().__init__()
 
@@ -590,10 +582,10 @@ class ParallelLMHead(VocabParallelEmbedding):
         num_embeddings: int,
         embedding_dim: int,
         bias: bool = False,
-        params_dtype: torch.dtype | None = None,
-        org_num_embeddings: int | None = None,
+        params_dtype: torch.Optional[dtype] = None,
+        org_num_embeddings: Optional[int] = None,
         padding_size: int = DEFAULT_VOCAB_PADDING_SIZE,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         *,
         disable_tp: bool = False,

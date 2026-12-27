@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import torch.nn as nn
@@ -36,7 +36,7 @@ class MultiModuleMTPSpeculator(DraftModelSpeculator):
             self.max_num_reqs, dtype=torch.int64, device=device
         )
 
-        self.inputs_embeds: torch.Tensor | None = None
+        self.inputs_embeds: torch.Optional[Tensor] = None
 
         # Input id overrides for the last num_speculative_steps - 1 draft steps.
         # Used by chunked-prefilling requests to swap in the future prefill token
@@ -58,7 +58,7 @@ class MultiModuleMTPSpeculator(DraftModelSpeculator):
             dtype=torch.int64,
             device=self.device,
         )
-        self.cached_draft_input_embeds: torch.Tensor | None = None
+        self.cached_draft_input_embeds: torch.Optional[Tensor] = None
         self.cached_target_hidden_states = torch.zeros(
             self.max_num_reqs,
             self.num_speculative_steps - 1,
@@ -67,7 +67,7 @@ class MultiModuleMTPSpeculator(DraftModelSpeculator):
             device=self.device,
         )
 
-        self.cudagraph_manager: SpeculatorCudaGraphManager | None = None
+        self.cudagraph_manager: Optional[SpeculatorCudaGraphManager] = None
 
     def load_draft_model(
         self,
@@ -150,7 +150,7 @@ class MultiModuleMTPSpeculator(DraftModelSpeculator):
         temperature: torch.Tensor,
         # [max_num_reqs]
         seeds: torch.Tensor,
-        dp_sync: DPSyncState | None = None,
+        dp_sync: Optional[DPSyncState] = None,
         dummy_run: bool = False,
         skip_attn_for_dummy_run: bool = False,
         mm_inputs: tuple[list[torch.Tensor], torch.Tensor] | None = None,
@@ -259,7 +259,7 @@ class MultiModuleMTPSpeculator(DraftModelSpeculator):
         num_tokens: int,
         attn_metadata: dict[str, Any] | None,
         slot_mappings: dict[str, torch.Tensor] | None,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         spec_module_idx: int,
         cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
     ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -375,7 +375,7 @@ class MultiModuleMTPSpeculator(DraftModelSpeculator):
         num_tokens: int,
         attn_metadata: dict[str, Any] | None,
         slot_mappings: dict[str, torch.Tensor] | None,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
     ) -> None:
         last_token_indices = self.last_token_indices[:num_reqs]
@@ -752,11 +752,11 @@ def prepare_input_hidden_states_and_embeddings(
     # [num_tokens, hidden_size]
     target_hidden_states: torch.Tensor,
     # [max_num_reqs, num_speculative_steps - 1, hidden_size]
-    cached_target_hidden_states: torch.Tensor | None,
+    cached_target_hidden_states: torch.Optional[Tensor],
     # [num_tokens, hidden_size]
-    input_embeds: torch.Tensor | None,
+    input_embeds: torch.Optional[Tensor],
     # [max_num_reqs, num_speculative_steps - 1, hidden_size]
-    cached_draft_input_embeds: torch.Tensor | None,
+    cached_draft_input_embeds: torch.Optional[Tensor],
     input_batch: InputBatch,
     input_buffers: InputBuffers,
     # [num_reqs]
@@ -930,13 +930,13 @@ def _cache_inputs_kernel(
 def cache_inputs(
     input_buffers: InputBuffers,
     # [num_tokens, hidden_size]
-    draft_input_embeds: torch.Tensor | None,
+    draft_input_embeds: torch.Optional[Tensor],
     # [num_tokens, hidden_size]
     draft_input_hidden_states: torch.Tensor,
     # [max_num_reqs, num_speculative_steps - 1]
     cached_draft_input_ids: torch.Tensor,
     # [max_num_reqs, num_speculative_steps - 1, hidden_size]
-    cached_draft_input_embeds: torch.Tensor | None,
+    cached_draft_input_embeds: torch.Optional[Tensor],
     # [max_num_reqs, num_speculative_steps - 1, hidden_size]
     cached_target_hidden_states: torch.Tensor,
     # [num_reqs]
@@ -1068,9 +1068,9 @@ def _shift_input_embeds_kernel(
 
 def update_draft_inputs(
     draft_tokens: torch.Tensor,
-    draft_embeds: torch.Tensor | None,
+    draft_embeds: torch.Optional[Tensor],
     input_buffers: InputBuffers,
-    input_embeds: torch.Tensor | None,
+    input_embeds: torch.Optional[Tensor],
     last_token_indices: torch.Tensor,
     idx_mapping: torch.Tensor,
     num_reqs: int,

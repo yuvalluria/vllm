@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING, Any, Literal, TypeAlias
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal, TypeAlias
 
 from pydantic import Field, field_validator
 
@@ -27,7 +27,7 @@ logger = init_logger(__name__)
 class LoadConfig:
     """Configuration for loading the model weights."""
 
-    load_format: str | LoadFormats = "auto"
+    load_format: Union[str, LoadFormats] = "auto"
     """
     The format of the model weights to load.
 
@@ -60,10 +60,10 @@ class LoadConfig:
     - "modelexpress" will load weights using ModelExpress.
     - Other custom values can be supported via plugins.
     """
-    download_dir: str | None = None
+    download_dir: Optional[str] = None
     """Directory to download and load the weights, default to the default
     cache directory of Hugging Face."""
-    safetensors_load_strategy: SafetensorsLoadStrategy | None = None
+    safetensors_load_strategy: Optional[SafetensorsLoadStrategy] = None
     """
     Specifies the loading strategy for safetensors weights.
 
@@ -94,10 +94,10 @@ class LoadConfig:
         default=DEFAULT_SAFETENSORS_PREFETCH_BLOCK_SIZE, ge=1
     )
     """Read size in bytes for each safetensors checkpoint file prefetch."""
-    model_loader_extra_config: dict | TensorizerConfig = Field(default_factory=dict)
+    model_loader_extra_config: Union[dict, TensorizerConfig] = Field(default_factory=dict)
     """Extra config for model loader. This will be passed to the model loader
     corresponding to the chosen load_format."""
-    device: str | None = None
+    device: Optional[str] = None
     """Device to which model weights will be loaded, default to
     device_config.device"""
     ignore_patterns: list[str] | str = Field(default_factory=lambda: ["original/**/*"])
@@ -106,7 +106,7 @@ class LoadConfig:
     use_tqdm_on_load: bool = True
     """Whether to enable tqdm for showing progress bar when loading model
     weights."""
-    pt_load_map_location: str | dict[str, str] = "cpu"
+    pt_load_map_location: Union[str, dict][str, str] = "cpu"
     """
     The map location for loading pytorch checkpoint, to support loading
     checkpoints can only be loaded on certain devices like "cuda", this

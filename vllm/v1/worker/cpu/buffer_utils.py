@@ -8,7 +8,7 @@ from vllm.utils.platform_utils import is_uva_available
 
 
 class UvaBuffer:
-    def __init__(self, size: int | Sequence[int], dtype: torch.dtype):
+    def __init__(self, size: Union[int, Sequence][int], dtype: torch.dtype):
         if not is_uva_available():
             raise RuntimeError("UVA is not available")
         self.cpu = torch.zeros(size, dtype=dtype, device="cpu")

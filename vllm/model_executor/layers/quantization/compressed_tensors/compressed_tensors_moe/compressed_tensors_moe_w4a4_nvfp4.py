@@ -48,7 +48,7 @@ class CompressedTensorsW4A4Nvfp4MoEMethod(CompressedTensorsMoEMethod):
     def __init__(
         self,
         moe: FusedMoEConfig,
-        layer_name: str | None = None,
+        layer_name: Optional[str] = None,
         use_a16: bool = False,
     ):
         super().__init__(moe)
@@ -278,8 +278,8 @@ class CompressedTensorsW4A4Nvfp4MoEMethod(CompressedTensorsMoEMethod):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        input_ids: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         assert self.is_monolithic
         assert self.moe_kernel is not None
         return self.moe_kernel.apply_monolithic(
@@ -303,8 +303,8 @@ class CompressedTensorsW4A4Nvfp4MoEMethod(CompressedTensorsMoEMethod):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert self.moe_kernel is not None
         return self.moe_kernel.apply(

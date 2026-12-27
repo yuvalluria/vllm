@@ -7,7 +7,7 @@ import json
 import pickle
 from collections.abc import Callable
 from pickle import Pickler
-from typing import Any
+from typing import Optional, Any
 
 import torch._functorch.config
 import torch.fx as fx
@@ -86,7 +86,7 @@ class RangeEntry:
 class PiecewiseBackend:
     def __init__(
         self,
-        graph: fx.GraphModule | None,
+        graph: fx.Optional[GraphModule],
         vllm_config: VllmConfig,
         piecewise_compile_index: int,
         total_piecewise_compiles: int,
@@ -340,7 +340,7 @@ class PiecewiseBackend:
             )
             range_entry.compiled = True
 
-    def _find_range_for_shape(self, runtime_shape: int) -> RangeEntry | None:
+    def _find_range_for_shape(self, runtime_shape: int) -> Optional[RangeEntry]:
         # First we try to find the range entry for the concrete compile size
         # If not found, we search for the range entry
         # that contains the runtime shape.

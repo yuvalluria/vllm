@@ -17,7 +17,7 @@ import regex as re
 _EXPERT_ID_RE = re.compile(r"\.experts\.(\d+)\.")
 
 
-def parse_expert_id(weight_name: str) -> int | None:
+def parse_expert_id(weight_name: str) -> Optional[int]:
     """Return the expert id embedded in *weight_name*, or ``None`` if it is
     not an per-expert weight.
 

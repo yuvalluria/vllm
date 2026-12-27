@@ -91,7 +91,7 @@ class MooncakeStoreScheduler:
         ), "MooncakeStoreScheduler requires mamba_cache_mode='align'"
         self._boundary_state_group_ids = frozenset(mamba_groups)
 
-        self._gpu_block_pool: BlockPool | None = None
+        self._gpu_block_pool: Optional[BlockPool] = None
         self._num_workers = vllm_config.parallel_config.world_size
         self._next_store_job_id = 0
         # store_job_id -> (referenced block ids, ranks yet to report completion)
@@ -111,7 +111,7 @@ class MooncakeStoreScheduler:
         self,
         request: Request,
         num_computed_tokens: int,
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         """Check for external KV cache hit.
 
         Returns ``(None, False)`` when an async lookup is still in flight,

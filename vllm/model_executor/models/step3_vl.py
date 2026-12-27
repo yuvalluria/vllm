@@ -3,7 +3,7 @@
 import math
 from collections.abc import Hashable, Iterable, Mapping, Sequence
 from math import sqrt
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import torch
 import torch.nn as nn
@@ -92,7 +92,7 @@ class Step3VLImageEmbeddingInputs(TensorSchema):
     data: Annotated[torch.Tensor, TensorShape("bn", "f", "h")]
 
 
-Step3VLImageInputs: TypeAlias = Step3VLImagePixelInputs | Step3VLImageEmbeddingInputs
+Step3VLImageInputs: TypeAlias = Union[Step3VLImagePixelInputs, Step3VLImageEmbeddingInputs]
 
 
 class Step3VLProcessingInfo(BaseProcessingInfo):
@@ -112,7 +112,7 @@ class Step3VLProcessingInfo(BaseProcessingInfo):
             image_processor=self.get_image_processor(**kwargs),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_max_image_tokens(self) -> int:
@@ -302,7 +302,7 @@ class Step3VisionAttention(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -369,7 +369,7 @@ class Step3VisionMLP(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -404,7 +404,7 @@ class Step3VisionEncoderLayer(nn.Module):
     def __init__(
         self,
         config: Step3VisionEncoderConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -435,7 +435,7 @@ class Step3VisionEncoder(nn.Module):
     def __init__(
         self,
         config: Step3VisionEncoderConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -465,7 +465,7 @@ class Step3VisionTransformer(nn.Module):
     def __init__(
         self,
         config: Step3VisionEncoderConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -509,7 +509,7 @@ class Step3VLForConditionalGeneration(
     supports_encoder_tp_data = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<im_patch>"
 
@@ -622,7 +622,7 @@ class Step3VLForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Step3VLImageInputs | None:
+    ) -> Optional[Step3VLImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         patch_pixel_values = kwargs.pop("patch_pixel_values", None)
         num_patches = kwargs.pop("num_patches", None)
@@ -718,9 +718,9 @@ class Step3VLForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # This is to satisfy the type checker for each overload
         if multimodal_embeddings is None or is_multimodal is None:
@@ -902,7 +902,7 @@ class Step3VLForConditionalGeneration(
         outputs: dict[str, torch.Tensor],
         indices: list[int],
         per_item_out_tokens: list[int],
-        dest: dict[int, torch.Tensor] | list[torch.Tensor | None],
+        dest: Union[dict[int, torch.Tensor], list[torch.Optional[Tensor]]],
         clone: bool = False,
         batch_mm_kwargs: dict[str, Any] | None = None,
     ):
@@ -967,12 +967,12 @@ class Step3VLForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -985,7 +985,7 @@ class Step3VLForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]):

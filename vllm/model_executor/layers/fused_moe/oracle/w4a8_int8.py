@@ -72,8 +72,8 @@ def map_w4a8_int8_backend(runner_backend: MoEBackend) -> W4A8Int8MoeBackend:
 
 def select_w4a8_int8_moe_backend(
     config: FusedMoEConfig,
-    weight_key: QuantKey | None,
-    activation_key: QuantKey | None,
+    weight_key: Optional[QuantKey],
+    activation_key: Optional[QuantKey],
 ) -> tuple[W4A8Int8MoeBackend, type[mk.FusedMoEExperts]]:
     """
     Select the primary W4A8 Int8 MoE backend.
@@ -105,7 +105,7 @@ def select_w4a8_int8_moe_backend(
             f"of potential backends: {available_backend_strs}."
         )
 
-    def _make_log_unsupported(backend: W4A8Int8MoeBackend, reason: str | None) -> str:
+    def _make_log_unsupported(backend: W4A8Int8MoeBackend, reason: Optional[str]) -> str:
         if reason:
             return (
                 f"W4A8 Int8 MoE backend {backend.value} does not support the "
@@ -191,7 +191,7 @@ def make_w4a8_int8_moe_quant_config(
 def pack_int4_weights_for_kleidi(
     int4_as_int8: torch.Tensor,
     scales: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     in_features: int,
     out_features: int,
     group_size: int,
@@ -240,15 +240,15 @@ def convert_to_w4a8_int8_moe_format(
     w13_weight_scale: torch.Tensor,
     w2_weight_scale: torch.Tensor,
     group_size: int,
-    w13_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w13_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
 ) -> tuple[
     torch.Tensor,
     torch.Tensor,
     torch.Tensor,
     torch.Tensor,
-    torch.Tensor | None,
-    torch.Tensor | None,
+    torch.Optional[Tensor],
+    torch.Optional[Tensor],
 ]:
     """
     Pack INT4 MoE weights to KleidiAI format.

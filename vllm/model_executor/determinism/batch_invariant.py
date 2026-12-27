@@ -3,7 +3,7 @@
 import math
 import os
 from collections.abc import Callable
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -220,7 +220,7 @@ def matmul_kernel_descriptor_persistent(
 
 
 def matmul_descriptor_persistent(
-    a: torch.Tensor, b: torch.Tensor, bias: torch.Tensor | None = None
+    a: torch.Tensor, b: torch.Tensor, bias: torch.Optional[Tensor] = None
 ) -> torch.Tensor:
     """Persistent matmul using tensor descriptors (Intel XPU fast path).
 
@@ -278,7 +278,7 @@ def matmul_descriptor_persistent(
 
 
 def matmul_persistent(
-    a: torch.Tensor, b: torch.Tensor, bias: torch.Tensor | None = None
+    a: torch.Tensor, b: torch.Tensor, bias: torch.Optional[Tensor] = None
 ):
     # Check constraints.
     assert a.shape[1] == b.shape[0], "Incompatible dimensions"
@@ -647,7 +647,7 @@ def mean_dim(
     input: torch.Tensor,
     dim: int,
     keepdim: bool = False,
-    dtype: torch.dtype | None = None,
+    dtype: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     """
     Triton implementation of torch.mean with single dimension reduction.
@@ -897,7 +897,7 @@ def softmax_batch_invariant(input, dim, dtype=None):
     return exp_x / sum_exp_x
 
 
-def mean_batch_invariant(input, dim, keepdim=False, dtype: torch.dtype | None = None):
+def mean_batch_invariant(input, dim, keepdim=False, dtype: torch.Optional[dtype] = None):
     assert dtype is None or dtype == torch.float32, f"unsupported dtype: {dtype}"
 
     result = input.to(torch.float32)
@@ -976,10 +976,10 @@ def _rms_norm_kernel(
 
 def rms_norm_batch_invariant(
     input: torch.Tensor,
-    weight: torch.Tensor | None,
+    weight: torch.Optional[Tensor],
     eps: float = 1e-6,
-    residual: torch.Tensor | None = None,
-) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    residual: torch.Optional[Tensor] = None,
+) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
     """
     Compute RMS normalization using Triton kernel.
 
@@ -1094,7 +1094,7 @@ def enable_batch_invariant_mode():
     elif current_platform.is_xpu():
         # Tensor descriptors need a global-memory allocator; must be set outside
         # torch.compile regions (triton.set_allocator modifies global state).
-        def _triton_alloc_fn(size: int, alignment: int, stream: int | None):
+        def _triton_alloc_fn(size: int, alignment: int, stream: Optional[int]):
             return torch.empty(size, device="xpu", dtype=torch.int8)
 
         triton.set_allocator(_triton_alloc_fn)

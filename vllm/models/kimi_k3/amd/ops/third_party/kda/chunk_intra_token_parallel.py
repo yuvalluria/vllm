@@ -147,7 +147,7 @@ def chunk_kda_fwd_intra_token_parallel(
     Aqk: torch.Tensor,
     Akk: torch.Tensor,
     scale: float,
-    cu_seqlens: torch.LongTensor | None = None,
+    cu_seqlens: torch.Optional[LongTensor] = None,
     chunk_size: int = 64,
     sub_chunk_size: int = 16,
 ) -> None:

@@ -29,7 +29,7 @@ from collections import defaultdict
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence, Set
 from functools import cached_property, partial
 from itertools import chain
-from typing import Annotated, Any, ClassVar, Literal, TypeAlias, cast
+from typing import Optional, Union, Annotated, Any, ClassVar, Literal, TypeAlias, cast
 
 import numpy as np
 import torch
@@ -161,12 +161,12 @@ class MiniCPMVImageEmbeddingInputs(TensorSchema):
 
     type: Literal["image_embeds"]
     image_embeds: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", "ns", "hs", dynamic_dims={"ns"}),
     ]
 
 
-MiniCPMVImageInputs: TypeAlias = MiniCPMVImagePixelInputs | MiniCPMVImageEmbeddingInputs
+MiniCPMVImageInputs: TypeAlias = Union[MiniCPMVImagePixelInputs, MiniCPMVImageEmbeddingInputs]
 
 DEFAULT_LN = partial(nn.LayerNorm, eps=1e-6)
 
@@ -177,10 +177,10 @@ class Resampler2_5(BaseResampler):
         num_queries: int,
         embed_dim: int,
         num_heads: int,
-        kv_dim: int | None = None,
+        kv_dim: Optional[int] = None,
         norm_layer: Callable[[int], nn.LayerNorm] = DEFAULT_LN,
         max_size: tuple[int, int] = (70, 70),
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__(
@@ -281,11 +281,11 @@ class Resampler4_5(Resampler2_5):
         num_queries: int,
         embed_dim: int,
         num_heads: int,
-        kv_dim: int | None = None,
+        kv_dim: Optional[int] = None,
         norm_layer: Callable[[int], nn.LayerNorm] = DEFAULT_LN,
         max_size: tuple[int, int] = (70, 70),
         max_temporal_size: int = 36000,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__(
@@ -348,7 +348,7 @@ class Resampler4_5(Resampler2_5):
             self.max_temporal_size = max_temporal_size
             self._set_temporal_pos_cache(self.max_temporal_size, device)
 
-    def _init_weights(self, m: nn.Linear | nn.LayerNorm):
+    def _init_weights(self, m: nn.Union[Linear, nn].LayerNorm):
         if isinstance(m, nn.Linear):
             trunc_normal_(m.weight, std=0.02)
             if isinstance(m, nn.Linear) and m.bias is not None:
@@ -566,8 +566,8 @@ class MiniCPMVVideoEmbeddingItems(DictEmbeddingItems):
 
 
 class MiniCPMVMultiModalInputs(TypedDict, total=False):
-    images: MiniCPMVImageInputs | None
-    videos: MiniCPMVImageInputs | None
+    images: Optional[MiniCPMVImageInputs]
+    videos: Optional[MiniCPMVImageInputs]
 
 
 class MiniCPMVMultiModalDataParser(MultiModalDataParser):
@@ -579,7 +579,7 @@ class MiniCPMVMultiModalDataParser(MultiModalDataParser):
 
     def _parse_image_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[ImageItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[ImageItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             required, optional = self.embedding_field_sets("image")
@@ -594,7 +594,7 @@ class MiniCPMVMultiModalDataParser(MultiModalDataParser):
 
     def _parse_video_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[VideoItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[VideoItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             required, optional = self.embedding_field_sets("video")
@@ -698,7 +698,7 @@ class MiniCPMVProcessingInfo(BaseProcessingInfo):
     def get_model_version(self):
         return get_version_by_config(self.get_hf_config())
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         mm_limits = {"image": None}
         if self.get_model_version() in {(2, 6), (4, 0), (4, 5)}:
             mm_limits["video"] = None
@@ -710,7 +710,7 @@ class MiniCPMVProcessingInfo(BaseProcessingInfo):
         image_size: ImageSize,
         # For MiniCPM V/O 2.6
         image_idx: int = 0,
-        max_slice_nums: int | None = None,
+        max_slice_nums: Optional[int] = None,
         use_image_id: bool = True,
     ) -> str:
         image_processor = self.get_image_processor()
@@ -730,7 +730,7 @@ class MiniCPMVProcessingInfo(BaseProcessingInfo):
         self,
         image_size: ImageSize,
         # For MiniCPM V/O 2.6
-        max_slice_nums: int | None = None,
+        max_slice_nums: Optional[int] = None,
     ) -> tuple[int, int] | None:
         image_processor = self.get_image_processor()
         version = self.get_model_version()
@@ -749,7 +749,7 @@ class MiniCPMVProcessingInfo(BaseProcessingInfo):
     def get_num_image_tokens(
         self,
         image_size: ImageSize,
-        max_slice_nums: int | None = None,
+        max_slice_nums: Optional[int] = None,
     ) -> int:
         image_processor = self.get_image_processor()
 
@@ -868,7 +868,7 @@ class MiniCPMVDummyInputsBuilder(BaseDummyInputsBuilder[_I]):
 
         # Convert video overrides to image overrides for per-frame image generation,
         # and apply num_frames override to num_video_frames.
-        video_frame_overrides: ImageDummyOptions | None = None
+        video_frame_overrides: Optional[ImageDummyOptions] = None
         if isinstance(video_overrides, VideoDummyOptions):
             if video_overrides.num_frames:
                 num_video_frames = min(num_video_frames, video_overrides.num_frames)
@@ -1227,7 +1227,7 @@ class MiniCPMVBaseModel(nn.Module, SupportsMultiModal, SupportsPP):
     supports_encoder_tp_data = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "(<image>./</image>)"
         if modality.startswith("video"):
@@ -1289,7 +1289,7 @@ class MiniCPMVBaseModel(nn.Module, SupportsMultiModal, SupportsPP):
         self,
         modality: str,
         **kwargs: object,
-    ) -> MiniCPMVImageInputs | None:
+    ) -> Optional[MiniCPMVImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
 
@@ -1349,7 +1349,7 @@ class MiniCPMVBaseModel(nn.Module, SupportsMultiModal, SupportsPP):
     def _process_vision_input(
         self,
         image_input: MiniCPMVImageInputs,
-    ) -> torch.Tensor | list[torch.Tensor] | tuple[torch.Tensor, ...]:
+    ) -> torch.Union[Tensor, Union][list[torch.Tensor], tuple[torch.Tensor, ...]]:
         if image_input["type"] == "image_embeds":
             return image_input["image_embeds"]
 
@@ -1389,10 +1389,10 @@ class MiniCPMVBaseModel(nn.Module, SupportsMultiModal, SupportsPP):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: Any,
     ) -> torch.Tensor:
         if intermediate_tensors is not None:
@@ -1409,7 +1409,7 @@ class MiniCPMVBaseModel(nn.Module, SupportsMultiModal, SupportsPP):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.llm.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
@@ -1436,7 +1436,7 @@ class MiniCPMVBaseModel(nn.Module, SupportsMultiModal, SupportsPP):
     def init_vision_module(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str = "",
     ) -> nn.Module:
         raise NotImplementedError
@@ -1445,7 +1445,7 @@ class MiniCPMVBaseModel(nn.Module, SupportsMultiModal, SupportsPP):
         self,
         embed_dim: int,
         vision_dim: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         raise NotImplementedError
@@ -1484,13 +1484,13 @@ _ENCODER_CUDAGRAPH_MM_KWARGS_SKIP_KEYS = frozenset(
 
 def _mcpmv_tgt_sizes_tensor(
     mm_kwargs: dict[str, Any], *, video: bool
-) -> torch.Tensor | list[torch.Tensor]:
+) -> torch.Union[Tensor, list][torch.Tensor]:
     key = "video_tgt_sizes" if video else "tgt_sizes"
     return mm_kwargs[key]
 
 
 def _mcpmv_normalize_tgt_sizes(
-    tgt_sizes: torch.Tensor | list[torch.Tensor],
+    tgt_sizes: torch.Union[Tensor, list][torch.Tensor],
     slice_counts: list[int],
 ) -> torch.Tensor:
     """Normalize tgt_sizes to shape ``(total_slices, 2)``."""
@@ -1969,7 +1969,7 @@ class MiniCPMV2_0(MiniCPMVBaseModel):
     def init_vision_module(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str = "",
     ) -> nn.Module:
         # TODO: refactor vision model through timm wrapper from transformers
@@ -2004,7 +2004,7 @@ class MiniCPMV2_0(MiniCPMVBaseModel):
         self,
         embed_dim: int,
         vision_dim: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         with set_default_torch_dtype(torch.float16):
@@ -2070,7 +2070,7 @@ class MiniCPMV2_5(_MiniCPMVEncoderCudaGraphMixin, SupportsLoRA):
     def init_vision_module(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str = "",
     ) -> nn.Module:
         model = Idefics2VisionTransformer(
@@ -2087,7 +2087,7 @@ class MiniCPMV2_5(_MiniCPMVEncoderCudaGraphMixin, SupportsLoRA):
         self,
         embed_dim: int,
         vision_dim: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         with set_default_torch_dtype(torch.float16):
@@ -2166,7 +2166,7 @@ class MiniCPMV2_6(_MiniCPMVEncoderCudaGraphMixin, SupportsLoRA):
     def init_vision_module(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         model = Idefics2VisionTransformer(
@@ -2183,7 +2183,7 @@ class MiniCPMV2_6(_MiniCPMVEncoderCudaGraphMixin, SupportsLoRA):
         self,
         embed_dim: int,
         vision_dim: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         with set_default_torch_dtype(torch.float16):
@@ -2267,7 +2267,7 @@ class MiniCPMV4_0(_MiniCPMVEncoderCudaGraphMixin, SupportsLoRA):
     def init_vision_module(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         model = Idefics2VisionTransformer(
@@ -2284,7 +2284,7 @@ class MiniCPMV4_0(_MiniCPMVEncoderCudaGraphMixin, SupportsLoRA):
         self,
         embed_dim: int,
         vision_dim: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         with set_default_torch_dtype(torch.float16):
@@ -2366,7 +2366,7 @@ class MiniCPMV4_5(MiniCPMVBaseModel, SupportsLoRA):
     def init_vision_module(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         model = Idefics2VisionTransformer(
@@ -2383,7 +2383,7 @@ class MiniCPMV4_5(MiniCPMVBaseModel, SupportsLoRA):
         self,
         embed_dim: int,
         vision_dim: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         with set_default_torch_dtype(torch.float16):

@@ -25,7 +25,7 @@ dependency) can import from here freely.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Optional, Any, Literal
 
 from pydantic import Field, model_serializer
 
@@ -55,7 +55,7 @@ class CitationSource(OpenAIBaseModel):
     """
 
     type: Literal["document", "tool"] | None = None
-    id: str | None = None
+    id: Optional[str] = None
     document: dict[str, Any] | None = None
     tool_output: dict[str, Any] | None = None
 
@@ -69,15 +69,15 @@ class Citation(OpenAIBaseModel):
     :mod:`vllm.entrypoints.cohere.serving`.
     """
 
-    start: int | None = None
+    start: Optional[int] = None
     """Start character offset in the surrounding text content."""
-    end: int | None = None
+    end: Optional[int] = None
     """End character offset (exclusive) in the surrounding text content."""
-    text: str | None = None
+    text: Optional[str] = None
     """The cited text snippet."""
     sources: list[CitationSource] = Field(default_factory=list)
     """Source documents / tool outputs that ground this citation."""
-    content_index: int | None = None
+    content_index: Optional[int] = None
     """Index of the content block this citation refers to (when the message
     has multiple content blocks)."""
     type: Literal["TEXT_CONTENT", "THINKING_CONTENT", "PLAN"] | None = None

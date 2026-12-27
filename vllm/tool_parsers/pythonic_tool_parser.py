@@ -123,7 +123,7 @@ class PythonicToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         if not current_text.startswith("["):
             return DeltaMessage(content=delta_text)
 

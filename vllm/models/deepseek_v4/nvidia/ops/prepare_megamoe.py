@@ -153,9 +153,9 @@ def prepare_megamoe_inputs(
     x_sf: torch.Tensor,
     topk_idx_out: torch.Tensor,
     topk_weights_out: torch.Tensor,
-    is_padding: torch.Tensor | None = None,
-    shared_x_sf: torch.Tensor | None = None,
-    shared_block_m: int | None = None,
+    is_padding: torch.Optional[Tensor] = None,
+    shared_x_sf: torch.Optional[Tensor] = None,
+    shared_block_m: Optional[int] = None,
 ) -> None:
     num_tokens, hidden_size = hidden_states.shape
     if num_tokens == 0:

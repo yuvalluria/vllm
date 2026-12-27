@@ -4,7 +4,7 @@ import enum
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal
 
 import torch
 import zmq
@@ -300,7 +300,7 @@ class LMCacheMPRequestMetadata:
         tracker: LMCacheMPRequestTracker,
         blocks_in_chunk: int,
         vllm_block_size: int,
-    ) -> "LMCacheMPRequestMetadata | None":
+    ) -> "Optional[LMCacheMPRequestMetadata]":
         """
         Generate the store metadata for the current request tracker.
 
@@ -374,7 +374,7 @@ class LMCacheMPRequestMetadata:
         tracker: LMCacheMPRequestTracker,
         blocks_in_chunk: int,
         vllm_block_size: int,
-    ) -> "LMCacheMPRequestMetadata | None":
+    ) -> "Optional[LMCacheMPRequestMetadata]":
         """
         Generate the retrieve metadata for the current request tracker.
 
@@ -388,10 +388,8 @@ class LMCacheMPRequestMetadata:
 
         # |---------------------|-----------------|----------------|
         # | num_vllm_hit_blocks |
-        # | lmcache chunk 1   | lmcache chunk 2   |
-        #                     |  need to retrieve |
-
-        start = tracker.num_vllm_hit_blocks // blocks_in_chunk * blocks_in_chunk
+        # | lmcache chunk Union[1, lmcache] chunk 2   |
+        #                     |  need to Union[retrieve, start] = tracker.num_vllm_hit_blocks // blocks_in_chunk * blocks_in_chunk
         end = tracker.num_lmcache_hit_blocks
         assert end % blocks_in_chunk == 0, (
             "The number of LMCache hit blocks should be a multiple of the "
@@ -720,7 +718,7 @@ class LMCacheMPConnectorUpstream(KVConnectorBase_V1):
             self.worker_adapter.shutdown()
         return None
 
-    def get_kv_connector_stats(self) -> "KVConnectorStats | None":
+    def get_kv_connector_stats(self) -> "Optional[KVConnectorStats]":
         """
         Get the KV connector stats collected during the last interval.
         """
@@ -734,7 +732,7 @@ class LMCacheMPConnectorUpstream(KVConnectorBase_V1):
         self,
         request: "Request",
         num_computed_tokens: int,
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         """
         Get number of new tokens that can be loaded from the
         external KV cache beyond the num_computed_tokens.
@@ -971,7 +969,7 @@ class LMCacheMPConnectorUpstream(KVConnectorBase_V1):
         return ()
 
     @classmethod
-    def get_required_kvcache_layout(cls, vllm_config: "VllmConfig") -> str | None:
+    def get_required_kvcache_layout(cls, vllm_config: "VllmConfig") -> Optional[str]:
         """
         Get the required KV cache layout for this connector.
         Args:
@@ -989,7 +987,7 @@ class LMCacheMPConnectorUpstream(KVConnectorBase_V1):
             )
         return None
 
-    def get_finished_count(self) -> int | None:
+    def get_finished_count(self) -> Optional[int]:
         """
         Get the count of requests expected to complete send/receive operations
         via this connector. This method is used to initialize the
@@ -1003,7 +1001,7 @@ class LMCacheMPConnectorUpstream(KVConnectorBase_V1):
     @classmethod
     def build_kv_connector_stats(
         cls, data: dict[str, Any] | None = None
-    ) -> "KVConnectorStats | None":
+    ) -> "Optional[KVConnectorStats]":
         """
         KVConnectorStats resolution method. This method allows dynamically
         registered connectors to return their own KVConnectorStats object,
@@ -1018,7 +1016,7 @@ class LMCacheMPConnectorUpstream(KVConnectorBase_V1):
         metric_types: dict[type["PromMetric"], type["PromMetricT"]],
         labelnames: list[str],
         per_engine_labelvalues: dict[int, list[object]],
-    ) -> "KVConnectorPromMetrics | None":
+    ) -> "Optional[KVConnectorPromMetrics]":
         """
         Create a KVConnectorPromMetrics subclass which should register
         per-connector Prometheus metrics and implement observe() to

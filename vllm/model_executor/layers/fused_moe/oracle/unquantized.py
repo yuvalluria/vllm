@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -256,7 +256,7 @@ def select_unquantized_moe_backend(
         )
 
     def _make_log_unsupported(
-        backend: UnquantizedMoeBackend, reason: str | None
+        backend: UnquantizedMoeBackend, reason: Optional[str]
     ) -> str:
         if reason:
             return (
@@ -459,8 +459,8 @@ class UnquantizedMoEKernelOracle(MoEKernelOracle[UnquantizedMoeBackend]):
     def select_backend(
         self,
         moe_config: FusedMoEConfig,
-        weight_key: "QuantKey | None" = None,
-        activation_key: "QuantKey | None" = None,
+        weight_key: "Optional[QuantKey]" = None,
+        activation_key: "Optional[QuantKey]" = None,
     ) -> tuple[UnquantizedMoeBackend, type[mk.FusedMoEExperts] | None]:
         assert weight_key is None and activation_key is None, (
             "Weights and activations will never be quantized for "

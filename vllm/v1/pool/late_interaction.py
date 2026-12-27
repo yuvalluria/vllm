@@ -13,9 +13,9 @@ LATE_INTERACTION_MODE_SCORE_DOC = "score_doc"
 
 
 def get_late_interaction_engine_index(
-    pooling_params: PoolingParams | None,
+    pooling_params: Optional[PoolingParams],
     num_engines: int,
-) -> int | None:
+) -> Optional[int]:
     if pooling_params is None or pooling_params.late_interaction_params is None:
         return None
 

@@ -72,8 +72,8 @@ class BailingAttention(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
     ):
@@ -181,7 +181,7 @@ class BailingMLP(nn.Module):
         self,
         intermediate_size: int,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
     ) -> None:
@@ -215,8 +215,8 @@ class BailingMoE(nn.Module):
         self,
         intermediate_size: int,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
-        reduce_results: bool | None = True,
+        quant_config: Optional[QuantizationConfig] = None,
+        reduce_results: Optional[bool] = True,
         prefix: str = "",
     ):
         super().__init__()
@@ -279,7 +279,7 @@ class BailingMoE(nn.Module):
             else:
                 intermediate_size = config.moe_intermediate_size
             intermediate_size *= config.num_shared_experts
-            self.shared_experts: BailingMLP | None = BailingMLP(
+            self.shared_experts: Optional[BailingMLP] = BailingMLP(
                 intermediate_size=intermediate_size,
                 config=config,
                 quant_config=quant_config,
@@ -325,8 +325,8 @@ class BailingMoeBlock(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -355,7 +355,7 @@ class BailingMoeBlock(nn.Module):
         self,
         hidden_states: torch.Tensor,
         position_ids: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> torch.Tensor:
         if residual is None:
             residual = hidden_states
@@ -440,11 +440,11 @@ class BailingMoeModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         position_ids: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -530,11 +530,11 @@ class BailingMoeForCausalLM(nn.Module, SupportsPP, SupportsLoRA):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         model_output = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
@@ -543,7 +543,7 @@ class BailingMoeForCausalLM(nn.Module, SupportsPP, SupportsLoRA):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 

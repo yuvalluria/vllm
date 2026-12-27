@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from fastapi import FastAPI
 
@@ -86,7 +86,7 @@ def init_pooling_io_processors(
     if enable_scoring_api(supported_tasks, model_config):
         from .scoring.io_processor import ScoringIOProcessors
 
-        score_type: str | None = SCORE_TYPE_MAP.get(pooling_task, None)  # type: ignore[arg-type]
+        score_type: Optional[str] = SCORE_TYPE_MAP.get(pooling_task, None)  # type: ignore[arg-type]
         if score_type is not None and score_type in ScoringIOProcessors:
             processors[score_type] = ScoringIOProcessors[score_type]
 
@@ -110,7 +110,7 @@ def init_pooling_io_processors(
 def register_pooling_api_routers(
     app: FastAPI,
     supported_tasks: tuple["SupportedTask", ...],
-    model_config: ModelConfig | None = None,
+    model_config: Optional[ModelConfig] = None,
 ):
     if model_config is None:
         return
@@ -144,7 +144,7 @@ def init_pooling_state(
     engine_client: "EngineClient",
     state: "State",
     args: "Namespace",
-    request_logger: RequestLogger | None,
+    request_logger: Optional[RequestLogger],
     supported_tasks: tuple["SupportedTask", ...],
 ):
     model_config = engine_client.model_config
@@ -219,7 +219,7 @@ def init_pooling_state(
 
 def get_pooling_invocation_types(
     supported_tasks: tuple["SupportedTask", ...],
-    model_config: ModelConfig | None = None,
+    model_config: Optional[ModelConfig] = None,
 ):
     # NOTE: Items defined earlier take higher priority
     invocation_types: list[tuple[RequestType, tuple[GetHandlerFn, EndpointFn]]] = []

@@ -13,7 +13,7 @@ import gc
 import os
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -104,7 +104,7 @@ class CuMemAllocator:
     not work as expected.
     """
 
-    instance: "CuMemAllocator | None" = None
+    instance: "Optional[CuMemAllocator]" = None
     default_tag: str = "default"
 
     @staticmethod
@@ -226,7 +226,7 @@ class CuMemAllocator:
         )
         return data.handle
 
-    def sleep(self, offload_tags: tuple[str, ...] | str | None = None) -> None:
+    def sleep(self, offload_tags: tuple[str, ...] | Optional[str] = None) -> None:
         """
         Put the allocator in sleep mode.
         All data in the memory allocation with the specified tag will be
@@ -356,7 +356,7 @@ class CuMemAllocator:
                         data.cpu_backup_tensor = None
 
     @contextmanager
-    def use_memory_pool(self, tag: str | None = None):
+    def use_memory_pool(self, tag: Optional[str] = None):
         """
         A context manager to use the memory pool.
         All memory allocation created inside the context will be allocated

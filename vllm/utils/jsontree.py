@@ -4,7 +4,7 @@
 
 from collections.abc import Callable, Iterable
 from functools import reduce
-from typing import TYPE_CHECKING, Any, TypeAlias, TypeVar, overload
+from typing import Union, TYPE_CHECKING, Any, TypeAlias, TypeVar, overload
 
 if TYPE_CHECKING:
     import torch
@@ -23,8 +23,7 @@ _JSONTree: TypeAlias = (
     dict[str, "JSONTree[_T]"]
     | list["JSONTree[_T]"]
     | tuple["JSONTree[_T]", ...]
-    | dict[str, _T]
-    | list[_T]
+    | Union[dict[str, _T], list[_T]]
     | tuple[_T, ...]
     | _T
 )
@@ -55,22 +54,22 @@ def json_map_leaves(
 @overload
 def json_map_leaves(
     func: Callable[[_T], _U],
-    value: _T | dict[str, _T],
-) -> _U | dict[str, _U]: ...
+    value: Union[_T, dict][str, _T],
+) -> Union[_U, dict][str, _U]: ...
 
 
 @overload
 def json_map_leaves(
     func: Callable[[_T], _U],
-    value: _T | list[_T],
-) -> _U | list[_U]: ...
+    value: Union[_T, list][_T],
+) -> Union[_U, list][_U]: ...
 
 
 @overload
 def json_map_leaves(
     func: Callable[[_T], _U],
-    value: _T | tuple[_T, ...],
-) -> _U | tuple[_U, ...]: ...
+    value: Union[_T, tuple][_T, ...],
+) -> Union[_U, tuple][_U, ...]: ...
 
 
 @overload
@@ -98,7 +97,7 @@ def json_map_leaves(
 @overload
 def json_reduce_leaves(
     func: Callable[[_T, _T], _T],
-    value: _T | dict[str, _T],
+    value: Union[_T, dict][str, _T],
     /,
 ) -> _T: ...
 
@@ -106,7 +105,7 @@ def json_reduce_leaves(
 @overload
 def json_reduce_leaves(
     func: Callable[[_T, _T], _T],
-    value: _T | list[_T],
+    value: Union[_T, list][_T],
     /,
 ) -> _T: ...
 
@@ -114,7 +113,7 @@ def json_reduce_leaves(
 @overload
 def json_reduce_leaves(
     func: Callable[[_T, _T], _T],
-    value: _T | tuple[_T, ...],
+    value: Union[_T, tuple][_T, ...],
     /,
 ) -> _T: ...
 
@@ -141,7 +140,7 @@ def json_reduce_leaves(
     value: _JSONTree[_T],
     initial: _U = ...,  # type: ignore[assignment]
     /,
-) -> _T | _U:
+) -> Union[_T, _U]:
     """
     Apply a function of two arguments cumulatively to each leaf in a
     nested JSON structure, from left to right, so as to reduce the

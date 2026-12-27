@@ -121,7 +121,7 @@ class Granite20bFCToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         if len(current_text) < len(self.bot_token) and self.bot_token.startswith(
             current_text
         ):

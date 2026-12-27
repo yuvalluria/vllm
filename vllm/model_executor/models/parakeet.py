@@ -6,7 +6,7 @@ Modules below used for the audio encoder component in: models/nano_nemotron_vl.p
 
 from collections.abc import Iterable
 from functools import cache
-from typing import Any
+from typing import Optional, Any
 
 import numpy as np
 import torch
@@ -65,7 +65,7 @@ class ProjectedParakeet(nn.Module):
         self.projection = self.projection.to(dtype)
 
     def forward(
-        self, input_features: torch.Tensor, attention_mask: torch.Tensor | None = None
+        self, input_features: torch.Tensor, attention_mask: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         outputs = self.encoder(
             input_features=input_features, attention_mask=attention_mask

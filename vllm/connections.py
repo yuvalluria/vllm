@@ -6,7 +6,7 @@ import functools
 import time
 from collections.abc import Callable, Coroutine, Mapping, MutableMapping
 from pathlib import Path
-from typing import Any, ParamSpec, TypeVar
+from typing import Optional, Union, Any, ParamSpec, TypeVar
 
 import aiohttp
 import requests
@@ -47,7 +47,7 @@ class HTTPResponseSizeExceededError(VLLMValidationError):
 class MediaDownloadSizeExceededError(ValueError):
     """Raised when a remote media download exceeds the configured byte limit."""
 
-    def __init__(self, max_bytes: int, received_bytes: int | None = None) -> None:
+    def __init__(self, max_bytes: int, received_bytes: Optional[int] = None) -> None:
         self.max_bytes = max_bytes
         self.received_bytes = received_bytes
         max_size_mb = max_bytes / MiB_bytes
@@ -60,14 +60,14 @@ class MediaDownloadSizeExceededError(ValueError):
         super().__init__(message)
 
 
-def _get_media_download_limit_bytes() -> int | None:
+def _get_media_download_limit_bytes() -> Optional[int]:
     max_size_mb = envs.VLLM_MAX_MEDIA_DOWNLOAD_SIZE_MB
     if max_size_mb <= 0:
         return None
     return max_size_mb * MiB_bytes
 
 
-def _get_response_size_limit(max_bytes: int | None) -> tuple[int | None, bool]:
+def _get_response_size_limit(max_bytes: Optional[int]) -> tuple[Optional[int], bool]:
     media_max_bytes = _get_media_download_limit_bytes()
     if media_max_bytes is not None and (
         max_bytes is None or media_max_bytes <= max_bytes
@@ -85,8 +85,8 @@ def _raise_size_exceeded(
 
 
 def _check_content_length(
-    content_length: str | int | None,
-    max_bytes: int | None,
+    content_length: Union[str, Optional][int],
+    max_bytes: Optional[int],
     media_download_limit: bool,
 ) -> None:
     if content_length is None or max_bytes is None:
@@ -103,7 +103,7 @@ def _append_chunk(
     chunks: list[bytes],
     chunk: bytes,
     received_bytes: int,
-    max_bytes: int | None,
+    max_bytes: Optional[int],
     media_download_limit: bool,
 ) -> int:
     if not chunk:
@@ -115,7 +115,7 @@ def _append_chunk(
     return received_bytes
 
 
-def _read_response_bytes(response: requests.Response, max_bytes: int | None) -> bytes:
+def _read_response_bytes(response: requests.Response, max_bytes: Optional[int]) -> bytes:
     max_bytes, media_download_limit = _get_response_size_limit(max_bytes)
     if max_bytes is None:
         return response.content
@@ -135,7 +135,7 @@ def _read_response_bytes(response: requests.Response, max_bytes: int | None) -> 
 
 
 async def _async_read_response_bytes(
-    response: aiohttp.ClientResponse, max_bytes: int | None
+    response: aiohttp.ClientResponse, max_bytes: Optional[int]
 ) -> bytes:
     max_bytes, media_download_limit = _get_response_size_limit(max_bytes)
     if max_bytes is None:
@@ -202,10 +202,10 @@ def _log_retry(
     kwargs: dict,
     attempt: int,
     max_retries: int,
-    attempt_timeout: float | None,
+    attempt_timeout: Optional[float],
     exc: Exception,
     backoff: float,
-    base_timeout: float | None,
+    base_timeout: Optional[float],
 ) -> None:
     # args[0] is `self` (bound method), args[1] is the URL
     url = args[1] if len(args) > 1 else kwargs.get("url")
@@ -242,7 +242,7 @@ def _sync_retry(
 
     @functools.wraps(fn)
     def wrapper(*args: Any, **kwargs: Any) -> _T:
-        base_timeout: float | None = kwargs.get("timeout")
+        base_timeout: Optional[float] = kwargs.get("timeout")
         max_retries = max(envs.VLLM_MEDIA_FETCH_MAX_RETRIES, 1)
 
         for attempt in range(max_retries):
@@ -288,7 +288,7 @@ def _async_retry(
 
     @functools.wraps(fn)
     async def wrapper(*args: Any, **kwargs: Any) -> _T:
-        base_timeout: float | None = kwargs.get("timeout")
+        base_timeout: Optional[float] = kwargs.get("timeout")
         max_retries = max(envs.VLLM_MEDIA_FETCH_MAX_RETRIES, 1)
 
         for attempt in range(max_retries):
@@ -329,8 +329,8 @@ class HTTPConnection:
 
         self.reuse_client = reuse_client
 
-        self._sync_client: requests.Session | None = None
-        self._async_client: aiohttp.ClientSession | None = None
+        self._sync_client: requests.Optional[Session] = None
+        self._async_client: aiohttp.Optional[ClientSession] = None
 
     def get_sync_client(self) -> requests.Session:
         if self._sync_client is None or not self.reuse_client:
@@ -362,7 +362,7 @@ class HTTPConnection:
         url: str,
         *,
         stream: bool = False,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
         extra_headers: Mapping[str, str] | None = None,
         allow_redirects: bool = True,
     ):
@@ -383,7 +383,7 @@ class HTTPConnection:
         self,
         url: str,
         *,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
         extra_headers: Mapping[str, str] | None = None,
         allow_redirects: bool = True,
     ):
@@ -404,9 +404,9 @@ class HTTPConnection:
         self,
         url: str,
         *,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
         allow_redirects: bool = True,
-        max_bytes: int | None = None,
+        max_bytes: Optional[int] = None,
     ) -> bytes:
         with self.get_response(
             url,
@@ -423,9 +423,9 @@ class HTTPConnection:
         self,
         url: str,
         *,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
         allow_redirects: bool = True,
-        max_bytes: int | None = None,
+        max_bytes: Optional[int] = None,
     ) -> bytes:
         async with await self.get_async_response(
             url,
@@ -436,7 +436,7 @@ class HTTPConnection:
 
             return await _async_read_response_bytes(r, max_bytes)
 
-    def get_text(self, url: str, *, timeout: float | None = None) -> str:
+    def get_text(self, url: str, *, timeout: Optional[float] = None) -> str:
         with self.get_response(url, timeout=timeout) as r:
             r.raise_for_status()
 
@@ -446,14 +446,14 @@ class HTTPConnection:
         self,
         url: str,
         *,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
     ) -> str:
         async with await self.get_async_response(url, timeout=timeout) as r:
             r.raise_for_status()
 
             return await r.text()
 
-    def get_json(self, url: str, *, timeout: float | None = None) -> str:
+    def get_json(self, url: str, *, timeout: Optional[float] = None) -> str:
         with self.get_response(url, timeout=timeout) as r:
             r.raise_for_status()
 
@@ -463,7 +463,7 @@ class HTTPConnection:
         self,
         url: str,
         *,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
     ) -> str:
         async with await self.get_async_response(url, timeout=timeout) as r:
             r.raise_for_status()
@@ -476,7 +476,7 @@ class HTTPConnection:
         url: str,
         save_path: Path,
         *,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
         chunk_size: int = 128,
     ) -> Path:
         try:
@@ -500,7 +500,7 @@ class HTTPConnection:
         url: str,
         save_path: Path,
         *,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
         chunk_size: int = 128,
     ) -> Path:
         try:

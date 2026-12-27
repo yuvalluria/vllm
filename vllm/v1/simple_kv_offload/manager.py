@@ -5,7 +5,7 @@
 import contextlib
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 from vllm.config import VllmConfig
 from vllm.distributed.kv_events import (
@@ -65,11 +65,11 @@ class BlockStoreMeta:
     """
 
     token_ids: list[int]
-    parent_block_hash: ExternalBlockHash | None
-    lora_id: int | None
-    lora_name: str | None
+    parent_block_hash: Optional[ExternalBlockHash]
+    lora_id: Optional[int]
+    lora_name: Optional[str]
     extra_keys: tuple[Any, ...] | None
-    block_size: int | None = None
+    block_size: Optional[int] = None
 
 
 @dataclass
@@ -83,7 +83,7 @@ class TransferMeta:
 class LoadRequestState:
     request: "Request"
     transfer_meta: TransferMeta
-    load_event: int | None = None
+    load_event: Optional[int] = None
     finished: bool = False
 
 
@@ -105,7 +105,7 @@ class SimpleCPUOffloadScheduler:
     def __init__(
         self,
         vllm_config: VllmConfig,
-        kv_cache_config: "KVCacheConfig | None",
+        kv_cache_config: "Optional[KVCacheConfig]",
         cpu_capacity_bytes: int,
         scheduler_block_size: int,
         hash_block_size: int,
@@ -178,7 +178,7 @@ class SimpleCPUOffloadScheduler:
         )
         self.cpu_block_pool: BlockPool = self.cpu_coordinator.block_pool
         # GPU block pool reference - bound after scheduler builds kv_cache_manager
-        self._gpu_block_pool: BlockPool | None = None
+        self._gpu_block_pool: Optional[BlockPool] = None
 
         # Load metadata
         self._reqs_to_load: dict[str, LoadRequestState] = {}
@@ -195,7 +195,7 @@ class SimpleCPUOffloadScheduler:
         # Store metadata
         self._lazy_mode = lazy_offload
         # Lazy mode: use a cursor to track the last scanned block in the GPU free queue.
-        self._cursor: KVCacheBlock | None = None
+        self._cursor: Optional[KVCacheBlock] = None
         if self._lazy_mode:
             self._target_free = self._estimate_lazy_target_blocks(
                 kv_cache_config,
@@ -283,7 +283,7 @@ class SimpleCPUOffloadScheduler:
 
     def get_num_new_matched_tokens(
         self, request: "Request", num_computed_tokens: int
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         """Return (num_new_tokens, is_async) from consecutive CPU cache hits."""
 
         # Pins found CPU blocks so they survive LRU eviction until
@@ -893,7 +893,7 @@ class SimpleCPUOffloadScheduler:
                     self.cp_world_size if not isinstance(primary_spec, MambaSpec) else 1
                 )
                 events_to_emit: list[
-                    tuple[BlockHashWithGroupId, BlockStoreMeta | None, int]
+                    tuple[BlockHashWithGroupId, Optional[BlockStoreMeta], int]
                 ] = [
                     (
                         primary_hash,

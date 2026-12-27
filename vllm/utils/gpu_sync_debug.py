@@ -39,12 +39,12 @@ _GPU_SYNC_ALLOWED_FIRST_SEEN: set[tuple[str, int]] = set()
 # Read once: `envs.__getattr__` re-evaluates the env lambda on every access,
 # which dominates the cost of a disabled `gpu_sync_allowed()`. Tests toggling
 # the env var must patch this attribute instead.
-_SYNC_CHECK_MODE: str | None = (
+_SYNC_CHECK_MODE: Optional[str] = (
     envs.VLLM_GPU_SYNC_CHECK if current_platform.is_cuda_alike() else None
 )
 
 # Configured mode while a thread is inside a checked call, else None.
-_checking: ContextVar[str | None] = ContextVar("vllm_gpu_sync_checking", default=None)
+_checking: ContextVar[Optional[str]] = ContextVar("vllm_gpu_sync_checking", default=None)
 # Depth of nested `gpu_sync_allowed()` regions on this thread.
 _allow_depth: ContextVar[int] = ContextVar("vllm_gpu_sync_allow_depth", default=0)
 
@@ -67,7 +67,7 @@ _arm_lock = threading.Lock()
 _arm_count: int = 0
 _saved_sync_debug_mode: int = 0
 _prev_showwarning = warnings.showwarning
-_sync_filter_head: tuple | None = None
+_sync_filter_head: Optional[tuple] = None
 
 
 def _sync_warning_hook(message, category, filename, lineno, file=None, line=None):
@@ -230,7 +230,7 @@ _torch_copy_ = torch.Tensor.copy_
 _parse_to = getattr(torch._C._nn, "_parse_to", None)
 
 
-def _active_check_mode() -> str | None:
+def _active_check_mode() -> Optional[str]:
     """The mode the calling thread is being checked in, if any."""
     if not _sync_check_enabled or _allow_depth.get() or torch.compiler.is_compiling():
         return None
@@ -256,8 +256,8 @@ def _is_dense(t: torch.Tensor) -> bool:
 
 
 def _cpu_copy_stall_reason(
-    cpu_tensor: torch.Tensor, device: torch.device | None
-) -> str | None:
+    cpu_tensor: torch.Tensor, device: torch.Optional[device]
+) -> Optional[str]:
     """Why a `non_blocking` copy between `cpu_tensor` and a CUDA tensor would
     silently block the host, or None if it is genuinely asynchronous.
 

@@ -173,7 +173,7 @@ def _expand_qsa_indices_kernel(
     valid = (
         (row < rows)
         & (columns < OUTPUT_WIDTH)
-        & (is_expanded | is_tail)
+        & (Union[is_expanded, is_tail])
         & (token >= 0)
         & (token < sequence_length)
     )
@@ -596,8 +596,8 @@ def qsa_mqa_paged(
     query_positions: torch.Tensor,
     sequence_lengths: torch.Tensor,
     compress_ratio: int,
-    num_columns: int | None = None,
-    score_scale: float | None = None,
+    num_columns: Optional[int] = None,
+    score_scale: Optional[float] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute QSA scores directly from a paged compressed-key cache."""
 
@@ -675,7 +675,7 @@ def expand_qsa_block_indices_cuda(
     token_to_req: torch.Tensor,
     compress_ratio: int,
     token_topk: int,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Expand compressed blocks and compact the causal tail of the open group."""
 
@@ -735,7 +735,7 @@ def qsa_select_paged_tokens(
     sequence_lengths: torch.Tensor,
     token_topk: int,
     compress_ratio: int,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Score, select, and expand QSA indices without host synchronization."""
 
@@ -826,7 +826,7 @@ def qsa_sparse_paged_attention(
     logical_indices: torch.Tensor,
     block_table: torch.Tensor,
     token_to_req: torch.Tensor,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Run sparse GQA directly over paged BF16 K/V caches."""
 
@@ -1014,7 +1014,7 @@ def qsa_compress_groups_with_ratio(
     logical_positions: torch.Tensor,
     compressed_slots: torch.Tensor,
     compress_ratio: int,
-    rope_cache: torch.Tensor | None = None,
+    rope_cache: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Pool completed groups from the compressor-state ring and raw token rows."""
 

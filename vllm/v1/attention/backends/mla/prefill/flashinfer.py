@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """FlashInfer backend for MLA prefill."""
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, Union, TYPE_CHECKING, ClassVar
 
 import torch
 
@@ -85,9 +85,9 @@ class FlashInferPrefillBackend(MLAPrefillBackend):
             vllm_config=vllm_config,
         )
 
-        self._prefill_main: BatchPrefillWithRaggedKVCacheWrapper | None = None
+        self._prefill_main: Optional[BatchPrefillWithRaggedKVCacheWrapper] = None
         self._prefill_chunks: list[BatchPrefillWithRaggedKVCacheWrapper] = []
-        self._global_hyperparameters: PerLayerParameters | None = None
+        self._global_hyperparameters: Optional[PerLayerParameters] = None
         (self._workspace_buffer,) = current_workspace_manager().get_simultaneous(
             ((envs.VLLM_FLASHINFER_WORKSPACE_BUFFER_SIZE,), torch.uint8),
         )
@@ -210,9 +210,9 @@ class FlashInferPrefillBackend(MLAPrefillBackend):
         k: torch.Tensor,
         v: torch.Tensor,
         return_softmax_lse: bool,
-        out: torch.Tensor | None = None,
-        output_scale: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        out: torch.Optional[Tensor] = None,
+        output_scale: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         assert self._prefill_main is not None
 
         ret = self._prefill_main.run(
@@ -234,7 +234,7 @@ class FlashInferPrefillBackend(MLAPrefillBackend):
         q: torch.Tensor,
         k: torch.Tensor,
         v: torch.Tensor,
-        out: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         attn_out, lse = self._prefill_chunks[chunk.index].run(
             q=q,

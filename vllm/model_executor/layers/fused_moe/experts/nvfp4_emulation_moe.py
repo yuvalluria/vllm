@@ -11,7 +11,7 @@ Weights are dequantized on the fly during each forward, we fall back to calling
 is applied on `a13`, `a2`.
 """
 
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -261,7 +261,7 @@ def invoke_fused_moe_nvfp4_emulation_kernel(
     B_scale: torch.Tensor,
     act_global_scale: torch.Tensor,
     w_global_scale: torch.Tensor,
-    topk_weights: torch.Tensor | None,
+    topk_weights: torch.Optional[Tensor],
     sorted_token_ids: torch.Tensor,
     expert_ids: torch.Tensor,
     num_tokens_post_padded: torch.Tensor,
@@ -365,7 +365,7 @@ class Nvfp4QuantizationEmulationTritonExperts(TritonExperts):
         self.quantization_emulation = True
 
     @property
-    def quant_dtype(self) -> torch.dtype | str | None:
+    def quant_dtype(self) -> torch.Union[dtype, Optional][str]:
         return "nvfp4"
 
     @property
@@ -385,10 +385,10 @@ class Nvfp4QuantizationEmulationTritonExperts(TritonExperts):
     def is_supported_config(
         cls: type[mk.FusedMoEExperts],
         moe_config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         if moe_config.is_lora_enabled:
             return False, "kernel does not support LoRA"
         if moe_config.has_bias:
@@ -404,8 +404,8 @@ class Nvfp4QuantizationEmulationTritonExperts(TritonExperts):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return (weight_key, activation_key) == (kNvfp4Static, kNvfp4Dynamic)
 
@@ -419,12 +419,12 @@ class Nvfp4QuantizationEmulationTritonExperts(TritonExperts):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         """

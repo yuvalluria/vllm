@@ -3,7 +3,7 @@
 
 import datetime
 from collections.abc import Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 from openai.types.responses.tool import Tool
 from openai_harmony import (
@@ -103,13 +103,13 @@ def get_encoding():
 
 
 def get_system_message(
-    model_identity: str | None = None,
-    reasoning_effort: str | None = None,
-    start_date: str | None = None,
-    browser_description: str | None = None,
-    python_description: str | None = None,
-    container_description: str | None = None,
-    instructions: str | None = None,
+    model_identity: Optional[str] = None,
+    reasoning_effort: Optional[str] = None,
+    start_date: Optional[str] = None,
+    browser_description: Optional[str] = None,
+    python_description: Optional[str] = None,
+    container_description: Optional[str] = None,
+    instructions: Optional[str] = None,
     with_custom_tools: bool = False,
 ) -> Message:
     sys_msg_content = SystemContent.new()
@@ -149,7 +149,7 @@ def get_system_message(
     return sys_msg
 
 
-def create_tool_definition(tool: ChatCompletionToolsParam | Tool):
+def create_tool_definition(tool: Union[ChatCompletionToolsParam, Tool]):
     if isinstance(tool, ChatCompletionToolsParam):
         return ToolDescription.new(
             name=tool.function.name,
@@ -164,14 +164,14 @@ def create_tool_definition(tool: ChatCompletionToolsParam | Tool):
 
 
 def get_developer_message(
-    instructions: str | None = None,
-    tools: list[Tool | ChatCompletionToolsParam] | None = None,
+    instructions: Optional[str] = None,
+    tools: list[Union[Tool, ChatCompletionToolsParam]] | None = None,
 ) -> Message:
     dev_msg_content = DeveloperContent.new()
     if instructions is not None and not envs.VLLM_GPT_OSS_HARMONY_SYSTEM_INSTRUCTIONS:
         dev_msg_content = dev_msg_content.with_instructions(instructions)
     if tools is not None:
-        function_tools: list[Tool | ChatCompletionToolsParam] = []
+        function_tools: list[Union[Tool, ChatCompletionToolsParam]] = []
         for tool in tools:
             if tool.type in (
                 "web_search_preview",
@@ -261,7 +261,7 @@ def auto_drop_analysis_messages(msgs: list[Message]) -> list[Message]:
     return cleaned_msgs
 
 
-def flatten_input_text_content(content: Any) -> str | None:
+def flatten_input_text_content(content: Any) -> Optional[str]:
     """
     Extract text parts from a Chat Completion or Responses API content field and
     flatten them into a single string. Returns None if no text content is found.
@@ -285,7 +285,7 @@ def flatten_input_text_content(content: Any) -> str | None:
 
 def extract_instructions_from_messages(
     messages: Sequence[Any],
-) -> tuple[str | None, list[Any]]:
+) -> tuple[Optional[str], list[Any]]:
     """
     Peel a leading system/developer Chat Completion or Responses message and
     flatten its instruction text.
@@ -319,12 +319,12 @@ def extract_instructions_from_messages(
 
 def build_harmony_preamble(
     *,
-    instructions: str | None = None,
-    tools: list[Tool | ChatCompletionToolsParam] | None = None,
-    reasoning_effort: str | None = None,
-    browser_description: str | None = None,
-    python_description: str | None = None,
-    container_description: str | None = None,
+    instructions: Optional[str] = None,
+    tools: list[Union[Tool, ChatCompletionToolsParam]] | None = None,
+    reasoning_effort: Optional[str] = None,
+    browser_description: Optional[str] = None,
+    python_description: Optional[str] = None,
+    container_description: Optional[str] = None,
     with_custom_tools: bool = False,
 ) -> list[Message]:
     """

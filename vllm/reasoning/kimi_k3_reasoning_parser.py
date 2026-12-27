@@ -23,7 +23,7 @@ delta as normal content; there is simply no think channel to extract.
 """
 
 from collections.abc import Iterable, Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import regex as re
 from transformers import PreTrainedTokenizerBase
@@ -138,17 +138,17 @@ class KimiK3ReasoningParser(ReasoningParser):
         self._last_streaming_content_token_ids: list[int] | None = None
 
     @property
-    def reasoning_start_str(self) -> str | None:
+    def reasoning_start_str(self) -> Optional[str]:
         return self._think_open
 
     @property
-    def reasoning_end_str(self) -> str | None:
+    def reasoning_end_str(self) -> Optional[str]:
         return self._think_close
 
     def adjust_request(
         self,
-        request: "ChatCompletionRequest | ResponsesRequest",
-    ) -> "ChatCompletionRequest | ResponsesRequest":
+        request: "Union[ChatCompletionRequest, ResponsesRequest]",
+    ) -> "Union[ChatCompletionRequest, ResponsesRequest]":
         request.skip_special_tokens = False
         if hasattr(request, "spaces_between_special_tokens"):
             request.spaces_between_special_tokens = False
@@ -236,7 +236,7 @@ class KimiK3ReasoningParser(ReasoningParser):
 
     @staticmethod
     def _should_preserve_tool_channels(
-        request: "ChatCompletionRequest | ResponsesRequest",
+        request: "Union[ChatCompletionRequest, ResponsesRequest]",
     ) -> bool:
         return bool(getattr(request, "tools", None)) and (
             getattr(request, "tool_choice", None) != "none"
@@ -245,15 +245,15 @@ class KimiK3ReasoningParser(ReasoningParser):
     def _content_after_reasoning(
         self,
         text: str,
-        request: "ChatCompletionRequest | ResponsesRequest",
-    ) -> str | None:
+        request: "Union[ChatCompletionRequest, ResponsesRequest]",
+    ) -> Optional[str]:
         if self._should_preserve_tool_channels(request):
             return text or None
         return self._strip_content_wrapper(text) or None
 
     def extract_reasoning(
-        self, model_output: str, request: "ChatCompletionRequest | ResponsesRequest"
-    ) -> tuple[str | None, str | None]:
+        self, model_output: str, request: "Union[ChatCompletionRequest, ResponsesRequest]"
+    ) -> tuple[Optional[str], Optional[str]]:
         """Split full text into ``(reasoning, rest)`` for the non-streaming path.
 
         Handles three shapes:
@@ -349,7 +349,7 @@ class KimiK3ReasoningParser(ReasoningParser):
         self,
         previous_text: str,
         current_text: str,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """Strip XTML content wrappers from streaming deltas after reasoning.
 
         Called by KimiK3Parser when no tool parser is configured, so the
@@ -375,7 +375,7 @@ class KimiK3ReasoningParser(ReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         self._last_streaming_delta_token_ids = None
         self._last_streaming_content_token_ids = None
         if not self._thinking_enabled:

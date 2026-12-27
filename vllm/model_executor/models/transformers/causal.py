@@ -17,7 +17,7 @@
 """Transformers modeling backend mixin for causal language models."""
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.model_executor.layers.logits_processor import LogitsProcessor
 from vllm.model_executor.layers.vocab_parallel_embedding import (
@@ -79,6 +79,6 @@ class CausalMixin(VllmModelForTextGeneration):
 
         return super().load_weights(auto_load_lm_head_bias(weights)) | lm_head_bias
 
-    def compute_logits(self, hidden_states: "torch.Tensor") -> "torch.Tensor | None":
+    def compute_logits(self, hidden_states: "torch.Tensor") -> "torch.Optional[Tensor]":
         logits = self.logits_processor(self.lm_head, hidden_states, self.lm_head.bias)
         return logits

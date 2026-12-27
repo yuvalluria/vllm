@@ -3,7 +3,7 @@
 """Inference-only Qwen3-Next/Qwen3.5 model."""
 
 import os
-from typing import Literal
+from typing import Optional, Literal
 
 import torch
 from einops import rearrange
@@ -194,7 +194,7 @@ def fi_chunk_gated_delta_rule(
     beta: torch.Tensor,
     initial_state: torch.Tensor,
     output_final_state: bool,
-    cu_seqlens: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
     use_qk_l2norm_in_kernel: bool = True,
 ):
     from flashinfer.gdn_prefill import (
@@ -269,11 +269,11 @@ class ChunkGatedDeltaRule(CustomOp):
         beta: torch.Tensor,
         initial_state: torch.Tensor,
         output_final_state: bool,
-        cu_seqlens: torch.Tensor | None = None,
-        chunk_indices: torch.Tensor | None = None,
-        chunk_offsets: torch.Tensor | None = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
+        chunk_indices: torch.Optional[Tensor] = None,
+        chunk_offsets: torch.Optional[Tensor] = None,
         use_qk_l2norm_in_kernel: bool = True,
-        core_attn_out: torch.Tensor | None = None,
+        core_attn_out: torch.Optional[Tensor] = None,
     ):
         o, final_state = fi_chunk_gated_delta_rule(
             q=q,
@@ -301,11 +301,11 @@ class ChunkGatedDeltaRule(CustomOp):
         beta: torch.Tensor,
         initial_state: torch.Tensor,
         output_final_state: bool,
-        cu_seqlens: torch.Tensor | None = None,
-        chunk_indices: torch.Tensor | None = None,
-        chunk_offsets: torch.Tensor | None = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
+        chunk_indices: torch.Optional[Tensor] = None,
+        chunk_offsets: torch.Optional[Tensor] = None,
         use_qk_l2norm_in_kernel: bool = True,
-        core_attn_out: torch.Tensor | None = None,
+        core_attn_out: torch.Optional[Tensor] = None,
     ):
         return fla_chunk_gated_delta_rule(
             q=q,
@@ -331,11 +331,11 @@ class ChunkGatedDeltaRule(CustomOp):
         beta: torch.Tensor,
         initial_state: torch.Tensor,
         output_final_state: bool,
-        cu_seqlens: torch.Tensor | None = None,
-        chunk_indices: torch.Tensor | None = None,
-        chunk_offsets: torch.Tensor | None = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
+        chunk_indices: torch.Optional[Tensor] = None,
+        chunk_offsets: torch.Optional[Tensor] = None,
         use_qk_l2norm_in_kernel: bool = True,
-        core_attn_out: torch.Tensor | None = None,
+        core_attn_out: torch.Optional[Tensor] = None,
     ):
         from vllm.model_executor.layers.mamba.ops.gdn_chunk_cutedsl import (
             chunk_gated_delta_rule_cutedsl,
@@ -534,7 +534,7 @@ class QwenGatedDeltaNetAttention(GatedDeltaNetAttention):
 
     def _fused_gdn_decode_unsupported_reason(
         self, vllm_config: VllmConfig
-    ) -> str | None:
+    ) -> Optional[str]:
         conv_state_dtype, recurrent_state_dtype = self.get_state_dtype()
         if (
             self.gqa_interleaved_layout
@@ -561,7 +561,7 @@ class QwenGatedDeltaNetAttention(GatedDeltaNetAttention):
         hidden_size: int,
         key_dim: int,
         value_dim: int,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
     ) -> MergedColumnParallelLinear:
         # When gqa_interleaved_layout=True (Qwen3-Next), qkvz weights are
@@ -586,7 +586,7 @@ class QwenGatedDeltaNetAttention(GatedDeltaNetAttention):
         self,
         hidden_size: int,
         num_v_heads: int,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
     ) -> MergedColumnParallelLinear:
         # When gqa_interleaved_layout=True (Qwen3-Next), in_proj_ba is stored
@@ -606,7 +606,7 @@ class QwenGatedDeltaNetAttention(GatedDeltaNetAttention):
             disable_tp=self.maybe_disable_tp(quant_config),
         )
 
-    def maybe_disable_tp(self, quant_config: QuantizationConfig | None) -> bool:
+    def maybe_disable_tp(self, quant_config: Optional[QuantizationConfig]) -> bool:
         """Whether to replicate ba_proj instead of TP-sharding it.
 
         Marlin requires output_size_per_partition >= MIN_THREAD_N=64, which

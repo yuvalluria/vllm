@@ -192,7 +192,7 @@ def triton_w4a16_skinny_fmt_gemm(
     scales: torch.Tensor,  # [N, K//G] fp16/bf16
     group_size: int,
     zp_bias: int = 8,
-    zp: torch.Tensor | None = None,  # [N, K//G] per-group zero-points
+    zp: torch.Optional[Tensor] = None,  # [N, K//G] per-group zero-points
 ) -> torch.Tensor:
     """
     Fused W4A16 GEMM reading from skinny weight format [N, K//8].
@@ -234,7 +234,7 @@ def triton_w4a16_skinny_fmt_gemm(
 
     # num_stages stays None unless a per-shape override sets it, so the
     # generic heuristics fall back to Triton's default pipeline depth.
-    num_stages: int | None = None
+    num_stages: Optional[int] = None
     if _on_gfx12x():
         # Tuned on gfx1201 (Radeon AI PRO R9700, 32 CUs, 32-wide wavefronts)
         # using Llama-3.1-8B AWQ weight shapes with group_size=128.
@@ -376,8 +376,8 @@ def _rdna_hybrid_w4a16_apply_impl(
     x_2d: torch.Tensor,
     w_q: torch.Tensor,
     w_s: torch.Tensor,
-    w_zp: torch.Tensor | None,
-    bias: torch.Tensor | None,
+    w_zp: torch.Optional[Tensor],
+    bias: torch.Optional[Tensor],
     cu_count: int,
     group_size: int,
 ) -> torch.Tensor:
@@ -421,8 +421,8 @@ def _rdna_hybrid_w4a16_apply_fake(
     x_2d: torch.Tensor,
     w_q: torch.Tensor,
     w_s: torch.Tensor,
-    w_zp: torch.Tensor | None,
-    bias: torch.Tensor | None,
+    w_zp: torch.Optional[Tensor],
+    bias: torch.Optional[Tensor],
     cu_count: int,
     group_size: int,
 ) -> torch.Tensor:
@@ -459,7 +459,7 @@ class RDNAHybridW4A16LinearKernel(MPLinearKernel):
         return 0
 
     @classmethod
-    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, Optional[str]]:
         if not current_platform.is_rocm():
             return False, "RDNAHybridW4A16LinearKernel only targets ROCm"
 
@@ -533,7 +533,7 @@ class RDNAHybridW4A16LinearKernel(MPLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         from vllm.utils.platform_utils import num_compute_units
 

@@ -26,7 +26,7 @@
 
 import math
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 from torch import nn
@@ -69,8 +69,8 @@ class EagleMiniCPMDecoderLayer(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -127,7 +127,7 @@ class EagleMiniCPMDecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         # Self Attention
         residual = hidden_states
@@ -190,8 +190,8 @@ class EagleMiniCPMModel(nn.Module):
         self,
         prefix: str,
         config: PretrainedConfig,
-        cache_config: CacheConfig | None,
-        quant_config: QuantizationConfig | None,
+        cache_config: Optional[CacheConfig],
+        quant_config: Optional[QuantizationConfig],
         start_layer: int,
     ):
         self.eagle_layers = nn.ModuleList(
@@ -215,7 +215,7 @@ class EagleMiniCPMModel(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         input_embeds = self.embed_input_ids(input_ids)
         input_embeds = self.input_norm1(input_embeds)
         hidden_states = self.input_norm2(hidden_states)
@@ -378,7 +378,7 @@ class EagleMiniCPMForCausalLM(
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if inputs_embeds is not None:
             raise NotImplementedError(
@@ -392,7 +392,7 @@ class EagleMiniCPMForCausalLM(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 

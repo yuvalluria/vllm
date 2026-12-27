@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -66,29 +66,29 @@ class PleShortConvAttentionMetadata(ShortConvAttentionMetadata):
     # packing buffer without a device->host sync (``lengths.max().item()``).
     # 0 when there are no prefill requests.
     max_prefill_query_len: int = 0
-    query_start_loc: torch.Tensor | None = None
+    query_start_loc: torch.Optional[Tensor] = None
 
     # ``state_indices_tensor`` keeps the historical (non-spec) layout used by
     # all existing short-conv consumers: the conv-state slot for each regular
     # decode followed by each prefill request. When spec-decode is active this
     # only covers the non-spec requests.
-    state_indices_tensor: torch.Tensor | None = None
-    has_initial_states_d: torch.Tensor | None = None
+    state_indices_tensor: torch.Optional[Tensor] = None
+    has_initial_states_d: torch.Optional[Tensor] = None
 
     # ``non_spec_query_start_loc`` is the varlen cumulative token offset over
     # the non-spec requests only (decodes then prefills). It equals
     # ``query_start_loc`` when there are no spec-decode requests.
-    non_spec_query_start_loc: torch.Tensor | None = None
+    non_spec_query_start_loc: torch.Optional[Tensor] = None
 
     # Speculative-decode (MTP) conv metadata. Only column 0 of the block table
     # is needed for the convolution state, so these tensors are 1-D over the
     # spec-decode requests.
-    spec_query_start_loc: torch.Tensor | None = None  # [num_spec_decodes + 1]
-    spec_state_indices_tensor: torch.Tensor | None = None  # [num_spec_decodes]
-    spec_sequence_masks: torch.Tensor | None = None  # [batch]
-    spec_token_indx: torch.Tensor | None = None
-    non_spec_token_indx: torch.Tensor | None = None
-    num_decode_draft_tokens_cpu: torch.Tensor | None = None
+    spec_query_start_loc: torch.Optional[Tensor] = None  # [num_spec_decodes + 1]
+    spec_state_indices_tensor: torch.Optional[Tensor] = None  # [num_spec_decodes]
+    spec_sequence_masks: torch.Optional[Tensor] = None  # [batch]
+    spec_token_indx: torch.Optional[Tensor] = None
+    non_spec_token_indx: torch.Optional[Tensor] = None
+    num_decode_draft_tokens_cpu: torch.Optional[Tensor] = None
 
 
 class PleShortConvAttentionBackend(ShortConvAttentionBackend):
@@ -156,7 +156,7 @@ class PleShortConvAttentionMetadataBuilder(ShortConvAttentionMetadataBuilder):
         common_prefix_len: int,
         common_attn_metadata: CommonAttentionMetadata,
         fast_build: bool,
-        num_decode_draft_tokens_cpu: torch.Tensor | None,
+        num_decode_draft_tokens_cpu: torch.Optional[Tensor],
         **kwargs: Any,
     ) -> PleShortConvAttentionMetadata:
         metadata = super().build(
@@ -240,12 +240,12 @@ class PleShortConvAttentionMetadataBuilder(ShortConvAttentionMetadataBuilder):
         common_attn_metadata: CommonAttentionMetadata,
         fast_build: bool = False,
         *,
-        num_accepted_tokens: torch.Tensor | None = None,
-        num_decode_draft_tokens_cpu: torch.Tensor | None = None,
+        num_accepted_tokens: torch.Optional[Tensor] = None,
+        num_decode_draft_tokens_cpu: torch.Optional[Tensor] = None,
         **kwargs: Any,
     ) -> PleShortConvAttentionMetadata:
         m = common_attn_metadata
-        spec_sequence_masks_cpu: torch.Tensor | None = None
+        spec_sequence_masks_cpu: torch.Optional[Tensor] = None
         # Detect speculative-decode requests. We use -1 to mark prefill and
         # plain-decode requests, so any value >= 0 is a (multi-query)
         # spec-decode request.
@@ -290,7 +290,7 @@ class PleShortConvAttentionMetadataBuilder(ShortConvAttentionMetadataBuilder):
         num_computed_tokens_p = None
         # Original request indices of the non-spec requests, ordered
         # [decodes, prefills]. Used to gather per-request data consistently.
-        non_spec_req_idx_cpu: torch.Tensor | None = None
+        non_spec_req_idx_cpu: torch.Optional[Tensor] = None
 
         query_lens = torch.diff(query_start_loc)
         # Per-request classification by mask, NOT by position. With
@@ -318,14 +318,14 @@ class PleShortConvAttentionMetadataBuilder(ShortConvAttentionMetadataBuilder):
         )
 
         # Original request indices grouped as
-        # [spec | non-spec decode | non-spec prefill]; each group keeps the
+        # [Union[spec, non]-spec Union[decode, non]-spec prefill]; each group keeps the
         # original (already reordered) relative order via a stable nonzero.
         spec_req_idx_cpu = spec_sequence_masks_cpu.nonzero(as_tuple=True)[0]
         decode_req_idx_cpu = decode_mask_cpu.nonzero(as_tuple=True)[0]
         prefill_req_idx_cpu = prefill_mask_cpu.nonzero(as_tuple=True)[0]
         non_spec_req_idx_cpu = torch.cat((decode_req_idx_cpu, prefill_req_idx_cpu))
         spec_req_idx = async_tensor_h2d(spec_req_idx_cpu, device=query_start_loc.device)
-        non_spec_req_idx: torch.Tensor | None = None
+        non_spec_req_idx: torch.Optional[Tensor] = None
 
         if num_decodes == 0 and num_prefills == 0:
             # Pure speculative-decode batch: all real tokens are spec tokens.
@@ -344,7 +344,7 @@ class PleShortConvAttentionMetadataBuilder(ShortConvAttentionMetadataBuilder):
             non_spec_query_start_loc_cpu = None
         else:
             # Mixed batch: build a per-token group key consistent with the
-            # request grouping above (spec=0 | decode=1 | prefill=2) and a
+            # request grouping above (spec=Union[0, decode]=Union[1, prefill]=2) and a
             # stable sort, so tokens of each request stay contiguous and in
             # request order. This yields spec tokens first, then the non-spec
             # [decode, prefill] tokens.

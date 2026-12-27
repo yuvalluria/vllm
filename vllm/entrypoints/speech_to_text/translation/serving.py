@@ -32,7 +32,7 @@ class OpenAIServingTranslation(SpeechToTextBaseServing):
         engine_client: EngineClient,
         models: OpenAIServingModels,
         *,
-        request_logger: RequestLogger | None,
+        request_logger: Optional[RequestLogger],
         return_tokens_as_token_ids: bool = False,
         enable_force_include_usage: bool = False,
     ):
@@ -49,10 +49,9 @@ class OpenAIServingTranslation(SpeechToTextBaseServing):
         self,
         audio_data: bytes,
         request: TranslationRequest,
-        raw_request: Request | None = None,
+        raw_request: Optional[Request] = None,
     ) -> (
-        TranslationResponse
-        | TranslationResponseVerbose
+        Union[TranslationResponse, TranslationResponseVerbose]
         | AsyncGenerator[str, None]
         | ErrorResponse
     ):

@@ -30,8 +30,8 @@ class AiterCustomAllreduce:
     def __init__(
         self,
         group: ProcessGroup,
-        device: int | str | torch.device,
-        max_size: int | None = None,
+        device: Union[int, str] | torch.device,
+        max_size: Optional[int] = None,
     ):
         from aiter.dist.device_communicators.custom_all_reduce import (
             CustomAllreduce as _AiterCustomAllreduce,
@@ -53,7 +53,7 @@ class AiterCustomAllreduce:
     def should_custom_ar(self, inp: torch.Tensor) -> bool:
         return self._impl.should_custom_ar(inp)
 
-    def custom_all_reduce(self, inp: torch.Tensor) -> torch.Tensor | None:
+    def custom_all_reduce(self, inp: torch.Tensor) -> torch.Optional[Tensor]:
         return self._impl.custom_all_reduce(inp)
 
     def use_1stage_fused_ar_rms(self, inp: torch.Tensor) -> bool:

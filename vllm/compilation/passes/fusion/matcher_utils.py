@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Optional, Any
 
 import torch
 from torch._higher_order_ops import auto_functionalized
@@ -91,8 +91,8 @@ class MatcherRotaryEmbedding(MatcherCustomOp):
         num_heads: int,
         num_kv_heads: int,
         use_flashinfer: bool = False,
-        match_rocm_aiter: bool | None = None,
-        enabled: bool | None = None,
+        match_rocm_aiter: Optional[bool] = None,
+        enabled: Optional[bool] = None,
     ) -> None:
         if enabled is None:
             enabled = RotaryEmbedding.enabled()
@@ -125,9 +125,9 @@ class MatcherRotaryEmbedding(MatcherCustomOp):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None,
+        key: torch.Optional[Tensor],
         cos_sin_cache: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         result = auto_functionalized(
             self.rotary_op,
             positions=positions,
@@ -145,10 +145,10 @@ class MatcherRotaryEmbedding(MatcherCustomOp):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None,
+        key: torch.Optional[Tensor],
         cos_sin_cache: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
-        result: tuple[torch.Tensor, torch.Tensor | None] = (
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
+        result: tuple[torch.Tensor, torch.Optional[Tensor]] = (
             RotaryEmbedding.forward_static(
                 positions,
                 query,
@@ -168,9 +168,9 @@ class MatcherRMSNormGated(MatcherCustomOp):
     def __init__(
         self,
         epsilon: float,
-        enabled: bool | None = None,
+        enabled: Optional[bool] = None,
         norm_before_gate: bool = True,
-        group_size: int | None = None,
+        group_size: Optional[int] = None,
     ) -> None:
         if enabled is None:
             enabled = RMSNormGated.enabled()
@@ -231,7 +231,7 @@ class MatcherDeepseekScalingRotaryEmbedding(MatcherCustomOp):
         num_heads: int,
         num_kv_heads: int,
         use_flashinfer: bool = False,
-        enabled: bool | None = None,
+        enabled: Optional[bool] = None,
     ) -> None:
         if enabled is None:
             enabled = DeepseekScalingRotaryEmbedding.enabled()
@@ -257,9 +257,9 @@ class MatcherDeepseekScalingRotaryEmbedding(MatcherCustomOp):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None,
+        key: torch.Optional[Tensor],
         cos_sin_cache: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if self.use_flashinfer:
             torch.ops.vllm.flashinfer_rotary_embedding(
                 positions,
@@ -270,7 +270,7 @@ class MatcherDeepseekScalingRotaryEmbedding(MatcherCustomOp):
                 self.is_neox,
             )
             return query, key
-        result: tuple[torch.Tensor, torch.Tensor | None] = (
+        result: tuple[torch.Tensor, torch.Optional[Tensor]] = (
             DeepseekScalingRotaryEmbedding.forward_static(
                 positions,
                 query,
@@ -287,10 +287,10 @@ class MatcherDeepseekScalingRotaryEmbedding(MatcherCustomOp):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None,
+        key: torch.Optional[Tensor],
         cos_sin_cache: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
-        result: tuple[torch.Tensor, torch.Tensor | None] = (
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
+        result: tuple[torch.Tensor, torch.Optional[Tensor]] = (
             DeepseekScalingRotaryEmbedding.forward_static(
                 positions,
                 query,
@@ -308,7 +308,7 @@ class MatcherQuantFP8(MatcherCustomOp):
     def __init__(
         self,
         quant_key: QuantKey,
-        enabled: bool | None = None,
+        enabled: Optional[bool] = None,
         has_col_major_scales: bool = False,
         is_e8m0: bool = False,
         match_rocm_aiter: bool = False,
@@ -360,7 +360,7 @@ class MatcherQuantFP8(MatcherCustomOp):
     def forward_rocm_aiter(
         self,
         input: torch.Tensor,
-        scale: torch.Tensor | None = None,
+        scale: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         quant_key_group_shape = self.quant_key.scale.group_shape
         if quant_key_group_shape == GroupShape.PER_TOKEN:
@@ -375,7 +375,7 @@ class MatcherQuantFP8(MatcherCustomOp):
     def forward_custom(
         self,
         input: torch.Tensor,
-        scale: torch.Tensor | None = None,
+        scale: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if self.match_rocm_aiter:
             return self.forward_rocm_aiter(input, scale)
@@ -427,7 +427,7 @@ class MatcherQuantFP8(MatcherCustomOp):
     def forward_native(
         self,
         input: torch.Tensor,
-        scale: torch.Tensor | None = None,
+        scale: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         return self.quant_fp8(input, scale)  # type: ignore[no-any-return]
 
@@ -456,7 +456,7 @@ class MatcherQuantFP8(MatcherCustomOp):
 
 
 class MatcherSiluAndMul(MatcherCustomOp):
-    def __init__(self, enabled: bool | None = None) -> None:
+    def __init__(self, enabled: Optional[bool] = None) -> None:
         if enabled is None:
             enabled = SiluAndMul.enabled()
         super().__init__(enabled)

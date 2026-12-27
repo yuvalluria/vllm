@@ -127,7 +127,7 @@ def swiglu_oai_quantize_mxfp8(
     gate_up: torch.Tensor,
     alpha: float,
     beta: float,
-    limit: float | None,
+    limit: Optional[float],
     block_m: int = 64,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """SwiGLU-OAI on split-layout ``[M, 2I]`` fused with MXFP8 activation-quant.
@@ -182,8 +182,8 @@ def swiglu_oai_split(
     gate_up: torch.Tensor,
     alpha: float,
     beta: float,
-    limit: float | None,
-    out_dtype: torch.dtype | None = None,
+    limit: Optional[float],
+    out_dtype: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     """SwiGLU-OAI on a split-layout ``[*, 2I]`` tensor -> ``[*, I]``."""
     orig_shape = gate_up.shape

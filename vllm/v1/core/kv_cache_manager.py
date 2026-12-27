@@ -4,7 +4,7 @@
 import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, overload
+from typing import Optional, Union, Literal, overload
 
 from vllm.distributed.kv_events import BlockStored, KVCacheEvent
 from vllm.logger import init_logger
@@ -123,7 +123,7 @@ class KVCacheManager:
         max_model_len: int,
         scheduler_block_size: int,
         hash_block_size: int,
-        max_in_flight_tokens: int | None = None,
+        max_in_flight_tokens: Optional[int] = None,
         enable_caching: bool = True,
         use_eagle: bool = False,
         num_prefill_lookahead: int = 0,
@@ -131,7 +131,7 @@ class KVCacheManager:
         enable_kv_cache_events: bool = False,
         dcp_world_size: int = 1,
         pcp_world_size: int = 1,
-        metrics_collector: KVCacheMetricsCollector | None = None,
+        metrics_collector: Optional[KVCacheMetricsCollector] = None,
         watermark: float = 0.0,
         enable_mamba_fine_grained_prefix_cache: bool = False,
     ) -> None:
@@ -215,7 +215,7 @@ class KVCacheManager:
         """
         return self.block_pool.get_usage()
 
-    def make_prefix_cache_stats(self) -> PrefixCacheStats | None:
+    def make_prefix_cache_stats(self) -> Optional[PrefixCacheStats]:
         """Get (and reset) the prefix cache stats.
 
         Returns:
@@ -362,7 +362,7 @@ class KVCacheManager:
         request: Request,
         num_new_tokens: int,
         num_new_computed_tokens: int = 0,
-        new_computed_blocks: KVCacheBlocks | None = None,
+        new_computed_blocks: Optional[KVCacheBlocks] = None,
         num_lookahead_tokens: int = 0,
         num_external_computed_tokens: int = 0,
         delay_cache_blocks: bool = False,
@@ -370,7 +370,7 @@ class KVCacheManager:
         full_sequence_must_fit: bool = False,
         reserved_blocks: int = 0,
         has_scheduled_reqs: bool = True,
-    ) -> KVCacheBlocks | None:
+    ) -> Optional[KVCacheBlocks]:
         """Add slots for a request with new tokens to append.
 
         Args:
@@ -421,8 +421,8 @@ class KVCacheManager:
         ----------------------------------------------------------------------
         |   < cached by vLLM >    | not cached by |
                                   | vLLM, but     |
-        | ref_cnt  | ref_cnt not  | cached by     |
-        | increased| increased yet| connector     |
+        | Union[ref_cnt, ref_cnt] Union[not, cached] by     |
+        | Union[increased, increased] Union[yet, connector]     |
         ----------------------------------------------------------------------
         ```
 
@@ -594,7 +594,7 @@ class KVCacheManager:
         self,
         request_id: str,
         processed_computed_tokens: int,
-        num_prompt_tokens: int | None = None,
+        num_prompt_tokens: Optional[int] = None,
     ) -> None:
         """Remove the blocks that are no longer needed from `blocks` and replace
         the removed blocks with null_block.
@@ -736,7 +736,7 @@ class KVCacheManager:
 
     def estimate_cached_tokens(self, request: Request) -> int:
         """Estimate the number of tokens cached by the request."""
-        cached_tokens: int | None = None
+        cached_tokens: Optional[int] = None
         for group, blocks in zip(
             self.kv_cache_config.kv_cache_groups,
             self.get_blocks(request.request_id).blocks,

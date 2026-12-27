@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, cast
 
 import torch
 import torch.nn as nn
@@ -88,7 +88,7 @@ def validate_kv_sharing_target(
         )
 
 
-def should_load_quant_weights(quant_method: QuantizeMethodBase | None) -> bool:
+def should_load_quant_weights(quant_method: Optional[QuantizeMethodBase]) -> bool:
     """Returns whether the quantization method should load quantized weights."""
     return quant_method is not None and not isinstance(
         quant_method, UnquantizedLinearMethod
@@ -152,7 +152,7 @@ def set_default_quant_scales(layer: nn.Module, register_buffer: bool = False) ->
 
 def _init_kv_cache_quant(
     layer: nn.Module,
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
     prefix: str,
 ) -> None:
     """Initializes KV cache scaling factors and quantization method.
@@ -239,19 +239,19 @@ class Attention(nn.Module, AttentionLayerBase):
         num_heads: int,
         head_size: int,
         scale: float,
-        num_kv_heads: int | None = None,
+        num_kv_heads: Optional[int] = None,
         alibi_slopes: list[float] | None = None,
-        use_alibi_sqrt: bool | None = None,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        logits_soft_cap: float | None = None,
-        per_layer_sliding_window: int | None = None,
+        use_alibi_sqrt: Optional[bool] = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        logits_soft_cap: Optional[float] = None,
+        per_layer_sliding_window: Optional[int] = None,
         prefix: str = "",
         attn_type: str = AttentionType.DECODER,
-        kv_sharing_target_layer_name: str | None = None,
+        kv_sharing_target_layer_name: Optional[str] = None,
         mm_prefix_clamp_sliding_window: bool = False,
         attn_backend: type[AttentionBackend] | None = None,
-        head_size_v: int | None = None,
+        head_size_v: Optional[int] = None,
         **extra_impl_args,
     ) -> None:
         """
@@ -259,7 +259,7 @@ class Attention(nn.Module, AttentionLayerBase):
         `self.kv_cache`.
         """
         super().__init__()
-        sliding_window: int | None
+        sliding_window: Optional[int]
         if per_layer_sliding_window is not None:
             # per-layer sliding window
             sliding_window = per_layer_sliding_window
@@ -490,8 +490,8 @@ class Attention(nn.Module, AttentionLayerBase):
         # For some alternate attention backends like MLA the attention output
         # shape does not match the query shape, so we optionally let the model
         # definition specify the output tensor shape.
-        output_shape: torch.Size | None = None,
-        output_dtype: torch.dtype | None = None,
+        output_shape: torch.Optional[Size] = None,
+        output_dtype: torch.Optional[dtype] = None,
     ) -> torch.Tensor:
         """
         The KV cache is stored inside this class and is accessed via
@@ -601,7 +601,7 @@ class Attention(nn.Module, AttentionLayerBase):
     def get_attn_backend(self) -> type[AttentionBackend]:
         return self.attn_backend
 
-    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> KVCacheSpec | None:
+    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> Optional[KVCacheSpec]:
         # Block size may get updated after model loading, refresh it
         block_size = vllm_config.cache_config.block_size
         # Encoder-only attention is prefill-only and keeps no autoregressive KV
@@ -672,7 +672,7 @@ class Attention(nn.Module, AttentionLayerBase):
 
 def get_attention_context(
     layer_name: str,
-) -> tuple[Any, "Attention | MLAAttention", torch.Tensor, torch.Tensor]:
+) -> tuple[Any, "Union[Attention, MLAAttention]", torch.Tensor, torch.Tensor]:
     """Extract attention context for a given layer.
 
     This helper function extracts the attention metadata, attention layer
@@ -703,7 +703,7 @@ def get_attention_context(
         attn_metadata = attn_metadata_raw[0][layer_name]
     else:
         attn_metadata = attn_metadata_raw
-    attn_layer: Attention | MLAAttention = forward_context.no_compile_layers[layer_name]
+    attn_layer: Union[Attention, MLAAttention] = forward_context.no_compile_layers[layer_name]
     kv_cache = attn_layer.kv_cache
     slot_mapping = forward_context.slot_mapping
     assert isinstance(slot_mapping, dict), (
@@ -763,9 +763,9 @@ def unified_attention_with_output(
     value: torch.Tensor,
     output: torch.Tensor,
     layer_name: LayerNameType,
-    output_scale: torch.Tensor | None = None,
-    output_block_scale: torch.Tensor | None = None,
-    kv_cache_dummy_dep: torch.Tensor | None = None,
+    output_scale: torch.Optional[Tensor] = None,
+    output_block_scale: torch.Optional[Tensor] = None,
+    kv_cache_dummy_dep: torch.Optional[Tensor] = None,
 ) -> None:
     # kv_cache_dummy_dep is not used but accepting it creates a data dependency
     # that ensures torch.compile preserves ordering between KV cache update and

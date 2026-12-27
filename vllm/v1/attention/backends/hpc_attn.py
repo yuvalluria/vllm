@@ -9,7 +9,7 @@ Independent metadata / builder; KV cache layout is NHD:
 
 import importlib.util
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 from typing_extensions import override
@@ -71,7 +71,7 @@ class HpcAttnMetadata(AttentionMetadata):
     """Paged KV-cache block table.
     shape = [batch_size, max_num_blocks_per_seq]"""
 
-    qo_indptr: torch.Tensor | None = None
+    qo_indptr: torch.Optional[Tensor] = None
     """Cumulative query lengths for prefill requests (GPU tensor).
     shape = [num_prefills + 1]. None when num_prefills == 0."""
 
@@ -81,13 +81,13 @@ class HpcAttnMetadata(AttentionMetadata):
     # (non-RopeNorm) path and for profiling runs (attn_metadata=None).
     hpc_kv_written: bool = False
     """True when HpcRopeNorm has already written K/V into the paged cache."""
-    hpc_prefill_q_scale: torch.Tensor | None = None
+    hpc_prefill_q_scale: torch.Optional[Tensor] = None
     """FP8 per-token-per-head Q scale for prefill (from RopeNorm)."""
-    hpc_decode_q_scale: torch.Tensor | None = None
+    hpc_decode_q_scale: torch.Optional[Tensor] = None
     """FP8 per-token-per-head Q scale for decode (persistent buffer).
     shape = [max_decode_tokens, num_q_heads], contiguous.
     Only the first num_decode_q_scale_tokens rows are valid."""
-    hpc_split_k_flag: torch.Tensor | None = None
+    hpc_split_k_flag: torch.Optional[Tensor] = None
     """Split-K flag tensor for FP8 decode (persistent buffer).
     shape = [max_num_seqs, num_kv_heads], int32."""
 
@@ -95,11 +95,11 @@ class HpcAttnMetadata(AttentionMetadata):
     decode_query_len: int = 1
     """Number of query tokens per decode request.
     1 for standard decoding, mtp+1 for speculative decoding (2 or 3)."""
-    qo_indptr_decode: torch.Tensor | None = None
+    qo_indptr_decode: torch.Optional[Tensor] = None
     """Cumulative query offsets for decode requests (GPU tensor).
     shape = [num_decodes + 1]. Only set when decode_query_len > 1.
     e.g. 3 requests with dql=2: [0, 2, 4, 6]."""
-    task_map: torch.Tensor | None = None
+    task_map: torch.Optional[Tensor] = None
     """Used for HPC dynamic schedule attention"""
 
 
@@ -288,7 +288,7 @@ class HpcAttentionBackend(AttentionBackend):
     forward_includes_kv_cache_update: bool = True
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [64]
 
     @staticmethod
@@ -312,7 +312,7 @@ class HpcAttentionBackend(AttentionBackend):
         return capability == DeviceCapability(9, 0)
 
     @classmethod
-    def supports_kv_cache_dtype(cls, kv_cache_dtype: "CacheDType | None") -> bool:
+    def supports_kv_cache_dtype(cls, kv_cache_dtype: "Optional[CacheDType]") -> bool:
         if kv_cache_dtype is None:
             return True
         return kv_cache_dtype in cls.supported_kv_cache_dtypes
@@ -338,11 +338,11 @@ class HpcAttentionImpl(AttentionImpl[HpcAttnMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None = None,
-        sliding_window: int | None = None,
+        sliding_window: Optional[int] = None,
         kv_cache_dtype: str = "auto",
-        logits_soft_cap: float | None = None,
+        logits_soft_cap: Optional[float] = None,
         attn_type: str = AttentionType.DECODER,
-        kv_sharing_target_layer_name: str | None = None,
+        kv_sharing_target_layer_name: Optional[str] = None,
     ) -> None:
         if importlib.util.find_spec("hpc") is None:
             raise ImportError(
@@ -408,10 +408,10 @@ class HpcAttentionImpl(AttentionImpl[HpcAttnMetadata]):
         key: torch.Tensor,
         value: torch.Tensor,
         kv_cache: torch.Tensor,
-        attn_metadata: HpcAttnMetadata | None,
-        output: torch.Tensor | None = None,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        attn_metadata: Optional[HpcAttnMetadata],
+        output: torch.Optional[Tensor] = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """HPC attention forward (standard vLLM backend interface).
 

@@ -10,7 +10,7 @@ import signal
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import TextIO
+from typing import Optional, TextIO
 
 import psutil
 
@@ -235,7 +235,7 @@ def _add_prefix(file: TextIO, worker_name: str, pid: int) -> None:
 
 
 def decorate_logs(
-    process_name: str | None = None, *, skip_if_decorated: bool = False
+    process_name: Optional[str] = None, *, skip_if_decorated: bool = False
 ) -> None:
     """Decorate stdout/stderr with process name and PID prefix."""
     # Respect VLLM_CONFIGURE_LOGGING environment variable
@@ -306,7 +306,7 @@ def set_ulimit(target_soft_limit: int = 65535):
             )
 
 
-def find_loaded_library(lib_name: str) -> str | None:
+def find_loaded_library(lib_name: str) -> Optional[str]:
     """
     According to https://man7.org/linux/man-pages/man5/proc_pid_maps.5.html,
     the file `/proc/self/maps` contains the memory maps of the process, which includes the

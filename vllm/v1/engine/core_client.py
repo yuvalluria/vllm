@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from multiprocessing.connection import Connection
 from multiprocessing.queues import Queue
 from threading import Thread
-from typing import Any, TypeAlias, TypeVar
+from typing import Optional, Union, Any, TypeAlias, TypeVar
 
 import msgspec
 import msgspec.msgpack
@@ -69,7 +69,7 @@ from vllm.v1.serial_utils import MsgpackDecoder, MsgpackEncoder, bytestr
 
 logger = init_logger(__name__)
 
-AnyFuture: TypeAlias = asyncio.Future[Any] | Future[Any]
+AnyFuture: TypeAlias = asyncio.Union[Future[Any], Future[Any]]
 
 _R = TypeVar("_R")  # Return type for collective_rpc
 
@@ -94,7 +94,7 @@ class EngineCoreClient(ABC):
         vllm_config: VllmConfig,
         executor_class: type[Executor],
         log_stats: bool,
-        renderer: BaseRenderer | None = None,
+        renderer: Optional[BaseRenderer] = None,
     ) -> "EngineCoreClient":
         # renderer is passed through to the multiprocess clients, which start
         # the frontend MM warmup (renderer.start_mm_warmup_in_background) once
@@ -137,7 +137,7 @@ class EngineCoreClient(ABC):
         client_addresses: dict[str, Any] | None = None,
         client_count: int = 1,
         client_index: int = 0,
-        renderer: BaseRenderer | None = None,
+        renderer: Optional[BaseRenderer] = None,
     ) -> "AsyncMPClient":
         parallel_config = vllm_config.parallel_config
         client_args = (
@@ -166,7 +166,7 @@ class EngineCoreClient(ABC):
         )
 
     @abstractmethod
-    def shutdown(self, timeout: float | None = None) -> None: ...
+    def shutdown(self, timeout: Optional[float] = None) -> None: ...
 
     def get_output(self) -> EngineCoreOutputs:
         raise NotImplementedError
@@ -177,7 +177,7 @@ class EngineCoreClient(ABC):
     def add_request(self, request: EngineCoreRequest) -> None:
         raise NotImplementedError
 
-    def profile(self, is_start: bool = True, profile_prefix: str | None = None) -> None:
+    def profile(self, is_start: bool = True, profile_prefix: Optional[str] = None) -> None:
         raise NotImplementedError
 
     def reset_mm_cache(self) -> None:
@@ -234,14 +234,14 @@ class EngineCoreClient(ABC):
         raise NotImplementedError
 
     def save_sharded_state(
-        self, path: str, pattern: str | None = None, max_size: int | None = None
+        self, path: str, pattern: Optional[str] = None, max_size: Optional[int] = None
     ) -> None:
         raise NotImplementedError
 
     def collective_rpc(
         self,
-        method: str | Callable[..., _R],
-        timeout: float | None = None,
+        method: Union[str, Callable][..., _R],
+        timeout: Optional[float] = None,
         args: tuple = (),
         kwargs: dict[str, Any] | None = None,
     ) -> list[_R]:
@@ -268,7 +268,7 @@ class EngineCoreClient(ABC):
         raise NotImplementedError
 
     async def profile_async(
-        self, is_start: bool = True, profile_prefix: str | None = None
+        self, is_start: bool = True, profile_prefix: Optional[str] = None
     ) -> None:
         raise NotImplementedError
 
@@ -308,14 +308,14 @@ class EngineCoreClient(ABC):
         raise NotImplementedError
 
     async def save_sharded_state_async(
-        self, path: str, pattern: str | None = None, max_size: int | None = None
+        self, path: str, pattern: Optional[str] = None, max_size: Optional[int] = None
     ) -> None:
         raise NotImplementedError
 
     async def collective_rpc_async(
         self,
-        method: str | Callable[..., _R],
-        timeout: float | None = None,
+        method: Union[str, Callable][..., _R],
+        timeout: Optional[float] = None,
         args: tuple = (),
         kwargs: dict[str, Any] | None = None,
     ) -> list[_R]:
@@ -349,7 +349,7 @@ class InprocClient(EngineCoreClient):
         executor_class: type[Executor],
         log_stats: bool,
         *,
-        executor_fail_callback: Callable | None = None,
+        executor_fail_callback: Optional[Callable] = None,
     ):
         self.engine_core = EngineCore(
             vllm_config,
@@ -374,10 +374,10 @@ class InprocClient(EngineCoreClient):
         if len(request_ids) > 0:
             self.engine_core.abort_requests(request_ids)
 
-    def shutdown(self, timeout: float | None = None) -> None:
+    def shutdown(self, timeout: Optional[float] = None) -> None:
         self.engine_core.shutdown()
 
-    def profile(self, is_start: bool = True, profile_prefix: str | None = None) -> None:
+    def profile(self, is_start: bool = True, profile_prefix: Optional[str] = None) -> None:
         self.engine_core.profile(is_start, profile_prefix)
 
     def reset_mm_cache(self) -> None:
@@ -427,14 +427,14 @@ class InprocClient(EngineCoreClient):
         return self.engine_core.pin_lora(lora_id)
 
     def save_sharded_state(
-        self, path: str, pattern: str | None = None, max_size: int | None = None
+        self, path: str, pattern: Optional[str] = None, max_size: Optional[int] = None
     ) -> None:
         self.engine_core.save_sharded_state(path, pattern, max_size)
 
     def collective_rpc(
         self,
-        method: str | Callable[..., _R],
-        timeout: float | None = None,
+        method: Union[str, Callable][..., _R],
+        timeout: Optional[float] = None,
         args: tuple = (),
         kwargs: dict[str, Any] | None = None,
     ) -> list[_R]:
@@ -452,16 +452,16 @@ class BackgroundResources:
     ctx: zmq.Context
     # If CoreEngineProcManager, it manages local engines;
     # if CoreEngineActorManager, it manages all engines.
-    engine_manager: CoreEngineProcManager | CoreEngineActorManager | None = None
-    coordinator: DPCoordinator | None = None
-    output_socket: zmq.Socket | zmq.asyncio.Socket | None = None
-    input_socket: zmq.Socket | zmq.asyncio.Socket | None = None
-    first_req_send_socket: zmq.asyncio.Socket | None = None
-    first_req_rcv_socket: zmq.asyncio.Socket | None = None
-    stats_update_socket: zmq.asyncio.Socket | None = None
-    output_queue_task: asyncio.Task | None = None
-    stats_update_task: asyncio.Task | None = None
-    shutdown_path: str | None = None
+    engine_manager: Union[CoreEngineProcManager, Optional][CoreEngineActorManager] = None
+    coordinator: Optional[DPCoordinator] = None
+    output_socket: zmq.Union[Socket, zmq].asyncio.Optional[Socket] = None
+    input_socket: zmq.Union[Socket, zmq].asyncio.Optional[Socket] = None
+    first_req_send_socket: zmq.asyncio.Optional[Socket] = None
+    first_req_rcv_socket: zmq.asyncio.Optional[Socket] = None
+    stats_update_socket: zmq.asyncio.Optional[Socket] = None
+    output_queue_task: asyncio.Optional[Task] = None
+    stats_update_task: asyncio.Optional[Task] = None
+    shutdown_path: Optional[str] = None
 
     # Set if any of the engines are dead. Here so that the output
     # processing threads can access it without holding a ref to the client.
@@ -562,10 +562,10 @@ class MPClient(EngineCoreClient):
         executor_class: type[Executor],
         log_stats: bool,
         client_addresses: dict[str, Any] | None = None,
-        renderer: BaseRenderer | None = None,
+        renderer: Optional[BaseRenderer] = None,
     ):
         self.vllm_config = vllm_config
-        self._renderer: BaseRenderer | None = renderer
+        self._renderer: Optional[BaseRenderer] = renderer
 
         # ZMQ setup.
         sync_ctx = zmq.Context(io_threads=2)
@@ -586,8 +586,8 @@ class MPClient(EngineCoreClient):
             # engine to replace the dead connection.
             enable_input_socket_handover = parallel_config.enable_elastic_ep
 
-            self.stats_update_address: str | None = None
-            tensor_queue: Queue | None = None
+            self.stats_update_address: Optional[str] = None
+            tensor_queue: Optional[Queue] = None
             if client_addresses:
                 # Engines are managed externally to this client.
                 input_address = client_addresses["input_address"]
@@ -608,7 +608,7 @@ class MPClient(EngineCoreClient):
 
                 # Report bound endpoints back so the parent can forward
                 # them to engines (mirrors the DPCoordinator pattern).
-                actual_address_pipe: Connection | None = client_addresses.get(
+                actual_address_pipe: Optional[Connection] = client_addresses.get(
                     "actual_address_pipe"
                 )
                 if actual_address_pipe is not None:
@@ -677,7 +677,7 @@ class MPClient(EngineCoreClient):
                     )
 
             # Serialization setup with tensor queues for multimodal tensor IPC.
-            tensor_ipc_sender: TensorIpcSender | None = None
+            tensor_ipc_sender: Optional[TensorIpcSender] = None
             model_config = getattr(vllm_config, "model_config", None)
             if model_config is not None and model_config.multimodal_config is not None:
                 mm_tensor_ipc = model_config.multimodal_config.mm_tensor_ipc
@@ -737,7 +737,7 @@ class MPClient(EngineCoreClient):
             if not success:
                 self._finalizer()
 
-    def shutdown(self, timeout: float | None = None) -> None:
+    def shutdown(self, timeout: Optional[float] = None) -> None:
         """Shutdown engine manager under timeout and clean up resources."""
         if self._finalizer.detach() is not None:
             timeout_str = "default" if timeout is None else f"{timeout}s"
@@ -875,7 +875,7 @@ class SyncMPClient(MPClient):
         vllm_config: VllmConfig,
         executor_class: type[Executor],
         log_stats: bool,
-        renderer: BaseRenderer | None = None,
+        renderer: Optional[BaseRenderer] = None,
     ):
         super().__init__(
             asyncio_mode=False,
@@ -886,7 +886,7 @@ class SyncMPClient(MPClient):
         )
 
         self.is_dp = self.vllm_config.parallel_config.data_parallel_size > 1
-        self.outputs_queue = queue.Queue[EngineCoreOutputs | Exception]()
+        self.outputs_queue = queue.Queue[Union[EngineCoreOutputs, Exception]]()
 
         # Ensure that the outputs socket processing thread does not have
         # a ref to the client which prevents gc.
@@ -982,7 +982,7 @@ class SyncMPClient(MPClient):
         if request_ids and not self.resources.engine_dead:
             self._send_input(EngineCoreRequestType.ABORT, request_ids)
 
-    def profile(self, is_start: bool = True, profile_prefix: str | None = None) -> None:
+    def profile(self, is_start: bool = True, profile_prefix: Optional[str] = None) -> None:
         self.call_utility("profile", is_start, profile_prefix)
 
     def reset_mm_cache(self) -> None:
@@ -1030,15 +1030,15 @@ class SyncMPClient(MPClient):
 
     def collective_rpc(
         self,
-        method: str | Callable[..., _R],
-        timeout: float | None = None,
+        method: Union[str, Callable][..., _R],
+        timeout: Optional[float] = None,
         args: tuple = (),
         kwargs: dict[str, Any] | None = None,
     ) -> list[_R]:
         return self.call_utility("collective_rpc", method, timeout, args, kwargs)
 
     def save_sharded_state(
-        self, path: str, pattern: str | None = None, max_size: int | None = None
+        self, path: str, pattern: Optional[str] = None, max_size: Optional[int] = None
     ) -> None:
         self.call_utility("save_sharded_state", path, pattern, max_size)
 
@@ -1055,7 +1055,7 @@ class AsyncMPClient(MPClient):
         client_addresses: dict[str, Any] | None = None,
         client_count: int = 1,
         client_index: int = 0,
-        renderer: BaseRenderer | None = None,
+        renderer: Optional[BaseRenderer] = None,
     ):
         super().__init__(
             asyncio_mode=True,
@@ -1068,7 +1068,7 @@ class AsyncMPClient(MPClient):
 
         self.client_count = client_count
         self.client_index = client_index
-        self.outputs_queue = asyncio.Queue[EngineCoreOutputs | Exception]()
+        self.outputs_queue = asyncio.Queue[Union[EngineCoreOutputs, Exception]]()
 
         # locally-cached engine status
         self._engine_status: dict[int, dict] = {}
@@ -1179,7 +1179,7 @@ class AsyncMPClient(MPClient):
         self,
         request_type: EngineCoreRequestType,
         request: Any,
-        engine: EngineIdentity | None = None,
+        engine: Optional[EngineIdentity] = None,
     ) -> Awaitable[Any]:
         if engine is None:
             engine = self.core_engine
@@ -1237,7 +1237,7 @@ class AsyncMPClient(MPClient):
         return await self.call_utility_async("is_scheduler_paused")
 
     async def profile_async(
-        self, is_start: bool = True, profile_prefix: str | None = None
+        self, is_start: bool = True, profile_prefix: Optional[str] = None
     ) -> None:
         await self.call_utility_async("profile", is_start, profile_prefix)
 
@@ -1285,14 +1285,14 @@ class AsyncMPClient(MPClient):
         return await self.call_utility_async("pin_lora", lora_id)
 
     async def save_sharded_state_async(
-        self, path: str, pattern: str | None = None, max_size: int | None = None
+        self, path: str, pattern: Optional[str] = None, max_size: Optional[int] = None
     ) -> None:
         await self.call_utility_async("save_sharded_state", path, pattern, max_size)
 
     async def collective_rpc_async(
         self,
-        method: str | Callable[..., _R],
-        timeout: float | None = None,
+        method: Union[str, Callable][..., _R],
+        timeout: Optional[float] = None,
         args: tuple = (),
         kwargs: dict[str, Any] | None = None,
     ) -> list[_R]:
@@ -1332,7 +1332,7 @@ class DPAsyncMPClient(AsyncMPClient):
         client_addresses: dict[str, Any] | None = None,
         client_count: int = 1,
         client_index: int = 0,
-        renderer: BaseRenderer | None = None,
+        renderer: Optional[BaseRenderer] = None,
     ):
         self.current_wave = 0
 
@@ -1348,11 +1348,11 @@ class DPAsyncMPClient(AsyncMPClient):
 
         # List of [waiting, running, kv_cache_usage] per engine.
         # Used only by DPLBAsyncMPClient subclass.
-        self.lb_engines: list[list[int | float]] = [
+        self.lb_engines: list[list[Union[int, float]]] = [
             [0, 0, 0.0] for _ in self.core_engines
         ]
 
-        self.eep_scaling_cache: ElasticScalingCache | None = None
+        self.eep_scaling_cache: Optional[ElasticScalingCache] = None
 
         self.first_req_sock_addr = get_open_zmq_inproc_path()
         self.first_req_send_socket = self.resources.first_req_send_socket = (
@@ -1516,7 +1516,7 @@ class DPLBAsyncMPClient(DPAsyncMPClient):
         client_addresses: dict[str, Any] | None = None,
         client_count: int = 1,
         client_index: int = 0,
-        renderer: BaseRenderer | None = None,
+        renderer: Optional[BaseRenderer] = None,
     ):
         self.client_count = client_count
 

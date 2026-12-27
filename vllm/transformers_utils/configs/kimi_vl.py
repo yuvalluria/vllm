@@ -13,8 +13,8 @@ class KimiVLConfig(PretrainedConfig):
 
     def __init__(
         self,
-        vision_config: dict | MoonViTConfig | None = None,
-        text_config: dict | DeepseekV2Config | None = None,
+        vision_config: Union[dict, Optional][MoonViTConfig] = None,
+        text_config: Union[dict, Optional][DeepseekV2Config] = None,
         ignore_index: int = -100,
         media_placeholder_token_id: int = 163605,
         pad_token_id: int = 0,

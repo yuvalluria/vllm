@@ -30,7 +30,7 @@ def compute_aligned_M_and_alignment(
     num_topk: int,
     local_num_experts: int,
     alignment: int,
-    expert_tokens_meta: mk.ExpertTokensMetadata | None,
+    expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
 ) -> tuple[int, int]:
     """Return (M_sum, alignment_used).
 
@@ -88,7 +88,7 @@ def compute_aligned_M(
     num_topk: int,
     local_num_experts: int,
     alignment: int,
-    expert_tokens_meta: mk.ExpertTokensMetadata | None,
+    expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
 ) -> int:
     """Return ``M_sum`` only (backward-compat wrapper).
 
@@ -277,7 +277,7 @@ def ep_scatter(
     recv_x_scale: torch.Tensor,
     recv_topk: torch.Tensor,
     num_recv_tokens_per_expert: torch.Tensor,
-    expert_map: torch.Tensor | None,
+    expert_map: torch.Optional[Tensor],
     expert_start_loc: torch.Tensor,
     output_tensor: torch.Tensor,
     output_tensor_scale: torch.Tensor,
@@ -420,7 +420,7 @@ def ep_gather(
     recv_topk_ids: torch.Tensor,
     recv_topk_weight: torch.Tensor,
     input_index: torch.Tensor,
-    expert_map: torch.Tensor | None,
+    expert_map: torch.Optional[Tensor],
     output_tensor: torch.Tensor,
 ):
     num_warps = 2
@@ -461,10 +461,10 @@ def deepgemm_moe_permute(
     aq_scale: torch.Tensor,
     topk_ids: torch.Tensor,
     local_num_experts: int,
-    expert_map: torch.Tensor | None,
-    expert_tokens_meta: mk.ExpertTokensMetadata | None,
-    aq_out: torch.Tensor | None = None,
-    block_size: int | None = None,
+    expert_map: torch.Optional[Tensor],
+    expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
+    aq_out: torch.Optional[Tensor] = None,
+    block_size: Optional[int] = None,
 ):
     assert aq.ndim == 2
     assert topk_ids.dtype.is_signed, "The kernel uses -1 to represent invalid topk_ids"
@@ -556,7 +556,7 @@ def deepgemm_unpermute_and_reduce(
     topk_ids: torch.Tensor,
     topk_weights: torch.Tensor,
     inv_perm: torch.Tensor,
-    expert_map: torch.Tensor | None,
+    expert_map: torch.Optional[Tensor],
     output: torch.Tensor,
 ):
     return ep_gather(

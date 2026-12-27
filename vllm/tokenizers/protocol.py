@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, overload
+from typing import Optional, Union, TYPE_CHECKING, Any, Protocol, overload
 
 if TYPE_CHECKING:
     from transformers import BatchEncoding
@@ -14,11 +14,11 @@ class TokenizerLike(Protocol):
     @classmethod
     def from_pretrained(
         cls,
-        path_or_repo_id: str | Path,
+        path_or_repo_id: Union[str, Path],
         *args,
         trust_remote_code: bool = False,
-        revision: str | None = None,
-        download_dir: str | None = None,
+        revision: Optional[str] = None,
+        download_dir: Optional[str] = None,
         **kwargs,
     ) -> "TokenizerLike":
         raise NotImplementedError
@@ -74,11 +74,11 @@ class TokenizerLike(Protocol):
 
     def __call__(
         self,
-        text: str | list[str],
-        text_pair: str | None = None,
+        text: Union[str, list][str],
+        text_pair: Optional[str] = None,
         add_special_tokens: bool = True,
         truncation: bool = False,
-        max_length: int | None = None,
+        max_length: Optional[int] = None,
     ) -> "BatchEncoding":
         raise NotImplementedError
 
@@ -91,8 +91,8 @@ class TokenizerLike(Protocol):
     def encode(
         self,
         text: str,
-        truncation: bool | None = None,
-        max_length: int | None = None,
+        truncation: Optional[bool] = None,
+        max_length: Optional[int] = None,
         add_special_tokens: bool = True,
     ) -> list[int]:
         raise NotImplementedError
@@ -102,7 +102,7 @@ class TokenizerLike(Protocol):
         messages: list["ChatCompletionMessageParam"],
         tools: list[dict[str, Any]] | None = None,
         **kwargs,
-    ) -> str | list[int]:
+    ) -> Union[str, list][int]:
         raise NotImplementedError
 
     @overload
@@ -111,7 +111,7 @@ class TokenizerLike(Protocol):
     @overload
     def convert_tokens_to_ids(self, tokens: list[str]) -> list[int]: ...
 
-    def convert_tokens_to_ids(self, tokens: str | list[str]) -> int | list[int]:
+    def convert_tokens_to_ids(self, tokens: Union[str, list][str]) -> Union[int, list][int]:
         raise NotImplementedError
 
     def convert_tokens_to_string(self, tokens: list[str]) -> str:

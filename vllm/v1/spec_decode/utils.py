@@ -93,7 +93,7 @@ def eagle_step_update_slot_mapping_and_metadata(
     max_model_len: int,
     out_clamped_positions: torch.Tensor,
     out_slot_mapping: torch.Tensor,
-    input_batch_size: int | None = None,
+    input_batch_size: Optional[int] = None,
 ) -> None:
     """
     Fused update of slot mapping and metadata for one EAGLE autoregressive step.

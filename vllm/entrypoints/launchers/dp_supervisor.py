@@ -134,7 +134,7 @@ def _build_vllm_dp_server_args(
     return child_args
 
 
-def _build_device_ids(args: argparse.Namespace, local_rank: int) -> list[int | str]:
+def _build_device_ids(args: argparse.Namespace, local_rank: int) -> list[Union[int, str]]:
     """Build the --device-ids value for a DP child process.
 
     The child resolves these against its own inherited device-control env
@@ -293,7 +293,7 @@ class DPSupervisor:
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, partial(self._handle_signal, sig))
 
-        supervisor_server: uvicorn.Server | None = None
+        supervisor_server: uvicorn.Optional[Server] = None
         supervisor_server_task: asyncio.Task[None] | None = None
         try:
             # Launch vLLM DP Servers and begin monitoring them.

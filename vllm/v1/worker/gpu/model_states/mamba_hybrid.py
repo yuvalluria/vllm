@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import torch
@@ -39,8 +39,8 @@ from vllm.v1.worker.utils import AttentionGroup
 @dataclass
 class MambaHybridAttnMetadata(ModelSpecificAttnMetadata):
     is_prefilling: torch.Tensor
-    num_accepted_tokens: torch.Tensor | None = None
-    num_decode_draft_tokens_cpu: torch.Tensor | None = None
+    num_accepted_tokens: torch.Optional[Tensor] = None
+    num_decode_draft_tokens_cpu: torch.Optional[Tensor] = None
 
     def get_extra_common_attn_kwargs(
         self,
@@ -81,7 +81,7 @@ class MambaHybridModelState(DefaultModelState):
         self,
         vllm_config: VllmConfig,
         model: nn.Module,
-        encoder_cache: EncoderCache | None,
+        encoder_cache: Optional[EncoderCache],
         device: torch.device,
     ) -> None:
         super().__init__(vllm_config, model, encoder_cache, device)
@@ -107,10 +107,10 @@ class MambaHybridModelState(DefaultModelState):
             self._mamba_src_off_gpu = torch.zeros(
                 self.max_num_reqs, dtype=torch.int32, device=self.device
             )
-            self._mamba_ctx: MambaSpecDecodeGPUContext | None = None
+            self._mamba_ctx: Optional[MambaSpecDecodeGPUContext] = None
             self._mamba_group_ids: list[int] = []
-            self._mamba_spec: MambaSpec | None = None
-            self._mamba_state_copy_funcs: MambaStateCopyFuncsByType | None = None
+            self._mamba_spec: Optional[MambaSpec] = None
+            self._mamba_state_copy_funcs: Optional[MambaStateCopyFuncsByType] = None
 
     def add_request(self, req_index: int, new_req_data: NewRequestData) -> None:
         super().add_request(req_index, new_req_data)
@@ -340,8 +340,8 @@ class MambaHybridModelState(DefaultModelState):
     def postprocess_state(
         self,
         idx_mapping: torch.Tensor,
-        num_sampled: torch.Tensor | int,
-        num_computed_tokens: torch.Tensor | None = None,
+        num_sampled: torch.Union[Tensor, int],
+        num_computed_tokens: torch.Optional[Tensor] = None,
     ) -> None:
         # Chunked prefill does not sample a token, so num_sampled can be 0.
         # Mamba treats num_accepted_tokens=1 as the neutral non-spec value.

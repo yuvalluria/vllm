@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import torch
 import torch.nn as nn
@@ -145,7 +145,7 @@ class GlmAsrEncoderAttention(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -263,7 +263,7 @@ class GlmAsrEncoderMLP(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -305,7 +305,7 @@ class GlmAsrEncoderLayer(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -411,7 +411,7 @@ class GlmAsrEncoder(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -524,15 +524,15 @@ class GlmAsrFeatureInputs(TensorSchema):
 
     type: Literal["audio_features"]
     input_features: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("num_chunks", "nmb", "chunk_length", dynamic_dims={"chunk_length"}),
     ]
     feature_attention_mask: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("num_chunks", "chunk_length", dynamic_dims={"chunk_length"}),
     ]
     chunk_counts: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("num_audios"),
     ]
 
@@ -553,7 +553,7 @@ class GlmAsrEmbeddingInputs(TensorSchema):
     ]
 
 
-GlmAsrInputs: TypeAlias = GlmAsrFeatureInputs | GlmAsrEmbeddingInputs
+GlmAsrInputs: TypeAlias = Union[GlmAsrFeatureInputs, GlmAsrEmbeddingInputs]
 
 
 class GlmAsrMultiModalProjector(nn.Module):
@@ -573,7 +573,7 @@ class GlmAsrMultiModalProjector(nn.Module):
     def __init__(
         self,
         config: GlmAsrConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -645,7 +645,7 @@ class GlmAsrMultiModalDataParser(MultiModalDataParser):
 
     def _parse_audio_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[Any],
+        data: Union[dict[str, torch.Tensor], ModalityData[Any]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             return DictEmbeddingItems(
@@ -682,7 +682,7 @@ class GlmAsrProcessingInfo(BaseProcessingInfo):
             expected_hidden_size=self._get_expected_hidden_size(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": None}
 
 
@@ -962,7 +962,7 @@ class GlmAsrForConditionalGeneration(
         )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("audio"):
             return "<|begin_of_audio|><|pad|><|end_of_audio|>"
 
@@ -975,7 +975,7 @@ class GlmAsrForConditionalGeneration(
             tower_model="audio_tower.",
         )
 
-    def _parse_and_validate_audio_input(self, **kwargs: object) -> GlmAsrInputs | None:
+    def _parse_and_validate_audio_input(self, **kwargs: object) -> Optional[GlmAsrInputs]:
         audio_embeds = kwargs.pop("audio_embeds", None)
         if audio_embeds is not None:
             return GlmAsrEmbeddingInputs(type="audio_embeds", audio_embeds=audio_embeds)
@@ -993,7 +993,7 @@ class GlmAsrForConditionalGeneration(
 
     def _process_audio_input(
         self, audio_input: GlmAsrInputs
-    ) -> torch.Tensor | tuple[torch.Tensor, ...]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, ...]:
         if audio_input["type"] == "audio_embeds":
             return tuple(audio_input["audio_embeds"])
 
@@ -1066,12 +1066,12 @@ class GlmAsrForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -1086,7 +1086,7 @@ class GlmAsrForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

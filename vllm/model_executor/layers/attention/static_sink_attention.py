@@ -125,7 +125,7 @@ class StaticSinkAttention(Attention, CustomOp):
         scale: float,
         sink_len: int,
         attn_backend: type[AttentionBackend] | None = None,
-        cache_config: CacheConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
         **kwargs,
     ):
         dtype = torch.get_default_dtype()
@@ -168,7 +168,7 @@ class StaticSinkAttention(Attention, CustomOp):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        output_shape: torch.Size | None = None,
+        output_shape: torch.Optional[Size] = None,
     ) -> torch.Tensor:
         assert self.sink_key is not None and self.sink_value is not None, (
             "sink_key and sink_value have not been prepared"
@@ -186,7 +186,7 @@ class StaticSinkAttention(Attention, CustomOp):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        output_shape: torch.Size | None = None,
+        output_shape: torch.Optional[Size] = None,
     ) -> torch.Tensor:
         return self.forward_native(query, key, value, output_shape)
 

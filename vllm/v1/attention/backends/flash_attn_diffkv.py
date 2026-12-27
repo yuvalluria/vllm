@@ -74,7 +74,7 @@ class FlashAttentionDiffKVBackend(FlashAttentionBackend):
 
 
 class FlashAttentionDiffKVImpl(FlashAttentionImpl):
-    vllm_flash_attn_version: int | None
+    vllm_flash_attn_version: Optional[int]
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -125,8 +125,8 @@ class FlashAttentionDiffKVImpl(FlashAttentionImpl):
         kv_cache: torch.Tensor,
         attn_metadata: FlashAttentionMetadata,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Forward pass with FlashAttention.
 

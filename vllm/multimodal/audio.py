@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 from enum import Enum
 from functools import lru_cache
-from typing import Literal
+from typing import Optional, Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -73,7 +73,7 @@ class AudioSpec:
             channels than target. Only used when reducing channels.
     """
 
-    target_channels: int | None = 1
+    target_channels: Optional[int] = 1
     channel_reduction: ChannelReduction = ChannelReduction.MEAN
 
     @property
@@ -338,7 +338,7 @@ class AudioResampler:
 
     def __init__(
         self,
-        target_sr: float | None = None,
+        target_sr: Optional[float] = None,
         method: Literal["pyav", "scipy", "soxr", "torchaudio"] = "torchaudio",
     ):
         # Eager validation so a bad method fails at construction rather than

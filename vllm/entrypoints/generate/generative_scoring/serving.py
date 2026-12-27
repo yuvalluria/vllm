@@ -12,7 +12,7 @@ import asyncio
 import math
 import time
 from collections.abc import AsyncGenerator, Mapping
-from typing import Literal
+from typing import Optional, Union, Literal
 
 from fastapi import Request
 from pydantic import Field
@@ -62,12 +62,12 @@ class GenerativeScoringRequest(OpenAIBaseModel):
         add_special_tokens: Whether to add special tokens when tokenizing.
     """
 
-    model: str | None = None
-    query: str | list[int] = Field(
+    model: Optional[str] = None
+    query: Union[str, list][int] = Field(
         ...,
         description="The query text or pre-tokenized query token IDs.",
     )
-    items: list[str] | list[list[int]] = Field(
+    items: Union[list[str], list[list[int]]] = Field(
         ...,
         description="List of item texts or pre-tokenized item token IDs.",
     )
@@ -163,7 +163,7 @@ class ServingGenerativeScoring(BaseServing):
         engine_client: EngineClient,
         models: OpenAIServingModels,
         *,
-        request_logger: RequestLogger | None,
+        request_logger: Optional[RequestLogger],
     ) -> None:
         super().__init__(
             models=models,
@@ -176,8 +176,8 @@ class ServingGenerativeScoring(BaseServing):
     async def create_generative_scoring(
         self,
         request: GenerativeScoringRequest,
-        raw_request: Request | None = None,
-    ) -> GenerativeScoringResponse | ErrorResponse:
+        raw_request: Optional[Request] = None,
+    ) -> Union[GenerativeScoringResponse, ErrorResponse]:
         """Create generative scoring for the given request.
 
         Args:
@@ -290,7 +290,7 @@ class ServingGenerativeScoring(BaseServing):
 
         # Collect results
         result_generator = merge_async_iterators(*generators)
-        results: list[RequestOutput | None] = [None] * len(engine_inputs)
+        results: list[Optional[RequestOutput]] = [None] * len(engine_inputs)
 
         try:
             async for i, res in result_generator:

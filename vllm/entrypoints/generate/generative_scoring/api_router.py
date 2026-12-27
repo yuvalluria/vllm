@@ -22,7 +22,7 @@ router = APIRouter()
 logger = init_logger(__name__)
 
 
-def generative_scoring(request: Request) -> ServingGenerativeScoring | None:
+def generative_scoring(request: Request) -> Optional[ServingGenerativeScoring]:
     return request.app.state.serving_generative_scoring
 
 

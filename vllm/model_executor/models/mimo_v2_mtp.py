@@ -64,7 +64,7 @@ class MiMoV2MTPLayer(nn.Module):
         self,
         config: PretrainedConfig,
         prefix: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
     ) -> None:
         super().__init__()
 
@@ -147,7 +147,7 @@ class _MiMoV2MTPLayers(nn.Module):
         self,
         config: PretrainedConfig,
         num_mtp_layers: int,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
     ) -> None:
         super().__init__()
@@ -196,7 +196,7 @@ class MiMoV2MultiTokenPredictor(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         previous_hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
     ) -> torch.Tensor:
         if inputs_embeds is None:
@@ -233,11 +233,11 @@ class MiMoV2MTP(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
     ) -> torch.Tensor:
         return self.model(
@@ -248,14 +248,14 @@ class MiMoV2MTP(nn.Module):
         self,
         hidden_states: torch.Tensor,
         spec_step_idx: int = 0,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.model.compute_logits(hidden_states, self.lm_head, spec_step_idx)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
         tp_rank = get_tensor_model_parallel_rank()
         tp_size = get_tensor_model_parallel_world_size()
 
-        stacked_params_mapping: list[tuple[str, str, str | int]] = [
+        stacked_params_mapping: list[tuple[str, str, Union[str, int]]] = [
             ("gate_up_proj", "gate_proj", 0),
             ("gate_up_proj", "up_proj", 1),
             # Flash format: separate projections → fused qkv_proj
@@ -347,9 +347,9 @@ class MiMoV2OmniMTP(MiMoV2MTP, SupportsMultiModal):
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self._embed_text_input_ids(
             input_ids,

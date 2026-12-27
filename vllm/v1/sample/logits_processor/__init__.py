@@ -6,7 +6,7 @@ import itertools
 from abc import abstractmethod
 from collections.abc import Sequence
 from functools import lru_cache, partial
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -85,7 +85,7 @@ def _load_logitsprocs_plugins() -> list[type[LogitsProcessor]]:
 
 
 def _load_logitsprocs_by_fqcns(
-    logits_processors: Sequence[str | type[LogitsProcessor]] | None,
+    logits_processors: Sequence[Union[str, type][LogitsProcessor]] | None,
 ) -> list[type[LogitsProcessor]]:
     """Load logit processor types, identifying them by fully-qualified class
     names (FQCNs).
@@ -157,7 +157,7 @@ def _load_logitsprocs_by_fqcns(
 
 
 def _load_custom_logitsprocs(
-    logits_processors: Sequence[str | type[LogitsProcessor]] | None,
+    logits_processors: Sequence[Union[str, type][LogitsProcessor]] | None,
 ) -> list[type[LogitsProcessor]]:
     """Load all custom logits processors.
 
@@ -187,7 +187,7 @@ def build_logitsprocs(
     device: torch.device,
     is_pin_memory: bool,
     is_pooling_model: bool,
-    custom_logitsprocs: Sequence[str | type[LogitsProcessor]] = (),
+    custom_logitsprocs: Sequence[Union[str, type][LogitsProcessor]] = (),
 ) -> LogitsProcessors:
     if is_pooling_model:
         if custom_logitsprocs:
@@ -222,7 +222,7 @@ cached_load_custom_logitsprocs = lru_cache(_load_custom_logitsprocs)
 
 
 def validate_logits_processors_parameters(
-    logits_processors: Sequence[str | type[LogitsProcessor]] | None,
+    logits_processors: Sequence[Union[str, type][LogitsProcessor]] | None,
     sampling_params: SamplingParams,
 ):
     logits_processors = (
@@ -280,7 +280,7 @@ class AdapterLogitsProcessor(LogitsProcessor):
     def new_req_logits_processor(
         self,
         params: SamplingParams,
-    ) -> RequestLogitsProcessor | None:
+    ) -> Optional[RequestLogitsProcessor]:
         """Consume request info; return a per-request logits processor.
 
         Return None if logits processor does not need to be applied to request
@@ -327,7 +327,7 @@ class AdapterLogitsProcessor(LogitsProcessor):
             return partial(req_lp, *args)
         return None
 
-    def update_state(self, batch_update: BatchUpdate | None):
+    def update_state(self, batch_update: Optional[BatchUpdate]):
         process_dict_updates(
             self.req_info,
             batch_update,

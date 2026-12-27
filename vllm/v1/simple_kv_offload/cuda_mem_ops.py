@@ -3,7 +3,7 @@
 """Low-level CUDA/HIP memory helpers: pinning and batch DMA transfers."""
 
 import ctypes
-from typing import Any, NamedTuple
+from typing import Optional, Any, NamedTuple
 
 import numpy as np
 import torch
@@ -63,7 +63,7 @@ _BATCH_MEMCPY_FUNC_TYPE = ctypes.CFUNCTYPE(
 _batch_memcpy: tuple[Any, int] | None = None
 
 # Max copy descriptors per batch call, resolved lazily on first use.
-_max_batch_descriptors: int | None = None
+_max_batch_descriptors: Optional[int] = None
 
 # ROCm hipMemcpyBatchAsync faults for count > 8192 (MI350X/gfx950), so we chunk
 # at that ceiling. Override via VLLM_KV_OFFLOAD_MAX_BATCH_DESCRIPTORS.

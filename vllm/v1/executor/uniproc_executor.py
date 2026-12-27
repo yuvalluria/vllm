@@ -4,7 +4,7 @@ import os
 from collections.abc import Callable
 from concurrent.futures import Future
 from multiprocessing import Lock
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 import torch.distributed as dist
@@ -89,10 +89,10 @@ class UniProcExecutor(Executor):
 
     def collective_rpc(  # type: ignore[override]
         self,
-        method: str | Callable,
-        timeout: float | None = None,
+        method: Union[str, Callable],
+        timeout: Optional[float] = None,
         args: tuple = (),
-        kwargs: dict | None = None,
+        kwargs: Optional[dict] = None,
         non_block: bool = False,
         single_value: bool = False,
     ) -> Any:
@@ -118,7 +118,7 @@ class UniProcExecutor(Executor):
 
     def execute_model(  # type: ignore[override]
         self, scheduler_output: SchedulerOutput, non_block: bool = False
-    ) -> ModelRunnerOutput | None | Future[ModelRunnerOutput | None]:
+    ) -> Optional[ModelRunnerOutput] | Future[Optional[ModelRunnerOutput]]:
         output = self.collective_rpc(
             "execute_model",
             args=(scheduler_output,),
@@ -132,8 +132,8 @@ class UniProcExecutor(Executor):
         return output
 
     def sample_tokens(  # type: ignore[override]
-        self, grammar_output: GrammarOutput | None, non_block: bool = False
-    ) -> ModelRunnerOutput | None | Future[ModelRunnerOutput | None]:
+        self, grammar_output: Optional[GrammarOutput], non_block: bool = False
+    ) -> Optional[ModelRunnerOutput] | Future[Optional[ModelRunnerOutput]]:
         return self.collective_rpc(
             "sample_tokens",
             args=(grammar_output,),
@@ -141,7 +141,7 @@ class UniProcExecutor(Executor):
             single_value=True,
         )
 
-    def take_draft_token_ids(self) -> DraftTokenIds | None:
+    def take_draft_token_ids(self) -> Optional[DraftTokenIds]:
         return self.collective_rpc("take_draft_token_ids", single_value=True)
 
     def check_health(self) -> None:

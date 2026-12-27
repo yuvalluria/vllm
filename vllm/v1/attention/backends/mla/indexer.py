@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -196,7 +196,7 @@ class DeepseekV32IndexerBackend(AttentionBackend):
         return "DEEPSEEK_V32_INDEXER"
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [1, MultipleOf(16)] if current_platform.is_rocm() else [64]
 
     @classmethod
@@ -224,7 +224,7 @@ class KpoolTailBackend(DeepseekV32IndexerBackend):
         return []
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(1)]
 
     @staticmethod
@@ -244,7 +244,7 @@ class DeepseekV4IndexerBackend(DeepseekV32IndexerBackend):
         return (KVCacheLayout.BLHNC, KVCacheLayout.BLNHC)
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [256]
 
 
@@ -262,7 +262,7 @@ class DeepseekV32IndexerPrefillChunkMetadata:
     token_end: int
     num_reqs: int
     skip_kv_gather: bool = False
-    local_cu_seq_lens: torch.Tensor | None = None
+    local_cu_seq_lens: torch.Optional[Tensor] = None
     local_total_seq_lens: int = 0
     max_local_total_seq_lens: int = 0
 
@@ -480,11 +480,11 @@ class DeepSeekV32IndexerDecodeMetadata:
     decode_lens: torch.Tensor
     requires_padding: bool
     schedule_metadata: torch.Tensor
-    global_seq_lens: torch.Tensor | None = None
-    per_req_decode_lens: torch.Tensor | None = None
+    global_seq_lens: torch.Optional[Tensor] = None
+    per_req_decode_lens: torch.Optional[Tensor] = None
     decode_is_uniform: bool = True
     write_max_decode_len: int = 0
-    indices: torch.Tensor | None = None
+    indices: torch.Optional[Tensor] = None
 
 
 @dataclass
@@ -502,8 +502,8 @@ class DeepseekV32IndexerMetadata:
     num_prefills: int
     num_prefill_tokens: int
 
-    decode: DeepSeekV32IndexerDecodeMetadata | None = None
-    prefill: DeepseekV32IndexerPrefillMetadata | None = None
+    decode: Optional[DeepSeekV32IndexerDecodeMetadata] = None
+    prefill: Optional[DeepseekV32IndexerPrefillMetadata] = None
 
 
 def compute_kpool_tail_slot_mapping(
@@ -514,7 +514,7 @@ def compute_kpool_tail_slot_mapping(
     num_actual_tokens: int,
     num_reqs: int,
     kpool: int,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Map every token to its request's one circular tail block."""
     if out is None:
@@ -646,7 +646,7 @@ def _use_flattening(vllm_config: VllmConfig) -> bool:
 class DeepseekV32IndexerMetadataBuilder(AttentionMetadataBuilder):
     # The indexer opts out of the shared reorder-threshold vote (see __init__),
     # so this is None; its own split uses self.decode_threshold.
-    reorder_batch_threshold: int | None = None
+    reorder_batch_threshold: Optional[int] = None
     requires_block_table_width = True
 
     @classmethod
@@ -783,7 +783,7 @@ class DeepseekV32IndexerMetadataBuilder(AttentionMetadataBuilder):
                 dtype=torch.int32,
                 device=self.device,
             )
-        self.indexer_decode_block_table_buffer: torch.Tensor | None = None
+        self.indexer_decode_block_table_buffer: torch.Optional[Tensor] = None
         self._max_num_batched_tokens = scheduler_config.max_num_batched_tokens
 
     def _dcp_localize_decode_seq_lens(
@@ -923,14 +923,14 @@ class DeepseekV32IndexerMetadataBuilder(AttentionMetadataBuilder):
 
     def _prepare_global_decode_seq_lens(
         self,
-        global_seq_lens: torch.Tensor | None,
+        global_seq_lens: torch.Optional[Tensor],
         decode_lens: torch.Tensor,
         decode_lens_cpu: torch.Tensor,
         query_start_loc: torch.Tensor,
         num_decode_tokens: int,
         use_native: bool,
         max_decode_len: int,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if global_seq_lens is None:
             return None
         if use_native or max_decode_len <= 1:
@@ -1163,7 +1163,7 @@ class DeepseekV32IndexerMetadataBuilder(AttentionMetadataBuilder):
             # the first decode token would run top-k against too short a local KV
             # range and miss valid tokens. Keep the global seq_lens here and
             # localize the expanded bounds further down.
-            global_seq_lens_for_decode: torch.Tensor | None = None
+            global_seq_lens_for_decode: torch.Optional[Tensor] = None
             if dcp_local_seq_lens is not None:
                 global_seq_lens_for_decode = common_attn_metadata.seq_lens[:num_decodes]
             seq_lens = common_attn_metadata.seq_lens[:num_decodes]
@@ -1320,12 +1320,12 @@ def build_prefill_chunk_metadata(
     compressed_seq_lens_cpu: torch.Tensor,
     block_table: torch.Tensor,
     compress_ratio: int,
-    query_slice: slice | None = None,
+    query_slice: Optional[slice] = None,
     skip_kv_gather: bool = False,
     dcp_rank: int = 0,
     dcp_world_size: int = 1,
     cp_kv_cache_interleave_size: int = 1,
-) -> DeepseekV32IndexerPrefillChunkMetadata | None:
+) -> Optional[DeepseekV32IndexerPrefillChunkMetadata]:
     total_seq_lens = compressed_seq_lens_cpu[start_idx:end_idx].sum().item()
     if total_seq_lens == 0:
         return None

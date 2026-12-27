@@ -49,7 +49,7 @@ _GPU_NAME_ALIASES: dict[str, str] = {
 }
 
 
-def get_gpu_name(device_id: int | None = None) -> str:
+def get_gpu_name(device_id: Optional[int] = None) -> str:
     if device_id is None:
         logger.warning_once(
             "get_gpu_name() called without device_id, defaulting to 0. "
@@ -77,7 +77,7 @@ def canonicalize_gpu_name(name: str) -> str:
     return name
 
 
-def get_canonical_gpu_name(device_id: int | None = None) -> str:
+def get_canonical_gpu_name(device_id: Optional[int] = None) -> str:
     return canonicalize_gpu_name(get_gpu_name(device_id))
 
 

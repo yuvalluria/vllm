@@ -3,7 +3,7 @@
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, cast
+from typing import Optional, Union, Annotated, cast
 
 import torch
 import torch.nn.functional as F
@@ -114,7 +114,7 @@ class EncoderLayerSANM(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        mask: torch.Tensor | None = None,
+        mask: torch.Optional[Tensor] = None,
         cache=None,
         mask_shift_chunk=None,
         mask_att_chunk_encoder=None,
@@ -505,7 +505,7 @@ class FunASRAudioAttention(nn.Module):
         self,
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
-        max_seqlen: torch.Tensor | None,
+        max_seqlen: torch.Optional[Tensor],
     ) -> torch.Tensor:
         bs, seq_length, _ = hidden_states.size()
         qkv, _ = self.qkv(hidden_states)
@@ -663,9 +663,9 @@ class FunASRModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         decoder_outputs = self.decoder(
             input_ids=input_ids,
@@ -676,9 +676,9 @@ class FunASRModel(nn.Module):
 
     def get_encoder_outputs(
         self,
-        speech: torch.Tensor | list[torch.Tensor] | None,
-        speech_lengths: torch.Tensor | list[torch.Tensor] | None,
-    ) -> torch.Tensor | None:
+        speech: torch.Union[Tensor, list][torch.Tensor] | None,
+        speech_lengths: torch.Union[Tensor, list][torch.Tensor] | None,
+    ) -> torch.Optional[Tensor]:
         self.feat_permute = False
 
         if self.feat_permute:
@@ -702,7 +702,7 @@ class FunASRProcessingInfo(BaseProcessingInfo):
     def get_hf_config(self) -> Qwen3Config:
         return self.ctx.get_hf_config(Qwen3Config)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": 1}
 
     def get_feature_extractor(self, **kwargs: object) -> FunASRFeatureExtractor:
@@ -867,7 +867,7 @@ class FunASRForConditionalGeneration(
     supported_languages = ISO639_1_SUPPORTED_LANGS
 
     @classmethod
-    def validate_language(cls, language: str | None) -> str | None:
+    def validate_language(cls, language: Optional[str]) -> Optional[str]:
         if language is None:
             # TODO language should be optional and can be guessed.
             # For now we default to en. See
@@ -927,7 +927,7 @@ class FunASRForConditionalGeneration(
         audio_duration_s: float,
         stt_config: SpeechToTextConfig,
         model_config: ModelConfig,
-    ) -> int | None:
+    ) -> Optional[int]:
         processor = cached_processor_from_config(model_config)
         hop_length = processor.feature_extractor.hop_length
         assert hop_length is not None
@@ -964,7 +964,7 @@ class FunASRForConditionalGeneration(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         decoder_outputs = self.model(
@@ -988,9 +988,9 @@ class FunASRForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self.model.decoder.embed_input_ids(input_ids)
 

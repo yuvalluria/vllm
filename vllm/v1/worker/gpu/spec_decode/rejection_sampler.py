@@ -84,7 +84,7 @@ class RejectionSampler:
         self.enable_adaptive_verification = spec_config.enable_adaptive_verification
         rejection_sample_method = spec_config.rejection_sample_method
         self.use_block_verification: bool = False
-        self.synthetic_conditional_rates: torch.Tensor | None = None
+        self.synthetic_conditional_rates: torch.Optional[Tensor] = None
         if rejection_sample_method == "synthetic":
             assert spec_config.synthetic_acceptance_rates is not None
             self.synthetic_conditional_rates = torch.tensor(
@@ -105,7 +105,7 @@ class RejectionSampler:
         cu_num_logits: torch.Tensor,
         cu_num_logits_np: np.ndarray,
         max_num_logprobs: int,
-    ) -> LogprobsTensors | None:
+    ) -> Optional[LogprobsTensors]:
         if max_num_logprobs == NO_LOGPROBS:
             return None
 
@@ -123,7 +123,7 @@ class RejectionSampler:
             num_warps=1,
         )
         expanded_logits = num_logits != num_reqs
-        cu_num_generated_tokens: list[int] | torch.Tensor | None = None
+        cu_num_generated_tokens: list[int] | torch.Optional[Tensor] = None
         if expanded_logits:
             if self.enable_adaptive_verification:
                 # Adaptive verification keeps the true per-request boundaries
@@ -144,7 +144,7 @@ class RejectionSampler:
     def _verify(
         self,
         logits: torch.Tensor,
-        draft_logits: torch.Tensor | None,
+        draft_logits: torch.Optional[Tensor],
         draft_sampled: torch.Tensor,
         pos: torch.Tensor,
         cu_num_logits: torch.Tensor,
@@ -184,12 +184,12 @@ class RejectionSampler:
         self,
         logits: torch.Tensor,
         input_batch: InputBatch,
-        draft_logits: torch.Tensor | None,
+        draft_logits: torch.Optional[Tensor],
         draft_sampled: torch.Tensor,
         pos: torch.Tensor,
         max_chunk_logits: int,
         max_num_logprobs: int,
-    ) -> tuple[torch.Tensor, torch.Tensor, LogprobsTensors | None]:
+    ) -> tuple[torch.Tensor, torch.Tensor, Optional[LogprobsTensors]]:
         cu_num_logits_np = input_batch.cu_num_logits_np
         use_processed_logits = self.sampler.logprobs_mode in PROCESSED_LOGPROBS_MODES
         num_reqs = input_batch.num_reqs
@@ -261,7 +261,7 @@ class RejectionSampler:
         self,
         logits: torch.Tensor,
         input_batch: InputBatch,
-        draft_logits: torch.Tensor | None = None,
+        draft_logits: torch.Optional[Tensor] = None,
     ) -> SamplerOutput:
         # NOTE(woosuk): We intentionally compute num_nans before sampling to make clear
         # that num_nans is computed before applying penalties and temperature.

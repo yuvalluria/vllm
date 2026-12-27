@@ -22,7 +22,7 @@ reference's out-of-vocab scheme.
 
 import math
 from collections.abc import Mapping, Sequence
-from typing import Any, cast
+from typing import Optional, Any, cast
 
 import numpy as np
 import torch
@@ -158,7 +158,7 @@ def load_image(
     downsample_ratio: int,
     max_n_token: int,
     min_pixels: int,
-    max_wh_ratio: float | None,
+    max_wh_ratio: Optional[float],
 ):
     """Transform one PIL image into ViT patches.
 
@@ -286,9 +286,9 @@ class DeepseekV4VLProcessor:
 
     def __call__(
         self,
-        text: str | None = None,
+        text: Optional[str] = None,
         images: Sequence[Image.Image] | None = None,
-        return_tensors: str | None = None,
+        return_tensors: Optional[str] = None,
         **kwargs: Any,
     ) -> BatchFeature:
         patches_list = []
@@ -328,7 +328,7 @@ class DeepseekV4VLProcessingInfo(BaseProcessingInfo):
             raise ValueError(f"Unexpected processor kwargs: {sorted(kwargs)}")
         return DeepseekV4VLProcessor(self.get_hf_config())
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_mm_max_tokens_per_item(
@@ -383,7 +383,7 @@ class DeepseekV4VLDummyInputsBuilder(
                 width=size.width,
                 height=size.height,
                 num_images=mm_counts.get("image", 0),
-                overrides=cast(ImageDummyOptions | None, mm_options.get("image")),
+                overrides=cast(Optional[ImageDummyOptions], mm_options.get("image")),
             ),
         }
 

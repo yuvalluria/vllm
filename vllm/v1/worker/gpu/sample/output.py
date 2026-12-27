@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import NamedTuple
+from typing import Optional, NamedTuple
 
 import numpy as np
 import torch
@@ -15,11 +15,11 @@ from vllm.v1.outputs import LogprobsTensors, SamplingMaskLists
 @dataclass
 class SamplerOutput:
     sampled_token_ids: torch.Tensor
-    logprobs_tensors: LogprobsTensors | None
-    num_nans: torch.Tensor | None
-    num_sampled: torch.Tensor | None
-    num_rejected: torch.Tensor | None = None
-    sampling_mask_tensors: SamplingMaskTensors | None = None
+    logprobs_tensors: Optional[LogprobsTensors]
+    num_nans: torch.Optional[Tensor]
+    num_sampled: torch.Optional[Tensor]
+    num_rejected: torch.Optional[Tensor] = None
+    sampling_mask_tensors: Optional[SamplingMaskTensors] = None
 
 
 @triton.jit

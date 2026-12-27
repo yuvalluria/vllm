@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Iterable
-from typing import ClassVar, Literal
+from typing import Optional, Union, ClassVar, Literal
 
 import torch
 from torch import nn
@@ -101,11 +101,11 @@ class Glm5NextMLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         is_sequence_parallel=False,
         prefix: str = "",
-        swiglu_limit: float | None = None,
+        swiglu_limit: Optional[float] = None,
     ) -> None:
         super().__init__()
 
@@ -153,7 +153,7 @@ class Glm5NextMoE(nn.Module):
         self,
         config: Glm5NextConfig,
         parallel_config: ParallelConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         apply_routed_scale_to_output: bool = False,
     ):
@@ -282,7 +282,7 @@ class Glm5NextDecoderLayer(nn.Module):
         config: Glm5NextConfig,
         layer_idx: int,
         prefix: str = "",
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         is_mtp_layer: bool = False,
         **kwargs,
     ) -> None:
@@ -312,7 +312,7 @@ class Glm5NextDecoderLayer(nn.Module):
             )
         else:
             # MLA layers require the latent head dims, which are guaranteed set
-            # on MLA configs; narrow away the `int | None`.
+            # on MLA configs; narrow away the `Optional[int]`.
             assert config.v_head_dim is not None
             assert config.kv_lora_rank is not None
             self.self_attn = Glm5NextMLAAttention(
@@ -407,14 +407,14 @@ class Glm5NextDecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None = None,
-        post: torch.Tensor | None = None,
-        comb: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor] = None,
+        post: torch.Optional[Tensor] = None,
+        comb: torch.Optional[Tensor] = None,
     ) -> tuple[
         torch.Tensor,
-        torch.Tensor | None,
-        torch.Tensor | None,
-        torch.Tensor | None,
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
     ]:
         # 70B or MTP layers: KDA + MoE without HC.
         if not self.mhc or self.is_mtp_layer:
@@ -516,7 +516,7 @@ class Glm5NextDecoderLayer(nn.Module):
         hc_fn: torch.Tensor,
         hc_scale: torch.Tensor,
         hc_base: torch.Tensor,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ):
         post_mix, res_mix, layer_input = self.mhc_pre_op(
@@ -552,7 +552,7 @@ class Glm5NextDecoderLayer(nn.Module):
         hc_fn: torch.Tensor,
         hc_scale: torch.Tensor,
         hc_base: torch.Tensor,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ):
         return self.mhc_fused_post_pre_op(
@@ -655,10 +655,10 @@ class Glm5NextModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         if get_pp_group().is_first_rank:
@@ -917,12 +917,12 @@ class Glm5NextForCausalLM(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds, **kwargs
         )
@@ -968,7 +968,7 @@ class Glm5NextForCausalLM(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 
@@ -1109,7 +1109,7 @@ class Glm5NextForConditionalGeneration(
 
 def get_spec_layer_idx_from_weight_name(
     config: Glm5NextConfig, weight_name: str
-) -> int | None:
+) -> Optional[int]:
     if hasattr(config, "num_nextn_predict_layers") and (
         config.num_nextn_predict_layers > 0
     ):

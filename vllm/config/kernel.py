@@ -3,7 +3,7 @@
 import contextlib
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, fields
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Union, TYPE_CHECKING, Any, Literal
 
 from pydantic import Field, field_validator
 
@@ -60,7 +60,7 @@ class IrOpPriorityConfig:
 
     @field_validator("*", mode="before")
     @classmethod
-    def _to_list_str(cls, value: str | list[str]):
+    def _to_list_str(cls, value: Union[str, list][str]):
         if isinstance(value, str):
             value = value.replace(" ", "").split(",")
 

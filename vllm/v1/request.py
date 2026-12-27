@@ -6,7 +6,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import torch
 
@@ -41,10 +41,10 @@ class StreamingUpdate:
     prompt_token_ids: list[int] | None
     max_tokens: int
     arrival_time: float
-    sampling_params: SamplingParams | None
+    sampling_params: Optional[SamplingParams]
 
     @classmethod
-    def from_request(cls, request: "Request") -> "StreamingUpdate | None":
+    def from_request(cls, request: "Request") -> "Optional[StreamingUpdate]":
         if not request.resumable:
             return None
         return cls(
@@ -61,21 +61,21 @@ class Request:
         self,
         request_id: str,
         prompt_token_ids: list[int] | None,
-        sampling_params: SamplingParams | None,
-        pooling_params: PoolingParams | None,
+        sampling_params: Optional[SamplingParams],
+        pooling_params: Optional[PoolingParams],
         client_index: int = 0,
-        arrival_time: float | None = None,
-        prompt_embeds: torch.Tensor | None = None,
+        arrival_time: Optional[float] = None,
+        prompt_embeds: torch.Optional[Tensor] = None,
         prompt_is_token_ids: list[bool] | None = None,
         mm_features: list[MultiModalFeatureSpec] | None = None,
-        lora_request: "LoRARequest | None" = None,
-        cache_salt: str | None = None,
+        lora_request: "Optional[LoRARequest]" = None,
+        cache_salt: Optional[str] = None,
         priority: int = 0,
         trace_headers: Mapping[str, str] | None = None,
         block_hasher: Callable[["Request"], list["BlockHash"]] | None = None,
         resumable: bool = False,
-        session_id: str | None = None,
-        reasoning_ended: bool | None = None,
+        session_id: Optional[str] = None,
+        reasoning_ended: Optional[bool] = None,
         reasoning_parser_kwargs: dict[str, Any] | None = None,
         abort_immediately: bool = False,
     ) -> None:
@@ -97,7 +97,7 @@ class Request:
 
         self.status = RequestStatus.WAITING
         self.events: list[EngineCoreEvent] = []
-        self.stop_reason: int | str | None = None
+        self.stop_reason: Union[int, Optional][str] = None
 
         # P/D: Connector-specific KV transfer parameters.
         self.kv_transfer_params: dict[str, Any] | None = None
@@ -180,7 +180,7 @@ class Request:
 
         self.spec_token_ids: list[int] = []
         self.num_computed_tokens = 0
-        self.cache_salt: str | None = cache_salt
+        self.cache_salt: Optional[str] = cache_salt
 
         # Multi-modal related
         self.mm_features = mm_features or []
@@ -209,12 +209,12 @@ class Request:
         # The number of times this request has been preempted by the scheduler.
         self.num_preemptions = 0
 
-        self.prefill_stats: PrefillStats | None = PrefillStats()
+        self.prefill_stats: Optional[PrefillStats] = PrefillStats()
 
         # Per-request speculative-decoding acceptance accumulator. Populated by
         # the scheduler when --per-request-spec-decode-metrics is set (eagerly on
         # add_request, then observed each verify step); stays None otherwise.
-        self.spec_decode_metrics: RequestSpecDecodeMetrics | None = None
+        self.spec_decode_metrics: Optional[RequestSpecDecodeMetrics] = None
 
         self.block_hashes: list[BlockHash] = []
         # Store the block hasher without binding self to avoid creating a
@@ -228,7 +228,7 @@ class Request:
         # Used for streaming
         self.resumable = resumable
         # None entry in the queue means finished.
-        self.streaming_queue: deque[StreamingUpdate | None] | None = None
+        self.streaming_queue: deque[Optional[StreamingUpdate]] | None = None
 
         # If True, request should be aborted immediately after being added to
         # the scheduler so the connector's request_finished hook runs.
@@ -264,7 +264,7 @@ class Request:
 
     def append_output_token_ids(
         self,
-        token_ids: int | list[int],
+        token_ids: Union[int, list][int],
     ) -> None:
         if isinstance(token_ids, int):
             self._output_token_ids.append(token_ids)
@@ -320,7 +320,7 @@ class Request:
     def is_finished(self) -> bool:
         return RequestStatus.is_finished(self.status)
 
-    def get_finished_reason(self) -> FinishReason | None:
+    def get_finished_reason(self) -> Optional[FinishReason]:
         return RequestStatus.get_finished_reason(self.status)
 
     def get_num_encoder_embeds(self, input_id: int) -> int:
@@ -330,7 +330,7 @@ class Request:
     def record_event(
         self,
         event_type: EngineCoreEventType,
-        timestamp: float | None = None,
+        timestamp: Optional[float] = None,
     ) -> None:
         self.events.append(EngineCoreEvent.new_event(event_type, timestamp))
 
@@ -340,7 +340,7 @@ class Request:
         events, self.events = self.events, []
         return events
 
-    def take_prefill_stats(self) -> PrefillStats | None:
+    def take_prefill_stats(self) -> Optional[PrefillStats]:
         if self.prefill_stats is None:
             return None
         prefill_stats = self.prefill_stats
@@ -387,7 +387,7 @@ class RequestStatus(enum.IntEnum):
         return status > RequestStatus.PREEMPTED
 
     @staticmethod
-    def get_finished_reason(status: "RequestStatus") -> FinishReason | None:
+    def get_finished_reason(status: "RequestStatus") -> Optional[FinishReason]:
         return _FINISHED_REASON_MAP.get(status)
 
 

@@ -3,7 +3,7 @@
 
 import functools
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import torch._inductor.pattern_matcher as pm
@@ -56,7 +56,7 @@ def get_sequence_parallelism_threshold(
     hidden_size: int,
     tp_size: int,
     element_size: int,
-) -> int | None:
+) -> Optional[int]:
     """
     Calculate the minimum token threshold for applying sequence parallelism.
 
@@ -121,7 +121,7 @@ class _SequenceParallelPatternHelper:
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
     ) -> None:
         self.epsilon = epsilon
         self.dtype = dtype
@@ -151,7 +151,7 @@ class _SequenceParallelPatternHelper:
 
 
 class FirstAllReduceRMSNormPattern(_SequenceParallelPatternHelper):
-    def __init__(self, epsilon: float, dtype: torch.dtype, device: str | None) -> None:
+    def __init__(self, epsilon: float, dtype: torch.dtype, device: Optional[str]) -> None:
         super().__init__(epsilon, dtype, device)
 
     def get_inputs(self) -> list[torch.Tensor]:
@@ -184,7 +184,7 @@ class FirstAllReduceRMSNormPattern(_SequenceParallelPatternHelper):
 
 
 class MiddleAllReduceRMSNormPattern(_SequenceParallelPatternHelper):
-    def __init__(self, epsilon: float, dtype: torch.dtype, device: str | None) -> None:
+    def __init__(self, epsilon: float, dtype: torch.dtype, device: Optional[str]) -> None:
         super().__init__(epsilon, dtype, device)
 
     def get_inputs(self) -> list[torch.Tensor]:
@@ -264,7 +264,7 @@ class FirstAllReduceRMSNormStaticFP8Pattern(_SequenceParallelPatternHelper):
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
     ) -> None:
         super().__init__(epsilon, dtype, device)
         self.quant_matcher = MatcherQuantFP8(kFp8StaticTensorSym)
@@ -302,7 +302,7 @@ class FirstAllReduceRMSNormStaticFP8Pattern(_SequenceParallelPatternHelper):
 
 
 class MiddleAllReduceRMSNormStaticFP8Pattern(_SequenceParallelPatternHelper):
-    def __init__(self, epsilon: float, dtype: torch.dtype, device: str | None) -> None:
+    def __init__(self, epsilon: float, dtype: torch.dtype, device: Optional[str]) -> None:
         super().__init__(epsilon, dtype, device)
         self.quant_matcher = MatcherQuantFP8(kFp8StaticTensorSym)
 

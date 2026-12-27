@@ -6,7 +6,7 @@ import argparse
 import json
 import os
 import time
-from typing import Any
+from typing import Union, Any
 
 import numpy as np
 from tqdm import tqdm
@@ -104,7 +104,7 @@ def main(args: argparse.Namespace):
     dummy_prompt_token_ids = np.random.randint(
         10000, size=(args.batch_size, args.input_len)
     )
-    dummy_prompts: list[TokensPrompt | TextPrompt] = [
+    dummy_prompts: list[Union[TokensPrompt, TextPrompt]] = [
         TokensPrompt(prompt_token_ids=batch)
         for batch in dummy_prompt_token_ids.tolist()
     ]

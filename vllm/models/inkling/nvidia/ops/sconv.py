@@ -161,7 +161,7 @@ def fused_sconv(
     off_s: int,
     ws: int,
     block_size: int,
-    activation: str | None = None,
+    activation: Optional[str] = None,
     use_residual: bool = True,
 ) -> torch.Tensor:
     """Single-launch insert + depthwise causal conv1d over the paged cache.
@@ -258,7 +258,7 @@ def sconv_seq_metadata(
     num_actual_tokens: int,
     seq_idx_out: torch.Tensor,
     query_start_out: torch.Tensor,
-    num_padded_tokens: int | None = None,
+    num_padded_tokens: Optional[int] = None,
 ) -> None:
     """Fill static per-token seq_idx / query_start buffers in one launch.
 

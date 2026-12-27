@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import itertools
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -108,7 +108,7 @@ class Mamba2AttentionMetadata(BaseMambaAttentionMetadata):
     chunk_size: int = 0
 
     # Chunk-related metadata (only for prefill)
-    seq_idx_p: torch.Tensor | None = None
+    seq_idx_p: torch.Optional[Tensor] = None
 
 
 class Mamba2AttentionMetadataBuilder(

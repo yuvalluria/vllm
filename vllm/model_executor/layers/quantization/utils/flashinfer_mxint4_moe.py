@@ -186,11 +186,11 @@ def flashinfer_trtllm_mxint4_moe(
     intermediate_size_per_partition: int,
     local_num_experts: int,
     ep_rank: int = 0,
-    num_expert_group: int | None = None,
-    topk_group: int | None = None,
-    e_score_correction_bias: torch.Tensor | None = None,
-    routing_method_type: int | None = None,
-    routing_replay_out: torch.Tensor | None = None,
+    num_expert_group: Optional[int] = None,
+    topk_group: Optional[int] = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
+    routing_method_type: Optional[int] = None,
+    routing_replay_out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """
     Apply FlashInfer TensorRT-LLM MxInt4 MoE kernel.

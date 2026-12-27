@@ -15,7 +15,7 @@ logger = init_logger(__name__)
 
 
 class RequestLogger:
-    def __init__(self, *, max_log_len: int | None) -> None:
+    def __init__(self, *, max_log_len: Optional[int]) -> None:
         self.max_log_len = max_log_len
 
         if not logger.isEnabledFor(logging.INFO):
@@ -35,11 +35,11 @@ class RequestLogger:
     def log_inputs(
         self,
         request_id: str,
-        prompt: str | None,
+        prompt: Optional[str],
         prompt_token_ids: list[int] | None,
-        prompt_embeds: torch.Tensor | None,
-        params: SamplingParams | PoolingParams | BeamSearchParams | None,
-        lora_request: LoRARequest | None,
+        prompt_embeds: torch.Optional[Tensor],
+        params: Union[SamplingParams, PoolingParams] | Optional[BeamSearchParams],
+        lora_request: Optional[LoRARequest],
     ) -> None:
         if logger.isEnabledFor(logging.DEBUG):
             max_log_len = self.max_log_len
@@ -72,7 +72,7 @@ class RequestLogger:
         request_id: str,
         outputs: str,
         output_token_ids: Sequence[int] | None,
-        finish_reason: str | None = None,
+        finish_reason: Optional[str] = None,
         is_streaming: bool = False,
         delta: bool = False,
     ) -> None:

@@ -24,8 +24,8 @@ class HummingMxFp4LinearKernel(MxFp4LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cuda():
             return False, "Humming only supported on CUDA"
 
@@ -38,7 +38,7 @@ class HummingMxFp4LinearKernel(MxFp4LinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         if config.activation_quant_key not in (None, kMxfp4Dynamic):
             return False, "only supports MXFP4 dynamic or unquantized activations"
         if config.activation_quant_key is not None:
@@ -70,7 +70,7 @@ class HummingMxFp4LinearKernel(MxFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return apply_humming_linear(
             layer,

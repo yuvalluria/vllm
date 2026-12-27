@@ -17,7 +17,7 @@ def _quantize_and_setup_dispatch(
     a1: torch.Tensor,
     quant_config: FusedMoEQuantConfig,
     defer_input_quant: bool = False,
-) -> tuple[torch.Tensor, list[torch.Tensor] | None, torch.Tensor | None]:
+) -> tuple[torch.Tensor, list[torch.Tensor] | None, torch.Optional[Tensor]]:
     # Defer input quantization to the MoE kernel.
     if defer_input_quant:
         a1q = a1
@@ -97,10 +97,10 @@ class MoEPrepareAndFinalizeNaiveDPEPModular(mk.FusedMoEPrepareAndFinalizeModular
     def activation_format(self) -> mk.FusedMoEActivationFormat:
         return mk.FusedMoEActivationFormat.Standard
 
-    def max_num_tokens_per_rank(self) -> int | None:
+    def max_num_tokens_per_rank(self) -> Optional[int]:
         return None
 
-    def topk_indices_dtype(self) -> torch.dtype | None:
+    def topk_indices_dtype(self) -> torch.Optional[dtype]:
         return None
 
     def num_dispatchers(self) -> int:
@@ -115,7 +115,7 @@ class MoEPrepareAndFinalizeNaiveDPEPModular(mk.FusedMoEPrepareAndFinalizeModular
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         quant_config: FusedMoEQuantConfig,
         defer_input_quant: bool = False,
@@ -230,10 +230,10 @@ class MoEPrepareAndFinalizeNaiveDPEPMonolithic(mk.FusedMoEPrepareAndFinalizeMono
     def activation_format(self) -> mk.FusedMoEActivationFormat:
         return mk.FusedMoEActivationFormat.Standard
 
-    def max_num_tokens_per_rank(self) -> int | None:
+    def max_num_tokens_per_rank(self) -> Optional[int]:
         return None
 
-    def topk_indices_dtype(self) -> torch.dtype | None:
+    def topk_indices_dtype(self) -> torch.Optional[dtype]:
         return None
 
     def num_dispatchers(self) -> int:
@@ -287,7 +287,7 @@ def make_moe_prepare_and_finalize_naive_dp_ep(
     use_monolithic: bool,
     is_sequence_parallel: bool = False,
     num_dispatchers: int = 1,
-) -> MoEPrepareAndFinalizeNaiveDPEPModular | MoEPrepareAndFinalizeNaiveDPEPMonolithic:
+) -> Union[MoEPrepareAndFinalizeNaiveDPEPModular, MoEPrepareAndFinalizeNaiveDPEPMonolithic]:
     return (
         MoEPrepareAndFinalizeNaiveDPEPMonolithic(
             is_sequence_parallel=is_sequence_parallel,

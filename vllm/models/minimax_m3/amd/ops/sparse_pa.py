@@ -379,7 +379,7 @@ PAGE16_SIDES_PER_BLOCK = 2
 
 def minimax_m3_rebase_block_table_to_page16(
     block_table: torch.Tensor,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Rebase a logical page table onto AITER's page-16 page numbering.
 
@@ -397,11 +397,11 @@ def minimax_m3_rebase_block_table_to_page16(
 
 
 def _gluon_scale_arg(
-    scale: torch.Tensor | None,
+    scale: torch.Optional[Tensor],
     *,
     num_phys_pages: int,
     num_kv_heads: int,
-) -> torch.Tensor | None:
+) -> torch.Optional[Tensor]:
     if scale is None:
         return None
     if scale.numel() == 1:
@@ -439,11 +439,11 @@ def minimax_m3_sparse_attn_decode_aiter(
     num_kv_heads: int,
     sm_scale: float,
     output: torch.Tensor,  # [batch * decode_query_len, num_heads, head_dim]
-    k_scale: torch.Tensor | None = None,
-    v_scale: torch.Tensor | None = None,
+    k_scale: torch.Optional[Tensor] = None,
+    v_scale: torch.Optional[Tensor] = None,
     decode_query_len: int = 1,
-    sparse_block_table: torch.Tensor | None = None,
-    sparse_context_lens: torch.Tensor | None = None,
+    sparse_block_table: torch.Optional[Tensor] = None,
+    sparse_context_lens: torch.Optional[Tensor] = None,
 ) -> None:
     if (sparse_block_table is None) != (sparse_context_lens is None):
         raise ValueError(
@@ -487,10 +487,10 @@ def minimax_m3_sparse_attn_prefill_aiter(
     num_kv_heads: int,
     sm_scale: float,
     output: torch.Tensor,
-    k_scale: torch.Tensor | None = None,
-    v_scale: torch.Tensor | None = None,
-    sparse_bt: torch.Tensor | None = None,
-    sparse_ctx: torch.Tensor | None = None,
+    k_scale: torch.Optional[Tensor] = None,
+    v_scale: torch.Optional[Tensor] = None,
+    sparse_bt: torch.Optional[Tensor] = None,
+    sparse_ctx: torch.Optional[Tensor] = None,
 ) -> None:
     if (sparse_bt is None) != (sparse_ctx is None):
         raise ValueError(
@@ -529,8 +529,8 @@ def _run_gluon_decode(
     num_kv_heads: int,
     sm_scale: float,
     output: torch.Tensor,
-    k_scale: torch.Tensor | None,
-    v_scale: torch.Tensor | None,
+    k_scale: torch.Optional[Tensor],
+    v_scale: torch.Optional[Tensor],
 ) -> None:
     from aiter import dtypes as aiter_dtypes
     from aiter.ops.triton.gluon.pa_decode_gluon import (

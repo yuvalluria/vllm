@@ -41,9 +41,9 @@ def _flashinfer_scaled_mm_out(
     scale_a: torch.Tensor,
     scale_b: torch.Tensor,
     out: torch.Tensor,
-    bias: torch.Tensor | None = None,
-    scale_result: torch.Tensor | None = None,
-    out_dtype: torch.dtype | None = None,
+    bias: torch.Optional[Tensor] = None,
+    scale_result: torch.Optional[Tensor] = None,
+    out_dtype: torch.Optional[dtype] = None,
     use_fast_accum: bool = False,
 ) -> None:
     # Import lazily to avoid a circular import during module initialization
@@ -82,7 +82,7 @@ def _flashinfer_fp4_mm_out(
     scale_b: torch.Tensor,
     out: torch.Tensor,
     alpha: torch.Tensor,
-    out_dtype: torch.dtype | None = None,
+    out_dtype: torch.Optional[dtype] = None,
     use_8x4_sf_layout: bool = False,
     backend: str = "cutlass",
 ) -> None:
@@ -114,7 +114,7 @@ def fused_flashinfer_scaled_matmul_reduce_scatter_fake(
     scatter_dim_after_maybe_reshape: int,
     group_name: str,
     output_shape: list[int],
-    out_dtype: torch.dtype | None = None,
+    out_dtype: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     world_size = c10d._resolve_process_group(group_name).size()
     result_shape = list(output_shape)
@@ -136,7 +136,7 @@ def fused_flashinfer_scaled_matmul_reduce_scatter(
     scatter_dim_after_maybe_reshape: int,
     group_name: str,
     output_shape: list[int],
-    out_dtype: torch.dtype | None = None,
+    out_dtype: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     assert orig_scatter_dim == 0 and scatter_dim_after_maybe_reshape == 0, (
         "FlashInfer symm_mem adapter currently only supports scatter_dim=0"
@@ -180,7 +180,7 @@ def fused_all_gather_flashinfer_scaled_matmul_fake(
     B_scale: torch.Tensor,
     gather_dim: int,
     group_name: str,
-    out_dtype: torch.dtype | None = None,
+    out_dtype: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     world_size = c10d._resolve_process_group(group_name).size()
     output_shape = list(A_shard.shape)
@@ -200,7 +200,7 @@ def fused_all_gather_flashinfer_scaled_matmul(
     B_scale: torch.Tensor,
     gather_dim: int,
     group_name: str,
-    out_dtype: torch.dtype | None = None,
+    out_dtype: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     assert gather_dim == 0, (
         "FlashInfer symm_mem adapter currently only supports gather_dim=0"
@@ -235,7 +235,7 @@ def fused_all_gather_flashinfer_fp4_matmul_fake(
     alpha: torch.Tensor,
     gather_dim: int,
     group_name: str,
-    out_dtype: torch.dtype | None = None,
+    out_dtype: torch.Optional[dtype] = None,
     view_a_scale_as_fp8: bool = False,
     use_8x4_sf_layout: bool = False,
     backend: str = "cutlass",
@@ -259,7 +259,7 @@ def fused_all_gather_flashinfer_fp4_matmul(
     alpha: torch.Tensor,
     gather_dim: int,
     group_name: str,
-    out_dtype: torch.dtype | None = None,
+    out_dtype: torch.Optional[dtype] = None,
     view_a_scale_as_fp8: bool = False,
     use_8x4_sf_layout: bool = False,
     backend: str = "cutlass",
@@ -331,7 +331,7 @@ direct_register_custom_op(
 
 
 class BasePattern:
-    def __init__(self, dtype: torch.dtype, device: str | None) -> None:
+    def __init__(self, dtype: torch.dtype, device: Optional[str]) -> None:
         self.dtype = dtype
         self.device = device
         self.tp = get_tp_group()
@@ -808,7 +808,7 @@ class FlashInferAllGatherFP4Pattern(
     def __init__(
         self,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         backend: str,
         use_8x4_sf_layout: bool,
         a_scale_view: str,

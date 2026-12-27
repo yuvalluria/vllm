@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from functools import lru_cache
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -16,7 +16,7 @@ _OPS_REGISTERED = False
 
 
 @lru_cache(maxsize=1)
-def get_ark_state() -> tuple[bool, str | None, Any | None, Any | None]:
+def get_ark_state() -> tuple[bool, Optional[str], Optional[Any], Optional[Any]]:
     """Return ARK availability, error details, cached module, and QuantLinear."""
     try:
         import auto_round_kernel as ark
@@ -41,7 +41,7 @@ def get_ark_state() -> tuple[bool, str | None, Any | None, Any | None]:
 def _inc_ark_woq_linear_impl(
     x: torch.Tensor,
     qweight: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     out_features: int,
     in_features: int,
     group_size: int,
@@ -70,7 +70,7 @@ def _inc_ark_woq_linear_impl(
 def _inc_ark_woq_linear_fake(
     x: torch.Tensor,
     qweight: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     out_features: int,
     in_features: int,
     group_size: int,

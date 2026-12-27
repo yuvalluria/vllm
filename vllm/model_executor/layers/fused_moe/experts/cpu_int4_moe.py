@@ -53,10 +53,10 @@ class CPUExpertsInt4(mk.FusedMoEExpertsMonolithic):
     def is_supported_config(
         cls: type[mk.FusedMoEExperts],
         moe_config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         if (
             not current_platform.is_cpu()
             or current_platform.get_cpu_architecture() != CpuArchEnum.ARM
@@ -119,8 +119,8 @@ class CPUExpertsInt4(mk.FusedMoEExpertsMonolithic):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         """Supports INT4 weights with INT8 dynamic activations.
 
@@ -142,8 +142,8 @@ class CPUExpertsInt4(mk.FusedMoEExpertsMonolithic):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         """Supports standard routing methods."""
         return routing_method in [
@@ -154,7 +154,7 @@ class CPUExpertsInt4(mk.FusedMoEExpertsMonolithic):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         """Accepts any router logits dtype."""
@@ -189,14 +189,14 @@ class CPUExpertsInt4(mk.FusedMoEExpertsMonolithic):
         router_logits: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         # grouped topk + fused topk bias parameters
-        num_expert_group: int | None = None,
-        e_score_correction_bias: torch.Tensor | None = None,
-        routed_scaling_factor: float | None = None,
-        topk_group: int | None = None,
+        num_expert_group: Optional[int] = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
+        routed_scaling_factor: Optional[float] = None,
+        topk_group: Optional[int] = None,
     ) -> torch.Tensor:
         """Apply the monolithic 4-bit INT MoE forward pass.
 

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 import os
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal
 
 import torch
 from pydantic import ConfigDict, Field, model_validator
@@ -41,10 +41,10 @@ class LoRAConfig:
     parallelism. Enabling this will use the fully sharded layers. At high
     sequence length, max rank or tensor parallel size, this is likely faster.
     """
-    max_cpu_loras: int | None = None
+    max_cpu_loras: Optional[int] = None
     """Maximum number of LoRAs to store in CPU memory. Must be >= than
     `max_loras`."""
-    lora_dtype: torch.dtype | LoRADType = "auto"
+    lora_dtype: torch.Union[dtype, LoRADType] = "auto"
     """Data type for LoRA. If auto, will default to base model dtype."""
     target_modules: list[str] | None = None
     """Restrict LoRA to specific module suffixes (e.g., ["o_proj", "qkv_proj"]).

@@ -309,7 +309,7 @@ def run_multi_api_server(args: argparse.Namespace):
     dp_rank = parallel_config.data_parallel_rank
     assert parallel_config.local_engines_only or dp_rank == 0
 
-    api_server_manager: APIServerProcessManager | RustFrontendProcessManager | None = (
+    api_server_manager: Union[APIServerProcessManager, Optional][RustFrontendProcessManager] = (
         None
     )
 
@@ -398,7 +398,7 @@ def run_multi_api_server(args: argparse.Namespace):
             shutdown_by = time.monotonic() + timeout
             logger.info("Waiting up to %d seconds for processes to exit", timeout)
 
-        def to_timeout(deadline: float | None) -> float | None:
+        def to_timeout(deadline: Optional[float]) -> Optional[float]:
             return (
                 deadline if deadline is None else max(deadline - time.monotonic(), 0.0)
             )

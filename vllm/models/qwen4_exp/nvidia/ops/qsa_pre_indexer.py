@@ -34,7 +34,7 @@ def _norm_rope(
         # still indexes the same position-major cos/sin table.
         h_mask = ((pairs % 3) == 1) & (pairs <= 3 * MROPE_H)
         w_mask = ((pairs % 3) == 2) & (pairs <= 3 * MROPE_W)
-        t_mask = ~(h_mask | w_mask)
+        t_mask = ~(Union[h_mask, w_mask])
         base = cos_sin_ptr + pairs[None, :]
         pos_rows = (pos_t, pos_h, pos_w)
         axis_masks = (t_mask, h_mask, w_mask)
@@ -420,7 +420,7 @@ def qsa_pre_indexer(
     *,
     compress_ratio: int,
     mrope_section: tuple[int, int, int] | None,
-    rope_pos_offset: int | None,
+    rope_pos_offset: Optional[int],
 ) -> None:
     """Normalize Q, compress K, then update the circular raw state."""
     num_tokens = q.shape[0]

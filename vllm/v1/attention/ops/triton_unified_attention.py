@@ -7,7 +7,7 @@
 #  - Chih-Chieh Yang <chih.chieh.yang@ibm.com>
 #  - Thomas Parnell <tpa@zurich.ibm.com>
 
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -255,18 +255,18 @@ def kernel_unified_attention(
     k_scale_cache_ptr=None,
     v_scale_cache_ptr=None,
     # ``tl.int64`` cannot be combined with a ``None`` default — Triton's JIT
-    # rejects ``Optional[tl.int64]`` / ``tl.int64 | None`` at trace time, and
+    # rejects ``Optional[tl.int64]`` / ``tl.Optional[int64]`` at trace time, and
     # plain ``tl.int64 = None`` raises ``TypeError: 'NoneType' object cannot
     # be interpreted as an integer`` when callers omit these arguments.
-    # ``int | None`` is the only annotation that lets the wrapper pass
+    # ``Optional[int]`` is the only annotation that lets the wrapper pass
     # ``None`` here so Triton can skip materialising the strides when the
     # ``USE_PER_TOKEN_HEAD_SCALES`` branch is dead.
-    stride_ks_blk: int | None = None,
-    stride_ks_slot: int | None = None,
-    stride_ks_head: int | None = None,
-    stride_vs_blk: int | None = None,
-    stride_vs_slot: int | None = None,
-    stride_vs_head: int | None = None,
+    stride_ks_blk: Optional[int] = None,
+    stride_ks_slot: Optional[int] = None,
+    stride_ks_head: Optional[int] = None,
+    stride_vs_blk: Optional[int] = None,
+    stride_vs_slot: Optional[int] = None,
+    stride_vs_head: Optional[int] = None,
     # KV cache quantization mode handled inside this kernel via constexpr
     # branches: NONE (0), FP8_PER_TENSOR (1), INT8_PER_TOKEN_HEAD (2),
     # FP8_PER_TOKEN_HEAD (3). Sub-byte INT4 (4) uses its own
@@ -836,7 +836,7 @@ def unified_attention(
     # R-SWA support: prefix tokens stay globally visible, generated tokens use
     # a fixed sliding window.
     rswa_prefix_lens=None,
-    rswa_window: int | None = None,
+    rswa_window: Optional[int] = None,
     use_alibi_sqrt=False,
     # KV cache quantization mode and per-token-head scale caches.
     kv_quant_mode: KVQuantMode = KVQuantMode.NONE,
@@ -940,8 +940,8 @@ def unified_attention(
     BLOCK_Q = BLOCK_M // num_queries_per_kv
 
     # Tuned launch parameters; ``None`` lets Triton pick its defaults.
-    launch_num_warps: int | None = None
-    launch_num_stages: int | None = None
+    launch_num_warps: Optional[int] = None
+    launch_num_stages: Optional[int] = None
 
     # head_size 256 with many query rows per sequence (e.g. diffusion-gemma
     # bidirectional canvas passes) is prefill-shaped, but the decode-oriented

@@ -6,7 +6,7 @@ from abc import abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import cached_property, wraps
-from typing import Any, ClassVar, Generic, TypeVar, cast
+from typing import Optional, Union, Any, ClassVar, Generic, TypeVar, cast
 
 from vllm.model_executor.warmup.jit_warmup import (
     VllmJitKernel,
@@ -79,7 +79,7 @@ class TritonWarmupTensor:
     def ptr_range(self) -> int:
         return 0
 
-    def stride(self, dim: int | None = None) -> int | tuple[int, ...]:
+    def stride(self, dim: Optional[int] = None) -> Union[int, tuple][int, ...]:
         if self.strides is None:
             strides: list[int] = []
             stride = 1
@@ -97,7 +97,7 @@ class VllmTritonJitKernel(VllmJitKernel[CompileKeyT], Generic[CompileKeyT]):
 
     kernel: ClassVar[Any]
     _warming = False
-    _warming_compile_key: CompileKeyT | None = None
+    _warming_compile_key: Optional[CompileKeyT] = None
 
     @abstractmethod
     def warmup_inputs(self, compile_key: CompileKeyT) -> dict[str, Any]:
@@ -222,13 +222,13 @@ class TritonPointerInputVariant:
         return TritonWarmupTensor(dtype, aligned=self.is_aligned(name), shape=shape)
 
 
-def _literal_str_refs(node: ast.AST) -> tuple[str | int, ...]:
-    if isinstance(node, ast.Constant) and isinstance(node.value, str | int):
+def _literal_str_refs(node: ast.AST) -> tuple[Union[str, int], ...]:
+    if isinstance(node, ast.Constant) and isinstance(node.value, Union[str, int]):
         return (node.value,)
-    if isinstance(node, ast.List | ast.Tuple):
-        refs: list[str | int] = []
+    if isinstance(node, ast.Union[List, ast].Tuple):
+        refs: list[Union[str, int]] = []
         for elt in node.elts:
-            if isinstance(elt, ast.Constant) and isinstance(elt.value, str | int):
+            if isinstance(elt, ast.Constant) and isinstance(elt.value, Union[str, int]):
                 refs.append(elt.value)
             else:
                 raise ValueError(
@@ -239,7 +239,7 @@ def _literal_str_refs(node: ast.AST) -> tuple[str | int, ...]:
 
 
 def _normalize_arg_refs(
-    refs: tuple[str | int, ...],
+    refs: tuple[Union[str, int], ...],
     arg_names: tuple[str, ...],
 ) -> frozenset[str]:
     names: set[str] = set()
@@ -254,7 +254,7 @@ def _normalize_arg_refs(
 def _decorator_keyword_refs(
     function_def: ast.FunctionDef,
     keyword_name: str,
-) -> tuple[str | int, ...]:
+) -> tuple[Union[str, int], ...]:
     for decorator in function_def.decorator_list:
         if not isinstance(decorator, ast.Call):
             continue
@@ -300,7 +300,7 @@ def _triton_constexpr_arg_names(
     return frozenset(names)
 
 
-def _leftmost_name(node: ast.AST) -> str | None:
+def _leftmost_name(node: ast.AST) -> Optional[str]:
     if isinstance(node, ast.Name):
         return node.id
     if isinstance(node, ast.BinOp):

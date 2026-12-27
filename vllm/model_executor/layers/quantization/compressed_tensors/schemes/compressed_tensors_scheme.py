@@ -32,7 +32,7 @@ class CompressedTensorsScheme(ABC):
 
     @abstractmethod
     def apply_weights(
-        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Tensor | None
+        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Optional[Tensor]
     ):
         """
         Run the forward pass for the particular scheme. This is where

@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Union, Any
 
 import cuda.bindings.driver as cuda
 import cutlass
@@ -1191,7 +1191,7 @@ class CollectiveKernel:
 
     def __call__(
         self,
-        latent_source: torch.Tensor | UnfinalizedMoEOutput,
+        latent_source: torch.Union[Tensor, UnfinalizedMoEOutput],
         shared_source: torch.Tensor,
         gamma: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor]:

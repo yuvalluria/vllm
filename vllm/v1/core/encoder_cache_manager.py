@@ -3,7 +3,7 @@
 
 from collections import OrderedDict
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.config import VllmConfig
 from vllm.config.ec_manager_config import EncoderCacheManagerMetadata
@@ -286,7 +286,7 @@ class EncoderCacheManager:
         self.freed = []
         return freed
 
-    def get_manager_metadata(self) -> EncoderCacheManagerMetadata | None:
+    def get_manager_metadata(self) -> Optional[EncoderCacheManagerMetadata]:
         return None
 
 

@@ -56,7 +56,7 @@ class DeepseekV32DecoderLayer(torch.nn.Module):
         vllm_config: VllmConfig,
         prefix: str,
         config=None,
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
     ) -> None:
         super().__init__()
 
@@ -117,8 +117,8 @@ class DeepseekV32DecoderLayer(torch.nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
-        attn_in: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor],
+        attn_in: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         full_num_tokens = positions.shape[0]
 
@@ -228,11 +228,11 @@ class DeepseekV32Model(torch.nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         attn_in = None
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:

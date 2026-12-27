@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 from fastapi import FastAPI
 
@@ -58,7 +58,7 @@ async def init_generate_state(
     engine_client: "EngineClient",
     state: "State",
     args: "Namespace",
-    request_logger: RequestLogger | None,
+    request_logger: Optional[RequestLogger],
     supported_tasks: tuple["SupportedTask", ...],
     default_chat_template_kwargs: dict[str, Any],
 ):

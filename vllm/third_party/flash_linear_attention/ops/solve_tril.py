@@ -506,8 +506,8 @@ def merge_16x16_to_64x64_inverse_kernel(
 @input_guard
 def solve_tril(
     A: torch.Tensor,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
     output_dtype: torch.dtype = torch.float,
 ) -> torch.Tensor:
     """

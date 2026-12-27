@@ -38,7 +38,7 @@ class CompressedTensorsLinearTransformMethod(LinearMethodBase):
     def from_schemes(
         cls,
         quant_method: LinearMethodBase,
-        quant_scheme: CompressedTensorsScheme | None,
+        quant_scheme: Optional[CompressedTensorsScheme],
         input_tfms: dict[int, TransformTuple],
         output_tfms: dict[int, TransformTuple],
     ) -> "CompressedTensorsLinearTransformMethod":
@@ -67,8 +67,8 @@ class CompressedTensorsLinearTransformMethod(LinearMethodBase):
         self.input_tfms = input_tfms
         self.output_tfms = output_tfms
 
-        self.input_transform: HadamardTransform | None = None
-        self.output_transform: HadamardTransform | None = None
+        self.input_transform: Optional[HadamardTransform] = None
+        self.output_transform: Optional[HadamardTransform] = None
 
     def create_weights(
         self,
@@ -152,7 +152,7 @@ class CompressedTensorsLinearTransformMethod(LinearMethodBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if self.input_transform is not None:
             x = self.input_transform(x)
@@ -195,7 +195,7 @@ class CompressedTensorsLinearTransformMethod(LinearMethodBase):
 def get_linear_transform_schemes(
     layer: torch.nn.Module,
     layer_name: str,
-    transform_config: TransformConfig | None,
+    transform_config: Optional[TransformConfig],
     packed_modules_mapping: dict[str, list[str]],
 ) -> tuple[
     dict[int, TransformTuple], dict[int, TransformTuple]
@@ -227,7 +227,7 @@ def get_linear_transform_schemes(
 
 
 def get_schemes_args(
-    transform_config: TransformConfig | None,
+    transform_config: Optional[TransformConfig],
 ) -> Generator[tuple[str, TransformScheme, TransformArgs]]:
     if transform_config is None:
         return

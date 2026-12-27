@@ -6,7 +6,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from itertools import groupby, product
-from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
+from typing import Optional, Union, TYPE_CHECKING, Any, NamedTuple, Protocol
 
 import torch
 import torch.nn as nn
@@ -62,11 +62,11 @@ class BatchExecutionDescriptor:
 
     cg_mode: CUDAGraphMode
     num_tokens: int
-    num_reqs: int | None  # None means no request padding is needed (PIECEWISE graphs)
-    uniform_token_count: int | None = None
+    num_reqs: Optional[int]  # None means no request padding is needed (PIECEWISE graphs)
+    uniform_token_count: Optional[int] = None
     # Upper bound on per-request query length. Varlen decode graphs leave
     # uniform_token_count unset, so this is what keeps a prefill batch out of one.
-    max_query_len: int | None = None
+    max_query_len: Optional[int] = None
     num_active_loras: int = 0
     # Number of microbatches the batch is split into (DBO). 1 means no splitting.
     num_ubatches: int = 1
@@ -99,9 +99,9 @@ def _is_compatible(
     desc: BatchExecutionDescriptor,
     num_reqs: int,
     num_tokens: int,
-    uniform_token_count: int | None,
+    uniform_token_count: Optional[int],
     num_active_loras: int,
-    max_query_len: int | None,
+    max_query_len: Optional[int],
     num_ubatches: int,
 ) -> bool:
     # desc.uniform_token_count=None (PIECEWISE) can handle any uniform_token_count
@@ -170,7 +170,7 @@ class CudaGraphManager:
         # Profiling hooks, set only by profile_cudagraph_memory() below: cap
         # FULL-mode capture at the N largest descriptors and record each
         # captured FULL graph's memory delta for extrapolation.
-        self._max_full_descs_to_capture: int | None = None
+        self._max_full_descs_to_capture: Optional[int] = None
         self._capture_mem_samples: list[int] | None = None
 
         self._candidates: dict[tuple[int, int], list[BatchExecutionDescriptor]] = {}
@@ -181,7 +181,7 @@ class CudaGraphManager:
             is_breakable_cudagraph_enabled()
             and self.cudagraph_mode.has_piecewise_cudagraphs()
         )
-        self.breakable_cg_runner: BreakableCUDAGraphWrapper | None = None
+        self.breakable_cg_runner: Optional[BreakableCUDAGraphWrapper] = None
 
         self._init_candidates()
 
@@ -440,9 +440,9 @@ class CudaGraphManager:
         self,
         num_reqs: int,
         num_tokens: int,
-        uniform_token_count: int | None,
+        uniform_token_count: Optional[int],
         num_active_loras: int,
-        max_query_len: int | None = None,
+        max_query_len: Optional[int] = None,
         num_ubatches: int = 1,
     ) -> BatchExecutionDescriptor:
         """Find matching cudagraph descriptor from priority-ordered candidates."""
@@ -518,21 +518,21 @@ class ModelCudaGraphManager(CudaGraphManager):
             lora_capture_cases=lora_capture_cases,
             varlen_decode=varlen_decode,
         )
-        self.hidden_states: torch.Tensor | None = None
+        self.hidden_states: torch.Optional[Tensor] = None
         self.aux_hidden_states: list[torch.Tensor] = []
         self.use_aux_hidden_state_outputs = False
-        self.intermediate_tensors: IntermediateTensors | None = None
+        self.intermediate_tensors: Optional[IntermediateTensors] = None
 
     def capture(
         self,
         model: nn.Module,
         model_state: ModelState,
         input_buffers: InputBuffers,
-        intermediate_tensors: IntermediateTensors | None,
+        intermediate_tensors: Optional[IntermediateTensors],
         block_tables: BlockTables,
         attn_groups: list[list[AttentionGroup]],
         kv_cache_config: KVCacheConfig,
-        pcp_manager: "PCPManager | None" = None,
+        pcp_manager: "Optional[PCPManager]" = None,
         has_lora: bool = False,
         use_aux_hidden_state_outputs: bool = False,
         lora_capture_hook: Callable[[int, int, int], None] | None = None,
@@ -661,7 +661,7 @@ class ModelCudaGraphManager(CudaGraphManager):
 
     def run_fullgraph(
         self, desc: BatchExecutionDescriptor
-    ) -> torch.Tensor | tuple[torch.Tensor, list[torch.Tensor]] | IntermediateTensors:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, list[torch.Tensor]] | IntermediateTensors:
         """Replay a captured FULL cudagraph and return hidden states."""
         super().run_fullgraph(desc)
         if not self.is_last_pp_rank:
@@ -684,14 +684,14 @@ def prepare_inputs_to_capture(
     attn_groups: list[list[AttentionGroup]],
     kv_cache_config: KVCacheConfig,
     full_cudagraph: bool,
-    max_query_len: int | None = None,
-    pcp_manager: "PCPManager | None" = None,
+    max_query_len: Optional[int] = None,
+    pcp_manager: "Optional[PCPManager]" = None,
 ) -> AttentionState:
     input_batch = InputBatch.make_dummy(
         num_reqs, num_tokens, input_buffers, max_query_len=max_query_len
     )
     input_block_tables = block_tables.get_dummy_block_tables(num_reqs)
-    slot_mapping_provider: BlockTables | PCPManager = block_tables
+    slot_mapping_provider: Union[BlockTables, PCPManager] = block_tables
     if pcp_manager is not None:
         slot_mapping_provider = pcp_manager
     slot_mappings = slot_mapping_provider.get_dummy_slot_mappings(num_tokens)

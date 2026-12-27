@@ -100,7 +100,7 @@ class K3DSparkDecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if residual is None:
             # First layer: hidden_states is the (already reduced) embedding.
@@ -138,7 +138,7 @@ class K3DSparkModel(nn.Module):
         self.quant_config = get_draft_quant_config(vllm_config)
 
         # The frozen target embedding is aliased after the draft checkpoint loads.
-        self.embed_tokens: nn.Module | None = None
+        self.embed_tokens: nn.Optional[Module] = None
 
         self.context_proj = ReplicatedLinear(
             self.config.target_hidden_size * self.config.num_target_layers,
@@ -200,7 +200,7 @@ class K3DSparkModel(nn.Module):
         self,
         context_states: torch.Tensor,
         context_positions: torch.Tensor,
-        context_slot_mapping: torch.Tensor | list[torch.Tensor | None] | None = None,
+        context_slot_mapping: torch.Union[Tensor, list][torch.Optional[Tensor]] | None = None,
     ) -> None:
         """Project target-derived context into each draft layer's latent cache."""
         if not hasattr(self, "_num_context_layers"):
@@ -238,7 +238,7 @@ class K3DSparkModel(nn.Module):
         self,
         context_states: torch.Tensor,
         context_positions: torch.Tensor,
-        context_slot_mapping: torch.Tensor | list[torch.Tensor | None] | None,
+        context_slot_mapping: torch.Union[Tensor, list][torch.Optional[Tensor]] | None,
     ) -> None:
         num_ctx = context_states.shape[0]
         num_layers = self._num_context_layers
@@ -376,7 +376,7 @@ class K3DSparkModel(nn.Module):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if inputs_embeds is None:
             inputs_embeds = self.embed_input_ids(input_ids)
@@ -430,7 +430,7 @@ class K3DSparkForCausalLM(nn.Module):
 
         # Assigned by load_dspark_model from the target. Keeping no placeholder
         # avoids a transient full-vocabulary allocation for this 163k-vocab model.
-        self.lm_head: nn.Module | None = None
+        self.lm_head: nn.Optional[Module] = None
         logit_scale = getattr(self.config, "logit_scale", 1.0)
         self.logits_processor = LogitsProcessor(
             self.config.draft_vocab_size, scale=logit_scale
@@ -449,7 +449,7 @@ class K3DSparkForCausalLM(nn.Module):
         self,
         context_states: torch.Tensor,
         context_positions: torch.Tensor,
-        context_slot_mapping: torch.Tensor | list[torch.Tensor | None] | None = None,
+        context_slot_mapping: torch.Union[Tensor, list][torch.Optional[Tensor]] | None = None,
     ) -> None:
         self.model.precompute_and_store_context_kv(
             context_states, context_positions, context_slot_mapping
@@ -459,7 +459,7 @@ class K3DSparkForCausalLM(nn.Module):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model(input_ids, positions, inputs_embeds)
 

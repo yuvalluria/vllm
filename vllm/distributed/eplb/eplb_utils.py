@@ -34,7 +34,7 @@ class CpuGpuEvent:
         self._event = torch.cuda.Event()
         self._recorded = threading.Event()
 
-    def wait(self, stream: torch.cuda.Stream | None = None):
+    def wait(self, stream: torch.cuda.Optional[Stream] = None):
         """
         Blocks the calling thread until record finishes. Used to guarantee that the
         record kernel is called before wait.
@@ -45,7 +45,7 @@ class CpuGpuEvent:
         self._event.wait(stream)
         self._recorded.clear()
 
-    def record(self, stream: torch.cuda.Stream | None = None):
+    def record(self, stream: torch.cuda.Optional[Stream] = None):
         """
         Unblocks the waiting thread after calling event.record().
 
@@ -63,7 +63,7 @@ class CpuGpuEvent:
 
 def override_envs_for_eplb(
     parallel_config: ParallelConfig,
-    moe_backend: str | None = None,
+    moe_backend: Optional[str] = None,
 ) -> None:
     """
     Override environment variables for EPLB when specific conditions are met.

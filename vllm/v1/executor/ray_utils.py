@@ -5,7 +5,7 @@ import os
 import time
 from collections import defaultdict
 from concurrent.futures import Future
-from typing import TYPE_CHECKING, Union
+from typing import Optional, TYPE_CHECKING, Union
 
 import numpy as np
 
@@ -76,7 +76,7 @@ try:
             if self.rpc_rank in rank_mapping:
                 self.rpc_rank = rank_mapping[self.rpc_rank]
 
-        def execute_method(self, method: str | bytes, *args, **kwargs):
+        def execute_method(self, method: Union[str, bytes], *args, **kwargs):
             try:
                 return run_method(self, method, args, kwargs)
             except Exception as e:
@@ -124,8 +124,7 @@ try:
 
         def execute_model_ray(
             self,
-            execute_model_input: tuple["SchedulerOutput", "GrammarOutput"]
-            | tuple["SchedulerOutput", "GrammarOutput", "IntermediateTensors"],
+            execute_model_input: Union[tuple["SchedulerOutput", "GrammarOutput"], tuple["SchedulerOutput", "GrammarOutput", "IntermediateTensors"]],
         ) -> Union[
             "ModelRunnerOutput",
             tuple["SchedulerOutput", "GrammarOutput", "IntermediateTensors"],
@@ -253,7 +252,7 @@ class FutureWrapper(Future):
     the result() call. If not only the first worker's output is returned.
     """
 
-    def __init__(self, ref_or_refs, aggregator: KVOutputAggregator | None = None):
+    def __init__(self, ref_or_refs, aggregator: Optional[KVOutputAggregator] = None):
         super().__init__()
         self.ref_or_refs = ref_or_refs
         self.aggregator = aggregator
@@ -516,7 +515,7 @@ def _wait_until_pg_ready(current_placement_group: "PlacementGroup"):
 
 def initialize_ray_cluster(
     parallel_config: ParallelConfig,
-    ray_address: str | None = None,
+    ray_address: Optional[str] = None,
     require_gpu_on_driver: bool = True,
 ):
     """Initialize the distributed cluster with Ray.

@@ -15,8 +15,8 @@ class Gemma4EngineToolParser(Gemma4ParserToolAdapter):  # type: ignore[valid-typ
     supports_required_and_named = False
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         """Skip structured-output JSON for required/named tool choice.
 
         Gemma4 emits its native ``<|tool_call>call:...`` syntax, which the

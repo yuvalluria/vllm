@@ -4,7 +4,7 @@
 
 import math
 from collections.abc import Mapping, Sequence
-from typing import Any, cast
+from typing import Optional, Any, cast
 
 import torch
 from transformers import BatchFeature
@@ -41,7 +41,7 @@ def navit_resize_image(
     merge_kernel_size: int,
     in_patch_limit: int,
     patch_limit_on_one_side: int,
-    fixed_output_tokens: int | None,
+    fixed_output_tokens: Optional[int],
 ):
     # Apply the patch limits.
     s1 = math.sqrt(
@@ -146,7 +146,7 @@ class KimiK3ProcessingInfo(BaseProcessingInfo):
     def get_hf_config(self) -> KimiK3Config:
         return self.ctx.get_hf_config(KimiK3Config)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         # None means unlimited
         return {"image": None}
 
@@ -157,7 +157,7 @@ class KimiK3ProcessingInfo(BaseProcessingInfo):
         merge_kernel_size: int,
         in_patch_limit: int,
         patch_limit_on_one_side: int,
-        fixed_output_tokens: int | None,
+        fixed_output_tokens: Optional[int],
     ) -> ImageSize:
         max_side = patch_limit_on_one_side * patch_size
         best_score = (-1, -1)
@@ -216,7 +216,7 @@ class KimiK3DummyInputsBuilder(BaseDummyInputsBuilder[KimiK3ProcessingInfo]):
         )
         num_images = mm_counts.get("image", 0)
         image_overrides = cast(
-            ImageDummyOptions | None,
+            Optional[ImageDummyOptions],
             mm_options.get("image") if mm_options else None,
         )
         return {

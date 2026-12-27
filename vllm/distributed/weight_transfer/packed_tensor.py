@@ -6,7 +6,7 @@ import math
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from functools import cache
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 from torch.multiprocessing.reductions import reduce_tensor
@@ -71,7 +71,7 @@ def pack_tensors(
     buffer_size_bytes: int,
     tensor_list: list[torch.Tensor] | None = None,
     current_size: int = 0,
-) -> PackedChunk | None:
+) -> Optional[PackedChunk]:
     """Pack tensors from an iterator into a single contiguous uint8 buffer.
 
     Consumes from the iterator until the accumulated size exceeds
@@ -166,7 +166,7 @@ def packed_nccl_broadcast_producer(
     streams = _get_streams(torch.accelerator.current_device_index(), num_buffers)
     # Keep references to in-flight chunks so their packed_tensors
     # aren't freed while an async broadcast is still reading them.
-    in_flight: list[PackedChunk | None] = [None] * num_buffers
+    in_flight: list[Optional[PackedChunk]] = [None] * num_buffers
     buffer_idx = 0
 
     while True:
@@ -198,7 +198,7 @@ def packed_nccl_broadcast_consumer(
     post_unpack_func: Callable[[list[tuple[str, torch.Tensor]]], None],
     buffer_size_bytes: int = DEFAULT_PACKED_BUFFER_SIZE_BYTES,
     num_buffers: int = DEFAULT_PACKED_NUM_BUFFERS,
-    device: torch.device | str = "cuda",
+    device: torch.Union[device, str] = "cuda",
 ) -> None:
     """Consume packed tensors and unpack them into a list of tensors.
 
@@ -436,7 +436,7 @@ def packed_ipc_consumer(
     dtype_names: list[str],
     tensor_sizes: list[int],
     device_index: int,
-    importer: "PackedBufferImporter | None" = None,
+    importer: "Optional[PackedBufferImporter]" = None,
 ) -> list[tuple[str, torch.Tensor]]:
     """Unpack a single packed IPC chunk into named tensors.
 

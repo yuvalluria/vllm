@@ -4,7 +4,7 @@
 
 import contextlib
 from collections.abc import Iterator
-from typing import Any
+from typing import Optional, Any
 
 import regex as re
 import zmq
@@ -39,7 +39,7 @@ def zmq_ctx(socket_type: Any, addr: str) -> Iterator[zmq.Socket]:
     if socket_type not in (zmq.ROUTER, zmq.REQ):
         raise ValueError(f"Unexpected socket type: {socket_type}")
 
-    ctx: zmq.Context | None = None
+    ctx: zmq.Optional[Context] = None
     try:
         ctx = zmq.Context()  # type: ignore[attr-defined]
         yield make_zmq_socket(

@@ -3,7 +3,7 @@
 
 import math
 from collections.abc import Callable
-from typing import TypeVar
+from typing import Optional, TypeVar
 
 import torch
 from torch import nn
@@ -62,7 +62,7 @@ class AdapterLRUCache(LRUCache[int, T]):
         super().__init__(capacity)
         self.deactivate_fn = deactivate_fn
 
-    def _on_remove(self, key: int, value: T | None):
+    def _on_remove(self, key: int, value: Optional[T]):
         logger.debug("Removing adapter int id: %d", key)
         self.deactivate_fn(key)
         return super()._on_remove(key, value)
@@ -110,14 +110,14 @@ class LoRAModelManager:
             self.lora_slots, self._deactivate_adapter
         )
         self.max_num_batched_tokens = math.ceil(max_num_batched_tokens / 8) * 8
-        self.lora_index_to_id: list[int | None] = [None] * self.lora_slots
+        self.lora_index_to_id: list[Optional[int]] = [None] * self.lora_slots
         self.vocab_size = vocab_size
 
         self.is_pooling_model = is_pooling_model(self.model)
         self.packed_modules: dict[str, list[str]] = {}
         self.modules: dict[str, BaseLayerWithLoRA] = {}
-        self._last_mapping: LoRAMapping | None = None
-        self._last_slot_layout: tuple[int | None, ...] | None = None
+        self._last_mapping: Optional[LoRAMapping] = None
+        self._last_slot_layout: tuple[Optional[int], ...] | None = None
         is_moe = is_moe_model(self.model)
         self._is_moe = is_moe
 
@@ -147,7 +147,7 @@ class LoRAModelManager:
         self._init_punica_wrapper(max_num_batched_tokens, vllm_config)
         self._create_lora_modules()
 
-        self.moe_ep_load_spec: MoEEPLoadSpec | None = self._build_moe_ep_load_spec()
+        self.moe_ep_load_spec: Optional[MoEEPLoadSpec] = self._build_moe_ep_load_spec()
 
         self.model.lora_manager = self
 
@@ -557,15 +557,15 @@ class LoRAModelManager:
 
     @staticmethod
     def _pad_lora_pairs_to_triplets(
-        loras: list[LoRALayerWeights | None],
-    ) -> list[LoRALayerWeights | None]:
+        loras: list[Optional[LoRALayerWeights]],
+    ) -> list[Optional[LoRALayerWeights]]:
         """Pad LoRA weight pairs to triplets for non-gated MoE.
 
         For non-gated MoE, each expert has 2 entries (w1, w2) that need to be
         padded to triplets (w1, w2, None) to match pack_moe expectations.
         """
         assert len(loras) % 2 == 0, "Expected pairs of LoRA weights for non-gated MoE."
-        padded: list[LoRALayerWeights | None] = []
+        padded: list[Optional[LoRALayerWeights]] = []
         for i in range(0, len(loras), 2):
             padded.extend(loras[i : i + 2])
             padded.append(None)
@@ -662,7 +662,7 @@ class LoRAModelManager:
                     replacements = replacements[
                         : len(module.lora_a_stacked) // self.lora_slots
                     ]
-                subloras: list[LoRALayerWeights | None] = []
+                subloras: list[Optional[LoRALayerWeights]] = []
                 # HACK: overrides replacements for qkvz = qkv + z case.
                 # Any better methods to handle this case?
                 if n_slices != len(replacements):
@@ -738,7 +738,7 @@ class LoRAModelManager:
             self.packed_modules_mapping,
         )
 
-    def _get_punica_wrapper(self, module_name: str) -> PunicaWrapperBase | None:
+    def _get_punica_wrapper(self, module_name: str) -> Optional[PunicaWrapperBase]:
         """
         Determine whether this module supports LoRA and which wrapper to use.
         """
@@ -778,7 +778,7 @@ class LoRAModelManager:
                 new_module_names = self._restrict_to_local_experts(
                     module_name, new_module_names
                 )
-            replacement_loras: list[LoRALayerWeights | None] = []
+            replacement_loras: list[Optional[LoRALayerWeights]] = []
             has_replacement = False
             for r in new_module_names:
                 lora = self._get_lora_layer_weights(lora_model, r)
@@ -1082,7 +1082,7 @@ class LoRAModelManager:
         expert_start = ep_rank * local_num_experts
         expert_end = expert_start + local_num_experts
 
-        def _slice_local(t: torch.Tensor | None) -> torch.Tensor | None:
+        def _slice_local(t: torch.Optional[Tensor]) -> torch.Optional[Tensor]:
             if t is not None and t.shape[0] == global_num_experts:
                 return t[expert_start:expert_end].contiguous()
             return t
@@ -1125,7 +1125,7 @@ class LoRAModelManager:
         end = start + local_num_experts * per_expert
         return new_module_names[start:end]
 
-    def _build_moe_ep_load_spec(self) -> MoEEPLoadSpec | None:
+    def _build_moe_ep_load_spec(self) -> Optional[MoEEPLoadSpec]:
         """
         Per-rank slicing metadata for 2D RoutedEXperts LoRA modules.
         """
@@ -1150,7 +1150,7 @@ class LoRAModelManager:
 
     def _get_lora_layer_weights(
         self, lora_model: LoRAModel, module_name: str
-    ) -> LoRALayerWeights | None:
+    ) -> Optional[LoRALayerWeights]:
         org_module_name = module_name
         if self.is_pooling_model and not lora_model.check_lora_name(module_name):
             # If it's a pool model, and the layer name is not found,
@@ -1200,7 +1200,7 @@ class LoRAModelManager:
     def list_adapters(self) -> dict[int, LoRAModel]:
         return dict(self._registered_adapters.cache)
 
-    def get_adapter(self, adapter_id: int) -> LoRAModel | None:
+    def get_adapter(self, adapter_id: int) -> Optional[LoRAModel]:
         return self._registered_adapters.get(adapter_id)
 
 

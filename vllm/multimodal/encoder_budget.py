@@ -89,7 +89,7 @@ class MultiModalBudget:
                 if enable_mm_embeds and mm_limits.get(modality, 0) == 0
             }
 
-            active_modalities = tower_modalities | embed_only_modalities
+            active_modalities = Union[tower_modalities, embed_only_modalities]
 
             all_mm_max_toks_per_item = get_mm_max_toks_per_item(
                 model_config,

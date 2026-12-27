@@ -4,7 +4,7 @@
 import json
 import time
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Literal, TypeAlias
+from typing import Optional, Union, TYPE_CHECKING, Literal, TypeAlias
 
 from fastapi import HTTPException, UploadFile
 from pydantic import (
@@ -36,8 +36,8 @@ logger = init_logger(__name__)
 
 class TranslationResponseStreamChoice(OpenAIBaseModel):
     delta: DeltaMessage
-    finish_reason: str | None = None
-    stop_reason: int | str | None = None
+    finish_reason: Optional[str] = None
+    stop_reason: Union[int, Optional][str] = None
 
 
 class TranslationStreamResponse(OpenAIBaseModel):
@@ -46,7 +46,7 @@ class TranslationStreamResponse(OpenAIBaseModel):
     created: int = Field(default_factory=lambda: int(time.time()))
     model: str
     choices: list[TranslationResponseStreamChoice]
-    usage: UsageInfo | None = Field(default=None)
+    usage: Optional[UsageInfo] = Field(default=None)
 
 
 class TranslationRequest(OpenAIBaseModel):
@@ -59,7 +59,7 @@ class TranslationRequest(OpenAIBaseModel):
     formats: flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, or webm.
     """
 
-    model: str | None = None
+    model: Optional[str] = None
     """ID of the model to use.
     """
 
@@ -90,7 +90,7 @@ class TranslationRequest(OpenAIBaseModel):
     include_stop_str_in_output: bool = False
     """Whether to include the stop strings in output text."""
 
-    seed: int | None = Field(None, ge=_LONG_INFO.min, le=_LONG_INFO.max)
+    seed: Optional[int] = Field(None, ge=_LONG_INFO.min, le=_LONG_INFO.max)
     """The seed to use for sampling."""
 
     temperature: float = Field(default=0.0)
@@ -102,31 +102,31 @@ class TranslationRequest(OpenAIBaseModel):
     to automatically increase the temperature until certain thresholds are hit.
     """
 
-    top_p: float | None = None
+    top_p: Optional[float] = None
     """Enables nucleus (top-p) sampling, where tokens are selected from the
     smallest possible set whose cumulative probability exceeds `p`.
     """
 
-    top_k: int | None = None
+    top_k: Optional[int] = None
     """Limits sampling to the `k` most probable tokens at each step."""
 
-    min_p: float | None = None
+    min_p: Optional[float] = None
     """Filters out tokens with a probability lower than `min_p`, ensuring a
     minimum likelihood threshold during sampling.
     """
 
-    frequency_penalty: float | None = 0.0
+    frequency_penalty: Optional[float] = 0.0
     """The frequency penalty to use for sampling."""
 
-    repetition_penalty: float | None = None
+    repetition_penalty: Optional[float] = None
     """The repetition penalty to use for sampling."""
 
-    presence_penalty: float | None = 0.0
+    presence_penalty: Optional[float] = 0.0
     """The presence penalty to use for sampling."""
     # --8<-- [end:translation-sampling-params]
 
     # --8<-- [start:translation-extra-params]
-    language: str | None = None
+    language: Optional[str] = None
     """The language of the input audio we translate from.
 
     Supplying the input language in
@@ -134,13 +134,13 @@ class TranslationRequest(OpenAIBaseModel):
     will improve accuracy.
     """
 
-    hotwords: str | None = None
+    hotwords: Optional[str] = None
     """
     hotwords refers to a list of important words or phrases that the model
     should pay extra attention to during transcription.
     """
 
-    to_language: str | None = None
+    to_language: Optional[str] = None
     """The language of the input audio we translate to.
 
     Please note that this is not supported by all models, refer to the specific
@@ -148,19 +148,19 @@ class TranslationRequest(OpenAIBaseModel):
     For instance, Whisper only supports `to_language=en`.
     """
 
-    stream: bool | None = False
+    stream: Optional[bool] = False
     """Custom field not present in the original OpenAI definition. When set,
     it will enable output to be streamed in a similar fashion as the Chat
     Completion endpoint.
     """
     # Flattened stream option to simplify form data.
-    stream_include_usage: bool | None = False
-    stream_continuous_usage_stats: bool | None = False
+    stream_include_usage: Optional[bool] = False
+    stream_continuous_usage_stats: Optional[bool] = False
 
-    max_completion_tokens: int | None = None
+    max_completion_tokens: Optional[int] = None
     """The maximum number of tokens to generate."""
 
-    vllm_xargs: dict[str, str | int | float | list[str | int | float]] | None = Field(
+    vllm_xargs: dict[str, Union[str, int] | Union[float, list][Union[str, int] | float]] | None = Field(
         default=None,
         description=(
             "Additional request parameters with (list of) string or "
@@ -199,7 +199,7 @@ class TranslationRequest(OpenAIBaseModel):
     def to_beam_search_params(
         self,
         default_max_tokens: int,
-        default_sampling_params: dict | None = None,
+        default_sampling_params: Optional[dict] = None,
     ) -> BeamSearchParams:
         if default_sampling_params is None:
             default_sampling_params = {}
@@ -220,7 +220,7 @@ class TranslationRequest(OpenAIBaseModel):
         )
 
     def to_sampling_params(
-        self, default_max_tokens: int, default_sampling_params: dict | None = None
+        self, default_max_tokens: int, default_sampling_params: Optional[dict] = None
     ) -> SamplingParams:
         max_tokens = default_max_tokens
 
@@ -338,7 +338,7 @@ class TranslationSegment(OpenAIBaseModel):
     end: float
     """End time of the segment in seconds."""
 
-    no_speech_prob: float | None = None
+    no_speech_prob: Optional[float] = None
     """Probability of no speech in the segment.
 
     If the value is higher than 1.0 and the `avg_logprob` is below -1, consider
@@ -378,4 +378,4 @@ class TranslationResponseVerbose(OpenAIBaseModel):
     """Extracted words and their corresponding timestamps."""
 
 
-TranslationResponseVariant: TypeAlias = TranslationResponse | TranslationResponseVerbose
+TranslationResponseVariant: TypeAlias = Union[TranslationResponse, TranslationResponseVerbose]

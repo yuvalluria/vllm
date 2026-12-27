@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import TYPE_CHECKING, cast
+from typing import Optional, Union, TYPE_CHECKING, cast
 
 import torch
 import torch.nn as nn
@@ -50,12 +50,12 @@ class DeepseekV32Indexer(nn.Module):
     def __init__(
         self,
         vllm_config: VllmConfig,
-        config: DeepseekV2Config | DeepseekV3Config,
+        config: Union[DeepseekV2Config, DeepseekV3Config],
         hidden_size: int,
         q_lora_rank: int,
-        quant_config: QuantizationConfig | None,
-        cache_config: CacheConfig | None,
-        topk_indices_buffer: torch.Tensor | None,
+        quant_config: Optional[QuantizationConfig],
+        cache_config: Optional[CacheConfig],
+        topk_indices_buffer: torch.Optional[Tensor],
         prefix: str = "",
     ):
         super().__init__()
@@ -116,16 +116,16 @@ class DeepseekV32Indexer(nn.Module):
 
 
 class DeepseekV32Attention(MLAAttention):
-    indexer: "DeepseekV32Indexer | None"
+    indexer: "Optional[DeepseekV32Indexer]"
     indexer_cls: "type[DeepseekV32Indexer]" = DeepseekV32Indexer
 
     def __init__(
         self,
         vllm_config: VllmConfig,
-        config: DeepseekV2Config | DeepseekV3Config,
+        config: Union[DeepseekV2Config, DeepseekV3Config],
         prefix: str,
-        topk_indices_buffer: torch.Tensor | None = None,
-        attn_backend: "type | None" = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
+        attn_backend: "Optional[type]" = None,
     ) -> None:
         quant_config = vllm_config.quant_config
         cache_config = vllm_config.cache_config
@@ -414,11 +414,11 @@ class DeepseekV32Attention(MLAAttention):
         q_c: torch.Tensor,
         q_nope: torch.Tensor,
         q_pe: torch.Tensor,
-        index_q_fp8: torch.Tensor | None,
-        index_k: torch.Tensor | None,
-        index_weights_out: torch.Tensor | None,
-        kv_c: torch.Tensor | None,
-        k_pe: torch.Tensor | None,
+        index_q_fp8: torch.Optional[Tensor],
+        index_k: torch.Optional[Tensor],
+        index_weights_out: torch.Optional[Tensor],
+        kv_c: torch.Optional[Tensor],
+        k_pe: torch.Optional[Tensor],
         ql_nope: torch.Tensor,
         mqa_q: torch.Tensor,
         output: torch.Tensor,
@@ -511,7 +511,7 @@ class DeepseekV32Attention(MLAAttention):
             kv_cache = kv_cache.view(torch.float8_e4m3fn)
         if self._fp8_query:
             # FlashInfer sparse: single packed fp8 query.
-            mqa_q_arg: torch.Tensor | tuple[torch.Tensor, torch.Tensor] = mqa_q[
+            mqa_q_arg: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor] = mqa_q[
                 :num_actual
             ]
         else:
@@ -533,8 +533,8 @@ class DeepseekV32Attention(MLAAttention):
 
         if self.impl.dcp_world_size > 1:
             assert lse is not None and self.dcp_manager is not None
-            seq_lens: torch.Tensor | None
-            query_start_loc: torch.Tensor | None
+            seq_lens: torch.Optional[Tensor]
+            query_start_loc: torch.Optional[Tensor]
             if self.use_pcp:
                 if attn_metadata.decode is not None:
                     seq_lens = attn_metadata.decode.seq_lens

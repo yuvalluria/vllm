@@ -585,7 +585,7 @@ class LamportRSConv:
         input_tensor: torch.Tensor,
         residual: torch.Tensor,
         conv_weight: torch.Tensor,
-        norm_weight: torch.Tensor | None,
+        norm_weight: torch.Optional[Tensor],
         eps: float,
         cache: torch.Tensor,
         positions: torch.Tensor,
@@ -595,8 +595,8 @@ class LamportRSConv:
         off_s: int,
         ws: int,
         block_size: int,
-    ) -> tuple[torch.Tensor | None, torch.Tensor]:
-        """Return ``(normed | None, new_residual)``, both shaped ``[T, 6144]``."""
+    ) -> tuple[torch.Optional[Tensor], torch.Tensor]:
+        """Return ``(Optional[normed], new_residual)``, both shaped ``[T, 6144]``."""
         tokens, hidden_size = residual.shape
         if not self.usable(tokens):
             raise ValueError(f"num_tokens must be in [1, {self.max_tokens}]")
@@ -734,7 +734,7 @@ class LamportRSConv:
         return normed, residual_out
 
 
-_STATE: LamportRSConv | None = None
+_STATE: Optional[LamportRSConv] = None
 _STATE_FAILED = False
 
 
@@ -757,7 +757,7 @@ def initialize_lamport_rs_conv(
         logger.exception("fused collective unavailable; use the NCCL fallback")
 
 
-def get_lamport_rs_conv(hidden_size: int, window_size: int) -> LamportRSConv | None:
+def get_lamport_rs_conv(hidden_size: int, window_size: int) -> Optional[LamportRSConv]:
     """Return the state initialized with the model, or ``None`` for fallback."""
     if _STATE is not None and (
         _STATE.hidden_size != hidden_size or _STATE.window_size != window_size

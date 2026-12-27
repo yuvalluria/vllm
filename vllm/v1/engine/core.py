@@ -15,7 +15,7 @@ from functools import partial
 from inspect import isclass, signature
 from logging import DEBUG
 from multiprocessing.queues import Queue
-from typing import Any, TypeVar, cast, get_args
+from typing import Optional, Union, Any, TypeVar, cast, get_args
 
 import msgspec
 import zmq
@@ -110,7 +110,7 @@ class EngineCore:
         vllm_config: VllmConfig,
         executor_class: type[Executor],
         log_stats: bool,
-        executor_fail_callback: Callable | None = None,
+        executor_fail_callback: Optional[Callable] = None,
         include_finished_set: bool = False,
     ):
         # plugins need to be loaded at the engine/scheduler level too
@@ -513,8 +513,8 @@ class EngineCore:
 
     @contextmanager
     def capture_iteration_details(
-        self, scheduler_output: SchedulerOutput | None
-    ) -> Generator[SchedulerIterationDetails | None, None, None]:
+        self, scheduler_output: Optional[SchedulerOutput]
+    ) -> Generator[Optional[SchedulerIterationDetails], None, None]:
         enable_details = (
             self.vllm_config.observability_config.enable_logging_iteration_details
         )
@@ -569,7 +569,7 @@ class EngineCore:
     def _attach_iteration_details(
         self,
         outputs: dict[int, EngineCoreOutputs],
-        iteration_details: SchedulerIterationDetails | None,
+        iteration_details: Optional[SchedulerIterationDetails],
     ) -> None:
         if iteration_details is None:
             return
@@ -771,7 +771,7 @@ class EngineCore:
         cleanup_dist_env_and_memory()
         logger.debug_once("[shutdown] EngineCore: local resource teardown complete")
 
-    def profile(self, is_start: bool = True, profile_prefix: str | None = None):
+    def profile(self, is_start: bool = True, profile_prefix: Optional[str] = None):
         self.model_executor.profile(is_start, profile_prefix)
 
     def reset_mm_cache(self):
@@ -840,7 +840,7 @@ class EngineCore:
 
     def pause_scheduler(
         self, mode: PauseMode = "abort", clear_cache: bool = True
-    ) -> Future | None:
+    ) -> Optional[Future]:
         """Pause generation; behavior depends on mode.
 
         All pause modes queue new adds -- "abort" and "keep" skip step();
@@ -876,7 +876,7 @@ class EngineCore:
         """Return whether the scheduler is in any pause state."""
         return self.scheduler.pause_state != PauseState.UNPAUSED
 
-    def sleep(self, level: int = 1, mode: PauseMode = "abort") -> None | Future:
+    def sleep(self, level: int = 1, mode: PauseMode = "abort") -> Union[None, Future]:
         """Put the engine to sleep at the specified level.
 
         Args:
@@ -954,8 +954,8 @@ class EngineCore:
     def save_sharded_state(
         self,
         path: str,
-        pattern: str | None = None,
-        max_size: int | None = None,
+        pattern: Optional[str] = None,
+        max_size: Optional[int] = None,
     ) -> None:
         self.model_executor.save_sharded_state(
             path=path, pattern=pattern, max_size=max_size
@@ -963,8 +963,8 @@ class EngineCore:
 
     def collective_rpc(
         self,
-        method: str | Callable[..., _R],
-        timeout: float | None = None,
+        method: Union[str, Callable][..., _R],
+        timeout: Optional[float] = None,
         args: tuple = (),
         kwargs: dict[str, Any] | None = None,
     ) -> list[_R]:
@@ -1030,8 +1030,8 @@ class EngineCoreProc(EngineCore):
         handshake_address: str,
         executor_class: type[Executor],
         log_stats: bool,
-        client_handshake_address: str | None = None,
-        tensor_queue: Queue | None = None,
+        client_handshake_address: Optional[str] = None,
+        tensor_queue: Optional[Queue] = None,
         *,
         engine_index: int = 0,
     ):
@@ -1047,7 +1047,7 @@ class EngineCoreProc(EngineCore):
         self.shutdown_state = EngineShutdownState.RUNNING
 
         # Receiver for tensor IPC
-        self.tensor_ipc_receiver: TensorIpcReceiver | None = None
+        self.tensor_ipc_receiver: Optional[TensorIpcReceiver] = None
         if tensor_queue is not None:
             self.tensor_ipc_receiver = TensorIpcReceiver(tensor_queue)
             logger.info("Using tensor IPC queue for multimodal tensor sharing")
@@ -1144,7 +1144,7 @@ class EngineCoreProc(EngineCore):
         identity: bytes,
         local_client: bool,
         vllm_config: VllmConfig,
-        client_handshake_address: str | None,
+        client_handshake_address: Optional[str],
     ) -> Generator[EngineZmqAddresses, None, None]:
         """
         Perform startup handshakes.
@@ -1211,7 +1211,7 @@ class EngineCoreProc(EngineCore):
         local_client: bool,
         headless: bool,
         vllm_config: VllmConfig,
-        parallel_config_to_update: ParallelConfig | None = None,
+        parallel_config_to_update: Optional[ParallelConfig] = None,
     ) -> Generator[EngineZmqAddresses, None, None]:
         with make_zmq_socket(
             ctx,
@@ -1246,7 +1246,7 @@ class EngineCoreProc(EngineCore):
         handshake_socket: zmq.Socket,
         local_client: bool,
         headless: bool,
-        parallel_config: ParallelConfig | None = None,
+        parallel_config: Optional[ParallelConfig] = None,
     ) -> EngineZmqAddresses:
         # Send registration message.
         handshake_socket.send(
@@ -1286,8 +1286,8 @@ class EngineCoreProc(EngineCore):
         # Ensure we can serialize transformer config after spawning
         maybe_register_config_serialize_by_value()
 
-        engine_core: EngineCoreProc | None = None
-        signal_callback: SignalCallback | None = None
+        engine_core: Optional[EngineCoreProc] = None
+        signal_callback: Optional[SignalCallback] = None
         clean_shutdown = False
         try:
             vllm_config: VllmConfig = kwargs["vllm_config"]
@@ -1686,7 +1686,7 @@ class EngineCoreProc(EngineCore):
     def process_input_sockets(
         self,
         input_addresses: list[str],
-        coord_input_address: str | None,
+        coord_input_address: Optional[str],
         identity: bytes,
         ready_event: threading.Event,
     ):
@@ -1787,7 +1787,7 @@ class EngineCoreProc(EngineCore):
                     self.input_queue.put_nowait((request_type, request))
 
     def process_output_sockets(
-        self, output_paths: list[str], coord_output_path: str | None, engine_index: int
+        self, output_paths: list[str], coord_output_path: Optional[str], engine_index: int
     ):
         """Output socket IO thread."""
 
@@ -1917,7 +1917,7 @@ class EngineCoreProc(EngineCore):
 
     def pause_scheduler(
         self, mode: PauseMode = "abort", clear_cache: bool = True
-    ) -> Future | None:
+    ) -> Optional[Future]:
         """Pause generation; behavior depends on mode.
 
         All pause modes queue new adds -- "abort" and "keep" skip step();
@@ -2004,8 +2004,8 @@ class DPEngineCoreProc(EngineCoreProc):
         handshake_address: str,
         executor_class: type[Executor],
         log_stats: bool,
-        client_handshake_address: str | None = None,
-        tensor_queue: Queue | None = None,
+        client_handshake_address: Optional[str] = None,
+        tensor_queue: Optional[Queue] = None,
     ):
         assert vllm_config.model_config.is_moe, (
             "DPEngineCoreProc should only be used for MoE models"
@@ -2030,7 +2030,7 @@ class DPEngineCoreProc(EngineCoreProc):
 
         from vllm.distributed.elastic_ep.elastic_state import ElasticEPScalingState
 
-        self.eep_scaling_state: ElasticEPScalingState | None = None
+        self.eep_scaling_state: Optional[ElasticEPScalingState] = None
 
         # Initialize the engine.
         dp_rank = vllm_config.parallel_config.data_parallel_rank
@@ -2492,7 +2492,7 @@ class EngineCoreActorMixin:
         identity: bytes,
         local_client: bool,
         vllm_config: VllmConfig,
-        client_handshake_address: str | None,
+        client_handshake_address: Optional[str],
     ):
         """
         For Ray, we don't need to actually perform handshake.

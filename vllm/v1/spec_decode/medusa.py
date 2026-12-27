@@ -42,8 +42,7 @@ class MedusaProposer:
         num_speculative_tokens: int,
         target_hidden_states: torch.Tensor,
         sampling_metadata: SamplingMetadata,
-        slot_mappings: dict[str, torch.Tensor]
-        | list[dict[str, torch.Tensor]]
+        slot_mappings: Union[dict[str, torch.Tensor], list[dict[str, torch.Tensor]]]
         | None = None,  # unused
     ) -> torch.Tensor:
         assert num_speculative_tokens == self.num_speculative_tokens

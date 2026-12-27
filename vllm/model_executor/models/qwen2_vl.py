@@ -28,7 +28,7 @@
 import math
 from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from functools import partial
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 import torch
@@ -175,7 +175,7 @@ class Qwen2VLImageEmbeddingInputs(TensorSchema):
     ]
 
 
-Qwen2VLImageInputs: TypeAlias = Qwen2VLImagePixelInputs | Qwen2VLImageEmbeddingInputs
+Qwen2VLImageInputs: TypeAlias = Union[Qwen2VLImagePixelInputs, Qwen2VLImageEmbeddingInputs]
 
 
 class Qwen2VLVideoPixelInputs(TensorSchema):
@@ -236,7 +236,7 @@ class Qwen2VLVideoEmbeddingInputs(TensorSchema):
     ]
 
 
-Qwen2VLVideoInputs: TypeAlias = Qwen2VLVideoPixelInputs | Qwen2VLVideoEmbeddingInputs
+Qwen2VLVideoInputs: TypeAlias = Union[Qwen2VLVideoPixelInputs, Qwen2VLVideoEmbeddingInputs]
 
 # === Vision Encoder === #
 
@@ -247,7 +247,7 @@ class Qwen2VisionMLP(nn.Module):
         in_features: int,
         hidden_features: int,
         act_layer: type[nn.Module] = QuickGELU,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -281,7 +281,7 @@ class Qwen2VisionAttention(nn.Module):
         embed_dim: int,
         num_heads: int,
         projection_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -358,7 +358,7 @@ class Qwen2VisionAttention(nn.Module):
         cu_seqlens: torch.Tensor,
         rotary_pos_emb_cos: torch.Tensor,
         rotary_pos_emb_sin: torch.Tensor,
-        max_seqlen: int | None = None,  # Only used for Flash Attention
+        max_seqlen: Optional[int] = None,  # Only used for Flash Attention
     ) -> torch.Tensor:
         # [s, b, c] --> [s, b, 3 * head * head_dim]
         x, _ = self.qkv(x)
@@ -399,7 +399,7 @@ class Qwen2VisionBlock(nn.Module):
         mlp_ratio: float,
         act_layer: type[nn.Module] = QuickGELU,
         norm_layer: Callable[[int], nn.Module] | None = None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -430,7 +430,7 @@ class Qwen2VisionBlock(nn.Module):
         cu_seqlens: torch.Tensor,
         rotary_pos_emb_cos: torch.Tensor,
         rotary_pos_emb_sin: torch.Tensor,
-        max_seqlen: int | None = None,  # Only used for Flash Attention
+        max_seqlen: Optional[int] = None,  # Only used for Flash Attention
     ) -> torch.Tensor:
         x = x + self.attn(
             self.norm1(x),
@@ -480,7 +480,7 @@ class Qwen2VisionPatchMerger(nn.Module):
         context_dim: int,
         norm_layer: Callable[[int], nn.Module] | None = None,
         spatial_merge_size: int = 2,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -536,8 +536,8 @@ class Qwen2VisionTransformer(nn.Module):
         self,
         vision_config: Qwen2VLVisionConfig,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
-        input_norm: nn.Module | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        input_norm: nn.Optional[Module] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -651,7 +651,7 @@ class Qwen2VisionTransformer(nn.Module):
         sin_combined = sin[pos_ids].flatten(1)
         return cos_combined, sin_combined
 
-    def compute_attn_mask_seqlen(self, cu_seqlens: torch.Tensor) -> int | None:
+    def compute_attn_mask_seqlen(self, cu_seqlens: torch.Tensor) -> Optional[int]:
         max_seqlen = None
         if self.attn_backend in {
             AttentionBackendEnum.FLASH_ATTN,
@@ -665,10 +665,10 @@ class Qwen2VisionTransformer(nn.Module):
         self,
         grid_thw: list[list[int]],
         *,
-        max_batch_size: int | None = None,
-        max_frames_per_batch: int | None = None,
-        max_seqlen_override: int | None = None,
-        device: torch.device | None = None,
+        max_batch_size: Optional[int] = None,
+        max_frames_per_batch: Optional[int] = None,
+        max_seqlen_override: Optional[int] = None,
+        device: torch.Optional[device] = None,
     ) -> dict[str, torch.Tensor]:
         if device is None:
             device = self.device
@@ -719,7 +719,7 @@ class Qwen2VisionTransformer(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        grid_thw: torch.Tensor | list[list[int]] | None,
+        grid_thw: torch.Union[Tensor, list][list[int]] | None,
         *,
         encoder_metadata: dict[str, torch.Tensor] | None = None,
     ) -> torch.Tensor:
@@ -813,7 +813,7 @@ class Qwen2VLMultiModalDataParser(MultiModalDataParser):
 
     def _parse_image_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[ImageItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[ImageItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             required, optional = self.embedding_field_sets("image")
@@ -829,7 +829,7 @@ class Qwen2VLMultiModalDataParser(MultiModalDataParser):
 
     def _parse_video_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[VideoItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[VideoItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             required, optional = self.embedding_field_sets("video")
@@ -865,7 +865,7 @@ class Qwen2VLProcessingInfo(BaseProcessingInfo):
             allow_missing_mm_embeddings=self.allow_missing_mm_embeddings,
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": None}
 
     def get_mm_max_tokens_per_item(
@@ -886,7 +886,7 @@ class Qwen2VLProcessingInfo(BaseProcessingInfo):
         do_resize: bool = True,
         image_processor: Qwen2VLImageProcessor,
         mm_kwargs: Mapping[str, object],
-        modality: str | None = None,
+        modality: Optional[str] = None,
     ) -> tuple[ImageSize, int]:
         hf_config = self.get_hf_config()
         vision_config = hf_config.vision_config
@@ -897,7 +897,7 @@ class Qwen2VLProcessingInfo(BaseProcessingInfo):
         mm_kwargs = self.ctx.get_merged_mm_kwargs(mm_kwargs, modality=modality)
         size = image_processor.size
         if override_size := mm_kwargs.get("size"):
-            size = size | override_size
+            size = Union[size, override_size]
         if (override_min_pixels := mm_kwargs.get("min_pixels")) is not None:
             size = size | {"shortest_edge": override_min_pixels}
         if (override_max_pixels := mm_kwargs.get("max_pixels")) is not None:
@@ -966,7 +966,7 @@ class Qwen2VLProcessingInfo(BaseProcessingInfo):
         return num_video_tokens
 
     def get_image_size_with_most_features(
-        self, max_pixels: int | None = None
+        self, max_pixels: Optional[int] = None
     ) -> ImageSize:
         # NOTE: Simply processing a huge size with _get_vision_info might not give a
         # size that maximizes the number of features, i.e., the number of (merged)
@@ -992,7 +992,7 @@ class Qwen2VLProcessingInfo(BaseProcessingInfo):
             mm_kwargs = self.ctx.get_merged_mm_kwargs({}, modality="image")
             size = image_processor.size
             if override_size := mm_kwargs.get("size"):
-                size = size | override_size
+                size = Union[size, override_size]
             if (override_min_pixels := mm_kwargs.get("min_pixels")) is not None:
                 size = size | {"shortest_edge": override_min_pixels}
             if (override_max_pixels := mm_kwargs.get("max_pixels")) is not None:
@@ -1282,7 +1282,7 @@ class Qwen2VLForConditionalGeneration(
         return torch.from_numpy(llm_positions), mrope_position_delta
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|vision_start|><|image_pad|><|vision_end|>"
         if modality.startswith("video"):
@@ -1322,7 +1322,7 @@ class Qwen2VLForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Qwen2VLImageInputs | None:
+    ) -> Optional[Qwen2VLImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -1346,7 +1346,7 @@ class Qwen2VLForConditionalGeneration(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> Qwen2VLVideoInputs | None:
+    ) -> Optional[Qwen2VLVideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_embeds = kwargs.pop("video_embeds", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)
@@ -1696,12 +1696,12 @@ class Qwen2VLForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for Qwen2-VL.
 
         Args:
@@ -1730,7 +1730,7 @@ class Qwen2VLForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

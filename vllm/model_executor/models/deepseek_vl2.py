@@ -6,7 +6,7 @@
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Literal, TypeAlias
 
 import torch
 import torch.nn as nn
@@ -87,11 +87,11 @@ class DeepseekVL2VImageEmbeddingInputs(TensorSchema):
     """
 
     type: Literal["image_embeds"]
-    data: Annotated[torch.Tensor | list[torch.Tensor], TensorShape("bn", "f", "h")]
+    data: Annotated[torch.Union[Tensor, list][torch.Tensor], TensorShape("bn", "f", "h")]
 
 
 DeepseekVL2ImageInputs: TypeAlias = (
-    DeepseekVL2ImagePixelInputs | DeepseekVL2VImageEmbeddingInputs
+    Union[DeepseekVL2ImagePixelInputs, DeepseekVL2VImageEmbeddingInputs]
 )
 
 
@@ -161,7 +161,7 @@ class DeepseekVL2ProcessingInfo(BaseProcessingInfo):
     def get_hf_processor(self, **kwargs: object):
         return self.ctx.get_hf_processor(**kwargs)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_num_image_tokens(
@@ -333,7 +333,7 @@ class DeepseekVLV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<image>"
 
@@ -404,7 +404,7 @@ class DeepseekVLV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
 
     # patch for timm ViT instance to support tensor parallel
     def patch_vit_for_tp(
-        self, vit: torch.nn.Module, quant_config: QuantizationConfig | None
+        self, vit: torch.nn.Module, quant_config: Optional[QuantizationConfig]
     ):
         try:
             import timm
@@ -430,7 +430,7 @@ class DeepseekVLV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
     def _init_vision_module(
         self,
         vision_config: VisionEncoderConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str = "",
     ) -> nn.Module:
         # TODO: refactor vision model through timm wrapper from transformers
@@ -456,7 +456,7 @@ class DeepseekVLV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> DeepseekVL2ImageInputs | None:
+    ) -> Optional[DeepseekVL2ImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         images_spatial_crop = kwargs.pop("images_spatial_crop", None)
         image_embeds = kwargs.pop("image_embeds", None)
@@ -578,7 +578,7 @@ class DeepseekVLV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
 
     def _process_image_input(
         self, image_input: DeepseekVL2ImageInputs
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         if image_input["type"] == "image_embeds":
             return image_input["data"]
 
@@ -598,10 +598,10 @@ class DeepseekVLV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ):
         if intermediate_tensors is not None:
@@ -616,7 +616,7 @@ class DeepseekVLV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

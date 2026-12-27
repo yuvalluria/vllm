@@ -10,7 +10,7 @@ via ``MooncakeStorePromMetrics``.
 
 from dataclasses import dataclass
 from statistics import fmean
-from typing import Any
+from typing import Union, Any
 
 from vllm.config import VllmConfig
 from vllm.distributed.kv_transfer.kv_connector.v1.metrics import (
@@ -40,7 +40,7 @@ class MooncakeStoreConnectorStats(KVConnectorStats):
             self.reset()
 
     def reset(self):
-        self.data: dict[str, list[dict[str, int | float | str]]] = {}
+        self.data: dict[str, list[dict[str, Union[int, float] | str]]] = {}
 
     def is_empty(self) -> bool:
         return not self.data
@@ -52,8 +52,8 @@ class MooncakeStoreConnectorStats(KVConnectorStats):
             self.data.setdefault(operation, []).extend(records)
         return self
 
-    def reduce(self) -> dict[str, int | float]:
-        reduced: dict[str, int | float] = {}
+    def reduce(self) -> dict[str, Union[int, float]]:
+        reduced: dict[str, Union[int, float]] = {}
         for operation, records in sorted(self.data.items()):
             if not records:
                 continue

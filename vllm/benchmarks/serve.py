@@ -36,7 +36,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Literal
+from typing import Optional, Union, Any, Literal
 
 import aiohttp
 import numpy as np
@@ -60,7 +60,7 @@ from vllm.utils.network_utils import join_host_port
 MILLISECONDS_TO_SECONDS_CONVERSION = 1000
 
 
-def _merge_overrides(base: dict | None, override: dict | None) -> dict | None:
+def _merge_overrides(base: Optional[dict], override: Optional[dict]) -> Optional[dict]:
     """Shallow merge; per-request wins. Returns None if both are empty."""
     if not base and not override:
         return None
@@ -76,7 +76,7 @@ async def _align_prompts_to_server_tokenizer(
     base_url: str,
     model_id: str,
     input_requests: list[SampleRequest],
-    ssl_context: ssl.SSLContext | bool | None = None,
+    ssl_context: ssl.Union[SSLContext, Optional][bool] = None,
 ) -> list[SampleRequest]:
     """Re-align prompts if local/server tokenizers disagree."""
     if not input_requests or not isinstance(input_requests[0].prompt, str):
@@ -149,8 +149,8 @@ async def _align_prompts_to_server_tokenizer(
 
 async def get_first_model_from_server(
     base_url: str,
-    headers: dict | None = None,
-    ssl_context: ssl.SSLContext | bool | None = None,
+    headers: Optional[dict] = None,
+    ssl_context: ssl.Union[SSLContext, Optional][bool] = None,
 ) -> tuple[str, str]:
     """Fetch the first model from the server's /v1/models endpoint."""
     models_url = f"{base_url}/v1/models"
@@ -189,7 +189,7 @@ class SpecDecodeMetrics:
 
 async def fetch_spec_decode_metrics(
     base_url: str, session: aiohttp.ClientSession
-) -> SpecDecodeMetrics | None:
+) -> Optional[SpecDecodeMetrics]:
     """Fetch speculative decoding metrics from the server's Prometheus endpoint.
 
     Returns None if speculative decoding is not enabled or metrics are not available.
@@ -262,7 +262,7 @@ class DiffusionMetrics:
 
 async def fetch_diffusion_metrics(
     base_url: str, session: aiohttp.ClientSession
-) -> DiffusionMetrics | None:
+) -> Optional[DiffusionMetrics]:
     """Fetch diffusion decoding metrics from the server's Prometheus endpoint.
 
     Returns None if the model is not a diffusion model or metrics are not
@@ -370,8 +370,8 @@ class EmbedBenchmarkMetrics:
 
 def _get_current_request_rate(
     ramp_up_strategy: Literal["linear", "exponential"] | None,
-    ramp_up_start_rps: int | None,
-    ramp_up_end_rps: int | None,
+    ramp_up_start_rps: Optional[int],
+    ramp_up_end_rps: Optional[int],
     request_index: int,
     total_requests: int,
     request_rate: float,
@@ -398,8 +398,8 @@ async def get_request(
     request_rate: float,
     burstiness: float = 1.0,
     ramp_up_strategy: Literal["linear", "exponential"] | None = None,
-    ramp_up_start_rps: int | None = None,
-    ramp_up_end_rps: int | None = None,
+    ramp_up_start_rps: Optional[int] = None,
+    ramp_up_end_rps: Optional[int] = None,
     self_timed: bool = False,
 ) -> AsyncGenerator[tuple[SampleRequest, float], None]:
     """
@@ -564,7 +564,7 @@ def calculate_metrics(
     input_requests: list[SampleRequest],
     outputs: list[RequestFuncOutput],
     dur_s: float,
-    tokenizer: TokenizerLike | None,
+    tokenizer: Optional[TokenizerLike],
     selected_percentiles: list[float],
     goodput_config_dict: dict[str, float],
 ) -> tuple[BenchmarkMetrics, list[int]]:
@@ -779,9 +779,9 @@ async def benchmark(
     base_url: str,
     model_id: str,
     model_name: str,
-    tokenizer: TokenizerLike | None,
+    tokenizer: Optional[TokenizerLike],
     input_requests: list[SampleRequest],
-    logprobs: int | None,
+    logprobs: Optional[int],
     request_rate: float,
     burstiness: float,
     disable_tqdm: bool,
@@ -791,16 +791,16 @@ async def benchmark(
     selected_percentiles: list[float],
     ignore_eos: bool,
     goodput_config_dict: dict[str, float],
-    max_concurrency: int | None,
+    max_concurrency: Optional[int],
     lora_modules: Iterable[str] | None,
-    extra_headers: dict | None,
-    extra_body: dict | None,
+    extra_headers: Optional[dict],
+    extra_body: Optional[dict],
     lora_assignment: Literal["random", "round-robin"] = "random",
     ramp_up_strategy: Literal["linear", "exponential"] | None = None,
-    ramp_up_start_rps: int | None = None,
-    ramp_up_end_rps: int | None = None,
+    ramp_up_start_rps: Optional[int] = None,
+    ramp_up_end_rps: Optional[int] = None,
     ready_check_timeout_sec: int = 600,
-    ssl_context: ssl.SSLContext | bool | None = None,
+    ssl_context: ssl.Union[SSLContext, Optional][bool] = None,
     self_timed: bool = False,
     probe_request_rate: float = 0.0,
 ):
@@ -1004,7 +1004,7 @@ async def benchmark(
             )
             await asyncio.sleep(interval)
 
-    probe_task: asyncio.Task | None = None
+    probe_task: asyncio.Optional[Task] = None
     if probe_request_rate > 0:
         print(f"Probe request rate: {probe_request_rate} req/s")
         probe_task = asyncio.create_task(probe_loop())
@@ -1052,7 +1052,7 @@ async def benchmark(
             req_lora_module = next(lora_modules_iter)
             req_model_id, req_model_name = req_lora_module, req_lora_module
 
-        mm_content_typed: dict[str, Any] | list[dict[str, Any]] | None = None
+        mm_content_typed: Union[dict[str, Any], list[dict[str, Any]]] | None = None
         if isinstance(mm_content, (dict, list)):
             mm_content_typed = mm_content
 
@@ -1160,7 +1160,7 @@ async def benchmark(
                 "committed_per_step": delta_committed / denoising_steps,
             }
 
-    metrics: BenchmarkMetrics | EmbedBenchmarkMetrics
+    metrics: Union[BenchmarkMetrics, EmbedBenchmarkMetrics]
     actual_output_lens: list[int] | int
     if task_type == TaskType.GENERATION:
         metrics, actual_output_lens = calculate_metrics(
@@ -1555,7 +1555,7 @@ def compute_result_filename(
     model_id: str,
     label: str,
     current_dt: str,
-) -> str | None:
+) -> Optional[str]:
     """Compute the result filename based on benchmark configuration.
 
     Args:
@@ -2075,7 +2075,7 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
                 raise ValueError("Invalid header format. Please use KEY=VALUE format.")
 
     # SSL context configuration
-    ssl_context: ssl.SSLContext | bool | None = None
+    ssl_context: ssl.Union[SSLContext, Optional][bool] = None
     if args.insecure:
         # Disable SSL certificate verification
         ssl_context = False

@@ -44,13 +44,13 @@ class OpenAIModelRegistry:
         self.base_model_paths = base_model_paths
         self.lora_requests: dict[str, LoRARequest] = {}
 
-    def model_name(self, lora_request: LoRARequest | None = None) -> str:
+    def model_name(self, lora_request: Optional[LoRARequest] = None) -> str:
         return self.base_model_paths[0].name
 
     def is_base_model(self, model_name: str) -> bool:
         return any(model.name == model_name for model in self.base_model_paths)
 
-    async def check_model(self, model_name: str | None) -> ErrorResponse | None:
+    async def check_model(self, model_name: Optional[str]) -> Optional[ErrorResponse]:
         """Return an ErrorResponse if model_name is not served, else None."""
         if not model_name or self.is_base_model(model_name):
             return None
@@ -141,7 +141,7 @@ class OpenAIServingModels:
     def is_base_model(self, model_name: str) -> bool:
         return self.registry.is_base_model(model_name)
 
-    def model_name(self, lora_request: LoRARequest | None = None) -> str:
+    def model_name(self, lora_request: Optional[LoRARequest] = None) -> str:
         if lora_request is not None:
             return lora_request.lora_name
         return self.base_model_paths[0].name
@@ -165,8 +165,8 @@ class OpenAIServingModels:
         return model_list
 
     async def load_lora_adapter(
-        self, request: LoadLoRAAdapterRequest, base_model_name: str | None = None
-    ) -> ErrorResponse | str:
+        self, request: LoadLoRAAdapterRequest, base_model_name: Optional[str] = None
+    ) -> Union[ErrorResponse, str]:
         lora_name = request.lora_name
 
         # Ensure atomicity based on the lora name
@@ -220,7 +220,7 @@ class OpenAIServingModels:
 
     async def unload_lora_adapter(
         self, request: UnloadLoRAAdapterRequest
-    ) -> ErrorResponse | str:
+    ) -> Union[ErrorResponse, str]:
         lora_name = request.lora_name
 
         # Ensure atomicity based on the lora name
@@ -236,7 +236,7 @@ class OpenAIServingModels:
 
     async def _check_load_lora_adapter_request(
         self, request: LoadLoRAAdapterRequest
-    ) -> ErrorResponse | None:
+    ) -> Optional[ErrorResponse]:
         # Check if both 'lora_name' and 'lora_path' are provided
         if not request.lora_name or not request.lora_path:
             return create_error_response(
@@ -260,7 +260,7 @@ class OpenAIServingModels:
 
     async def _check_unload_lora_adapter_request(
         self, request: UnloadLoRAAdapterRequest
-    ) -> ErrorResponse | None:
+    ) -> Optional[ErrorResponse]:
         # Check if 'lora_name' is not provided return an error
         if not request.lora_name:
             return create_error_response(
@@ -279,7 +279,7 @@ class OpenAIServingModels:
 
         return None
 
-    async def resolve_lora(self, lora_name: str) -> LoRARequest | ErrorResponse:
+    async def resolve_lora(self, lora_name: str) -> Union[LoRARequest, ErrorResponse]:
         """Attempt to resolve a LoRA adapter using available resolvers.
 
         Args:

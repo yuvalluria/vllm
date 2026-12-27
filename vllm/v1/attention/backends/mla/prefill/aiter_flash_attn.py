@@ -8,7 +8,7 @@ padding V, and dispatches to the fast ``aiter::fmha_fwd_`` kernel on
 gfx942/gfx950 (fp16/bf16).
 """
 
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -74,9 +74,9 @@ class AiterFlashAttnPrefillBackend(MLAPrefillBackend):
         k: torch.Tensor,
         v: torch.Tensor,
         return_softmax_lse: bool,
-        out: torch.Tensor | None = None,
-        output_scale: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        out: torch.Optional[Tensor] = None,
+        output_scale: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         assert output_scale is None, (
             "AiterFlashAttnPrefillBackend does not support fused quantized output."
         )
@@ -106,7 +106,7 @@ class AiterFlashAttnPrefillBackend(MLAPrefillBackend):
         q: torch.Tensor,
         k: torch.Tensor,
         v: torch.Tensor,
-        out: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         assert out is None, (
             "AiterFlashAttnPrefillBackend does not report supports_out(), so it "

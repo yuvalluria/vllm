@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from typing import Generic, TypeVar
+from typing import Optional, Generic, TypeVar
 
 import numpy as np
 import numpy.typing as npt
@@ -105,7 +105,7 @@ class BaseDummyInputsBuilder(ABC, Generic[_I]):
         *,
         length: int,
         num_audios: int,
-        overrides: AudioDummyOptions | None = None,
+        overrides: Optional[AudioDummyOptions] = None,
     ) -> list[npt.NDArray]:
         if num_audios == 0:
             return []
@@ -127,7 +127,7 @@ class BaseDummyInputsBuilder(ABC, Generic[_I]):
         width: int,
         height: int,
         num_images: int,
-        overrides: BaseDummyOptions | None = None,
+        overrides: Optional[BaseDummyOptions] = None,
     ) -> list[Image.Image]:
         assert overrides is None or isinstance(overrides, ImageDummyOptions)
         if num_images == 0:
@@ -161,7 +161,7 @@ class BaseDummyInputsBuilder(ABC, Generic[_I]):
         height: int,
         num_frames: int,
         num_videos: int,
-        overrides: VideoDummyOptions | None = None,
+        overrides: Optional[VideoDummyOptions] = None,
     ) -> list[npt.NDArray]:
         if num_videos == 0:
             return []

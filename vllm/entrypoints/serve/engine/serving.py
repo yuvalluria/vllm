@@ -29,9 +29,9 @@ from vllm.utils import random_uuid
 class BaseServing:
     def __init__(
         self,
-        models: OpenAIServingModels | OpenAIModelRegistry,
+        models: Union[OpenAIServingModels, OpenAIModelRegistry],
         model_config: ModelConfig,
-        request_logger: RequestLogger | None = None,
+        request_logger: Optional[RequestLogger] = None,
     ):
         self.models = models
         self.model_config = model_config
@@ -39,8 +39,8 @@ class BaseServing:
 
     async def _check_model(
         self,
-        request: AnyRequest | AnyPoolingRequest,
-    ) -> ErrorResponse | None:
+        request: Union[AnyRequest, AnyPoolingRequest],
+    ) -> Optional[ErrorResponse]:
         error_response = None
 
         if self._is_model_supported(request.model):
@@ -67,7 +67,7 @@ class BaseServing:
             param="model",
         )
 
-    def _is_model_supported(self, model_name: str | None) -> bool:
+    def _is_model_supported(self, model_name: Optional[str]) -> bool:
         if not model_name:
             return True
         if envs.VLLM_SKIP_MODEL_NAME_VALIDATION:
@@ -76,17 +76,17 @@ class BaseServing:
 
     @staticmethod
     def create_error_response(
-        message: str | Exception,
+        message: Union[str, Exception],
         err_type: str = "BadRequestError",
         status_code: HTTPStatus = HTTPStatus.BAD_REQUEST,
-        param: str | None = None,
+        param: Optional[str] = None,
     ) -> ErrorResponse:
         return create_error_response(message, err_type, status_code, param)
 
-    def _extract_prompt_components(self, prompt: PromptType | EngineInput):
+    def _extract_prompt_components(self, prompt: Union[PromptType, EngineInput]):
         return extract_prompt_components(self.model_config, prompt)
 
-    def _extract_prompt_text(self, prompt: PromptType | EngineInput):
+    def _extract_prompt_text(self, prompt: Union[PromptType, EngineInput]):
         return self._extract_prompt_components(prompt).text
 
     def _extract_prompt_len(self, prompt: EngineInput):
@@ -95,9 +95,9 @@ class BaseServing:
     def _log_inputs(
         self,
         request_id: str,
-        inputs: PromptType | EngineInput,
-        params: SamplingParams | BeamSearchParams | None,
-        lora_request: LoRARequest | None,
+        inputs: Union[PromptType, EngineInput],
+        params: Union[SamplingParams, Optional][BeamSearchParams],
+        lora_request: Optional[LoRARequest],
     ) -> None:
         if self.request_logger is None:
             return
@@ -115,8 +115,8 @@ class BaseServing:
 
     @staticmethod
     def _base_request_id(
-        raw_request: Request | None, default: str | None = None
-    ) -> str | None:
+        raw_request: Optional[Request], default: Optional[str] = None
+    ) -> Optional[str]:
         """Pulls the request id to use from a header, if provided"""
         if raw_request is not None and (
             (req_id := raw_request.headers.get("X-Request-Id")) is not None
@@ -125,7 +125,7 @@ class BaseServing:
 
         return random_uuid() if default is None else default
 
-    def _get_message_types(self, request: AnyRequest | AnyPoolingRequest) -> set[str]:
+    def _get_message_types(self, request: Union[AnyRequest, AnyPoolingRequest]) -> set[str]:
         """Retrieve the set of types from message content dicts up
         until `_`; we use this to match potential multimodal data
         with default per modality loras.
@@ -151,8 +151,8 @@ class BaseServing:
         return message_types
 
     def _get_active_default_mm_loras(
-        self, request: AnyRequest | AnyPoolingRequest
-    ) -> LoRARequest | None:
+        self, request: Union[AnyRequest, AnyPoolingRequest]
+    ) -> Optional[LoRARequest]:
         """Determine if there are any active default multimodal loras."""
         # TODO: Currently this is only enabled for chat completions
         # to be better aligned with only being enabled for .generate
@@ -177,9 +177,9 @@ class BaseServing:
 
     def _maybe_get_adapters(
         self,
-        request: AnyRequest | AnyPoolingRequest,
+        request: Union[AnyRequest, AnyPoolingRequest],
         supports_default_mm_loras: bool = False,
-    ) -> LoRARequest | None:
+    ) -> Optional[LoRARequest]:
         if request.model in self.models.lora_requests:
             return self.models.lora_requests[request.model]
 

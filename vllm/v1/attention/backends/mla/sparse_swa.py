@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, cast
+from typing import Optional, Union, Any, ClassVar, cast
 
 import torch
 
@@ -135,7 +135,7 @@ class DeepseekSparseSWABackend(AttentionBackend):
         return "DEEPSEEK_SPARSE_SWA"
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(32)]
 
     @classmethod
@@ -168,27 +168,27 @@ class DeepseekSparseSWAMetadata:
     block_table: torch.Tensor
     slot_mapping: torch.Tensor
     block_size: int
-    seq_lens: torch.Tensor | None = None  # [num_seqs]
-    query_start_loc: torch.Tensor | None = None  # [num_seqs + 1]
-    query_start_loc_cpu: torch.Tensor | None = None  # [num_seqs + 1]
+    seq_lens: torch.Optional[Tensor] = None  # [num_seqs]
+    query_start_loc: torch.Optional[Tensor] = None  # [num_seqs + 1]
+    query_start_loc_cpu: torch.Optional[Tensor] = None  # [num_seqs + 1]
 
-    is_valid_token: torch.Tensor | None = None  # [num_tokens]
-    token_to_req_indices: torch.Tensor | None = None  # [num_tokens]
-    decode_swa_indices: torch.Tensor | None = None  # [num_decode_tokens, width]
-    decode_swa_lens: torch.Tensor | None = None  # [num_decode_tokens]
+    is_valid_token: torch.Optional[Tensor] = None  # [num_tokens]
+    token_to_req_indices: torch.Optional[Tensor] = None  # [num_tokens]
+    decode_swa_indices: torch.Optional[Tensor] = None  # [num_decode_tokens, width]
+    decode_swa_lens: torch.Optional[Tensor] = None  # [num_decode_tokens]
     # window_size (causal) or noncausal_index_width (DSpark non-causal).
     decode_swa_width: int = 0
     # Paged-coordinate prefill SWA indices/lens (FP8 paged-direct prefill).
-    prefill_swa_indices: torch.Tensor | None = (
+    prefill_swa_indices: torch.Optional[Tensor] = (
         None  # [num_prefill_tokens, 1, prefill_index_width]
     )
-    prefill_swa_lens: torch.Tensor | None = None  # [num_prefill_tokens]
+    prefill_swa_lens: torch.Optional[Tensor] = None  # [num_prefill_tokens]
     # In-image bidirectional visibility (vision variant): per-token counts of
     # extra visible tokens to the left/right inside an image span. Indexed by
     # absolute (decode-first) token position; only prefill rows are written.
     # None when the model is text-only or the batch has no image spans.
-    prefill_left_visible: torch.Tensor | None = None
-    prefill_right_visible: torch.Tensor | None = None
+    prefill_left_visible: torch.Optional[Tensor] = None
+    prefill_right_visible: torch.Optional[Tensor] = None
 
     # Number of decode/prefill requests/tokens (batch is reordered: decodes first)
     num_decodes: int = 0
@@ -198,10 +198,10 @@ class DeepseekSparseSWAMetadata:
     max_decode_query_len: int = 1
 
     # Pre-computed prefill metadata shared across all DeepseekV4 attention layers.
-    prefill_seq_lens: torch.Tensor | None = None
-    prefill_seq_lens_cpu: torch.Tensor | None = None
-    prefill_gather_lens: torch.Tensor | None = None
-    prefill_query_lens_cpu: torch.Tensor | None = None
+    prefill_seq_lens: torch.Optional[Tensor] = None
+    prefill_seq_lens_cpu: torch.Optional[Tensor] = None
+    prefill_gather_lens: torch.Optional[Tensor] = None
+    prefill_query_lens_cpu: torch.Optional[Tensor] = None
     prefill_window_size: int = 0
     prefill_max_model_len: int = 0
     prefill_max_num_batched_tokens: int = 0
@@ -216,11 +216,11 @@ class DeepseekSparseSWAMetadata:
     # is re-derived from current seq_lens / topk_length on replay.
     # None for layer types the model does not use (or when num_decode_tokens
     # is zero).
-    tile_sched_swaonly: "FlashMLASchedMeta | None" = None
-    tile_sched_c4a: "FlashMLASchedMeta | None" = None
-    tile_sched_c128a: "FlashMLASchedMeta | None" = None
-    tile_sched_c1a: "FlashMLASchedMeta | None" = None
-    tile_sched_c2a: "FlashMLASchedMeta | None" = None
+    tile_sched_swaonly: "Optional[FlashMLASchedMeta]" = None
+    tile_sched_c4a: "Optional[FlashMLASchedMeta]" = None
+    tile_sched_c128a: "Optional[FlashMLASchedMeta]" = None
+    tile_sched_c1a: "Optional[FlashMLASchedMeta]" = None
+    tile_sched_c2a: "Optional[FlashMLASchedMeta]" = None
     flashinfer_sparse_index_cache: dict[str, tuple[torch.Tensor, torch.Tensor]] = field(
         default_factory=dict
     )
@@ -229,7 +229,7 @@ class DeepseekSparseSWAMetadata:
         self,
         compress_ratio: int,
         prefill_chunk_size: int,
-        has_compressed: bool | None = None,
+        has_compressed: Optional[bool] = None,
     ) -> list[tuple[int, int, int, int]]:
         if self.num_prefills == 0:
             return []
@@ -407,14 +407,14 @@ class DeepseekSparseSWAMetadataBuilder(AttentionMetadataBuilder):
     - Chunked prefill (aligns with the indexer's chunking)
     """
 
-    reorder_batch_threshold: int | None = None
+    reorder_batch_threshold: Optional[int] = None
     _cudagraph_support: ClassVar[AttentionCGSupport] = AttentionCGSupport.UNIFORM_BATCH
     supports_draft_decode_metadata_update = True
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        assert isinstance(self.kv_cache_spec, SlidingWindowMLASpec | MLAAttentionSpec)
-        mla_spec = cast(SlidingWindowMLASpec | MLAAttentionSpec, self.kv_cache_spec)
+        assert isinstance(self.kv_cache_spec, Union[SlidingWindowMLASpec, MLAAttentionSpec])
+        mla_spec = cast(Union[SlidingWindowMLASpec, MLAAttentionSpec], self.kv_cache_spec)
         self.head_size = mla_spec.head_size  # Already considered quantization.
         assert isinstance(mla_spec.tokens_per_state, int)
         self.compress_ratio = mla_spec.tokens_per_state
@@ -535,7 +535,7 @@ class DeepseekSparseSWAMetadataBuilder(AttentionMetadataBuilder):
             if self.is_dspark
             else 0
         )
-        self.decode_swa_indices_noncausal: torch.Tensor | None = None
+        self.decode_swa_indices_noncausal: torch.Optional[Tensor] = None
         self._max_tokens = max_tokens
 
     def build(
@@ -631,8 +631,8 @@ class DeepseekSparseSWAMetadataBuilder(AttentionMetadataBuilder):
         # Vision variant: per-token in-image visibility for prefill tokens.
         # Decode tokens are always past the image spans (spans are prefilled
         # atomically), so the decode path above never needs them.
-        prefill_left_visible: torch.Tensor | None = None
-        prefill_right_visible: torch.Tensor | None = None
+        prefill_left_visible: torch.Optional[Tensor] = None
+        prefill_right_visible: torch.Optional[Tensor] = None
         mm_ranges = common_attn_metadata.mm_req_doc_ranges
         if (
             self.max_image_tokens > 0
@@ -817,7 +817,7 @@ class DeepseekSparseSWAMetadataBuilder(AttentionMetadataBuilder):
 
     def build_tile_scheduler(
         self, num_decode_tokens: int
-    ) -> dict[str, FlashMLASchedMeta | None]:
+    ) -> dict[str, Optional[FlashMLASchedMeta]]:
         """Allocate one empty ``FlashMLASchedMeta`` per present DeepseekV4 layer type.
 
         Returned instances have ``tile_scheduler_metadata`` / ``num_splits``
@@ -829,7 +829,7 @@ class DeepseekSparseSWAMetadataBuilder(AttentionMetadataBuilder):
         Returns all-``None`` when there are no decode tokens this step, so
         ``_forward_decode`` sees a clean sentinel.
         """
-        out: dict[str, FlashMLASchedMeta | None] = {
+        out: dict[str, Optional[FlashMLASchedMeta]] = {
             _LAYER_TYPE_SWAONLY: None,
             _LAYER_TYPE_C4A: None,
             _LAYER_TYPE_C128A: None,
@@ -856,10 +856,10 @@ class DeepseekSparseSWAMetadataBuilder(AttentionMetadataBuilder):
         num_decodes: int,
         num_prefills: int,
         seq_lens: torch.Tensor,
-        seq_lens_cpu: torch.Tensor | None,
+        seq_lens_cpu: torch.Optional[Tensor],
         query_start_loc: torch.Tensor,
         query_start_loc_cpu: torch.Tensor,
-    ) -> dict[str, torch.Tensor | int | None]:
+    ) -> dict[str, torch.Union[Tensor, Optional][int]]:
         """Pre-compute DeepseekV4 prefill metadata during the metadata build phase.
 
         Returns a dict of keyword arguments to pass to the
@@ -868,7 +868,7 @@ class DeepseekSparseSWAMetadataBuilder(AttentionMetadataBuilder):
         Note: C128A sparse metadata is computed by the FlashMLASparse builder
         (which owns the C128A block_table), not here.
         """
-        result: dict[str, torch.Tensor | int | None] = {}
+        result: dict[str, torch.Union[Tensor, Optional][int]] = {}
 
         # --- Prefill query metadata (single Triton kernel + CPU slicing) ---
         if num_prefills > 0:

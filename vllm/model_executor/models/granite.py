@@ -73,7 +73,7 @@ from .utils import (
 
 def granite_layer_attn_params(
     config: PretrainedConfig, layer_idx: int
-) -> tuple[int | None, float, bool]:
+) -> tuple[Optional[int], float, bool]:
     """Resolve one layer's sliding window, RoPE base and sink usage.
 
     Plain Granite configs carry no SWA fields and fall back to full
@@ -109,7 +109,7 @@ class GraniteMLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         bias: bool = False,
         prefix: str = "",
     ) -> None:
@@ -149,9 +149,9 @@ class GraniteAttention(nn.Module):
         num_heads: int,
         num_kv_heads: int,
         max_position_embeddings: int = 8192,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         bias: bool = False,
-        cache_config: CacheConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -245,8 +245,8 @@ class GraniteDecoderLayer(nn.Module):
     def __init__(
         self,
         config: GraniteConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -358,11 +358,11 @@ class GraniteModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -441,17 +441,17 @@ class GraniteForCausalLM(nn.Module, SupportsLoRA, SupportsPP, SupportsQuant):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         model_output = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
         return model_output
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 

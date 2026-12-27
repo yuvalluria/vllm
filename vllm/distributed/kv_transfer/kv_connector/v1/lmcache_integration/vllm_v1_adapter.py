@@ -5,7 +5,7 @@ import os
 import uuid
 from collections.abc import Generator
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import torch
 from lmcache import utils
@@ -99,7 +99,7 @@ class DisaggSpec:
 tmp_disagg_tracker: dict[str, DisaggSpec] = {}
 
 
-def extract_request_configs(sampling_params: SamplingParams) -> dict | None:
+def extract_request_configs(sampling_params: SamplingParams) -> Optional[dict]:
     request_configs = None
     if (
         sampling_params.extra_args is not None
@@ -136,14 +136,14 @@ class RequestTracker:
     num_saved_tokens: int = 0
 
     # Disagg spec for the request
-    disagg_spec: DisaggSpec | None = None
+    disagg_spec: Optional[DisaggSpec] = None
 
     # Multimodal hashes and positions
     mm_hashes: list[str] | None = None
     mm_positions: list["PlaceholderRange"] | None = None
 
     # The configs of the request, includes tags and other configs
-    request_configs: dict | None = None
+    request_configs: Optional[dict] = None
 
     # Whether the request is in decode phase
     is_decode_phase = False
@@ -214,7 +214,7 @@ class RequestTracker:
     def update(
         self,
         new_token_ids: list[int],
-        new_block_ids: tuple[list[int], ...] | None | list[int],
+        new_block_ids: tuple[list[int], ...] | Union[None, list][int],
     ) -> None:
         """Update the request tracker when a running request is
         scheduled again
@@ -258,23 +258,23 @@ class ReqMeta:
     is_last_prefill: bool = False
 
     # Skip save or not
-    save_spec: SaveSpec | None = None
+    save_spec: Optional[SaveSpec] = None
     # load_spec
-    load_spec: LoadSpec | None = None
+    load_spec: Optional[LoadSpec] = None
     # disagg spec
-    disagg_spec: DisaggSpec | None = None
+    disagg_spec: Optional[DisaggSpec] = None
     # the configs of the request
-    request_configs: dict | None = None
+    request_configs: Optional[dict] = None
 
     @staticmethod
     def from_request_tracker(
         tracker: RequestTracker,
         block_size: int,
         lmcache_chunk_size: int = 256,
-        load_spec: LoadSpec | None = None,
+        load_spec: Optional[LoadSpec] = None,
         discard_partial_chunks: bool = True,
         save_decode_cache: bool = False,
-    ) -> "ReqMeta | None":
+    ) -> "Optional[ReqMeta]":
         """Create the request metadata from a request tracker.
 
         Args:
@@ -499,8 +499,7 @@ def _init_lmcache_engine(
 
     use_gpu = need_gpu_interim_buffer(lmcache_config)
     vllm_gpu_connector: (
-        VLLMBufferLayerwiseGPUConnector
-        | VLLMPagedMemGPUConnectorV2
+        Union[VLLMBufferLayerwiseGPUConnector, VLLMPagedMemGPUConnectorV2]
         | VLLMPagedMemLayerwiseGPUConnector
     )
 
@@ -602,7 +601,7 @@ class LMCacheConnectorV1Impl:
         self.config = config
 
         self.async_loading = config.enable_async_loading
-        self.layerwise_retrievers: list[Generator[torch.Tensor | None, None, None]] = []
+        self.layerwise_retrievers: list[Generator[torch.Optional[Tensor], None, None]] = []
         self._stats_monitor = LMCStatsMonitor.GetOrCreate()
         if role == KVConnectorRole.SCHEDULER:
             # Create lookup client using factory
@@ -653,7 +652,7 @@ class LMCacheConnectorV1Impl:
         # request_id -> (vllm cached tokens, lmcache cached tokens)
         self.load_specs: dict[str, LoadSpec] = {}
 
-        self.kv_cache_manager: KVCacheManager | None = None
+        self.kv_cache_manager: Optional[KVCacheManager] = None
 
         # request_id -> full_token_ids
         self._request_trackers: dict[str, RequestTracker] = {}
@@ -1149,7 +1148,7 @@ class LMCacheConnectorV1Impl:
         self,
         request: "Request",
         num_computed_tokens: int,
-    ) -> int | None:
+    ) -> Optional[int]:
         """
         Check for external KV cache hit.
 

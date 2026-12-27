@@ -21,7 +21,7 @@ class MxFp4LinearLayerConfig:
             or `None` when activations must not be quantized.
     """
 
-    activation_quant_key: QuantKey | None = None
+    activation_quant_key: Optional[QuantKey] = None
 
 
 class MxFp4LinearKernel(ABC):
@@ -41,14 +41,14 @@ class MxFp4LinearKernel(ABC):
     @classmethod
     @abstractmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         """Return whether this kernel can run on the current platform."""
         raise NotImplementedError
 
     @classmethod
     @abstractmethod
-    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         """Return whether this kernel can handle *config*."""
         raise NotImplementedError
 
@@ -67,7 +67,7 @@ class MxFp4LinearKernel(ABC):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Run the quantized GEMM."""
         raise NotImplementedError

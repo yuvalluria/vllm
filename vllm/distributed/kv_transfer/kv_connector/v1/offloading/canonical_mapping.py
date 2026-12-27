@@ -10,7 +10,7 @@ Uncertifiable layers get an opaque fallback mapping (fail closed).
 """
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -267,10 +267,10 @@ def _attention_byte_regions(
 
 def _layer_mapping(
     spec: KVCacheSpec,
-    kv_cache: torch.Tensor | list[torch.Tensor] | None,
+    kv_cache: torch.Union[Tensor, list][torch.Tensor] | None,
     num_blocks: int,
     ctx: _RankContext,
-) -> CanonicalPageMapping | None:
+) -> Optional[CanonicalPageMapping]:
     """Certified mapping for one layer at one rank, or None (fail closed)."""
     if not isinstance(spec, AttentionSpec):
         return None
@@ -392,7 +392,7 @@ def _verify_tiling(layer_name: str, per_rank: list[CanonicalPageMapping]) -> Non
         )
 
 
-def _unpadded_page_size(spec: KVCacheSpec) -> int | None:
+def _unpadded_page_size(spec: KVCacheSpec) -> Optional[int]:
     if isinstance(spec, AttentionSpec):
         return spec.unpadded_page_size_bytes
     if isinstance(spec, MambaSpec):
@@ -403,7 +403,7 @@ def _unpadded_page_size(spec: KVCacheSpec) -> int | None:
 def derive_canonical_mappings(
     vllm_config: "VllmConfig",
     kv_cache_config: KVCacheConfig,
-    kv_caches: dict[str, torch.Tensor | list[torch.Tensor]],
+    kv_caches: dict[str, torch.Union[Tensor, list][torch.Tensor]],
 ) -> dict[str, CanonicalPageMapping]:
     """Per-layer canonical page mappings for this worker.
 

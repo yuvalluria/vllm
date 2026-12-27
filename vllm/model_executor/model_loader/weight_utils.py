@@ -16,7 +16,7 @@ from collections import defaultdict
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from pathlib import Path
-from typing import IO, Any
+from typing import Optional, Union, IO, Any
 
 import filelock
 import huggingface_hub.constants
@@ -86,7 +86,7 @@ class DisabledTqdm(tqdm):
         super().__init__(*args, **kwargs)
 
 
-def get_lock(model_name_or_path: str | Path, cache_dir: str | None = None):
+def get_lock(model_name_or_path: Union[str, Path], cache_dir: Optional[str] = None):
     lock_dir = cache_dir or temp_dir
     model_name_or_path = str(model_name_or_path)
     os.makedirs(os.path.dirname(lock_dir), exist_ok=True)
@@ -101,7 +101,7 @@ def get_lock(model_name_or_path: str | Path, cache_dir: str | None = None):
 
 @contextmanager
 def atomic_writer(
-    filepath: str | Path, mode: str = "w", encoding: str | None = None
+    filepath: Union[str, Path], mode: str = "w", encoding: Optional[str] = None
 ) -> Generator[IO]:
     """
     Context manager that provides an atomic file writing routine.
@@ -153,11 +153,11 @@ def _natural_sort_key(filepath: str) -> list:
 
 def maybe_download_from_modelscope(
     model: str,
-    revision: str | None = None,
-    download_dir: str | None = None,
-    ignore_patterns: str | list[str] | None = None,
-    allow_patterns: list[str] | str | None = None,
-) -> str | None:
+    revision: Optional[str] = None,
+    download_dir: Optional[str] = None,
+    ignore_patterns: Union[str, list][str] | None = None,
+    allow_patterns: list[str] | Optional[str] = None,
+) -> Optional[str]:
     """Download model from ModelScope hub if VLLM_USE_MODELSCOPE is True.
 
     Returns the path to the downloaded model, or None if the model is not
@@ -458,11 +458,11 @@ def get_sparse_attention_config(
 @instrument(span_name="Download weights - HF")
 def download_weights_from_hf(
     model_name_or_path: str,
-    cache_dir: str | None,
+    cache_dir: Optional[str],
     allow_patterns: list[str],
-    revision: str | None = None,
-    subfolder: str | None = None,
-    ignore_patterns: str | list[str] | None = None,
+    revision: Optional[str] = None,
+    subfolder: Optional[str] = None,
+    ignore_patterns: Union[str, list][str] | None = None,
 ) -> str:
     """Download model weights from Hugging Face Hub.
 
@@ -566,9 +566,9 @@ def download_weights_from_hf(
 def download_safetensors_index_file_from_hf(
     model_name_or_path: str,
     index_file: str,
-    cache_dir: str | None,
-    subfolder: str | None = None,
-    revision: str | None = None,
+    cache_dir: Optional[str],
+    subfolder: Optional[str] = None,
+    revision: Optional[str] = None,
 ) -> None:
     """Download hf safetensors index file from Hugging Face Hub.
 
@@ -670,7 +670,7 @@ def enable_tqdm(use_tqdm_on_load: bool):
 
 def np_cache_weights_iterator(
     model_name_or_path: str,
-    cache_dir: str | None,
+    cache_dir: Optional[str],
     hf_folder: str,
     hf_weights_files: list[str],
     use_tqdm_on_load: bool,
@@ -866,7 +866,7 @@ def _prefetch_all_checkpoints(
 def safetensors_weights_iterator(
     hf_weights_files: list[str],
     use_tqdm_on_load: bool,
-    safetensors_load_strategy: str | None = None,
+    safetensors_load_strategy: Optional[str] = None,
     local_expert_ids: set[int] | None = None,
     *,
     safetensors_prefetch_num_threads: int = DEFAULT_SAFETENSORS_PREFETCH_NUM_THREADS,
@@ -1194,7 +1194,7 @@ def instanttensor_weights_iterator(
 def pt_weights_iterator(
     hf_weights_files: list[str],
     use_tqdm_on_load: bool,
-    pt_load_map_location: str | dict[str, str] = "cpu",
+    pt_load_map_location: Union[str, dict][str, str] = "cpu",
 ) -> Generator[tuple[str, torch.Tensor], None, None]:
     """Iterate over the weights in the model bin/pt files."""
     for bin_file in tqdm(
@@ -1213,7 +1213,7 @@ def pt_weights_iterator(
 def multi_thread_pt_weights_iterator(
     hf_weights_files: list[str],
     use_tqdm_on_load: bool,
-    pt_load_map_location: str | dict[str, str] = "cpu",
+    pt_load_map_location: Union[str, dict][str, str] = "cpu",
     max_workers: int = 4,
 ) -> Generator[tuple[str, torch.Tensor], None, None]:
     """Multi-Thread iterate over the weights in the model bin/pt files."""
@@ -1384,7 +1384,7 @@ def initialize_single_dummy_weight(
         param.uniform_(low, high, generator=generator)
 
 
-def maybe_remap_kv_scale_name(name: str, params_dict: dict) -> str | None:
+def maybe_remap_kv_scale_name(name: str, params_dict: dict) -> Optional[str]:
     """Remap the name of FP8 k/v_scale parameters.
 
     This function handles the remapping of FP8 k/v_scale parameter names.

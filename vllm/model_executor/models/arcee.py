@@ -10,7 +10,7 @@
 
 from collections.abc import Iterable
 from itertools import islice
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 from torch import nn
@@ -54,7 +54,7 @@ class ArceeMLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: Any | None = None,
+        quant_config: Optional[Any] = None,
         bias: bool = False,
         prefix: str = "",
         reduce_results: bool = True,
@@ -100,8 +100,8 @@ class ArceeDecoderLayer(nn.Module):
     def __init__(
         self,
         config: LlamaConfig,
-        cache_config: Any | None = None,
-        quant_config: Any | None = None,
+        cache_config: Optional[Any] = None,
+        quant_config: Optional[Any] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -156,7 +156,7 @@ class ArceeDecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         # Self-Attention block
         if residual is None:
@@ -232,11 +232,11 @@ class ArceeModel(nn.Module, EagleModelMixin):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors | tuple[torch.Tensor, list[torch.Tensor]]:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors] | tuple[torch.Tensor, list[torch.Tensor]]:
         # Embedding lookup (on first pipeline rank)
         if get_pp_group().is_first_rank:
             hidden_states = (
@@ -335,11 +335,11 @@ class ArceeForCausalLM(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         model_output = self.model(
             input_ids=input_ids,
             positions=positions,
@@ -348,7 +348,7 @@ class ArceeForCausalLM(
         )
         return model_output
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         # Compute final logits from hidden states (last pipeline rank only)
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits

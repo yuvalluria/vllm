@@ -17,7 +17,7 @@ from vllm.logger import init_logger
 
 logger = init_logger(__name__)
 
-_MOONCAKE_IMPORT_ERROR: ImportError | None = None
+_MOONCAKE_IMPORT_ERROR: Optional[ImportError] = None
 try:
     from mooncake.engine import TransferEngine
 except ImportError as error:
@@ -47,7 +47,7 @@ class MooncakeTransfer:
     def __init__(self, hostname: str, protocol: str) -> None:
         self._hostname = hostname
         self._protocol = protocol
-        self._engine: TransferEngine | None = None
+        self._engine: Optional[TransferEngine] = None
         self._engine_lock = threading.Lock()
         self._source_registrations: dict[int, _SourceRegistration] = {}
         self._pending_unregister: dict[int, torch.Tensor] = {}

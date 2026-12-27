@@ -145,7 +145,7 @@ class DSparkDeepseekV4Model(nn.Module):
         self,
         main_x: torch.Tensor,
         context_positions: torch.Tensor,
-        context_slot_mappings: list[torch.Tensor | None] | None = None,
+        context_slot_mappings: list[torch.Optional[Tensor]] | None = None,
     ) -> None:
         """Insert the sliding-window context KV for every draft layer.
 
@@ -164,7 +164,7 @@ class DSparkDeepseekV4Model(nn.Module):
                 None if context_slot_mappings is None else context_slot_mappings[i]
             )
             attn = layer.attn
-            # Optimized DSV4 MLA path: wkv part of the fused wq_a|wkv projection
+            # Optimized DSV4 MLA path: wkv part of the fused Union[wq_a, wkv] projection
             # (q_lora part discarded), then RoPE/quant/insert via the fused op.
             qr_kv, _ = attn.fused_wqa_wkv(main_x)
             kv = qr_kv[..., attn.q_lora_rank :]
@@ -177,7 +177,7 @@ class DSparkDeepseekV4Model(nn.Module):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if inputs_embeds is None:
             inputs_embeds = self.embed_input_ids(input_ids)
@@ -326,7 +326,7 @@ class DSparkDeepseekV4ForCausalLM(nn.Module):
         self,
         context_states: torch.Tensor,
         context_positions: torch.Tensor,
-        context_slot_mappings: list[torch.Tensor | None] | None = None,
+        context_slot_mappings: list[torch.Optional[Tensor]] | None = None,
     ) -> None:
         self.model.precompute_and_store_context_kv(
             context_states, context_positions, context_slot_mappings
@@ -336,7 +336,7 @@ class DSparkDeepseekV4ForCausalLM(nn.Module):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # Returns the pre-norm hc_head hidden ([T, hidden_size]).
         return self.model(input_ids, positions, inputs_embeds)
@@ -472,7 +472,7 @@ class DSparkDeepseekV4ForCausalLM(nn.Module):
         logger.info_once("DSpark draft model loaded: %d params", len(loaded_params))
         return loaded_params
 
-    def _remap_dspark_name(self, name: str) -> str | None:
+    def _remap_dspark_name(self, name: str) -> Optional[str]:
         """Map a checkpoint ``mtp.{i}.*`` name to this model's parameter path.
 
         Returns None for non-mtp weights (owned by the target model).

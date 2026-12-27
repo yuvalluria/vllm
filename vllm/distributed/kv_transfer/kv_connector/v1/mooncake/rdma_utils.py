@@ -3,7 +3,7 @@
 """Mooncake requester config helpers."""
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Optional, Any
 
 import vllm.envs as envs
 from vllm.logger import init_logger
@@ -11,7 +11,7 @@ from vllm.logger import init_logger
 logger = init_logger(__name__)
 
 
-def normalize_string_override(value: Any) -> str | None:
+def normalize_string_override(value: Any) -> Optional[str]:
     if not isinstance(value, str):
         return None
     normalized = value.strip()
@@ -27,7 +27,7 @@ def get_requester_local_hostname(local_ip: str) -> str:
 
 def get_configured_preferred_segment(
     extra_config: Mapping[str, Any],
-) -> str | None:
+) -> Optional[str]:
     preferred_segment = normalize_string_override(extra_config.get("preferred_segment"))
     if preferred_segment is not None:
         return preferred_segment

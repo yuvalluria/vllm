@@ -17,7 +17,7 @@
 import math
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from functools import partial
-from typing import Annotated, Literal
+from typing import Optional, Union, Annotated, Literal
 
 import numpy as np
 import torch
@@ -164,7 +164,7 @@ class PaddleOCRVLProcessingInfo(BaseProcessingInfo):
         mm_kwargs = self.ctx.get_merged_mm_kwargs(mm_kwargs)
         size = image_processor.size
         if override_size := mm_kwargs.get("size"):
-            size = size | override_size
+            size = Union[size, override_size]
         if (override_min_pixels := mm_kwargs.get("min_pixels")) is not None:
             size = size | {min_pixels_key: override_min_pixels}
         if (override_max_pixels := mm_kwargs.get("max_pixels")) is not None:
@@ -482,7 +482,7 @@ class SiglipVisionEmbeddings(nn.Module):
     def forward(
         self,
         pixel_values: torch.FloatTensor,
-        position_ids: torch.Tensor | None = None,
+        position_ids: torch.Optional[Tensor] = None,
         image_grid_thw: Sequence[tuple[int, int, int]] | None = None,
         interpolate_pos_encoding=False,
     ) -> torch.Tensor:
@@ -558,7 +558,7 @@ class SiglipAttention(nn.Module):
         embed_dim: int,
         num_heads: int,
         projection_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -627,8 +627,8 @@ class SiglipAttention(nn.Module):
         hidden_states: torch.Tensor,
         *,
         cu_seqlens: torch.Tensor,
-        rotary_pos_emb: torch.Tensor | None,
-        max_seqlen: torch.Tensor | None,
+        rotary_pos_emb: torch.Optional[Tensor],
+        max_seqlen: torch.Optional[Tensor],
     ) -> torch.Tensor:
         batch_size, _, _ = hidden_states.shape
 
@@ -686,7 +686,7 @@ class SiglipEncoderLayer(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -711,8 +711,8 @@ class SiglipEncoderLayer(nn.Module):
         hidden_states: torch.Tensor,
         *,
         cu_seqlens: torch.Tensor,
-        rotary_pos_emb: torch.Tensor | None,
-        max_seqlen: torch.Tensor | None,
+        rotary_pos_emb: torch.Optional[Tensor],
+        max_seqlen: torch.Optional[Tensor],
     ) -> torch.Tensor:
         residual = hidden_states
 
@@ -739,7 +739,7 @@ class SiglipEncoder(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -778,11 +778,11 @@ class SiglipEncoder(nn.Module):
     def forward(
         self,
         inputs_embeds,
-        cu_seqlens: torch.Tensor | None = None,
-        image_grid_thw: list[tuple[int, int, int] | list[tuple[int, int, int]]]
+        cu_seqlens: torch.Optional[Tensor] = None,
+        image_grid_thw: Union[list[tuple[int, int, int], list[tuple[int, int, int]]]]
         | None = None,
-        height_position_ids: torch.Tensor | None = None,
-        width_position_ids: torch.Tensor | None = None,
+        height_position_ids: torch.Optional[Tensor] = None,
+        width_position_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         device = inputs_embeds.device
         hidden_states = inputs_embeds
@@ -841,7 +841,7 @@ class SiglipVisionTransformer(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -859,11 +859,11 @@ class SiglipVisionTransformer(nn.Module):
     def forward(
         self,
         pixel_values: torch.Tensor,
-        interpolate_pos_encoding: bool | None = False,
-        position_ids: torch.Tensor | None = None,
-        height_position_ids: torch.Tensor | None = None,
-        width_position_ids: torch.Tensor | None = None,
-        cu_seqlens: torch.Tensor | None = None,
+        interpolate_pos_encoding: Optional[bool] = False,
+        position_ids: torch.Optional[Tensor] = None,
+        height_position_ids: torch.Optional[Tensor] = None,
+        width_position_ids: torch.Optional[Tensor] = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
         image_grid_thw: Sequence[tuple[int, int, int]] | None = None,
     ) -> torch.Tensor:
         hidden_states = self.embeddings(
@@ -906,7 +906,7 @@ class SiglipVisionModel(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -933,9 +933,9 @@ class SiglipVisionModel(nn.Module):
         self,
         pixel_values,
         interpolate_pos_encoding: bool = False,
-        position_ids: torch.Tensor | None = None,
+        position_ids: torch.Optional[Tensor] = None,
         image_grid_thw: Sequence[tuple[int, int, int]] | None = None,
-        cu_seqlens: torch.Tensor | None = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
     ) -> BaseModelOutputWithPooling:
         return self.vision_model(
             pixel_values=pixel_values,
@@ -964,7 +964,7 @@ class PaddleOCRVLForConditionalGeneration(nn.Module, SupportsMultiModal, Support
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|IMAGE_START|><|IMAGE_PLACEHOLDER|><|IMAGE_END|>"
 
@@ -1009,7 +1009,7 @@ class PaddleOCRVLForConditionalGeneration(nn.Module, SupportsMultiModal, Support
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def iter_mm_grid_thw(
@@ -1099,7 +1099,7 @@ class PaddleOCRVLForConditionalGeneration(nn.Module, SupportsMultiModal, Support
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> PaddleOCRImagePixelInputs | None:
+    ) -> Optional[PaddleOCRImagePixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
 
@@ -1114,10 +1114,10 @@ class PaddleOCRVLForConditionalGeneration(nn.Module, SupportsMultiModal, Support
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
     ):
         if intermediate_tensors is not None:

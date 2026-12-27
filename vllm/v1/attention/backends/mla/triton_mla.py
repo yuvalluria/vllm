@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 
@@ -142,11 +142,11 @@ class TritonMLABackend(MLACommonBackend):
         return []
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(16)]
 
     @classmethod
-    def supports_block_size(cls, block_size: int | None) -> bool:
+    def supports_block_size(cls, block_size: Optional[int]) -> bool:
         if block_size is None:
             return True
         return block_size % 16 == 0
@@ -190,11 +190,11 @@ class TritonMLAImpl(MLACommonImpl[MLACommonMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA Specific Arguments
         **mla_args,
     ) -> None:
@@ -263,11 +263,11 @@ class TritonMLAImpl(MLACommonImpl[MLACommonMetadata]):
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: MLACommonMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         assert kv_c_and_k_pe_cache.numel() > 0
         assert attn_metadata.decode is not None
 

@@ -7,7 +7,7 @@ from vllm.triton_utils import triton
 
 
 def set_triton_allocator(device: torch.device):
-    def alloc_fn(size: int, alignment: int, stream: int | None):
+    def alloc_fn(size: int, alignment: int, stream: Optional[int]):
         return torch.empty(size, device=device, dtype=torch.int8)
 
     triton.set_allocator(alloc_fn)

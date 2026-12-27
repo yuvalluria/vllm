@@ -57,11 +57,11 @@ class BeamSearchOfflineMixin(OfflineInferenceMixin):
 
     def beam_search(
         self,
-        prompts: list[TokensPrompt | TextPrompt],
+        prompts: list[Union[TokensPrompt, TextPrompt]],
         params: BeamSearchParams,
-        lora_request: list[LoRARequest] | LoRARequest | None = None,
+        lora_request: list[LoRARequest] | Optional[LoRARequest] = None,
         use_tqdm: bool = False,
-        concurrency_limit: int | None = None,
+        concurrency_limit: Optional[int] = None,
     ) -> list[BeamSearchOutput]:
         """
         Generate sequences using beam search.
@@ -101,7 +101,7 @@ class BeamSearchOfflineMixin(OfflineInferenceMixin):
         if concurrency_limit is None:
             concurrency_limit = len(engine_inputs)
 
-        structured_output_backend: StructuredOutputBackend | None = None
+        structured_output_backend: Optional[StructuredOutputBackend] = None
         structured_output_key = None
         structured_output_bitmask = None
         if params.structured_outputs is not None:
@@ -196,13 +196,13 @@ class BeamSearchOfflineMixin(OfflineInferenceMixin):
         self,
         instances_batch: list[BeamSearchInstance],
         base_sampling_params: SamplingParams,
-        eos_token_id: int | None,
+        eos_token_id: Optional[int],
         ignore_eos: bool,
         beam_width: int,
         sort_beams_key: Callable,
-        structured_output_backend: StructuredOutputBackend | None,
-        structured_output_key: tuple | None,
-        structured_output_bitmask: torch.Tensor | None,
+        structured_output_backend: Optional[StructuredOutputBackend],
+        structured_output_key: Optional[tuple],
+        structured_output_bitmask: torch.Optional[Tensor],
     ) -> bool:
         """Run one token step of beam search across a batch of instances.
 
@@ -254,7 +254,7 @@ class BeamSearchOfflineMixin(OfflineInferenceMixin):
                 return True
 
             active_beams = [all_beams[i] for i in active_indices]
-            active_params: Sequence[SamplingParams | PoolingParams] = [
+            active_params: Sequence[Union[SamplingParams, PoolingParams]] = [
                 beam_entries[i][0]  # type: ignore[index]
                 for i in active_indices
             ]
@@ -275,7 +275,7 @@ class BeamSearchOfflineMixin(OfflineInferenceMixin):
             use_tqdm=False,
         )
 
-        output: list[RequestOutput | None] = [None] * len(all_beams)
+        output: list[Optional[RequestOutput]] = [None] * len(all_beams)
         for idx, active_idx in enumerate(active_indices):
             output[active_idx] = active_output[idx]
 

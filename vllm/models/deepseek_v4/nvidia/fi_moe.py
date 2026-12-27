@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 import torch.nn as nn
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from vllm.config import VllmConfig
     from vllm.models.deepseek_v4.nvidia.model import DeepseekV4MLP
 
-_MOE_SKIP_PADDING: bool | None = None
+_MOE_SKIP_PADDING: Optional[bool] = None
 
 
 def ckpt_uses_nvfp4_experts(vllm_config: VllmConfig) -> bool:
@@ -40,7 +40,7 @@ def ckpt_uses_nvfp4_experts(vllm_config: VllmConfig) -> bool:
     return getattr(vllm_config.quant_config, "moe_quant_algo", "") == "NVFP4"
 
 
-def resolve_mega_moe_is_padding(num_tokens: int) -> torch.Tensor | None:
+def resolve_mega_moe_is_padding(num_tokens: int) -> torch.Optional[Tensor]:
     from vllm.forward_context import get_forward_context, is_forward_context_available
 
     global _MOE_SKIP_PADDING
@@ -59,7 +59,7 @@ def resolve_mega_moe_is_padding(num_tokens: int) -> torch.Tensor | None:
 def apply_mega_moe_routing_preprocess(
     topk_ids: torch.Tensor,
     *,
-    is_padding: torch.Tensor | None = None,
+    is_padding: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Padding-only routing preprocess (EPLB hooks go here later)."""
     if is_padding is not None:
@@ -133,13 +133,13 @@ class DeepseekV4MegaMoEExpertsFI(DeepseekV4MegaMoEExperts):
         self,
         vllm_config: VllmConfig,
         *,
-        activation_clamp: float | None = None,
+        activation_clamp: Optional[float] = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(vllm_config, **kwargs)
         self._vllm_config = vllm_config
         self._activation_clamp = activation_clamp
-        self._mega_layer: MoEEpMegaLayer | None = None
+        self._mega_layer: Optional[MoEEpMegaLayer] = None
         self._fast_ctx: tuple[Any, Any, Any, int, bool] | None = None
         self._epilogue_alphas: tuple[torch.Tensor, torch.Tensor] | None = None
         self._nvfp4_prequant = ckpt_uses_nvfp4_experts(vllm_config)
@@ -192,7 +192,7 @@ class DeepseekV4MegaMoEExpertsFI(DeepseekV4MegaMoEExperts):
         shard_id: str,
         expert_id: int,
         return_success: bool = False,
-    ) -> bool | None:
+    ) -> Optional[bool]:
         # NVFP4 checkpoint second-level scalars route here; everything
         # else (packed weights, block scales) matches the base layout.
         if "weight_scale_2" in weight_name or "input_scale" in weight_name:
@@ -221,7 +221,7 @@ class DeepseekV4MegaMoEExpertsFI(DeepseekV4MegaMoEExperts):
             return_success,
         )
 
-    def finalize_weights(self, shared_experts: DeepseekV4MLP | None = None) -> None:
+    def finalize_weights(self, shared_experts: Optional[DeepseekV4MLP] = None) -> None:
         # The FlashInfer megakernel has no shared-expert fusion; the caller's
         # serial shared MLP path handles shared_experts.
         if self._mega_layer is not None:
@@ -316,7 +316,7 @@ class DeepseekV4MegaMoEExpertsFI(DeepseekV4MegaMoEExperts):
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         *,
-        activation_clamp: float | None,
+        activation_clamp: Optional[float],
         fast_math: bool = True,
     ) -> torch.Tensor:
         # fast_math is a native deep_gemm knob; the FI kernels have no

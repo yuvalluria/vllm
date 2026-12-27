@@ -43,12 +43,10 @@ class KimiAudioProcessor(ProcessorMixin):
 
     def __call__(
         self,
-        text: TextInput
-        | PreTokenizedInput
-        | list[TextInput]
-        | list[PreTokenizedInput]
+        text: Union[TextInput, PreTokenizedInput]
+        | Union[list[TextInput], list[PreTokenizedInput]]
         | None = None,
-        audio: AudioInput | None = None,
+        audio: Optional[AudioInput] = None,
         return_tensors: str = "pt",
         **kwargs,
     ) -> BatchFeature:

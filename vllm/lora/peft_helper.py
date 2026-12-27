@@ -7,7 +7,7 @@ import json
 import math
 import os
 from dataclasses import MISSING, dataclass, field, fields
-from typing import Literal
+from typing import Optional, Literal
 
 from vllm.config.lora import LoRAConfig
 from vllm.logger import init_logger
@@ -37,7 +37,7 @@ class PEFTHelper:
     use_dora: bool = field(default=False)
     # Extra vllm field, start with 'vllm_' to avoid conflict
     vllm_lora_scaling_factor: float = field(default=1.0)
-    vllm_max_position_embeddings: int | None = field(default=False)
+    vllm_max_position_embeddings: Optional[int] = field(default=False)
 
     def _validate_features(self) -> list[str]:
         """
@@ -83,8 +83,8 @@ class PEFTHelper:
     def from_local_dir(
         cls,
         lora_path: str,
-        max_position_embeddings: int | None,
-        tensorizer_config_dict: dict | None = None,
+        max_position_embeddings: Optional[int],
+        tensorizer_config_dict: Optional[dict] = None,
     ) -> "PEFTHelper":
         lora_config_path = os.path.join(lora_path, "adapter_config.json")
 

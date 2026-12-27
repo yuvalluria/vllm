@@ -64,7 +64,7 @@ class RotaryEmbeddingBase(CustomOp):
 
             # Reuse a precomputed bf16 cache for the AITER compile path.
             if self.use_aiter and cache.dtype != torch.bfloat16:
-                self.cos_sin_cache_bf16: torch.Tensor | None
+                self.cos_sin_cache_bf16: torch.Optional[Tensor]
                 self.register_buffer(
                     "cos_sin_cache_bf16",
                     cache.to(torch.bfloat16),
@@ -161,12 +161,12 @@ class RotaryEmbedding(RotaryEmbeddingBase):
     def forward_static(
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None,
+        key: torch.Optional[Tensor],
         head_size: int,
         rotary_dim: int,
         cos_sin_cache: torch.Tensor,
         is_neox_style: bool,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """A PyTorch-native implementation of forward()."""
         positions = positions.flatten()
         num_tokens = positions.shape[0]
@@ -204,8 +204,8 @@ class RotaryEmbedding(RotaryEmbeddingBase):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """A PyTorch-native implementation of forward()."""
         cos_sin_cache = self._match_cos_sin_cache_dtype(query)
         return self.forward_static(
@@ -222,8 +222,8 @@ class RotaryEmbedding(RotaryEmbeddingBase):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if self.use_flashinfer:
             torch.ops.vllm.flashinfer_rotary_embedding(
                 positions,
@@ -255,8 +255,8 @@ class RotaryEmbedding(RotaryEmbeddingBase):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if self.use_aiter:
             cos_sin_cache = self._match_cos_sin_cache_dtype(query)
             self.rocm_aiter_triton_rotary_embedding(
@@ -274,8 +274,8 @@ class RotaryEmbedding(RotaryEmbeddingBase):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         self._match_cos_sin_cache_dtype(query)
         # ops.rotary_embedding() is an in-place operation
         # that updates the query and key tensors.
@@ -299,8 +299,8 @@ class RotaryEmbedding(RotaryEmbeddingBase):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         from vllm import _custom_ops as ops
 
         cos_sin_cache = self._match_cos_sin_cache_dtype(query)

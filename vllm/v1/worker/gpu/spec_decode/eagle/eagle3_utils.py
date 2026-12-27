@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import cast
+from typing import Optional, cast
 
 import torch
 import torch.nn as nn
@@ -32,7 +32,7 @@ def set_eagle3_aux_hidden_state_layers(
     reserve_aux_intermediate_tensor_slots(model)
 
 
-def _inner_decoder(model: nn.Module) -> nn.Module | None:
+def _inner_decoder(model: nn.Module) -> nn.Optional[Module]:
     parent_ref = model
     if hasattr(model, "get_language_model"):
         parent_ref = model.get_language_model()

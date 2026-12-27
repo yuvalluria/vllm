@@ -26,7 +26,7 @@ def determine_expert_map(
     expert_placement_strategy: ExpertPlacementStrategy = "linear",
     num_fused_shared_experts: int = 0,
     return_expert_mask: bool = False,
-) -> tuple[int, torch.Tensor | None, torch.Tensor | None]:
+) -> tuple[int, torch.Optional[Tensor], torch.Optional[Tensor]]:
     """
     Calculates how many experts should be assigned to each rank for EP and
     creates a mapping from global to local expert index. Experts are
@@ -57,7 +57,7 @@ def determine_expert_map(
                 Returns None if ep_size is 1.
                 Used only when AITER MOE is enabled.
     """
-    from typing import get_args
+    from typing import Optional, get_args
 
     assert ep_size > 0
     if ep_size == 1:
@@ -116,7 +116,7 @@ def determine_expert_map(
 def determine_expert_placement_strategy(
     expert_placement_strategy: ExpertPlacementStrategy,
     moe_parallel_config: FusedMoEParallelConfig,
-    num_expert_group: int | None,
+    num_expert_group: Optional[int],
     num_redundant_experts: int,
     enable_eplb: bool,
 ) -> ExpertPlacementStrategy:
@@ -186,7 +186,7 @@ class ExpertMapManager:
         top_k: int,
         global_num_experts: int,
         num_redundant_experts: int,
-        num_expert_group: int | None,
+        num_expert_group: Optional[int],
         moe_parallel_config: FusedMoEParallelConfig,
         placement_strategy: ExpertPlacementStrategy,
         enable_eplb: bool,
@@ -294,7 +294,7 @@ class ExpertMapManager:
         return self._local_num_experts
 
     @property
-    def expert_map(self) -> torch.Tensor | None:
+    def expert_map(self) -> torch.Optional[Tensor]:
         """
         Mapping from global expert ID to local expert ID.
 
@@ -307,7 +307,7 @@ class ExpertMapManager:
         return self._expert_map
 
     @property
-    def expert_mask(self) -> torch.Tensor | None:
+    def expert_mask(self) -> torch.Optional[Tensor]:
         """
         Expert mask for AITER fusion (ROCm-specific).
 

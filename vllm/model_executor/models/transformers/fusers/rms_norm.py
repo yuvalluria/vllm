@@ -3,7 +3,7 @@
 """RMSNorm fuser: detect the norm structurally and swap in vLLM's fused RMSNorm."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 from torch import fx, nn
@@ -50,7 +50,7 @@ def _is_squared(node: object, x: fx.Node) -> bool:
     return False
 
 
-def _variance_eps(rsqrt: fx.Node, x: fx.Node) -> float | None:
+def _variance_eps(rsqrt: fx.Node, x: fx.Node) -> Optional[float]:
     """eps from `rsqrt(mean(x**2, -1) + eps)`, or `None` if not that shape."""
     add = peel(rsqrt.args[0])
     if not is_op(add, "add"):
@@ -93,8 +93,8 @@ class TPAwareNormMixin(nn.Module):
             self.tp_size, self.tp_rank = 1, 0
 
     def forward(
-        self, x: torch.Tensor, residual: torch.Tensor | None = None
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        self, x: torch.Tensor, residual: torch.Optional[Tensor] = None
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         if self.tp_size > 1 and x.shape[-1] < (full := self.weight.shape[0]):
             if x.shape[-1] * self.tp_size != full:
                 raise ValueError(
@@ -125,9 +125,9 @@ class RMSNormFuser(BaseFuser):
     """Gemma-style `(1 + weight)` scaling (weight initialised at zero)."""
     source_cls: str
     """Class name of the norm this was matched from (for logging)."""
-    eps_attr: str | None = None
+    eps_attr: Optional[str] = None
     """Attribute holding `eps`, read per instance in `fuse`."""
-    eps: float | None = None
+    eps: Optional[float] = None
     """`eps` itself, when it is not held in an attribute (see `_eps_source`)."""
 
     def info(self, name: str) -> str:
@@ -135,7 +135,7 @@ class RMSNormFuser(BaseFuser):
         return f"Fused: {name} ({self.source_cls}) -> {norm} (CustomOp)"
 
     @classmethod
-    def match(cls, graph: fx.Graph, module: nn.Module) -> "RMSNormFuser | None":
+    def match(cls, graph: fx.Graph, module: nn.Module) -> "Optional[RMSNormFuser]":
         """Match a graph to the RMSNorm pattern, returning a fuser if found."""
         if forward_input_count(type(module)) != 1:
             return None
@@ -193,7 +193,7 @@ class RMSNormFuser(BaseFuser):
     @classmethod
     def _eps_source(
         cls, graph: fx.Graph, module: nn.Module
-    ) -> tuple[str | None, float | None]:
+    ) -> tuple[Optional[str], Optional[float]]:
         """Where `fuse` should read `eps` from, resolved once per class."""
         eps = cls._eps_from_graph(graph)
         if eps is None:
@@ -229,7 +229,7 @@ class RMSNormFuser(BaseFuser):
         return None, eps
 
     @staticmethod
-    def _eps_from_graph(graph: fx.Graph) -> float | None:
+    def _eps_from_graph(graph: fx.Graph) -> Optional[float]:
         """Extract the `eps` constant from the graph, if present."""
         if (x := find_node(graph, lambda n: n.op == "placeholder")) is None:
             return None

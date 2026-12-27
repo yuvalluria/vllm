@@ -133,7 +133,7 @@ class HpcIHCPre(HpcModule):
         hc_eps: float,
         norm_eps: float,
         fallback_op: torch.nn.Module,
-        norm_owner: torch.nn.Module | None = None,
+        norm_owner: torch.nn.Optional[Module] = None,
     ) -> None:
         super().__init__()
         self.hc_mult = hc_mult

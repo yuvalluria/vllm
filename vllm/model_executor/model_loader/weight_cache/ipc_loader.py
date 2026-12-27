@@ -72,8 +72,8 @@ class IpcModelLoader(BaseModelLoader):
     def __init__(self, load_config: LoadConfig):
         super().__init__(load_config)
         extra_config = copy(load_config.model_loader_extra_config or {})
-        self.socket_path: str | None = extra_config.pop("socket_path", None)
-        self.socket_dir: str | None = extra_config.pop("socket_dir", None)
+        self.socket_path: Optional[str] = extra_config.pop("socket_path", None)
+        self.socket_dir: Optional[str] = extra_config.pop("socket_dir", None)
         self.mode: str = extra_config.pop("mode", "zero_copy")
         self.fallback: bool = extra_config.pop("fallback", True)
         self.connect_timeout_s: float = float(
@@ -336,7 +336,7 @@ class IpcModelLoader(BaseModelLoader):
             )
         return get_socket_path(gpu_id, self.socket_dir)
 
-    def _check_gpu_uuid(self, daemon_uuid: str | None) -> None:
+    def _check_gpu_uuid(self, daemon_uuid: Optional[str]) -> None:
         if daemon_uuid is None:
             return
         props = torch.cuda.get_device_properties(

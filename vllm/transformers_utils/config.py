@@ -8,7 +8,7 @@ from dataclasses import asdict
 from functools import cache, partial, wraps
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any, Literal, TypeAlias
+from typing import Optional, Union, Any, Literal, TypeAlias
 
 import huggingface_hub
 import torch
@@ -188,7 +188,7 @@ def _register_config_class(
     AutoConfig.register(model_type, config_class, exist_ok=True)
 
 
-def _maybe_register_hf_config(config: PretrainedConfig | None) -> None:
+def _maybe_register_hf_config(config: Optional[PretrainedConfig]) -> None:
     if config is None:
         return
 
@@ -264,10 +264,10 @@ def _patch_hf_transformers_allowed_layer_types(
 class HFConfigParser(ConfigParserBase):
     def parse(
         self,
-        model: str | Path,
+        model: Union[str, Path],
         trust_remote_code: bool,
-        revision: str | None = None,
-        code_revision: str | None = None,
+        revision: Optional[str] = None,
+        code_revision: Optional[str] = None,
         **kwargs,
     ) -> tuple[dict, PretrainedConfig]:
         kwargs["local_files_only"] = huggingface_hub.constants.HF_HUB_OFFLINE
@@ -364,10 +364,10 @@ class HFConfigParser(ConfigParserBase):
 class MistralConfigParser(ConfigParserBase):
     def parse(
         self,
-        model: str | Path,
+        model: Union[str, Path],
         trust_remote_code: bool,
-        revision: str | None = None,
-        code_revision: str | None = None,
+        revision: Optional[str] = None,
+        code_revision: Optional[str] = None,
         **kwargs,
     ) -> tuple[dict, PretrainedConfig]:
         # This function loads a params.json config which
@@ -455,8 +455,8 @@ def register_config_parser(config_format: str):
          ...         self,
          ...         model: Union[str, Path],
          ...         trust_remote_code: bool,
-         ...         revision: str | None = None,
-         ...         code_revision: str | None = None,
+         ...         revision: Optional[str] = None,
+         ...         code_revision: Optional[str] = None,
          ...         **kwargs,
          ...     ) -> tuple[dict, PretrainedConfig]:
          ...         raise NotImplementedError
@@ -685,13 +685,13 @@ def _maybe_remap_hf_config_attrs(config: PretrainedConfig) -> PretrainedConfig:
 
 def maybe_override_with_speculators(
     model: str,
-    tokenizer: str | None,
+    tokenizer: Optional[str],
     trust_remote_code: bool,
-    revision: str | None = None,
+    revision: Optional[str] = None,
     vllm_speculative_config: dict[str, Any] | None = None,
-    hf_token: bool | str | None = None,
+    hf_token: Union[bool, Optional][str] = None,
     **kwargs,
-) -> tuple[str, str | None, dict[str, Any] | None]:
+) -> tuple[str, Optional[str], dict[str, Any] | None]:
     """
     Resolve model configuration when speculators are detected.
 
@@ -746,11 +746,11 @@ def maybe_override_with_speculators(
 
 
 def get_config(
-    model: str | Path,
+    model: Union[str, Path],
     trust_remote_code: bool,
-    revision: str | None = None,
-    code_revision: str | None = None,
-    config_format: str | ConfigFormat = "auto",
+    revision: Optional[str] = None,
+    code_revision: Optional[str] = None,
+    config_format: Union[str, ConfigFormat] = "auto",
     hf_overrides_kw: dict[str, Any] | None = None,
     hf_overrides_fn: Callable[[PretrainedConfig], PretrainedConfig] | None = None,
     **kwargs,
@@ -866,7 +866,7 @@ def get_config(
     patch_rope_parameters(config)
     patch_rope_parameters(config.get_text_config())
     SubConfigs: TypeAlias = dict[str, PretrainedConfig]
-    sub_configs: SubConfigs | None = getattr(config, "sub_configs", None)
+    sub_configs: Optional[SubConfigs] = getattr(config, "sub_configs", None)
     if sub_configs:
         for sub_config in sub_configs:
             patch_rope_parameters(getattr(config, sub_config))
@@ -880,7 +880,7 @@ def get_config(
 @cache
 def get_pooling_config(
     model: str,
-    revision: str | None = "main",
+    revision: Optional[str] = "main",
 ) -> dict[str, Any] | None:
     """
     This function gets the pooling and normalize
@@ -977,14 +977,14 @@ def parse_pooling_type(pooling_name: str):
 
 @cache
 def get_sentence_transformer_tokenizer_config(
-    model: str | Path, revision: str | None = "main"
+    model: Union[str, Path], revision: Optional[str] = "main"
 ) -> dict[str, Any] | None:
     """
     Returns the tokenization configuration dictionary for a
     given Sentence Transformer BERT model.
 
     Parameters:
-    - model (str|Path): The name of the Sentence Transformer
+    - model (Union[str, Path]): The name of the Sentence Transformer
     BERT model.
     - revision (str, optional): The revision of the m
     odel to use. Defaults to 'main'.
@@ -1113,9 +1113,9 @@ def maybe_register_config_serialize_by_value() -> None:
 
 
 def get_hf_image_processor_config(
-    model: str | Path,
-    hf_token: bool | str | None = None,
-    revision: str | None = None,
+    model: Union[str, Path],
+    hf_token: Union[bool, Optional][str] = None,
+    revision: Optional[str] = None,
     **kwargs,
 ) -> dict[str, Any]:
     # ModelScope does not provide an interface for image_processor
@@ -1146,11 +1146,11 @@ def get_hf_text_config(config: PretrainedConfig):
 def try_get_generation_config(
     model: str,
     trust_remote_code: bool,
-    revision: str | None = None,
-    code_revision: str | None = None,
-    config_format: str | ConfigFormat = "auto",
-    hf_token: bool | str | None = None,
-) -> GenerationConfig | None:
+    revision: Optional[str] = None,
+    code_revision: Optional[str] = None,
+    config_format: Union[str, ConfigFormat] = "auto",
+    hf_token: Union[bool, Optional][str] = None,
+) -> Optional[GenerationConfig]:
     try:
         return GenerationConfig.from_pretrained(
             model,
@@ -1175,7 +1175,7 @@ def try_get_generation_config(
 def try_get_safetensors_metadata(
     model: str,
     *,
-    revision: str | None = None,
+    revision: Optional[str] = None,
 ):
     get_safetensors_metadata_partial = partial(
         hf_api().get_safetensors_metadata, model, revision=revision
@@ -1192,9 +1192,9 @@ def try_get_safetensors_metadata(
 
 
 def try_get_tokenizer_config(
-    pretrained_model_name_or_path: str | os.PathLike,
+    pretrained_model_name_or_path: Union[str, os].PathLike,
     trust_remote_code: bool,
-    revision: str | None = None,
+    revision: Optional[str] = None,
 ) -> dict[str, Any] | None:
     try:
         return get_tokenizer_config(
@@ -1208,8 +1208,8 @@ def try_get_tokenizer_config(
 
 @cache
 def try_get_dense_modules(
-    model: str | Path,
-    revision: str | None = None,
+    model: Union[str, Path],
+    revision: Optional[str] = None,
 ) -> list[dict[str, Any]] | None:
     try:
         modules = get_hf_file_to_dict("modules.json", model, revision)
@@ -1250,7 +1250,7 @@ def _read_safetensors_metadata_in_dir(local_dir: Path) -> dict[str, Any]:
 def get_safetensors_params_metadata(
     model: str,
     *,
-    revision: str | None = None,
+    revision: Optional[str] = None,
 ) -> dict[str, Any]:
     """
     Get the safetensors parameters metadata for remote/local model repository.
@@ -1288,7 +1288,7 @@ def get_safetensors_params_metadata(
 
 
 @cache
-def checkpoint_has_lm_head(model: str, *, revision: str | None = None) -> bool | None:
+def checkpoint_has_lm_head(model: str, *, revision: Optional[str] = None) -> Optional[bool]:
     """Whether the checkpoint contains an `lm_head` tensor of its own.
 
     Args:

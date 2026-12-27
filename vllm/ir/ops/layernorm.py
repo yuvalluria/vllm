@@ -8,7 +8,7 @@ from ..op import register_op
 
 @register_op
 def rms_norm(
-    x: Tensor, weight: Tensor | None, epsilon: float, variance_size: int | None = None
+    x: Tensor, weight: Optional[Tensor], epsilon: float, variance_size: Optional[int] = None
 ) -> Tensor:
     """Weighted root-mean-square layer normalization"""
     orig_dtype = x.dtype
@@ -27,7 +27,7 @@ def _rms_norm_input_generator(
     hidden_size: int,
     dtype: torch.dtype,
     epsilon: float = 1e-5,
-    device: torch.device | str | None = None,
+    device: torch.Union[device, Optional][str] = None,
 ) -> tuple:
     x = torch.randn(num_tokens, hidden_size, dtype=dtype, device=device)
     weight = torch.randn(hidden_size, dtype=dtype, device=device)
@@ -44,9 +44,9 @@ rms_norm.override_tolerance(torch.float16, atol=1e-2, rtol=2e-3)
 def fused_add_rms_norm(
     x: Tensor,
     x_residual: Tensor,
-    weight: Tensor | None,
+    weight: Optional[Tensor],
     epsilon: float,
-    variance_size: int | None = None,
+    variance_size: Optional[int] = None,
 ) -> tuple[Tensor, Tensor]:
     """Fused add and weighted root-mean-square layer normalization"""
     orig_dtype = x.dtype
@@ -72,7 +72,7 @@ def _fused_add_rms_norm_input_generator(
     hidden_size: int,
     dtype: torch.dtype,
     epsilon: float = 1e-5,
-    device: torch.device | str | None = None,
+    device: torch.Union[device, Optional][str] = None,
 ) -> tuple:
     x = torch.randn(num_tokens, hidden_size, dtype=dtype, device=device)
     x_residual = torch.randn(num_tokens, hidden_size, dtype=dtype, device=device)

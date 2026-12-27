@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Callable, Sequence
-from typing import Any, Literal, TypeAlias
+from typing import Optional, Union, Any, Literal, TypeAlias
 
 from openai.types.responses import FunctionTool
 from openai.types.responses.response import ToolChoice as ResponsesToolChoice
@@ -37,9 +37,7 @@ from vllm.entrypoints.openai.chat_completion.protocol import (
 
 ToolChoice: TypeAlias = (
     Literal["none", "auto", "required"]
-    | ChatCompletionNamedToolChoiceParam
-    | ResponsesToolChoice
-    | None
+    | Union[ChatCompletionNamedToolChoiceParam, Optional][ResponsesToolChoice]
 )
 AllowedToolRef: TypeAlias = dict[str, object]
 SimplifiedToolChoice: TypeAlias = Literal["auto", "required", "forced"]
@@ -75,7 +73,7 @@ VLLM_BUILTIN_STRUCTURAL_TAG_MODELS = frozenset(
     {"deepseek_v41", "hermes", "hy_v4", "kimi_k3"}
 )
 SUPPORTED_STRUCTURAL_TAG_MODELS = (
-    XGRAMMAR_BUILTIN_STRUCTURAL_TAG_MODELS | VLLM_BUILTIN_STRUCTURAL_TAG_MODELS
+    Union[XGRAMMAR_BUILTIN_STRUCTURAL_TAG_MODELS, VLLM_BUILTIN_STRUCTURAL_TAG_MODELS]
 )
 
 _VLLM_STRUCTURAL_TAG_REGISTRY: dict[str, StructuralTagBuilder] = {}
@@ -94,7 +92,7 @@ def register_vllm_structural_tag(
 
 
 def _any_tool_strict(
-    tools: Sequence[ChatCompletionToolsParam | ResponsesTool],
+    tools: Sequence[Union[ChatCompletionToolsParam, ResponsesTool]],
 ) -> bool:
     for tool in tools:
         if isinstance(tool, FunctionTool) and tool.strict is True:
@@ -106,11 +104,11 @@ def _any_tool_strict(
 
 def get_model_structural_tag(
     model: str,
-    tools: Sequence[ChatCompletionToolsParam | ResponsesTool] | None,
+    tools: Sequence[Union[ChatCompletionToolsParam, ResponsesTool]] | None,
     tool_choice: ToolChoice,
     reasoning: bool,
     token_suffix: str = "",
-) -> StructuralTag | None:
+) -> Optional[StructuralTag]:
     """Build a structural tag with xgrammar's builtin model templates."""
 
     if not tools or tool_choice == "none":
@@ -154,7 +152,7 @@ def get_model_structural_tag(
 
 
 def _dump_tool_for_xgrammar(
-    tool: ChatCompletionToolsParam | ResponsesTool,
+    tool: Union[ChatCompletionToolsParam, ResponsesTool],
 ) -> dict[str, Any]:
     """Convert tool objects to xgrammar's Chat Completions tool protocol."""
 
@@ -175,7 +173,7 @@ def _dump_tool_for_xgrammar(
 
 def _dump_tool_choice_for_xgrammar(
     tool_choice: ToolChoice,
-) -> dict[str, Any] | str | None:
+) -> dict[str, Any] | Optional[str]:
     """Convert tool_choice objects to xgrammar's expected protocol."""
 
     if tool_choice is None:
@@ -512,7 +510,7 @@ the pattern checks below never matching those cases at build time (schemas
 cannot know values, so the only build-time effect is the length bound)."""
 
 
-def _k3_bounded_string_regex(prop: dict[str, Any]) -> str | None:
+def _k3_bounded_string_regex(prop: dict[str, Any]) -> Optional[str]:
     """Length/pattern constraint for the raw string channel, if expressible.
 
     The XTML string channel emits values raw (not JSON-quoted), so
@@ -537,7 +535,7 @@ def _k3_argument_tag(
     key: str,
     schema: dict[str, Any],
     root_defs: dict[str, Any] | None = None,
-) -> TagFormat | None:
+) -> Optional[TagFormat]:
     """Build one ``argument`` XTML tag for property ``key``.
 
     ``string`` values are emitted raw (bounded by the close marker); every other

@@ -7,7 +7,7 @@
 # Licensed under The MIT License [see LICENSE for details]
 # --------------------------------------------------------
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Literal, TypeAlias, TypedDict
+from typing import Optional, Union, Annotated, Literal, TypeAlias, TypedDict
 
 import regex as re
 import torch
@@ -112,10 +112,10 @@ class InternS1ImageEmbeddingInputs(TensorSchema):
     """
 
     type: Literal["image_embeds"] = "image_embeds"
-    data: Annotated[torch.Tensor | list[torch.Tensor], TensorShape("ni", "tifs", "hs")]
+    data: Annotated[torch.Union[Tensor, list][torch.Tensor], TensorShape("ni", "tifs", "hs")]
 
 
-InternS1ImageInputs: TypeAlias = InternS1ImagePixelInputs | InternS1ImageEmbeddingInputs
+InternS1ImageInputs: TypeAlias = Union[InternS1ImagePixelInputs, InternS1ImageEmbeddingInputs]
 
 
 class InternS1VideoPixelInputs(TensorSchema):
@@ -142,15 +142,15 @@ class InternS1VideoEmbeddingInputs(TensorSchema):
     """
 
     type: Literal["video_embeds"] = "video_embeds"
-    data: Annotated[torch.Tensor | list[torch.Tensor], TensorShape("nv", "tvfs", "hs")]
+    data: Annotated[torch.Union[Tensor, list][torch.Tensor], TensorShape("nv", "tvfs", "hs")]
 
 
-InternS1VideoInputs: TypeAlias = InternS1VideoPixelInputs | InternS1VideoEmbeddingInputs
+InternS1VideoInputs: TypeAlias = Union[InternS1VideoPixelInputs, InternS1VideoEmbeddingInputs]
 
 
 class InternS1MultiModalInputs(TypedDict, total=False):
-    images: InternS1ImageInputs | None
-    videos: InternS1VideoInputs | None
+    images: Optional[InternS1ImageInputs]
+    videos: Optional[InternS1VideoInputs]
 
 
 def resolve_interns1_min_max_num(
@@ -195,7 +195,7 @@ class InternS1ProcessingInfo(BaseProcessingInfo):
         )
         return hf_processor
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": None}
 
     def get_num_image_tokens(
@@ -216,7 +216,7 @@ class InternS1ProcessingInfo(BaseProcessingInfo):
 
         return processor.image_seq_length * num_image_patches
 
-    def resolve_target_ratios(self, use_thumbnail: bool | None = None):
+    def resolve_target_ratios(self, use_thumbnail: Optional[bool] = None):
         image_processor = self.get_hf_processor().image_processor
         min_dynamic_patch = image_processor.min_patches
         max_dynamic_patch = image_processor.max_patches
@@ -568,7 +568,7 @@ class InternS1ForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         # transformers InternVLProcessor uses <IMG_CONTEXT> as the separator
         # refer to https://github.com/huggingface/transformers/blob/f90de364c2484c7c325bbe05befdcf487bd75b63/src/transformers/models/internvl/processing_internvl.py#L116
         if modality.startswith("image"):
@@ -610,8 +610,8 @@ class InternS1ForConditionalGeneration(
                 prefix=maybe_prefix(prefix, "language_model"),
             )
 
-        self.img_context_token_id: int | None = None
-        self.video_context_token_id: int | None = None
+        self.img_context_token_id: Optional[int] = None
+        self.video_context_token_id: Optional[int] = None
 
         self.visual_token_mask = None
         self.make_empty_intermediate_tensors = (
@@ -621,7 +621,7 @@ class InternS1ForConditionalGeneration(
     def _init_vision_model(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         *,
         prefix: str,
     ):
@@ -665,7 +665,7 @@ class InternS1ForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> InternS1ImageInputs | None:
+    ) -> Optional[InternS1ImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_num_patches = kwargs.pop("image_num_patches", None)
         image_embeds = kwargs.pop("image_embeds", None)
@@ -702,7 +702,7 @@ class InternS1ForConditionalGeneration(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> InternS1VideoInputs | None:
+    ) -> Optional[InternS1VideoInputs]:
         pixel_values_flat_video = kwargs.pop("pixel_values_videos", None)
         video_num_patches = kwargs.pop("video_num_patches", None)
         video_embeds = kwargs.pop("video_embeds", None)
@@ -739,7 +739,7 @@ class InternS1ForConditionalGeneration(
 
     def _process_vision_input(
         self,
-        image_input: InternS1ImageInputs | InternS1VideoInputs,
+        image_input: Union[InternS1ImageInputs, InternS1VideoInputs],
     ) -> tuple[torch.Tensor, ...]:
         if (
             image_input["type"] == "image_embeds"
@@ -813,9 +813,9 @@ class InternS1ForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if multimodal_embeddings is not None and len(multimodal_embeddings) > 0:
             self._set_visual_token_mask(input_ids)
@@ -832,10 +832,10 @@ class InternS1ForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> IntermediateTensors:
         if intermediate_tensors is not None:
@@ -854,7 +854,7 @@ class InternS1ForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

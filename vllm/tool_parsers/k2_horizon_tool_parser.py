@@ -3,7 +3,7 @@
 
 import json
 from collections.abc import Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 import regex as re
 from openai.types.responses import ToolChoiceFunction
@@ -34,7 +34,7 @@ from vllm.tool_parsers.utils import (
 
 logger = init_logger(__name__)
 
-ToolParserRequest = ChatCompletionRequest | ResponsesRequest
+ToolParserRequest = Union[ChatCompletionRequest, ResponsesRequest]
 
 
 class K2HorizonToolParser(ToolParser):
@@ -45,16 +45,16 @@ class K2HorizonToolParser(ToolParser):
 
     _SUPPORTED_TOOL_FORMATS = frozenset({"json", "xml", "xml_typed"})
 
-    _TOOL_CALLS_START = "<ifm|tool_calls>"
-    _TOOL_CALLS_END = "</ifm|tool_calls>"
-    _TOOL_CALL_START = "<ifm|tool_call>"
-    _TOOL_CALL_END = "</ifm|tool_call>"
-    _ARG_KEY_START = "<ifm|arg_key>"
-    _ARG_KEY_END = "</ifm|arg_key>"
-    _ARG_TYPE_START = "<ifm|arg_type>"
-    _ARG_TYPE_END = "</ifm|arg_type>"
-    _ARG_VALUE_START = "<ifm|arg_value>"
-    _ARG_VALUE_END = "</ifm|arg_value>"
+    _TOOL_CALLS_START = "<Union[ifm, tool_calls]>"
+    _TOOL_CALLS_END = "</Union[ifm, tool_calls]>"
+    _TOOL_CALL_START = "<Union[ifm, tool_call]>"
+    _TOOL_CALL_END = "</Union[ifm, tool_call]>"
+    _ARG_KEY_START = "<Union[ifm, arg_key]>"
+    _ARG_KEY_END = "</Union[ifm, arg_key]>"
+    _ARG_TYPE_START = "<Union[ifm, arg_type]>"
+    _ARG_TYPE_END = "</Union[ifm, arg_type]>"
+    _ARG_VALUE_START = "<Union[ifm, arg_value]>"
+    _ARG_VALUE_END = "</Union[ifm, arg_value]>"
 
     _TOOL_CALL_RE = re.compile(
         re.escape(_TOOL_CALL_START) + r"(.*?)" + re.escape(_TOOL_CALL_END),
@@ -92,7 +92,7 @@ class K2HorizonToolParser(ToolParser):
         self.tool_format = "xml"
         self._stream_text = ""
         self._stream_cursor = 0
-        self._stream_group_start: int | None = None
+        self._stream_group_start: Optional[int] = None
         self._stream_resolved = False
         self._pending_content = ""
         self._content_seen = False
@@ -117,7 +117,7 @@ class K2HorizonToolParser(ToolParser):
         return request
 
     @staticmethod
-    def _content_or_none(content: str) -> str | None:
+    def _content_or_none(content: str) -> Optional[str]:
         return content if content.strip() else None
 
     @classmethod
@@ -143,7 +143,7 @@ class K2HorizonToolParser(ToolParser):
         )
 
     @staticmethod
-    def _base_arg_type(arg_type: str | None) -> str | None:
+    def _base_arg_type(arg_type: Optional[str]) -> Optional[str]:
         if not arg_type:
             return None
         return arg_type.split("[", 1)[0].strip().lower()
@@ -164,7 +164,7 @@ class K2HorizonToolParser(ToolParser):
         cls,
         value: str,
         schema: Any,
-        explicit_type: str | None,
+        explicit_type: Optional[str],
     ) -> Any:
         explicit_base = cls._base_arg_type(explicit_type)
         target_types = extract_types_from_schema(schema)
@@ -180,7 +180,7 @@ class K2HorizonToolParser(ToolParser):
         return coerce_to_schema_type(raw_value, target_types)
 
     @staticmethod
-    def _named_tool(request: ToolParserRequest) -> str | None:
+    def _named_tool(request: ToolParserRequest) -> Optional[str]:
         tool_choice = request.tool_choice
         if isinstance(tool_choice, ChatCompletionNamedToolChoiceParam):
             return tool_choice.function.name
@@ -329,7 +329,7 @@ class K2HorizonToolParser(ToolParser):
             content=self._content_or_none(content),
         )
 
-    def _emit_content(self, addition: str, *, final: bool = False) -> str | None:
+    def _emit_content(self, addition: str, *, final: bool = False) -> Optional[str]:
         if addition:
             if self._content_seen:
                 return addition
@@ -377,7 +377,7 @@ class K2HorizonToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ToolParserRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         del (
             previous_text,
             current_text,
@@ -404,7 +404,7 @@ class K2HorizonToolParser(ToolParser):
                 else None
             )
 
-        content: str | None = None
+        content: Optional[str] = None
         if self._stream_group_start is None:
             group_start = self._stream_text.find(
                 self._TOOL_CALLS_START, self._stream_cursor
@@ -450,7 +450,7 @@ class K2HorizonToolParser(ToolParser):
         combined = (content or "") + (suffix or "")
         return DeltaMessage(content=combined or None, tool_calls=tool_calls)
 
-    def finish_streaming(self) -> DeltaMessage | None:
+    def finish_streaming(self) -> Optional[DeltaMessage]:
         if not self._stream_resolved:
             content = self._emit_content(
                 self._stream_text[self._stream_cursor :], final=True

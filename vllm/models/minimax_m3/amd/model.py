@@ -250,8 +250,8 @@ class MiniMAXGemmaRMSNorm(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         if residual is None:
             return gemma_rmsnorm(x, self.weight, self.variance_epsilon)
         return gemma_fused_add_rmsnorm(x, residual, self.weight, self.variance_epsilon)
@@ -264,7 +264,7 @@ class MiniMaxM3MLP(nn.Module):
         self,
         config: PretrainedConfig,
         intermediate_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
     ) -> None:
@@ -340,7 +340,7 @@ class MiniMaxM3MoE(nn.Module):
         self,
         config: PretrainedConfig,
         layer_id: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -420,7 +420,7 @@ class MiniMaxM3MoE(nn.Module):
             self.is_fused_shared_expert_enabled
         )
 
-        self.shared_experts: MiniMaxM3MLP | None = None
+        self.shared_experts: Optional[MiniMaxM3MLP] = None
         if self.n_shared_experts and not self.is_fused_shared_expert_enabled:
             self.shared_experts = MiniMaxM3MLP(
                 config=config,
@@ -490,9 +490,9 @@ class MiniMaxM3Attention(nn.Module):
         self,
         config: PretrainedConfig,
         layer_id: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
-        cache_config: CacheConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
     ) -> None:
         super().__init__()
         self.hidden_size = config.hidden_size
@@ -599,10 +599,10 @@ class MiniMaxM3SparseAttention(nn.Module, AttentionLayerBase):
         self,
         config: PretrainedConfig,
         layer_id: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
-        cache_config: CacheConfig | None = None,
-        topk_indices_buffer: torch.Tensor | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         sparse_table_buffers: tuple[torch.Tensor, torch.Tensor] | None = None,
     ) -> None:
         super().__init__()
@@ -761,8 +761,8 @@ class MiniMaxM3SparseAttention(nn.Module, AttentionLayerBase):
             indexer_kv_dtype=self.indexer_kv_dtype,
             topk_indices_buffer=topk_indices_buffer,
         )
-        self.sparse_bt_buffer: torch.Tensor | None = None
-        self.sparse_ctx_buffer: torch.Tensor | None = None
+        self.sparse_bt_buffer: torch.Optional[Tensor] = None
+        self.sparse_ctx_buffer: torch.Optional[Tensor] = None
         if indexer_impl_cls is None:
             # Self-contained nn.Module: owns its side cache, selects its impl.
             self.indexer = MiniMaxM3Indexer(**indexer_kwargs)
@@ -787,7 +787,7 @@ class MiniMaxM3SparseAttention(nn.Module, AttentionLayerBase):
     def get_attn_backend(self) -> type[MiniMaxM3SparseBackend]:
         return self.attn_backend
 
-    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> KVCacheSpec | None:
+    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> Optional[KVCacheSpec]:
         # Main GQA K/V cache. Block size may change after load, refresh it.
         # AITER sparse PA wants K and V as two separate head groups
         # (H folded into the content dim).
@@ -868,9 +868,9 @@ class MiniMaxM3SparseAttention(nn.Module, AttentionLayerBase):
         self,
         k: torch.Tensor,
         v: torch.Tensor,
-        index_k: torch.Tensor | None,
+        index_k: torch.Optional[Tensor],
         slot_mapping: torch.Tensor,
-        index_slot_mapping: torch.Tensor | None,
+        index_slot_mapping: torch.Optional[Tensor],
     ) -> None:
         if self.kv_cache.numel() == 0:
             return
@@ -924,7 +924,7 @@ class MiniMaxM3SparseAttention(nn.Module, AttentionLayerBase):
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
     ) -> torch.Tensor:
-        # Single fused projection emitting [q | k | v | index_q | index_k].
+        # Single fused projection emitting [Union[q, k] | Union[v, index_q] | index_k].
         qkv, _ = self.qkv_proj(hidden_states)
 
         # Horizontally-fused per-head Gemma QK-norm + partial NeoX RoPE on the
@@ -1080,7 +1080,7 @@ class MiniMaxM3SparseAttention(nn.Module, AttentionLayerBase):
     def _run_attention(
         self,
         query: torch.Tensor,
-        index_query: torch.Tensor | None,
+        index_query: torch.Optional[Tensor],
         output: torch.Tensor,
     ) -> torch.Tensor:
         # Single eager break around both: their split-K kernels read per-request
@@ -1158,11 +1158,11 @@ class MiniMaxM3DecoderLayer(nn.Module):
         self,
         config: PretrainedConfig,
         prefix: str,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         force_sparse_attn: bool = False,
         force_moe: bool = False,
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         sparse_table_buffers: tuple[torch.Tensor, torch.Tensor] | None = None,
     ) -> None:
         super().__init__()
@@ -1225,7 +1225,7 @@ class MiniMaxM3DecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         # Self Attention
         if residual is None:
@@ -1353,11 +1353,11 @@ class MiniMaxM3Model(nn.Module, EagleModelMixin):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors | tuple[torch.Tensor, list[torch.Tensor]]:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors] | tuple[torch.Tensor, list[torch.Tensor]]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -1411,7 +1411,7 @@ class MiniMaxM3Model(nn.Module, EagleModelMixin):
         # dense layers, whose checkpoints have no index_*_proj weights. Leading
         # dots keep `q_proj`/`k_proj` from matching `index_q_proj`/`index_k_proj`
         # (preceded by `_`, not `.`).
-        stacked_params_mapping: list[tuple[str, str, int | str]] = [
+        stacked_params_mapping: list[tuple[str, str, Union[int, str]]] = [
             # (param_name, shard_name, shard_id)
             (".qkv_proj", ".q_proj", "q"),
             (".qkv_proj", ".k_proj", "k"),
@@ -1548,15 +1548,15 @@ class MiniMaxM3SparseForCausalLM(nn.Module, SupportsPP, SupportsEagle3):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         return self.model(input_ids, positions, intermediate_tensors, inputs_embeds)
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         return self.logits_processor(self.lm_head, hidden_states)
 
     def get_expert_mapping(self) -> list[tuple[str, str, int, str]]:
@@ -1607,7 +1607,7 @@ class MiniMaxM3SparseForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality == "image":
             return MiniMaxM3VLProcessingInfo.IMAGE_TOKEN
         if modality == "video":
@@ -1647,14 +1647,14 @@ class MiniMaxM3SparseForConditionalGeneration(
             self.language_model.make_empty_intermediate_tensors
         )
 
-    def _parse_and_validate_image_input(self, **kwargs: object) -> dict | None:
+    def _parse_and_validate_image_input(self, **kwargs: object) -> Optional[dict]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
         if pixel_values is None:
             return None
         return {"pixel_values": pixel_values, "image_grid_thw": image_grid_thw}
 
-    def _parse_and_validate_video_input(self, **kwargs: object) -> dict | None:
+    def _parse_and_validate_video_input(self, **kwargs: object) -> Optional[dict]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)
         if pixel_values_videos is None:
@@ -1753,17 +1753,17 @@ class MiniMaxM3SparseForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         return self.language_model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def get_expert_mapping(self) -> list[tuple[str, str, int, str]]:

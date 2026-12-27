@@ -14,8 +14,8 @@ logger = init_logger(__name__)
 class MarlinMxFp4LinearKernel(MxFp4LinearKernel):
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         from vllm.model_executor.layers.quantization.utils.marlin_utils_fp4 import (
             is_fp4_marlin_supported,
         )
@@ -25,7 +25,7 @@ class MarlinMxFp4LinearKernel(MxFp4LinearKernel):
         return False, "Marlin FP4 not available"
 
     @classmethod
-    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         if config.activation_quant_key not in (None, kMxfp4Dynamic):
             return False, "only supports MXFP4 dynamic or unquantized activations"
         if config.activation_quant_key is not None:
@@ -47,7 +47,7 @@ class MarlinMxFp4LinearKernel(MxFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         from vllm.model_executor.layers.quantization.utils.marlin_utils_fp4 import (
             apply_fp4_marlin_linear,

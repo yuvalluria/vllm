@@ -29,14 +29,14 @@ from .ScaledMMLinearKernel import (
 class CPUInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cpu():
             return False, "requires CPU."
         return True, None
 
     @classmethod
-    def can_implement(cls, c: Int8ScaledMMLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: Int8ScaledMMLinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -173,7 +173,7 @@ class CPUInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.linear_method(
             layer,
@@ -185,7 +185,7 @@ class CPUInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         x_shape = x.shape
         x = x.reshape(-1, x_shape[-1]) if len(x_shape) > 2 else x
@@ -209,7 +209,7 @@ class CPUInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         w_q, w_s, _, _, _ = self._get_layer_params(layer)
         return torch.ops._C.int8_scaled_mm_with_quant(
@@ -230,8 +230,8 @@ class CPUFp8BlockScaledMMKernel(Fp8BlockScaledMMLinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cpu():
             return False, "requires CPU platform."
         if not torch.cpu._is_amx_tile_supported():
@@ -243,7 +243,7 @@ class CPUFp8BlockScaledMMKernel(Fp8BlockScaledMMLinearKernel):
     @classmethod
     def can_implement(
         cls, config: FP8ScaledMMLinearLayerConfig
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         # Validate weight block shape
         weight_gs = config.weight_quant_key.scale.group_shape
         if weight_gs.col <= 0 or weight_gs.col != 128:
@@ -296,7 +296,7 @@ class CPUFp8BlockScaledMMKernel(Fp8BlockScaledMMLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         params = self._get_layer_params(layer)

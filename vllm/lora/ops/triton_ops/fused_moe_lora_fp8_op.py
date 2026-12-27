@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 
-from typing import List  # noqa: UP035
+from typing import Optional, List  # noqa: UP035
 
 import torch
 
@@ -98,7 +98,7 @@ def _get_ptr(lora_weights: list[torch.Tensor], device: torch.device):
 
 def _adjust_kernel_inputs(
     num_active_loras: int,
-    sorted_token_ids: torch.Tensor | None,
+    sorted_token_ids: torch.Optional[Tensor],
     expert_ids: torch.Tensor,
 ):
     """
@@ -348,9 +348,9 @@ def _fused_moe_lora_shrink_fp8(
         torch.Tensor
     ],  # [(max_loras, num_experts, max_lora_rank, K,),...]
     topk_weights: torch.Tensor,  # (num_tokens, top_k_num)
-    sorted_token_ids: torch.Tensor | None,  # (max_loras, _)
+    sorted_token_ids: torch.Optional[Tensor],  # (max_loras, _)
     expert_ids: torch.Tensor,  # (max_loras, _ ,) or (num_tokens * top_k,)
-    num_tokens_post_padded: torch.Tensor | None,  # (max_loras, )
+    num_tokens_post_padded: torch.Optional[Tensor],  # (max_loras, )
     token_lora_mapping: torch.Tensor,
     top_k_num: int,
     lora_ids: torch.Tensor,
@@ -375,7 +375,7 @@ def _fused_moe_lora_shrink_fp8(
     lora_a_scale_stacked: list[torch.Tensor],
     mul_routed_weight: bool = False,
     use_gdc: bool = False,
-    act_scale: torch.Tensor | None = None,
+    act_scale: torch.Optional[Tensor] = None,
     use_fp8_w8a8: bool = False,
     use_int8_w8a8: bool = False,
     use_int8_w8a16: bool = False,
@@ -512,9 +512,9 @@ def _fused_moe_lora_expand_fp8(
         torch.Tensor
     ],  # [(max_loras, num_experts, max_lora_rank, K,),...]
     topk_weights: torch.Tensor,  # (num_tokens, top_k_num)
-    sorted_token_ids: torch.Tensor | None,  # (max_loras, _)
+    sorted_token_ids: torch.Optional[Tensor],  # (max_loras, _)
     expert_ids: torch.Tensor,  # (max_loras, _ ,) or (num_tokens * top_k,)
-    num_tokens_post_padded: torch.Tensor | None,  # (max_loras, )
+    num_tokens_post_padded: torch.Optional[Tensor],  # (max_loras, )
     token_lora_mapping: torch.Tensor,
     top_k_num: int,
     lora_ids: torch.Tensor,
@@ -542,7 +542,7 @@ def _fused_moe_lora_expand_fp8(
     mul_routed_weight: bool = False,
     offset: int = 0,
     use_gdc: bool = False,
-    act_scale: torch.Tensor | None = None,
+    act_scale: torch.Optional[Tensor] = None,
     use_fp8_w8a8: bool = False,
     use_int8_w8a8: bool = False,
     use_int8_w8a16: bool = False,
@@ -692,9 +692,9 @@ def _fused_moe_lora_fp8(
         torch.Tensor
     ],  # [(max_loras, num_experts, N, max_lora_rank,),...]
     topk_weights: torch.Tensor,  # (num_tokens, top_k_num)
-    sorted_token_ids: torch.Tensor | None,  # (max_loras, _)
+    sorted_token_ids: torch.Optional[Tensor],  # (max_loras, _)
     expert_ids: torch.Tensor,  # (max_loras, _ ,) or (num_tokens * top_k,)
-    num_tokens_post_padded: torch.Tensor | None,  # (max_loras, )
+    num_tokens_post_padded: torch.Optional[Tensor],  # (max_loras, )
     token_lora_mapping: torch.Tensor,
     max_lora_rank: int,
     top_k_num: int,
@@ -717,8 +717,8 @@ def _fused_moe_lora_fp8(
     expand_split_k: int,
     lora_a_scale_stacked: list[torch.Tensor],
     lora_b_scale_stacked: list[torch.Tensor],
-    shrink_act_scale: torch.Tensor | None = None,
-    expand_act_scale: torch.Tensor | None = None,
+    shrink_act_scale: torch.Optional[Tensor] = None,
+    expand_act_scale: torch.Optional[Tensor] = None,
     mul_routed_weight: bool = False,
     fully_sharded: bool = False,
     offset: int = 0,

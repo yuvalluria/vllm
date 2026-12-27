@@ -562,7 +562,7 @@ def dequantize_to_dtype(
     global_scale: torch.Tensor,
     dtype: torch.dtype,
     block_size: int = 16,
-    swizzle: bool | None = True,
+    swizzle: Optional[bool] = True,
 ):
     """Dequantize the fp4 tensor back to high precision.
 
@@ -685,7 +685,7 @@ def run_nvfp4_emulations(
     weight: torch.Tensor,
     weight_scale_swizzled: torch.Tensor,
     weight_global_scale: torch.Tensor,
-    swizzle: bool | None = True,
+    swizzle: Optional[bool] = True,
 ):
     output_dtype = x.dtype
     group_size = 16

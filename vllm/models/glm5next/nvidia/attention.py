@@ -212,9 +212,9 @@ class Indexer(nn.Module):
         config: Glm5NextConfig,
         hidden_size: int,
         q_lora_rank: int,
-        quant_config: QuantizationConfig | None,
-        cache_config: CacheConfig | None,
-        topk_indices_buffer: torch.Tensor | None,
+        quant_config: Optional[QuantizationConfig],
+        cache_config: Optional[CacheConfig],
+        topk_indices_buffer: torch.Optional[Tensor],
         prefix: str = "",
     ):
         super().__init__()
@@ -223,7 +223,7 @@ class Indexer(nn.Module):
         self.quant_config = quant_config
         # self.indexer_cfg = config.attn_module_list_cfg[0]["attn_index"]
         # Indexer is only constructed for v32 configs, where these sparse-indexer
-        # fields are guaranteed populated; narrow away the `int | None` declared
+        # fields are guaranteed populated; narrow away the `Optional[int]` declared
         # on Glm5NextConfig for the optional-indexer case.
         assert config.index_topk is not None
         assert config.index_n_heads is not None
@@ -273,7 +273,7 @@ class Indexer(nn.Module):
         self.scale_fmt = "ue8m0"
         self.quant_block_size = 128  # TODO: get from config
         self.topk_indices_buffer = topk_indices_buffer
-        self._wp_fp32: torch.Tensor | None = None
+        self._wp_fp32: torch.Optional[Tensor] = None
 
         # NOTE: (zyongye) we use fp8 naive cache,
         #       where we store value in fp8 and scale in fp32
@@ -411,15 +411,15 @@ class Glm5NextMLAAttention(nn.Module):
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
         v_head_dim: int,
-        q_lora_rank: int | None,
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         max_position_embeddings: int = 8192,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
-        topk_indices_buffer: torch.Tensor | None = None,
-        input_size: int | None = None,
-        skip_rope: bool | None = False,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
+        input_size: Optional[int] = None,
+        skip_rope: Optional[bool] = False,
     ) -> None:
         super().__init__()
         self.hidden_size = hidden_size
@@ -501,7 +501,7 @@ class Glm5NextMLAAttention(nn.Module):
                     else "deepseek_llama_scaling"
                 )
 
-            self.rotary_emb: RotaryEmbedding | None = get_rope(
+            self.rotary_emb: Optional[RotaryEmbedding] = get_rope(
                 qk_rope_head_dim,
                 max_position=max_position_embeddings,
                 rope_parameters=config.rope_parameters,
@@ -522,16 +522,16 @@ class Glm5NextMLAAttention(nn.Module):
         self.is_v32 = config.index_topk is not None
 
         if self.is_v32:
-            self.indexer_rope_emb: RotaryEmbedding | None = get_rope(
+            self.indexer_rope_emb: Optional[RotaryEmbedding] = get_rope(
                 qk_rope_head_dim,
                 max_position=max_position_embeddings,
                 rope_parameters=config.rope_parameters,
                 is_neox_style=not config.indexer_rope_interleave,
             )
             # The sparse indexer projects from the MLA q-lora rank, which is
-            # always set for v32 MLA configs; narrow away the `int | None`.
+            # always set for v32 MLA configs; narrow away the `Optional[int]`.
             assert q_lora_rank is not None
-            self.indexer: Indexer | None = Indexer(
+            self.indexer: Optional[Indexer] = Indexer(
                 vllm_config,
                 config,
                 hidden_size,

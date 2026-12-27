@@ -4,7 +4,7 @@
 from abc import ABC, abstractmethod
 from collections import UserDict
 from collections.abc import Callable, Iterator, Mapping, Sequence, Set
-from typing import (
+from typing import Optional, Union, (
     TYPE_CHECKING,
     Any,
     Generic,
@@ -115,7 +115,7 @@ class ModalityDataItems(ABC, Generic[_T, _I]):
 class ProcessorBatchItems(ModalityDataItems[Sequence[_T], _T]):
     """Base class for data items that are arranged in a list."""
 
-    def _unwrap(self, item: _T | MediaWithBytes[_T]) -> _T:
+    def _unwrap(self, item: Union[_T, MediaWithBytes][_T]) -> _T:
         """Extract media from wrapper if present."""
         return item.media if isinstance(item, MediaWithBytes) else item
 
@@ -125,7 +125,7 @@ class ProcessorBatchItems(ModalityDataItems[Sequence[_T], _T]):
     def get(self, index: int) -> _T:
         return self._unwrap(self.data[index])
 
-    def get_item_for_hash(self, index: int) -> _T | MediaWithBytes[_T]:
+    def get_item_for_hash(self, index: int) -> Union[_T, MediaWithBytes][_T]:
         # Return raw item for hashing (preserves original_bytes if present)
         return self.data[index]
 
@@ -139,7 +139,7 @@ class ProcessorBatchItems(ModalityDataItems[Sequence[_T], _T]):
 def validate_embedding_ndim(
     tensor: torch.Tensor,
     modality: str,
-    index: int | None = None,
+    index: Optional[int] = None,
 ) -> None:
     """Validate tensor ndim for multimodal embeddings.
 
@@ -161,7 +161,7 @@ def validate_embedding_ndim(
 
 
 class EmbeddingItems(
-    ModalityDataItems[torch.Tensor | list[torch.Tensor], torch.Tensor]
+    ModalityDataItems[torch.Union[Tensor, list][torch.Tensor], torch.Tensor]
 ):
     """
     Base class for data items that are expressed as a batched embedding tensor,
@@ -170,9 +170,9 @@ class EmbeddingItems(
 
     def __init__(
         self,
-        data: torch.Tensor | list[torch.Tensor],
+        data: torch.Union[Tensor, list][torch.Tensor],
         modality: str,
-        expected_hidden_size: int | None = None,
+        expected_hidden_size: Optional[int] = None,
     ) -> None:
         super().__init__(data, modality)
 
@@ -226,7 +226,7 @@ class EmbeddingItems(
                     )
 
     def _unwrap(
-        self, item: torch.Tensor | MediaWithBytes[torch.Tensor]
+        self, item: torch.Union[Tensor, MediaWithBytes][torch.Tensor]
     ) -> torch.Tensor:
         """Extract media from wrapper if present."""
         return item.media if isinstance(item, MediaWithBytes) else item
@@ -335,8 +335,8 @@ class DictEmbeddingItems(
         return self.data
 
 
-class AudioProcessorItems(ProcessorBatchItems[HfAudioItem | None]):
-    def __init__(self, data: Sequence[HfAudioItem | None]) -> None:
+class AudioProcessorItems(ProcessorBatchItems[Optional[HfAudioItem]]):
+    def __init__(self, data: Sequence[Optional[HfAudioItem]]) -> None:
         super().__init__(data, "audio")
 
     def get_audio_length(self, item_idx: int) -> int:
@@ -350,8 +350,8 @@ class AudioProcessorItems(ProcessorBatchItems[HfAudioItem | None]):
 class AudioEmbeddingItems(EmbeddingItems):
     def __init__(
         self,
-        data: torch.Tensor | list[torch.Tensor],
-        expected_hidden_size: int | None = None,
+        data: torch.Union[Tensor, list][torch.Tensor],
+        expected_hidden_size: Optional[int] = None,
     ) -> None:
         super().__init__(data, "audio", expected_hidden_size)
 
@@ -361,8 +361,8 @@ class ImageSize(NamedTuple):
     height: int
 
 
-class ImageProcessorItems(ProcessorBatchItems[HfImageItem | None]):
-    def __init__(self, data: Sequence[HfImageItem | None]) -> None:
+class ImageProcessorItems(ProcessorBatchItems[Optional[HfImageItem]]):
+    def __init__(self, data: Sequence[Optional[HfImageItem]]) -> None:
         super().__init__(data, "image")
 
     def get_image_size(self, item_idx: int) -> ImageSize:
@@ -388,17 +388,17 @@ class ImageProcessorItems(ProcessorBatchItems[HfImageItem | None]):
 class ImageEmbeddingItems(EmbeddingItems):
     def __init__(
         self,
-        data: torch.Tensor | list[torch.Tensor],
-        expected_hidden_size: int | None = None,
+        data: torch.Union[Tensor, list][torch.Tensor],
+        expected_hidden_size: Optional[int] = None,
     ) -> None:
         super().__init__(data, "image", expected_hidden_size)
 
 
-class VideoProcessorItems(ProcessorBatchItems[HfVideoItem | None]):
+class VideoProcessorItems(ProcessorBatchItems[Optional[HfVideoItem]]):
     def __init__(
         self,
-        data: Sequence[HfVideoItem | None],
-        metadata: dict[str, Any] | list[dict[str, Any] | None] | None = None,
+        data: Sequence[Optional[HfVideoItem]],
+        metadata: Union[dict[str, Any], list[dict[str, Any]] | None] | None = None,
     ) -> None:
         super().__init__(data, "video")
 
@@ -453,8 +453,8 @@ class VideoProcessorItems(ProcessorBatchItems[HfVideoItem | None]):
 class VideoEmbeddingItems(EmbeddingItems):
     def __init__(
         self,
-        data: torch.Tensor | list[torch.Tensor],
-        expected_hidden_size: int | None = None,
+        data: torch.Union[Tensor, list][torch.Tensor],
+        expected_hidden_size: Optional[int] = None,
     ) -> None:
         super().__init__(data, "video", expected_hidden_size)
 
@@ -510,7 +510,7 @@ class MultiModalDataItems(UserDict[str, ModalityDataItems[Any, Any]]):
     def get_items(
         self,
         modality: str,
-        typ: type[_D] | tuple[type[_D], ...],
+        typ: Union[type[_D], tuple[type[_D]], ...],
     ) -> _D:
         """
         Get the data items belonging to a modality,
@@ -598,18 +598,18 @@ class MultiModalDataParser:
         values = set(self.embedding_fields.get(modality, {})) - metadata
         if self.allow_missing_mm_embeddings:
             return metadata, values
-        return metadata | values, set()
+        return Union[metadata, values], set()
 
     def __init__(
         self,
         *,
-        target_sr: float | None = None,
-        target_channels: int | None = None,
+        target_sr: Optional[float] = None,
+        target_channels: Optional[int] = None,
         audio_resample_method: Literal["pyav", "scipy", "soxr", "torchaudio"] = (
             "torchaudio"
         ),
         video_needs_metadata: bool = False,
-        expected_hidden_size: int | None = None,
+        expected_hidden_size: Optional[int] = None,
         allow_missing_mm_embeddings: bool = False,
     ) -> None:
         super().__init__()
@@ -627,7 +627,7 @@ class MultiModalDataParser:
     @classmethod
     def is_embeddings(
         cls, data: object
-    ) -> TypeGuard[torch.Tensor | list[torch.Tensor]]:
+    ) -> TypeGuard[torch.Union[Tensor, list][torch.Tensor]]:
         if isinstance(data, torch.Tensor):
             return data.ndim == 3
         if is_list_of(data, torch.Tensor) and len(data) > 0:
@@ -638,7 +638,7 @@ class MultiModalDataParser:
     def _get_audio_with_sr(
         self,
         audio: AudioItem,
-    ) -> tuple[np.ndarray, float | None]:
+    ) -> tuple[np.ndarray, Optional[float]]:
         if isinstance(audio, tuple):
             return audio
         if isinstance(audio, list):
@@ -653,7 +653,7 @@ class MultiModalDataParser:
     def _get_video_with_metadata(
         self,
         video: VideoItem,
-    ) -> tuple[np.ndarray | MediaWithBytes[np.ndarray], dict[str, Any] | None]:
+    ) -> tuple[np.Union[ndarray, MediaWithBytes][np.ndarray], dict[str, Any] | None]:
         if isinstance(video, MediaWithBytes):
             new_video, metadata = self._get_video_with_metadata(video.media)
             return MediaWithBytes(new_video, video.original_bytes), metadata
@@ -757,10 +757,8 @@ class MultiModalDataParser:
         else:
             data_items = data  # type: ignore[assignment]
 
-        new_videos = list[
-            np.ndarray
-            | MediaWithBytes[np.ndarray]
-            | tuple[np.ndarray | MediaWithBytes[np.ndarray], dict[str, Any]]
+        new_videos = Union[list[
+            np.Union[ndarray, MediaWithBytes][np.ndarray], tuple[np.Union[ndarray, MediaWithBytes][np.ndarray]], dict[str, Any]]
             | None
         ]()
         metadata_lst: list[dict[str, Any] | None] = []
@@ -824,14 +822,14 @@ class MultiModalDataParser:
         return mm_items
 
 
-MultiModalUUIDItems: TypeAlias = dict[str, Sequence[str | None]]
+MultiModalUUIDItems: TypeAlias = dict[str, Sequence[Optional[str]]]
 """
 A normalized [`MultiModalUUIDDict`][vllm.inputs.MultiModalUUIDDict]
 such that each entry corresponds to a list.
 """
 
 
-def parse_mm_uuids(mm_uuids: MultiModalUUIDDict | None) -> MultiModalUUIDItems:
+def parse_mm_uuids(mm_uuids: Optional[MultiModalUUIDDict]) -> MultiModalUUIDItems:
     if mm_uuids is None:
         return {}
 

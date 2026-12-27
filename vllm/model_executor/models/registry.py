@@ -18,7 +18,7 @@ from collections.abc import Callable, Set
 from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import Optional, Union, TYPE_CHECKING, Any, TypeVar
 
 import torch.nn as nn
 import transformers
@@ -976,7 +976,7 @@ class _LazyRegisteredModel(_BaseRegisteredModel):
             hasher.update(b"\0")
         return hasher.hexdigest()
 
-    def _load_modelinfo_from_cache(self, module_hash: str) -> _ModelInfo | None:
+    def _load_modelinfo_from_cache(self, module_hash: str) -> Optional[_ModelInfo]:
         try:
             try:
                 modelinfo_path = self._get_cache_dir() / self._get_cache_filename()
@@ -1031,7 +1031,7 @@ class _LazyRegisteredModel(_BaseRegisteredModel):
         # hardware-isolated ``vllm.models.<name>`` layout) live outside
         # ``vllm/model_executor/models``. Resolve the module spec directly
         # so the file-hash cache stays warm for them.
-        model_path: Path | None = None
+        model_path: Optional[Path] = None
         if self.module_name.startswith("vllm.model_executor.models."):
             model_path = Path(__file__).parent / f"{self.module_name.split('.')[-1]}.py"
         if model_path is None or not model_path.exists():
@@ -1098,7 +1098,7 @@ def _try_load_model_cls(
 def _try_inspect_model_cls(
     model_arch: str,
     model: _BaseRegisteredModel,
-) -> _ModelInfo | None:
+) -> Optional[_ModelInfo]:
     try:
         return model.inspect_model_cls()
     except Exception:
@@ -1199,7 +1199,7 @@ class _ModelRegistry:
 
         return _try_load_model_cls(model_arch, self.models[model_arch])
 
-    def _try_inspect_model_cls(self, model_arch: str) -> _ModelInfo | None:
+    def _try_inspect_model_cls(self, model_arch: str) -> Optional[_ModelInfo]:
         if model_arch not in self.models:
             return None
 
@@ -1209,7 +1209,7 @@ class _ModelRegistry:
         self,
         architecture: str,
         model_config: ModelConfig,
-    ) -> str | None:
+    ) -> Optional[str]:
         if architecture in _TRANSFORMERS_BACKEND_MODELS:
             return architecture
 
@@ -1308,7 +1308,7 @@ class _ModelRegistry:
 
     def inspect_model_cls(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> tuple[_ModelInfo, str]:
         if isinstance(architectures, str):
@@ -1361,7 +1361,7 @@ class _ModelRegistry:
 
     def resolve_model_cls(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> tuple[type[nn.Module], str]:
         if isinstance(architectures, str):
@@ -1415,7 +1415,7 @@ class _ModelRegistry:
 
     def is_text_generation_model(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> bool:
         model_info, _ = self.inspect_model_cls(architectures, model_config)
@@ -1423,7 +1423,7 @@ class _ModelRegistry:
 
     def is_pooling_model(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> bool:
         model_info, _ = self.inspect_model_cls(architectures, model_config)
@@ -1431,7 +1431,7 @@ class _ModelRegistry:
 
     def is_multimodal_model(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> bool:
         model_info, _ = self.inspect_model_cls(architectures, model_config)
@@ -1439,7 +1439,7 @@ class _ModelRegistry:
 
     def is_multimodal_raw_input_only_model(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> bool:
         model_info, _ = self.inspect_model_cls(architectures, model_config)
@@ -1447,7 +1447,7 @@ class _ModelRegistry:
 
     def is_pp_supported_model(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> bool:
         model_info, _ = self.inspect_model_cls(architectures, model_config)
@@ -1455,7 +1455,7 @@ class _ModelRegistry:
 
     def model_has_inner_state(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> bool:
         model_info, _ = self.inspect_model_cls(architectures, model_config)
@@ -1463,7 +1463,7 @@ class _ModelRegistry:
 
     def is_attention_free_model(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> bool:
         model_info, _ = self.inspect_model_cls(architectures, model_config)
@@ -1471,7 +1471,7 @@ class _ModelRegistry:
 
     def is_hybrid_model(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> bool:
         model_info, _ = self.inspect_model_cls(architectures, model_config)
@@ -1479,7 +1479,7 @@ class _ModelRegistry:
 
     def is_noops_model(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> bool:
         model_info, _ = self.inspect_model_cls(architectures, model_config)
@@ -1487,7 +1487,7 @@ class _ModelRegistry:
 
     def is_transcription_model(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> bool:
         model_info, _ = self.inspect_model_cls(architectures, model_config)
@@ -1495,7 +1495,7 @@ class _ModelRegistry:
 
     def is_transcription_only_model(
         self,
-        architectures: str | list[str],
+        architectures: Union[str, list][str],
         model_config: ModelConfig,
     ) -> bool:
         model_info, _ = self.inspect_model_cls(architectures, model_config)

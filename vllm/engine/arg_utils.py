@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import MISSING, asdict, dataclass, fields, is_dataclass
 from itertools import permutations
 from types import UnionType
-from typing import (
+from typing import Optional, Union, (
     TYPE_CHECKING,
     Annotated,
     Any,
@@ -159,8 +159,8 @@ def parse_type(return_type: Callable[[str], T]) -> Callable[[str], T]:
     return _parse_type
 
 
-def optional_type(return_type: Callable[[str], T]) -> Callable[[str], T | None]:
-    def _optional_type(val: str) -> T | None:
+def optional_type(return_type: Callable[[str], T]) -> Callable[[str], Optional[T]]:
+    def _optional_type(val: str) -> Optional[T]:
         if val == "" or val == "None":
             return None
         return parse_type(return_type)(val)
@@ -168,7 +168,7 @@ def optional_type(return_type: Callable[[str], T]) -> Callable[[str], T | None]:
     return _optional_type
 
 
-def union_dict_and_str(val: str) -> str | dict[str, str] | None:
+def union_dict_and_str(val: str) -> Union[str, dict][str, str] | None:
     if not re.match(r"(?s)^\s*{.*}\s*$", val):
         return str(val)
     return optional_type(json.loads)(val)
@@ -218,10 +218,10 @@ def collection_to_kwargs(type_hints: set[TypeHint], type: TypeHint) -> dict[str,
 
     # Handle Union types
     if get_origin(elem_type) in {Union, UnionType}:
-        # Union for Union[X, Y] and UnionType for X | Y
+        # Union for Union[X, Y] and UnionType for Union[X, Y]
         assert str in get_args(elem_type), (
             "If element can have multiple types, one must be 'str' "
-            f"(i.e. 'list[int | str]'). Got {elem_type}."
+            f"(i.e. 'list[Union[int, str]]'). Got {elem_type}."
         )
         elem_type = str
 
@@ -245,7 +245,7 @@ def get_type_hints(type_hint: TypeHint) -> set[TypeHint]:
     if origin is Annotated:
         type_hints.update(get_type_hints(args[0]))
     elif origin in {Union, UnionType}:
-        # Union for Union[X, Y] and UnionType for X | Y
+        # Union for Union[X, Y] and UnionType for Union[X, Y]
         for arg in args:
             type_hints.update(get_type_hints(arg))
     else:
@@ -431,24 +431,24 @@ class EngineArgs:
     enable_return_routed_experts: bool = ModelConfig.enable_return_routed_experts
     return_sampling_mask: bool = ModelConfig.return_sampling_mask
     model_weights: str = ModelConfig.model_weights
-    served_model_name: str | list[str] | None = ModelConfig.served_model_name
-    tokenizer: str | None = ModelConfig.tokenizer
-    hf_config_path: str | None = ModelConfig.hf_config_path
+    served_model_name: Union[str, list][str] | None = ModelConfig.served_model_name
+    tokenizer: Optional[str] = ModelConfig.tokenizer
+    hf_config_path: Optional[str] = ModelConfig.hf_config_path
     runner: RunnerOption = ModelConfig.runner
     convert: ConvertOption = ModelConfig.convert
     skip_tokenizer_init: bool = ModelConfig.skip_tokenizer_init
     enable_prompt_embeds: bool = ModelConfig.enable_prompt_embeds
-    tokenizer_mode: TokenizerMode | str = ModelConfig.tokenizer_mode
+    tokenizer_mode: Union[TokenizerMode, str] = ModelConfig.tokenizer_mode
     trust_remote_code: bool = ModelConfig.trust_remote_code
     allowed_local_media_path: str = ModelConfig.allowed_local_media_path
     allowed_media_domains: list[str] | None = ModelConfig.allowed_media_domains
-    download_dir: str | None = LoadConfig.download_dir
-    safetensors_load_strategy: SafetensorsLoadStrategy | None = (
+    download_dir: Optional[str] = LoadConfig.download_dir
+    safetensors_load_strategy: Optional[SafetensorsLoadStrategy] = (
         LoadConfig.safetensors_load_strategy
     )
     safetensors_prefetch_num_threads: int = LoadConfig.safetensors_prefetch_num_threads
     safetensors_prefetch_block_size: int = LoadConfig.safetensors_prefetch_block_size
-    load_format: str | LoadFormats = LoadConfig.load_format
+    load_format: Union[str, LoadFormats] = LoadConfig.load_format
     config_format: str = ModelConfig.config_format
     dtype: ModelDType = ModelConfig.dtype
     kv_cache_dtype: CacheDType = CacheConfig.cache_dtype
@@ -457,7 +457,7 @@ class EngineArgs:
     cudagraph_capture_sizes: list[int] | None = (
         CompilationConfig.cudagraph_capture_sizes
     )
-    max_cudagraph_capture_size: int | None = get_field(
+    max_cudagraph_capture_size: Optional[int] = get_field(
         CompilationConfig, "max_cudagraph_capture_size"
     )
     ir_op_priority: IrOpPriorityConfig = get_field(KernelConfig, "ir_op_priority")
@@ -465,7 +465,7 @@ class EngineArgs:
     # is intended for expert use only. The API may change without
     # notice.
     distributed_executor_backend: (
-        str | DistributedExecutorBackend | type[Executor] | None
+        Union[str, DistributedExecutorBackend] | type[Executor] | None
     ) = ParallelConfig.distributed_executor_backend
     # number of P/D disaggregation (or other disaggregation) workers
     pipeline_parallel_size: int = ParallelConfig.pipeline_parallel_size
@@ -473,33 +473,33 @@ class EngineArgs:
     master_port: int = ParallelConfig.master_port
     nnodes: int = ParallelConfig.nnodes
     node_rank: int = ParallelConfig.node_rank
-    distributed_timeout_seconds: int | None = ParallelConfig.distributed_timeout_seconds
-    cpu_distributed_timeout_seconds: int | None = (
+    distributed_timeout_seconds: Optional[int] = ParallelConfig.distributed_timeout_seconds
+    cpu_distributed_timeout_seconds: Optional[int] = (
         ParallelConfig.cpu_distributed_timeout_seconds
     )
     numa_bind: bool = ParallelConfig.numa_bind
     numa_bind_nodes: list[int] | None = ParallelConfig.numa_bind_nodes
     numa_bind_cpus: list[str] | None = ParallelConfig.numa_bind_cpus
-    device_ids: list[int | str] | None = None
+    device_ids: list[Union[int, str]] | None = None
     tensor_parallel_size: int = ParallelConfig.tensor_parallel_size
     prefill_context_parallel_size: int = ParallelConfig.prefill_context_parallel_size
     decode_context_parallel_size: int = ParallelConfig.decode_context_parallel_size
-    dcp_comm_backend: DCPCommBackend | None = ParallelConfig.dcp_comm_backend
-    dcp_q_replicate: bool | None = ParallelConfig.dcp_q_replicate
+    dcp_comm_backend: Optional[DCPCommBackend] = ParallelConfig.dcp_comm_backend
+    dcp_q_replicate: Optional[bool] = ParallelConfig.dcp_q_replicate
     dcp_kv_cache_interleave_size: int = ParallelConfig.dcp_kv_cache_interleave_size
     cp_kv_cache_interleave_size: int = ParallelConfig.cp_kv_cache_interleave_size
     data_parallel_size: int = ParallelConfig.data_parallel_size
-    data_parallel_rank: int | None = None
-    data_parallel_start_rank: int | None = None
-    data_parallel_size_local: int | None = None
-    data_parallel_address: str | None = None
-    data_parallel_rpc_port: int | None = None
+    data_parallel_rank: Optional[int] = None
+    data_parallel_start_rank: Optional[int] = None
+    data_parallel_size_local: Optional[int] = None
+    data_parallel_address: Optional[str] = None
+    data_parallel_rpc_port: Optional[int] = None
     data_parallel_hybrid_lb: bool = False
     data_parallel_external_lb: bool = False
     data_parallel_multi_port_external_lb: bool = False
     data_parallel_backend: DataParallelBackend = ParallelConfig.data_parallel_backend
     enable_expert_parallel: bool = ParallelConfig.enable_expert_parallel
-    enable_batch_sharded_sampling: bool | None = (
+    enable_batch_sharded_sampling: Optional[bool] = (
         ParallelConfig.enable_batch_sharded_sampling
     )
     enable_ep_weight_filter: bool = ParallelConfig.enable_ep_weight_filter
@@ -512,7 +512,7 @@ class EngineArgs:
     dbo_decode_token_threshold: int = ParallelConfig.dbo_decode_token_threshold
     dp_sync_interval: int = ParallelConfig.dp_sync_interval
     dbo_prefill_token_threshold: int = ParallelConfig.dbo_prefill_token_threshold
-    disable_nccl_for_dp_synchronization: bool | None = (
+    disable_nccl_for_dp_synchronization: Optional[bool] = (
         ParallelConfig.disable_nccl_for_dp_synchronization
     )
     eplb_config: EPLBConfig = get_field(ParallelConfig, "eplb_config")
@@ -522,15 +522,15 @@ class EngineArgs:
     )
     _api_process_count: int = ParallelConfig._api_process_count
     _api_process_rank: int = ParallelConfig._api_process_rank
-    max_parallel_loading_workers: int | None = (
+    max_parallel_loading_workers: Optional[int] = (
         ParallelConfig.max_parallel_loading_workers
     )
-    block_size: int | None = None
-    enable_prefix_caching: bool | None = None
+    block_size: Optional[int] = None
+    enable_prefix_caching: Optional[bool] = None
     prefix_caching_hash_algo: PrefixCachingHashAlgo = (
         CacheConfig.prefix_caching_hash_algo
     )
-    prefix_cache_retention_interval: int | None = get_field(
+    prefix_cache_retention_interval: Optional[int] = get_field(
         CacheConfig, "prefix_cache_retention_interval"
     )
     disable_sliding_window: bool = ModelConfig.disable_sliding_window
@@ -543,29 +543,29 @@ class EngineArgs:
     offload_prefetch_step: int = PrefetchOffloadConfig.offload_prefetch_step
     offload_params: set[str] = get_field(PrefetchOffloadConfig, "offload_params")
     gpu_memory_utilization: float = CacheConfig.gpu_memory_utilization
-    kv_cache_memory_bytes: int | None = CacheConfig.kv_cache_memory_bytes
-    max_num_batched_tokens: int | None = None
-    max_num_scheduled_tokens: int | None = None
+    kv_cache_memory_bytes: Optional[int] = CacheConfig.kv_cache_memory_bytes
+    max_num_batched_tokens: Optional[int] = None
+    max_num_scheduled_tokens: Optional[int] = None
     long_prefill_token_threshold: int = SchedulerConfig.long_prefill_token_threshold
-    max_num_seqs: int | None = None
-    max_num_queued_reqs: int | None = None
-    max_num_queued_tokens: int | None = None
+    max_num_seqs: Optional[int] = None
+    max_num_queued_reqs: Optional[int] = None
+    max_num_queued_tokens: Optional[int] = None
     max_logprobs: int = ModelConfig.max_logprobs
     logprobs_mode: LogprobsMode = ModelConfig.logprobs_mode
     use_fp64_gumbel: bool = ModelConfig.use_fp64_gumbel
     enable_trace_replay: bool = ModelConfig.enable_trace_replay
     disable_log_stats: bool = False
     aggregate_engine_logging: bool = False
-    revision: str | None = ModelConfig.revision
-    code_revision: str | None = ModelConfig.code_revision
-    hf_token: bool | str | None = ModelConfig.hf_token
+    revision: Optional[str] = ModelConfig.revision
+    code_revision: Optional[str] = ModelConfig.code_revision
+    hf_token: Union[bool, Optional][str] = ModelConfig.hf_token
     hf_overrides: HfOverrides = get_field(ModelConfig, "hf_overrides")
     model_class_overrides: dict[str, str] = get_field(
         ModelConfig, "model_class_overrides"
     )
-    tokenizer_revision: str | None = ModelConfig.tokenizer_revision
-    quantization: QuantizationMethods | str | None = ModelConfig.quantization
-    quantization_config: "dict[str, Any] | QuantizationConfigArgs | None" = None
+    tokenizer_revision: Optional[str] = ModelConfig.tokenizer_revision
+    quantization: Union[QuantizationMethods, Optional][str] = ModelConfig.quantization
+    quantization_config: "dict[str, Any] | Optional[QuantizationConfigArgs]" = None
     """User-facing quantization configuration. Carries per-layer-kind
     QuantSpecs (linear, moe) and ignore patterns; see
     :class:`QuantizationConfigArgs`. Auto-populated from the matching online
@@ -575,7 +575,7 @@ class EngineArgs:
     enforce_eager: bool = ModelConfig.enforce_eager
     disable_custom_all_reduce: bool = ParallelConfig.disable_custom_all_reduce
     language_model_only: bool = MultiModalConfig.language_model_only
-    limit_mm_per_prompt: dict[str, int | dict[str, int]] = get_field(
+    limit_mm_per_prompt: dict[str, Union[int, dict][str, int]] = get_field(
         MultiModalConfig, "limit_per_prompt"
     )
     enable_mm_embeds: bool = MultiModalConfig.enable_mm_embeds
@@ -585,7 +585,7 @@ class EngineArgs:
     )
     mm_processor_kwargs: dict[str, Any] | None = MultiModalConfig.mm_processor_kwargs
     mm_processor_cache_gb: float = MultiModalConfig.mm_processor_cache_gb
-    mm_processor_cache_type: MMCacheType | None = (
+    mm_processor_cache_type: Optional[MMCacheType] = (
         MultiModalConfig.mm_processor_cache_type
     )
     mm_hasher_algorithm: MMHasherAlgorithm = get_field(
@@ -596,34 +596,34 @@ class EngineArgs:
     )
     mm_encoder_only: bool = MultiModalConfig.mm_encoder_only
     mm_encoder_tp_mode: MMEncoderTPMode = MultiModalConfig.mm_encoder_tp_mode
-    mm_encoder_attn_backend: AttentionBackendEnum | str | None = (
+    mm_encoder_attn_backend: Union[AttentionBackendEnum, Optional][str] = (
         MultiModalConfig.mm_encoder_attn_backend
     )
-    mm_encoder_attn_dtype: str | None = MultiModalConfig.mm_encoder_attn_dtype
-    mm_encoder_fp8_scale_path: str | None = MultiModalConfig.mm_encoder_fp8_scale_path
-    mm_encoder_fp8_scale_save_path: str | None = (
+    mm_encoder_attn_dtype: Optional[str] = MultiModalConfig.mm_encoder_attn_dtype
+    mm_encoder_fp8_scale_path: Optional[str] = MultiModalConfig.mm_encoder_fp8_scale_path
+    mm_encoder_fp8_scale_save_path: Optional[str] = (
         MultiModalConfig.mm_encoder_fp8_scale_save_path
     )
     mm_encoder_fp8_scale_save_margin: float = (
         MultiModalConfig.mm_encoder_fp8_scale_save_margin
     )
-    io_processor_plugin: str | None = None
+    io_processor_plugin: Optional[str] = None
     renderer_num_workers: int = 1
     skip_mm_profiling: bool = MultiModalConfig.skip_mm_profiling
-    video_pruning_rate: float | None = MultiModalConfig.video_pruning_rate
+    video_pruning_rate: Optional[float] = MultiModalConfig.video_pruning_rate
     video_pruning_method: str = MultiModalConfig.video_pruning_method
     mm_tensor_ipc: MMTensorIPC = MultiModalConfig.mm_tensor_ipc
     mm_processor_device: MMProcessorDevice = "auto"
     mm_ipc_gpu_memory_gb: float = MultiModalConfig.mm_ipc_gpu_memory_gb
-    mm_device_do_normalize: bool | None = MultiModalConfig.mm_device_do_normalize
+    mm_device_do_normalize: Optional[bool] = MultiModalConfig.mm_device_do_normalize
     # LoRA fields
     enable_lora: bool = False
     max_loras: int = LoRAConfig.max_loras
     max_lora_rank: MaxLoRARanks = LoRAConfig.max_lora_rank
     default_mm_loras: dict[str, str] | None = LoRAConfig.default_mm_loras
     fully_sharded_loras: bool = LoRAConfig.fully_sharded_loras
-    max_cpu_loras: int | None = LoRAConfig.max_cpu_loras
-    lora_dtype: str | torch.dtype | None = LoRAConfig.lora_dtype
+    max_cpu_loras: Optional[int] = LoRAConfig.max_cpu_loras
+    lora_dtype: Union[str, torch].Optional[dtype] = LoRAConfig.lora_dtype
     lora_target_modules: list[str] | None = LoRAConfig.target_modules
     enable_tower_connector_lora: bool = LoRAConfig.enable_tower_connector_lora
     specialize_active_lora: bool = LoRAConfig.specialize_active_lora
@@ -631,11 +631,11 @@ class EngineArgs:
     enable_moe_shared_loras: bool = LoRAConfig.enable_moe_shared_loras
 
     ray_workers_use_nsight: bool = ParallelConfig.ray_workers_use_nsight
-    num_gpu_blocks_override: int | None = CacheConfig.num_gpu_blocks_override
+    num_gpu_blocks_override: Optional[int] = CacheConfig.num_gpu_blocks_override
     model_loader_extra_config: dict = get_field(LoadConfig, "model_loader_extra_config")
-    ignore_patterns: str | list[str] = get_field(LoadConfig, "ignore_patterns")
+    ignore_patterns: Union[str, list][str] = get_field(LoadConfig, "ignore_patterns")
 
-    enable_chunked_prefill: bool | None = None
+    enable_chunked_prefill: Optional[bool] = None
     disable_chunked_mm_input: bool = SchedulerConfig.disable_chunked_mm_input
 
     scheduler_reserve_full_isl: bool = SchedulerConfig.scheduler_reserve_full_isl
@@ -643,7 +643,7 @@ class EngineArgs:
 
     watermark: float = SchedulerConfig.watermark
 
-    disable_hybrid_kv_cache_manager: bool | None = (
+    disable_hybrid_kv_cache_manager: Optional[bool] = (
         SchedulerConfig.disable_hybrid_kv_cache_manager
     )
 
@@ -651,19 +651,19 @@ class EngineArgs:
         VllmConfig, "structured_outputs_config"
     )
     reasoning_parser: str = StructuredOutputsConfig.reasoning_parser
-    reasoning_parser_plugin: str | None = None
+    reasoning_parser_plugin: Optional[str] = None
 
     speculative_config: dict[str, Any] | None = None
-    spec_method: str | None = None
-    spec_model: str | None = None
-    spec_tokens: int | None = None
+    spec_method: Optional[str] = None
+    spec_model: Optional[str] = None
+    spec_tokens: Optional[int] = None
     watermark_config: dict[str, Any] | None = None
     diffusion_config: dict[str, Any] | None = None
 
-    show_hidden_metrics_for_version: str | None = (
+    show_hidden_metrics_for_version: Optional[str] = (
         ObservabilityConfig.show_hidden_metrics_for_version
     )
-    otlp_traces_endpoint: str | None = ObservabilityConfig.otlp_traces_endpoint
+    otlp_traces_endpoint: Optional[str] = ObservabilityConfig.otlp_traces_endpoint
     collect_detailed_traces: list[DetailedTraceModules] | None = (
         ObservabilityConfig.collect_detailed_traces
     )
@@ -686,12 +686,12 @@ class EngineArgs:
     jit_monitor_verbose: bool = ObservabilityConfig.jit_monitor_verbose
     enable_mm_processor_stats: bool = ObservabilityConfig.enable_mm_processor_stats
     scheduling_policy: SchedulerPolicy = SchedulerConfig.policy
-    scheduler_cls: str | type[object] | None = SchedulerConfig.scheduler_cls
+    scheduler_cls: Union[str, type][object] | None = SchedulerConfig.scheduler_cls
 
-    pooler_config: PoolerConfig | None = ModelConfig.pooler_config
+    pooler_config: Optional[PoolerConfig] = ModelConfig.pooler_config
     compilation_config: CompilationConfig = get_field(VllmConfig, "compilation_config")
     attention_config: AttentionConfig = get_field(VllmConfig, "attention_config")
-    engram_config: EngramConfig | None = VllmConfig.engram_config
+    engram_config: Optional[EngramConfig] = VllmConfig.engram_config
     mamba_config: MambaConfig = get_field(VllmConfig, "mamba_config")
     kernel_config: KernelConfig = get_field(VllmConfig, "kernel_config")
     enable_flashinfer_autotune: bool = get_field(
@@ -702,10 +702,10 @@ class EngineArgs:
 
     profiler_config: ProfilerConfig = get_field(VllmConfig, "profiler_config")
 
-    kv_transfer_config: KVTransferConfig | None = None
-    kv_events_config: KVEventsConfig | None = None
+    kv_transfer_config: Optional[KVTransferConfig] = None
+    kv_events_config: Optional[KVEventsConfig] = None
 
-    ec_transfer_config: ECTransferConfig | None = None
+    ec_transfer_config: Optional[ECTransferConfig] = None
     ec_manager_config: EncoderCacheManagerConfig = get_field(
         VllmConfig, "ec_manager_config"
     )
@@ -719,15 +719,15 @@ class EngineArgs:
         ModelConfig, "override_generation_config"
     )
     model_impl: str = ModelConfig.model_impl
-    attention_backend: AttentionBackendEnum | None = AttentionConfig.backend
+    attention_backend: Optional[AttentionBackendEnum] = AttentionConfig.backend
 
     kv_cache_dtype_skip_layers: list[str] = get_field(
         CacheConfig, "kv_cache_dtype_skip_layers"
     )
     mamba_cache_dtype: MambaDType = CacheConfig.mamba_cache_dtype
     mamba_ssm_cache_dtype: MambaDType = CacheConfig.mamba_ssm_cache_dtype
-    mamba_block_size: int | None = get_field(CacheConfig, "mamba_block_size")
-    prefix_match_unit: int | None = get_field(CacheConfig, "prefix_match_unit")
+    mamba_block_size: Optional[int] = get_field(CacheConfig, "mamba_block_size")
+    prefix_match_unit: Optional[int] = get_field(CacheConfig, "prefix_match_unit")
     mamba_cache_mode: MambaCacheMode = CacheConfig.mamba_cache_mode
     enable_mamba_fine_grained_prefix_cache: bool = (
         CacheConfig.enable_mamba_fine_grained_prefix_cache
@@ -736,7 +736,7 @@ class EngineArgs:
     use_replayssm: bool = CacheConfig.use_replayssm
 
     mamba_backend: MambaBackendEnum = MambaBackendEnum.TRITON
-    mamba_ssu_algorithm: MambaSSUAlgorithm | None = None
+    mamba_ssu_algorithm: Optional[MambaSSUAlgorithm] = None
     enable_mamba_cache_stochastic_rounding: bool = (
         MambaConfig.enable_stochastic_rounding
     )
@@ -745,14 +745,14 @@ class EngineArgs:
     additional_config: dict[str, Any] = get_field(VllmConfig, "additional_config")
 
     use_tqdm_on_load: bool = LoadConfig.use_tqdm_on_load
-    pt_load_map_location: str | dict[str, str] = LoadConfig.pt_load_map_location
+    pt_load_map_location: Union[str, dict][str, str] = LoadConfig.pt_load_map_location
 
-    logits_processors: list[str | type[LogitsProcessor]] | None = (
+    logits_processors: list[Union[str, type][LogitsProcessor]] | None = (
         ModelConfig.logits_processors
     )
     """Custom logitproc types"""
 
-    async_scheduling: bool | None = SchedulerConfig.async_scheduling
+    async_scheduling: Optional[bool] = SchedulerConfig.async_scheduling
 
     stream_interval: int = SchedulerConfig.stream_interval
 
@@ -765,13 +765,13 @@ class EngineArgs:
     )
     enable_fault_tolerance: bool = ParallelConfig.enable_fault_tolerance
 
-    kv_offloading_size: float | None = CacheConfig.kv_offloading_size
+    kv_offloading_size: Optional[float] = CacheConfig.kv_offloading_size
     kv_offloading_backend: KVOffloadingBackend = CacheConfig.kv_offloading_backend
     tokens_only: bool = False
 
     shutdown_timeout: int = 0
 
-    weight_transfer_config: WeightTransferConfig | None = get_field(
+    weight_transfer_config: Optional[WeightTransferConfig] = get_field(
         VllmConfig,
         "weight_transfer_config",
     )
@@ -1905,7 +1905,7 @@ class EngineArgs:
         self,
         target_model_config: ModelConfig,
         target_parallel_config: ParallelConfig,
-    ) -> SpeculativeConfig | None:
+    ) -> Optional[SpeculativeConfig]:
         """Initializes and returns a SpeculativeConfig object based on
         `speculative_config`.
         """
@@ -1983,7 +1983,7 @@ class EngineArgs:
             return [cvd_ids[i] for i in int_ids]
         return int_ids
 
-    def create_diffusion_config(self) -> DiffusionConfig | None:
+    def create_diffusion_config(self) -> Optional[DiffusionConfig]:
         if self.diffusion_config is None:
             return None
         cfg = self.diffusion_config
@@ -1991,7 +1991,7 @@ class EngineArgs:
             cfg = json.loads(cfg)
         return DiffusionConfig(**cfg)
 
-    def create_watermark_config(self) -> WatermarkConfig | None:
+    def create_watermark_config(self) -> Optional[WatermarkConfig]:
         if self.watermark_config is None:
             return None
         cfg = self.watermark_config
@@ -2018,7 +2018,7 @@ class EngineArgs:
 
     def create_engine_config(
         self,
-        usage_context: UsageContext | None = None,
+        usage_context: Optional[UsageContext] = None,
         headless: bool = False,
     ) -> VllmConfig:
         """
@@ -2057,7 +2057,7 @@ class EngineArgs:
         self._check_feature_supported()
         self._set_default_chunked_prefill_and_prefix_caching_args(model_config)
         self._set_default_reasoning_config_args()
-        sliding_window: int | None = None
+        sliding_window: Optional[int] = None
         layer_types = getattr(model_config.hf_text_config, "layer_types", None)
         if layer_types is None or all(lt == "sliding_attention" for lt in layer_types):
             # Only set CacheConfig.sliding_window if the model is all sliding
@@ -2109,7 +2109,7 @@ class EngineArgs:
             boundary = TurboQuantConfig.get_boundary_skip_layers(model_config)
             existing = set(cache_config.kv_cache_dtype_skip_layers)
             cache_config.kv_cache_dtype_skip_layers = sorted(
-                existing | set(boundary), key=int
+                Union[existing, set](boundary), key=int
             )
 
         ray_runtime_env = None
@@ -2670,11 +2670,11 @@ class EngineArgs:
     def get_batch_defaults(
         cls,
         world_size: int,
-    ) -> tuple[dict[UsageContext | None, int], dict[UsageContext | None, int]]:
+    ) -> tuple[dict[Optional[UsageContext], int], dict[Optional[UsageContext], int]]:
         from vllm.usage.usage_lib import UsageContext
 
-        default_max_num_batched_tokens: dict[UsageContext | None, int]
-        default_max_num_seqs: dict[UsageContext | None, int]
+        default_max_num_batched_tokens: dict[Optional[UsageContext], int]
+        default_max_num_seqs: dict[Optional[UsageContext], int]
 
         # When no user override, set the default values based on the usage
         # context.
@@ -2872,7 +2872,7 @@ class EngineArgs:
 
     def _set_default_max_num_seqs_and_batched_tokens_args(
         self,
-        usage_context: UsageContext | None,
+        usage_context: Optional[UsageContext],
         model_config: ModelConfig,
         parallel_config: ParallelConfig,
     ):

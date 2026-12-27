@@ -10,7 +10,7 @@ temporal pooling for video chunks.
 
 from collections.abc import Sequence
 from copy import deepcopy
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import torch
@@ -138,7 +138,7 @@ class Learnable2DInterpPosEmbDivided_fixed(nn.Module):
     def reset_parameters(self):
         nn.init.normal_(self.weight)
 
-    def get_pos_embeds(self, grid_thws: torch.Tensor | list[list[int]]) -> torch.Tensor:
+    def get_pos_embeds(self, grid_thws: torch.Union[Tensor, list][list[int]]) -> torch.Tensor:
         pos_embs = []
         grid_thw_list = grid_thws if isinstance(grid_thws, list) else grid_thws.tolist()
         for t, h, w in grid_thw_list:
@@ -164,7 +164,7 @@ class Learnable2DInterpPosEmbDivided_fixed(nn.Module):
         return torch.cat(pos_embs)
 
     def forward(
-        self, x: torch.Tensor, grid_thws: torch.Tensor | list[list[int]]
+        self, x: torch.Tensor, grid_thws: torch.Union[Tensor, list][list[int]]
     ) -> torch.Tensor:
         return x + self.get_pos_embeds(grid_thws)
 
@@ -176,7 +176,7 @@ class MoonVision3dPatchEmbed(nn.Module):
         self,
         out_dim: int,
         in_dim: int = 3,
-        patch_size: int | tuple[int, int] = (14, 14),
+        patch_size: Union[int, tuple][int, int] = (14, 14),
         pos_emb_height: int = 14,
         pos_emb_width: int = 14,
         pos_emb_time: int = 4,
@@ -185,7 +185,7 @@ class MoonVision3dPatchEmbed(nn.Module):
         pos_emb_interpolation_mode: str = "bicubic",
     ):
         super().__init__()
-        assert isinstance(patch_size, int | Sequence), (
+        assert isinstance(patch_size, Union[int, Sequence]), (
             f"Invalid patch_size type: {type(patch_size)}"
         )
         if isinstance(patch_size, int):
@@ -217,9 +217,9 @@ class MoonVision3dPatchEmbed(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        grid_thws: torch.Tensor | list[list[int]] | None,
+        grid_thws: torch.Union[Tensor, list][list[int]] | None,
         *,
-        pos_embeds: torch.Tensor | None = None,
+        pos_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         x = self._proj(x).view(x.size(0), -1)
         if pos_embeds is not None:
@@ -282,7 +282,7 @@ class Rope2DPosEmbRepeated(nn.Module):
         return freqs_cis
 
     def get_freqs_cis(
-        self, grid_thws: torch.Tensor | list[list[int]], device: torch.device
+        self, grid_thws: torch.Union[Tensor, list][list[int]], device: torch.device
     ) -> torch.Tensor:
         """
         Args:
@@ -322,7 +322,7 @@ class MLP2(nn.Module):
         dims: list[int],
         activation,
         bias: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         use_data_parallel: bool = False,
     ):
@@ -370,12 +370,12 @@ class MoonViTEncoderLayer(nn.Module):
         num_heads: int,
         hidden_dim: int,
         mlp_dim: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         *,
         activation=F.gelu,
         attn_bias: bool = False,
-        qkv_hidden_size: int | None = None,
+        qkv_hidden_size: Optional[int] = None,
         norm_type: str = "layernorm",
         mlp_type: str = "mlp2",
         linear_bias: bool = True,
@@ -441,8 +441,8 @@ class MoonViTEncoderLayer(nn.Module):
         x: torch.Tensor,
         cu_seqlens: torch.Tensor,
         rope_freqs_cis: torch.Tensor,
-        max_seqlen: torch.Tensor | None = None,
-        sequence_lengths: torch.Tensor | None = None,
+        max_seqlen: torch.Optional[Tensor] = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ):
         """Compute self-attention with packed QKV.
 
@@ -492,8 +492,8 @@ class MoonViTEncoderLayer(nn.Module):
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
         rope_freqs_cis: torch.Tensor,
-        max_seqlen: torch.Tensor | None = None,
-        sequence_lengths: torch.Tensor | None = None,
+        max_seqlen: torch.Optional[Tensor] = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ):
         residual = hidden_states
         hidden_states = self.norm0(hidden_states)
@@ -524,7 +524,7 @@ class MoonViT3dEncoder(nn.Module):
         num_layers: int,
         block_cfg: dict,
         video_attn_type: str = "spatial_temporal",
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -556,10 +556,10 @@ class MoonViT3dEncoder(nn.Module):
         grid_thw_list: list[list[int]],
         *,
         device: torch.device,
-        max_batch_size: int | None = None,
-        max_seqlen_override: int | None = None,
-    ) -> dict[str, torch.Tensor | None]:
-        metadata: dict[str, torch.Tensor | None] = {}
+        max_batch_size: Optional[int] = None,
+        max_seqlen_override: Optional[int] = None,
+    ) -> dict[str, torch.Optional[Tensor]]:
+        metadata: dict[str, torch.Optional[Tensor]] = {}
         metadata["rope_freqs_cis"] = self.rope_2d.get_freqs_cis(
             grid_thw_list, device=device
         )
@@ -605,9 +605,9 @@ class MoonViT3dEncoder(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        grid_thws: torch.Tensor | list[list[int]] | None,
+        grid_thws: torch.Union[Tensor, list][list[int]] | None,
         *,
-        encoder_metadata: dict[str, torch.Tensor | None] | None = None,
+        encoder_metadata: dict[str, torch.Optional[Tensor]] | None = None,
     ) -> torch.Tensor:
         if encoder_metadata is None:
             assert grid_thws is not None
@@ -642,7 +642,7 @@ class MoonViT3dEncoder(nn.Module):
 
 def tpool_patch_merger(
     x: torch.Tensor,
-    grid_thws: torch.Tensor | list[list[int]],
+    grid_thws: torch.Union[Tensor, list][list[int]],
     merge_kernel_size: tuple[int, int] = (2, 2),
 ) -> list[torch.Tensor]:
     """Temporal pooling patch merger."""
@@ -702,7 +702,7 @@ class MoonViT3dPretrainedModel(nn.Module):
     def __init__(
         self,
         config: KimiK25VisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -749,9 +749,9 @@ class MoonViT3dPretrainedModel(nn.Module):
     def forward(
         self,
         pixel_values: torch.Tensor,
-        grid_thws: torch.Tensor | list[list[int]] | None,
+        grid_thws: torch.Union[Tensor, list][list[int]] | None,
         *,
-        encoder_metadata: dict[str, torch.Tensor | None] | None = None,
+        encoder_metadata: dict[str, torch.Optional[Tensor]] | None = None,
     ) -> torch.Tensor:
         """
         Args:
@@ -805,9 +805,9 @@ class MoonViT3dPretrainedModel(nn.Module):
         grid_thw_list: list[list[int]],
         *,
         max_batch_size: int,
-        max_seqlen_override: int | None = None,
+        max_seqlen_override: Optional[int] = None,
         device: torch.device,
-    ) -> dict[str, torch.Tensor | None]:
+    ) -> dict[str, torch.Optional[Tensor]]:
         """Precompute fixed-buffer metadata for image encoder CUDA graphs."""
         grid_thw_list = [list(map(int, grid)) for grid in grid_thw_list]
         metadata = self.encoder.prepare_encoder_metadata(
@@ -882,7 +882,7 @@ class KimiK25MultiModalProjector(nn.Module):
         self,
         config: KimiK25VisionConfig,
         use_data_parallel: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()

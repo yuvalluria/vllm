@@ -3,7 +3,7 @@
 # adapted from https://github.com/deepseek-ai/DeepSeek-OCR/blob/main/DeepSeek-OCR-master/DeepSeek-OCR-vllm/process/image_process.py
 # and https://github.com/deepseek-ai/DeepSeek-OCR-2/blob/main/DeepSeek-OCR2-master/DeepSeek-OCR2-vllm/process/image_process.py
 import math
-from typing import Literal
+from typing import Union, Literal
 
 import torch
 import torchvision.transforms as T
@@ -425,7 +425,7 @@ class DeepseekOCRProcessor(ProcessorMixin):
         target_ids = torch.LongTensor(masked_tokenized_str)
         images_seq_mask = torch.tensor(images_seq_mask, dtype=torch.bool)
 
-        # set input_ids < 0 | input_ids == self.image_token_id as ignore_id
+        # set input_ids < Union[0, input_ids] == self.image_token_id as ignore_id
         target_ids[(input_ids < 0) | (input_ids == self.image_token_id)] = (
             self.ignore_id
         )

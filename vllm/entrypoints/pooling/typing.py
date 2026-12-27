@@ -3,7 +3,7 @@
 import time
 from collections.abc import AsyncGenerator, Callable, Generator, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Generic, TypeAlias, TypedDict, TypeVar
+from typing import Optional, Union, Any, Generic, TypeAlias, TypedDict, TypeVar
 
 from fastapi import Request
 from pydantic import ConfigDict
@@ -41,34 +41,25 @@ from .scoring.protocol import ScoringRequest, ScoringResponse
 from .scoring.typing import ScoreData, ScoringData
 
 PoolingCompletionLikeRequest: TypeAlias = (
-    EmbeddingCompletionRequest
-    | ClassificationCompletionRequest
+    Union[EmbeddingCompletionRequest, ClassificationCompletionRequest]
     | PoolingCompletionRequest
 )
 
 PoolingChatLikeRequest: TypeAlias = (
-    EmbeddingChatRequest
-    | EmbeddingChatInputRequest
-    | ClassificationChatRequest
-    | PoolingChatRequest
+    Union[EmbeddingChatRequest, EmbeddingChatInputRequest]
+    | Union[ClassificationChatRequest, PoolingChatRequest]
 )
 
 AnyPoolingRequest: TypeAlias = (
-    EmbeddingRequest
-    | PoolingCompletionLikeRequest
-    | PoolingChatLikeRequest
-    | IOProcessorRequest
-    | ScoringRequest
-    | CohereEmbedRequest
+    Union[EmbeddingRequest, PoolingCompletionLikeRequest]
+    | Union[PoolingChatLikeRequest, IOProcessorRequest]
+    | Union[ScoringRequest, CohereEmbedRequest]
 )
 
 AnyPoolingResponse: TypeAlias = (
-    ClassificationResponse
-    | EmbeddingResponse
-    | EmbeddingBytesResponse
-    | PoolingResponse
-    | PoolingBytesResponse
-    | ScoringResponse
+    Union[ClassificationResponse, EmbeddingResponse]
+    | Union[EmbeddingBytesResponse, PoolingResponse]
+    | Union[PoolingBytesResponse, ScoringResponse]
 )
 
 PoolingRequestT = TypeVar("PoolingRequestT", bound=AnyPoolingRequest)
@@ -85,12 +76,12 @@ class PoolingServeContext(Generic[PoolingRequestT]):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     request: PoolingRequestT
-    raw_request: Request | None = None
+    raw_request: Optional[Request] = None
     model_name: str
     request_id: str
     pooling_params: PoolingParams
-    lora_request: LoRARequest | None
-    priorities: int | Sequence[int] | None
+    lora_request: Optional[LoRARequest]
+    priorities: Union[int, Sequence][int] | None
     prompt_extras: dict[str, Any] | None
 
     created_time: int = field(default_factory=lambda: int(time.time()))
@@ -107,10 +98,10 @@ class PoolingServeContext(Generic[PoolingRequestT]):
     chunked_embedding_metadata: list[ChunkedEmbeddingMetadata] | None = None
 
     ## for bi-encoder & late-interaction
-    n_queries: int | None = None
+    n_queries: Optional[int] = None
 
     ## for IOProcessorResponse
-    response: Any | None = None
+    response: Optional[Any] = None
 
     ## for flash-late-interaction
     query_final_res_batch: list[PoolingRequestOutput] | None = None
@@ -121,32 +112,31 @@ class PoolingServeContext(Generic[PoolingRequestT]):
 class OfflineInputsContext:
     pooling_task: PoolingTask
     tokenization_kwargs: dict[str, Any] | None
-    lora_request: Sequence[LoRARequest | None] | None
-    priorities: int | Sequence[int] | None
+    lora_request: Sequence[Optional[LoRARequest]] | None
+    priorities: Union[int, Sequence][int] | None
 
 
 @dataclass
 class OfflineEncodeInputsContext(OfflineInputsContext):
-    prompts: PromptType | Sequence[PromptType]
-    pooling_params: PoolingParams | Sequence[PoolingParams] | None
+    prompts: Union[PromptType, Sequence][PromptType]
+    pooling_params: Union[PoolingParams, Sequence][PoolingParams] | None
 
 
 @dataclass
 class OfflineScoringInputsContext(OfflineInputsContext):
     scoring_data: ScoringData
-    chat_template: str | None
+    chat_template: Optional[str]
     pooling_params: PoolingParams
 
 
 @dataclass
 class OfflinePluginInputsContext(OfflineInputsContext):
     prompts: DataPrompt
-    pooling_params: PoolingParams | Sequence[PoolingParams] | None
+    pooling_params: Union[PoolingParams, Sequence][PoolingParams] | None
 
 
 AnyOfflineInputsContext: TypeAlias = (
-    OfflineEncodeInputsContext
-    | OfflineScoringInputsContext
+    Union[OfflineEncodeInputsContext, OfflineScoringInputsContext]
     | OfflinePluginInputsContext
 )
 
@@ -156,7 +146,7 @@ class OfflineOutputsContext:
     outputs: list[PoolingRequestOutput]
 
     ## for bi-encoder & late-interaction
-    n_queries: int | None = None
+    n_queries: Optional[int] = None
 
 
 class RenderParams(TypedDict):
@@ -165,7 +155,7 @@ class RenderParams(TypedDict):
     skip_mm_cache: bool
 
     params: PoolingParams
-    lora_requests: LoRARequest | None
+    lora_requests: Optional[LoRARequest]
     priorities: int
 
 
@@ -181,13 +171,13 @@ class EncodeChatRenderParams(RenderParams):
 class ScoringRenderParams(RenderParams):
     data_1: ScoreData
     data_2: ScoreData
-    chat_template: str | None
+    chat_template: Optional[str]
     max_tokens_per_query: int
     max_tokens_per_doc: int
 
 
 AnyRenderParam: TypeAlias = (
-    EncodeCMPLRenderParams | EncodeChatRenderParams | ScoringRenderParams
+    Union[EncodeCMPLRenderParams, EncodeChatRenderParams] | ScoringRenderParams
 )
 RequestGenerator: TypeAlias = Generator[AnyRenderParam]
 RequestFactory: TypeAlias = Callable[[], RequestGenerator]
@@ -196,5 +186,5 @@ RequestFactory: TypeAlias = Callable[[], RequestGenerator]
 class PoolingEngineInput(TypedDict):
     prompts: EngineInput
     params: PoolingParams
-    lora_requests: LoRARequest | None
+    lora_requests: Optional[LoRARequest]
     priorities: int

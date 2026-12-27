@@ -88,7 +88,7 @@ def _get_dflash_fc_input_size(vllm_config: VllmConfig) -> int:
 
 def _resolve_layer_attention(
     config: Qwen3Config, layer_idx: int
-) -> tuple[int | None, bool]:
+) -> tuple[Optional[int], bool]:
     """Resolve ``(sliding_window, causal)`` for one DFlash draft layer.
 
     +----------------------+-------------------------+--------------------------------+
@@ -97,10 +97,10 @@ def _resolve_layer_attention(
     | ``layer_types``      | SWA if ``use_swa``      | True if ``layer_types[i]=SWA`` |
     |                      | else ``layer_types[i]`` | else False                     |
     +----------------------+-------------------------+--------------------------------+
-    | ``layer_types=None`` | SWA                     | False                          |
+    | ``layer_types=None`` | Union[SWA, False]                          |
     | + ``use_swa=True``   |                         |                                |
     +----------------------+-------------------------+--------------------------------+
-    | ``layer_types=None`` | Full                    | False                          |
+    | ``layer_types=None`` | Union[Full, False]                          |
     | + ``use_swa=False``  |                         |                                |
     +----------------------+-------------------------+--------------------------------+
     * If ``dflash_config.causal`` is set, its value overrides ``causal`` for all layers.
@@ -163,15 +163,15 @@ class DFlashQwen3Attention(nn.Module):
         num_kv_heads: int,
         rope_parameters: dict,
         max_position: int = 4096 * 32,
-        head_dim: int | None = None,
+        head_dim: Optional[int] = None,
         rms_norm_eps: float = 1e-06,
         attention_bias: bool = False,
         add_swa_attention_sink_bias: bool = False,
-        sliding_window: int | None = None,
+        sliding_window: Optional[int] = None,
         causal: bool = False,
         is_neox_style: bool = True,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         attn_type: str = AttentionType.DECODER,
     ) -> None:
@@ -275,8 +275,8 @@ class DFlashQwen3DecoderLayer(nn.Module):
         *,
         config: Qwen3Config,
         layer_idx: int,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -337,7 +337,7 @@ class DFlashQwen3DecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if residual is not None:
             hidden_states, residual = self.input_layernorm(hidden_states, residual)
@@ -473,7 +473,7 @@ class DFlashQwen3Model(nn.Module):
         self._fused_kv_weight = torch.cat(kv_weights, dim=0)
         if has_bias:
             kv_biases = [a.qkv_proj.bias[a.q_size :] for a in layers_attn]
-            self._fused_kv_bias: torch.Tensor | None = torch.cat(kv_biases, dim=0)
+            self._fused_kv_bias: torch.Optional[Tensor] = torch.cat(kv_biases, dim=0)
         else:
             self._fused_kv_bias = None
 
@@ -573,7 +573,7 @@ class DFlashQwen3Model(nn.Module):
         self,
         context_states: torch.Tensor,
         context_positions: torch.Tensor,
-        context_slot_mapping: torch.Tensor | list[torch.Tensor | None] | None = None,
+        context_slot_mapping: torch.Union[Tensor, list][torch.Optional[Tensor]] | None = None,
     ) -> None:
         """Precompute K/V for context states write them into each layer's KV cache.
 
@@ -646,7 +646,7 @@ class DFlashQwen3Model(nn.Module):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        input_embeds: torch.Tensor | None = None,
+        input_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if input_embeds is None:
             input_embeds = self.embed_input_ids(input_ids)
@@ -722,8 +722,8 @@ class DFlashQwen3ForCausalLM(Qwen3ForCausalLM):
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: NestedTensors | None = None,
-        is_multimodal: torch.Tensor | None = None,
+        multimodal_embeddings: Optional[NestedTensors] = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model.embed_input_ids(input_ids)
 
@@ -731,7 +731,7 @@ class DFlashQwen3ForCausalLM(Qwen3ForCausalLM):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model(input_ids, positions, inputs_embeds)
 
@@ -746,7 +746,7 @@ class DFlashQwen3ForCausalLM(Qwen3ForCausalLM):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         if self.draft_id_to_target_id is None:
             return logits
@@ -764,7 +764,7 @@ class DFlashQwen3ForCausalLM(Qwen3ForCausalLM):
         self,
         context_states: torch.Tensor,
         context_positions: torch.Tensor,
-        context_slot_mapping: torch.Tensor | list[torch.Tensor | None] | None = None,
+        context_slot_mapping: torch.Union[Tensor, list][torch.Optional[Tensor]] | None = None,
     ) -> None:
         """Precompute projected + RoPE'd K/V and write to cache."""
         self.model.precompute_and_store_context_kv(
@@ -836,7 +836,7 @@ class DFlashQwen3ForCausalLM(Qwen3ForCausalLM):
         loader.load_weights(model_weights.items(), mapper=mapper)
         self.model._build_fused_kv_buffers()
 
-    def _read_mask_embedding(self) -> torch.Tensor | None:
+    def _read_mask_embedding(self) -> torch.Optional[Tensor]:
         """Checks for an override mask embedding in `mask_embedding.pt` and returns it.
 
         Some checkpoints ship a separately-trained mask embedding for the mask token,

@@ -4,7 +4,7 @@
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -30,7 +30,7 @@ logger = init_logger(__name__)
 
 def _cat_ubatch_outputs(
     sorted_results: list,
-) -> "torch.Tensor | tuple[torch.Tensor, ...]":
+) -> "torch.Union[Tensor, tuple][torch.Tensor, ...]":
     """Concatenate per-ubatch model outputs along the batch dim.
 
     Most models return a single hidden-states tensor per ubatch. Target
@@ -50,8 +50,8 @@ class UbatchMetadata:
     context: UBatchContext
     input_ids: torch.Tensor
     positions: torch.Tensor
-    inputs_embeds: torch.Tensor | None
-    intermediate_tensors: IntermediateTensors | None
+    inputs_embeds: torch.Optional[Tensor]
+    intermediate_tensors: Optional[IntermediateTensors]
     num_tokens: int
 
 
@@ -59,7 +59,7 @@ class UbatchMetadata:
 class CUDAGraphMetaData:
     cudagraph: torch.cuda.CUDAGraph
     ubatch_metadata: UbatchMetadata
-    outputs: Any | None = None
+    outputs: Optional[Any] = None
 
 
 class UBatchWrapper:

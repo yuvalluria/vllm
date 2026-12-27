@@ -54,8 +54,8 @@ PAD_NORM = (np.full((3,), PAD_RAW_VALUE, dtype=np.float32) - IMAGE_MEAN) / IMAGE
 
 
 def _validate_image_rescale(
-    rescale_image_frac: float | None,
-    rescale_image_max_upscaled_long_edge: int | None,
+    rescale_image_frac: Optional[float],
+    rescale_image_max_upscaled_long_edge: Optional[int],
 ) -> None:
     if rescale_image_frac is not None and (
         not math.isfinite(rescale_image_frac) or rescale_image_frac <= 0
@@ -81,8 +81,8 @@ def _validate_image_rescale(
 def _scaled_image_dimensions(
     width: int,
     height: int,
-    rescale_image_frac: float | None,
-    rescale_image_max_upscaled_long_edge: int | None,
+    rescale_image_frac: Optional[float],
+    rescale_image_max_upscaled_long_edge: Optional[int],
 ) -> tuple[int, int]:
     """Return the long-edge-scaled ``(width, height)``."""
     if rescale_image_frac is None:
@@ -158,8 +158,8 @@ def _encode_image_bytes(
     image_bytes: bytes,
     *,
     patch_size: int,
-    rescale_image_frac: float | None,
-    rescale_image_max_upscaled_long_edge: int | None,
+    rescale_image_frac: Optional[float],
+    rescale_image_max_upscaled_long_edge: Optional[int],
 ) -> torch.Tensor:
     if patch_size <= 0:
         raise ValueError("patch_size must be greater than zero")
@@ -212,8 +212,8 @@ class InklingImageProcessor(BaseImageProcessor):
     def __init__(
         self,
         patch_size: int = 40,
-        rescale_image_frac: float | None = 2.0,
-        rescale_image_max_upscaled_long_edge: int | None = 2048,
+        rescale_image_frac: Optional[float] = 2.0,
+        rescale_image_max_upscaled_long_edge: Optional[int] = 2048,
         **kwargs,
     ):
         if patch_size <= 0:
@@ -237,8 +237,8 @@ class InklingImageProcessor(BaseImageProcessor):
 
     def preprocess(
         self,
-        images: ImageInput | list,
-        return_tensors: str | None = "pt",
+        images: Union[ImageInput, list],
+        return_tensors: Optional[str] = "pt",
         **kwargs,
     ) -> BatchFeature:
         del return_tensors, kwargs
@@ -281,7 +281,7 @@ class InklingAudioEncoderParams:
 
     sample_rate: int = 16_000
     window_size_multiplier: float = 2.0
-    n_fft: int | None = None
+    n_fft: Optional[int] = None
     n_mels: int = 80
     num_dmel_bins: int = 16
     dmel_min_value: float = -7.0
@@ -417,7 +417,7 @@ class InklingAudioFeatureExtractor(FeatureExtractionMixin):
 
     model_input_names = ["dmel_bins"]
 
-    def __init__(self, params: dict | None = None, **kwargs):
+    def __init__(self, params: Optional[dict] = None, **kwargs):
         super().__init__(**kwargs)
         merged = InklingAudioEncoderParams()
         if params:
@@ -443,8 +443,8 @@ class InklingAudioFeatureExtractor(FeatureExtractionMixin):
 
     def __call__(
         self,
-        audios: Sequence | None,
-        return_tensors: str | None = None,
+        audios: Optional[Sequence],
+        return_tensors: Optional[str] = None,
         **kwargs,
     ) -> BatchFeature:
         del return_tensors, kwargs
@@ -473,8 +473,8 @@ class InklingProcessor:
 
     def __init__(
         self,
-        image_processor: InklingImageProcessor | None = None,
-        audio_feature_extractor: InklingAudioFeatureExtractor | None = None,
+        image_processor: Optional[InklingImageProcessor] = None,
+        audio_feature_extractor: Optional[InklingAudioFeatureExtractor] = None,
         tokenizer=None,
     ):
         self.image_processor = image_processor or InklingImageProcessor()

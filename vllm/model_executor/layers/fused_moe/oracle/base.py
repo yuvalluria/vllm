@@ -22,7 +22,7 @@ pre-class code.
 
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import TYPE_CHECKING, Generic, TypeVar
+from typing import Optional, TYPE_CHECKING, Generic, TypeVar
 
 import torch
 
@@ -78,8 +78,8 @@ class MoEKernelOracle(ABC, Generic[BackendT]):
     def select_backend(
         self,
         moe_config: FusedMoEConfig,
-        weight_key: "QuantKey | None" = None,
-        activation_key: "QuantKey | None" = None,
+        weight_key: "Optional[QuantKey]" = None,
+        activation_key: "Optional[QuantKey]" = None,
     ) -> tuple[BackendT, type[mk.FusedMoEExperts] | None]:
         """Primary entry point: choose the best supported backend for
         the given `moe_config`.

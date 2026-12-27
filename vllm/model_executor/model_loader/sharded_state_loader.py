@@ -7,7 +7,7 @@ import os
 import time
 from collections.abc import Generator
 from copy import copy
-from typing import Any
+from typing import Optional, Any
 
 import torch
 from torch import nn
@@ -91,7 +91,7 @@ class ShardedStateLoader(BaseModelLoader):
                     result[k] = t
         return result
 
-    def _prepare_weights(self, model_name_or_path: str, revision: str | None):
+    def _prepare_weights(self, model_name_or_path: str, revision: Optional[str]):
         if is_s3(model_name_or_path) or os.path.isdir(model_name_or_path):
             return model_name_or_path
         else:
@@ -179,8 +179,8 @@ class ShardedStateLoader(BaseModelLoader):
     def save_model(
         model: torch.nn.Module,
         path: str,
-        pattern: str | None = None,
-        max_size: int | None = None,
+        pattern: Optional[str] = None,
+        max_size: Optional[int] = None,
     ) -> None:
         from safetensors.torch import save_file
 

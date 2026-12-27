@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 import time
-from typing import Literal
+from typing import Optional, Literal
 
 from pydantic import Field
 
@@ -31,7 +31,7 @@ class SessionUpdate(OpenAIBaseModel):
     """Configure session parameters"""
 
     type: Literal["session.update"] = "session.update"
-    model: str | None = None
+    model: Optional[str] = None
 
 
 class SessionCreated(OpenAIBaseModel):
@@ -54,7 +54,7 @@ class TranscriptionDone(OpenAIBaseModel):
 
     type: Literal["transcription.done"] = "transcription.done"
     text: str  # Complete transcription
-    usage: UsageInfo | None = None
+    usage: Optional[UsageInfo] = None
 
 
 class ErrorEvent(OpenAIBaseModel):
@@ -62,4 +62,4 @@ class ErrorEvent(OpenAIBaseModel):
 
     type: Literal["error"] = "error"
     error: str
-    code: str | None = None
+    code: Optional[str] = None

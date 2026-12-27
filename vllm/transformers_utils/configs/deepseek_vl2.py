@@ -95,7 +95,7 @@ class DeepseekVLV2TextConfig(DeepseekV2Config):
     # Transformers ``DeepseekV2Config`` incorrectly defaults it to 32000.
     # Upstream fix: https://github.com/huggingface/transformers/pull/48159
     vocab_size: int = 102400
-    kv_lora_rank: int | None = DeepseekV2Config.kv_lora_rank
+    kv_lora_rank: Optional[int] = DeepseekV2Config.kv_lora_rank
 
 
 class DeepseekVLV2Config(PretrainedConfig):

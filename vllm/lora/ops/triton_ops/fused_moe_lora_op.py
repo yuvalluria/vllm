@@ -310,9 +310,9 @@ def _run_fused_moe_lora_one_shot(
     lora_a_stacked: list[torch.Tensor],
     lora_b_stacked: list[torch.Tensor],
     topk_weights: torch.Tensor,
-    sorted_token_ids: torch.Tensor | None,
+    sorted_token_ids: torch.Optional[Tensor],
     expert_ids: torch.Tensor,
-    num_tokens_post_padded: torch.Tensor | None,
+    num_tokens_post_padded: torch.Optional[Tensor],
     token_lora_mapping: torch.Tensor,
     max_lora_rank: int,
     top_k_num: int,
@@ -874,7 +874,7 @@ def _get_ptr(lora_weights: list[torch.Tensor], device: torch.device):
 
 def _adjust_kernel_inputs(
     num_active_loras: torch.Tensor,  # CPU tensor [1], number of active LoRAs
-    sorted_token_ids: torch.Tensor | None,
+    sorted_token_ids: torch.Optional[Tensor],
     expert_ids: torch.Tensor,
 ):
     """
@@ -962,12 +962,12 @@ def _fused_moe_lora_kernel(
     # by sorted_token_ids to enable later TMA loads from this tensor.
     #
     # When USE_TMA is enabled, the parameter combinations are:
-    #   a_desc  | b_desc  | sort_c | Use Case
+    #   Union[a_desc, b_desc]  | Union[sort_c, Use] Case
     #   --------|---------|--------|-----------------------------
-    #   yes     | yes     | False  | expand kernel (num_slices=1)
-    #   no      | yes     | True   | shrink kernel (num_slices=1)
-    #   yes     | no      | False  | expand kernel (num_slices>1)
-    #   no      | no      | True   | shrink kernel (num_slices>1)
+    #   Union[yes, yes]     | Union[False, expand] kernel (num_slices=1)
+    #   Union[no, yes]     | Union[True, shrink] kernel (num_slices=1)
+    #   Union[yes, no]      | Union[False, expand] kernel (num_slices>1)
+    #   Union[no, no]      | Union[True, shrink] kernel (num_slices>1)
     sort_c: tl.constexpr,
 ):
     pid = tl.program_id(axis=0)
@@ -1171,9 +1171,9 @@ def _fused_moe_lora_shrink(
         torch.Tensor
     ],  # [(max_loras, num_experts, max_lora_rank, K,),...]
     topk_weights: torch.Tensor,  # (num_tokens, top_k_num)
-    sorted_token_ids: torch.Tensor | None,  # (max_loras, _)
+    sorted_token_ids: torch.Optional[Tensor],  # (max_loras, _)
     expert_ids: torch.Tensor,  # (max_loras, _ ,) or (num_tokens * top_k,)
-    num_tokens_post_padded: torch.Tensor | None,  # (max_loras, )
+    num_tokens_post_padded: torch.Optional[Tensor],  # (max_loras, )
     token_lora_mapping: torch.Tensor,
     top_k_num: int,
     lora_ids: torch.Tensor,
@@ -1287,9 +1287,9 @@ def _fused_moe_lora_expand(
         torch.Tensor
     ],  # [(max_loras, num_experts, max_lora_rank, K,),...]
     topk_weights: torch.Tensor,  # (num_tokens, top_k_num)
-    sorted_token_ids: torch.Tensor | None,  # (max_loras, _)
+    sorted_token_ids: torch.Optional[Tensor],  # (max_loras, _)
     expert_ids: torch.Tensor,  # (max_loras, _ ,) or (num_tokens * top_k,)
-    num_tokens_post_padded: torch.Tensor | None,  # (max_loras, )
+    num_tokens_post_padded: torch.Optional[Tensor],  # (max_loras, )
     token_lora_mapping: torch.Tensor,
     top_k_num: int,
     lora_ids: torch.Tensor,
@@ -1426,9 +1426,9 @@ def _fused_moe_lora(
         torch.Tensor
     ],  # [(max_loras, num_experts, N, max_lora_rank,),...]
     topk_weights: torch.Tensor,  # (num_tokens, top_k_num)
-    sorted_token_ids: torch.Tensor | None,  # (max_loras, _)
+    sorted_token_ids: torch.Optional[Tensor],  # (max_loras, _)
     expert_ids: torch.Tensor,  # (max_loras, _ ,) or (num_tokens * top_k,)
-    num_tokens_post_padded: torch.Tensor | None,  # (max_loras, )
+    num_tokens_post_padded: torch.Optional[Tensor],  # (max_loras, )
     token_lora_mapping: torch.Tensor,
     max_lora_rank: int,
     top_k_num: int,

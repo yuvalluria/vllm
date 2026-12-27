@@ -45,7 +45,7 @@ class CachePolicy(ABC):
         self.cache_capacity = cache_capacity
 
     @abstractmethod
-    def get(self, key: OffloadKey) -> ChunkStatus | None:
+    def get(self, key: OffloadKey) -> Optional[ChunkStatus]:
         """Find chunk in data structures. Returns None if not present."""
 
     @abstractmethod

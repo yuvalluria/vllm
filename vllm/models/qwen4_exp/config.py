@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """Qwen4Exp model configuration."""
 
-from typing import Any, ClassVar, cast
+from typing import Optional, Union, Any, ClassVar, cast
 
 from transformers import PretrainedConfig
 from transformers.models.qwen3_vl.configuration_qwen3_vl import (
@@ -35,7 +35,7 @@ class Qwen4ExpTextConfig(Qwen3NextConfig):
         hc_count: int = 4,
         hc_lowrank: int = 320,
         ple_layer_ids: list[int] | None = None,
-        ple_embed_dim: int | None = None,
+        ple_embed_dim: Optional[int] = None,
         ple_conv_kernel_size: int = 4,
         ngram_size: int = 3,
         heads_per_ngram: int = 8,
@@ -200,8 +200,8 @@ class Qwen4ExpConfig(PretrainedConfig):
 
     def __init__(
         self,
-        text_config: Qwen4ExpTextConfig | dict[str, Any] | None = None,
-        vision_config: Qwen4ExpVisionConfig | dict[str, Any] | None = None,
+        text_config: Union[Qwen4ExpTextConfig, dict][str, Any] | None = None,
+        vision_config: Union[Qwen4ExpVisionConfig, dict][str, Any] | None = None,
         image_token_id: int = 248056,
         video_token_id: int = 248057,
         vision_start_token_id: int = 248053,

@@ -4,7 +4,7 @@ import logging
 import os
 import traceback
 from itertools import chain
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm import envs
 from vllm.plugins import PLATFORM_PLUGINS_GROUP, load_plugins_by_group
@@ -32,7 +32,7 @@ def vllm_version_matches_substr(substr: str) -> bool:
     return substr in vllm_version
 
 
-def tpu_platform_plugin() -> str | None:
+def tpu_platform_plugin() -> Optional[str]:
     logger.debug("Checking if TPU platform is available.")
 
     # Check for Pathways TPU proxy
@@ -56,7 +56,7 @@ def tpu_platform_plugin() -> str | None:
         return None
 
 
-def cuda_platform_plugin() -> str | None:
+def cuda_platform_plugin() -> Optional[str]:
     is_cuda = False
     logger.debug("Checking if CUDA platform is available.")
     try:
@@ -107,7 +107,7 @@ def cuda_platform_plugin() -> str | None:
     return "vllm.platforms.cuda.CudaPlatform" if is_cuda else None
 
 
-def rocm_platform_plugin() -> str | None:
+def rocm_platform_plugin() -> Optional[str]:
     is_rocm = False
     logger.debug("Checking if ROCm platform is available.")
     try:
@@ -142,7 +142,7 @@ def rocm_platform_plugin() -> str | None:
     return "vllm.platforms.rocm.RocmPlatform" if is_rocm else None
 
 
-def xpu_platform_plugin() -> str | None:
+def xpu_platform_plugin() -> Optional[str]:
     is_xpu = False
     logger.debug("Checking if XPU platform is available.")
     try:
@@ -173,7 +173,7 @@ def _is_amd_zen_cpu() -> bool:
     return "AuthenticAMD" in cpuinfo and "avx512" in cpuinfo
 
 
-def cpu_platform_plugin() -> str | None:
+def cpu_platform_plugin() -> Optional[str]:
     logger.debug("Checking if CPU platform is available.")
     is_cpu = envs.VLLM_TARGET_DEVICE == "cpu"
     if is_cpu:

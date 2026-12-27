@@ -53,7 +53,7 @@ def count_response_history_tool_calls(
 
 
 def count_history_tool_calls(
-    request: ChatCompletionRequest | ResponsesRequest,
+    request: Union[ChatCompletionRequest, ResponsesRequest],
 ) -> int:
     if isinstance(request, ChatCompletionRequest):
         return count_chat_history_tool_calls(request.messages)

@@ -74,8 +74,8 @@ if current_platform.is_rocm():
 class ROCmFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_rocm():
             return False, "requires ROCm."
 
@@ -95,7 +95,7 @@ class ROCmFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, c: FP8ScaledMMLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: FP8ScaledMMLinearLayerConfig) -> tuple[bool, Optional[str]]:
         per_tensor_activation_scales = (
             c.activation_quant_key.scale.group_shape.is_per_tensor()
         )
@@ -114,7 +114,7 @@ class ROCmFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
         out_dtype: torch.dtype,
         As: torch.Tensor,
         Bs: torch.Tensor,
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
         output_shape: list,
     ) -> torch.Tensor:
         output = torch.ops.vllm.rocm_per_tensor_float_w8a8_scaled_mm_impl(

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from transformers import PreTrainedTokenizerBase
 
@@ -59,7 +59,7 @@ class Ernie45ReasoningParser(BaseThinkingReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """
         Extract reasoning content from a delta message.
         Handles streaming output where previous + delta = current.
@@ -136,8 +136,8 @@ class Ernie45ReasoningParser(BaseThinkingReasoningParser):
             return DeltaMessage(reasoning=delta_text)
 
     def extract_reasoning(
-        self, model_output: str, request: "ChatCompletionRequest | ResponsesRequest"
-    ) -> tuple[str | None, str | None]:
+        self, model_output: str, request: "Union[ChatCompletionRequest, ResponsesRequest]"
+    ) -> tuple[Optional[str], Optional[str]]:
         """
         Extract reasoning content from the model output.
         The Ernie45 thinking model output format is

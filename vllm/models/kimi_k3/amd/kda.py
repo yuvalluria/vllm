@@ -195,7 +195,7 @@ class KimiK3DeltaAttention(GatedDeltaNetAttention):
         )
         set_weight_attrs(self.A_log, {"weight_loader": a_log_weight_loader(0)})
 
-        self.gate_lower_bound: float | None = kda_config.get("gate_lower_bound", None)
+        self.gate_lower_bound: Optional[float] = kda_config.get("gate_lower_bound", None)
         if self.gate_lower_bound is not None:
             assert _KDA_GATE_LOGBOUND_MIN <= self.gate_lower_bound < 0, (
                 "KDA gate lower bound must be in "

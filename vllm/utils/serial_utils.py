@@ -4,7 +4,7 @@ import io
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal, get_args
+from typing import Union, Literal, get_args
 
 import numpy as np
 import numpy.typing as npt
@@ -73,7 +73,7 @@ def numpy2base64(array: np.ndarray) -> str:
 
 def tensor2binary(
     tensor: torch.Tensor,
-    embed_dtype: "EmbedDType | MmMetadataDType",
+    embed_dtype: "Union[EmbedDType, MmMetadataDType]",
     endianness: Endianness,
 ) -> bytes:
     assert isinstance(tensor, torch.Tensor)
@@ -99,7 +99,7 @@ def tensor2binary(
 def binary2tensor(
     binary: bytes,
     shape: tuple[int, ...],
-    embed_dtype: "EmbedDType | MmMetadataDType",
+    embed_dtype: "Union[EmbedDType, MmMetadataDType]",
     endianness: Endianness,
 ) -> torch.Tensor:
     assert embed_dtype in _ALL_SERIAL_DTYPES

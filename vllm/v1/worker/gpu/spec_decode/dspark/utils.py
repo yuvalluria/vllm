@@ -12,9 +12,9 @@ logger = init_logger(__name__)
 
 def _resolve_dspark_attention_backend(
     draft_model_config: ModelConfig,
-    draft_backend: AttentionBackendEnum | None,
-    target_backend: AttentionBackendEnum | None,
-) -> AttentionBackendEnum | None:
+    draft_backend: Optional[AttentionBackendEnum],
+    target_backend: Optional[AttentionBackendEnum],
+) -> Optional[AttentionBackendEnum]:
     if draft_backend is not None:
         return draft_backend
     # DeepSeek-V4 draft layers share the target's KV-cache layout. Other

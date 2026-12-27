@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar, Optional
+from typing import Union, TYPE_CHECKING, ClassVar, Optional
 
 import numpy as np
 import torch
@@ -193,13 +193,13 @@ class XPUMLASparseImpl(MLAAttentionImpl[XPUMLASparseMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA Specific Arguments
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         indexer: Optional["Indexer"] = None,
         **mla_args,
     ) -> None:
@@ -213,7 +213,7 @@ class XPUMLASparseImpl(MLAAttentionImpl[XPUMLASparseMetadata]):
         # The indexer carries the shared buffer for normal layers and tests;
         # the explicitly-passed buffer covers backbone skip layers, whose
         # indexer is not constructed (see deepseek_v2.py).
-        self.topk_indices_buffer: torch.Tensor | None = (
+        self.topk_indices_buffer: torch.Optional[Tensor] = (
             indexer.topk_indices_buffer if indexer is not None else topk_indices_buffer
         )
 
@@ -242,11 +242,11 @@ class XPUMLASparseImpl(MLAAttentionImpl[XPUMLASparseMetadata]):
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: XPUMLASparseMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         # NOTE(lucas): for the sparse FlashMLA kernels the kernels want to use
         # MQA 576/512 approach for both prefill and decode
 

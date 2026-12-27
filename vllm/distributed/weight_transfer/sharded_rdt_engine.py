@@ -52,7 +52,7 @@ results behind the choices here.
 import time
 from dataclasses import dataclass, field
 from math import prod
-from typing import TYPE_CHECKING, Any, cast
+from typing import Optional, TYPE_CHECKING, Any, cast
 
 import torch
 
@@ -166,7 +166,7 @@ class ShardedRDTWeightTransferInitInfo(WeightTransferInitInfo):
     because ``free_group`` fans out to every owner. Must be non-empty; a
     single-producer trainer passes a one-element list."""
 
-    trainer_actor_namespace: str | None = None
+    trainer_actor_namespace: Optional[str] = None
     """Optional Ray namespace the trainer actor(s) live in."""
 
     produce_method_name: str = "rdt_produce_weights_batched"
@@ -322,7 +322,7 @@ class ShardedRDTWeightTransferEngine(
         # Ownership table, routing rules, and (once bound) every producer's
         # handle — pulls go to one owner per chunk, but free_group fans out to
         # every owner of the group, so all handles are bound.
-        self._router: RdtRouter | None = None
+        self._router: Optional[RdtRouter] = None
         # Driver-supplied total consumer count (init_info.num_consumers); 0 => infer
         # from parallel_config. See _num_consumers.
         self._num_consumers_override: int = 0
@@ -363,7 +363,7 @@ class ShardedRDTWeightTransferEngine(
         # The STATIC plan: built once — at init from init_info.group_lens, else
         # lazily on the first update_weights — and reused. Non-None means
         # update_weights ignores its per-sync names.
-        self._cached_plan: _CallPlan | None = None
+        self._cached_plan: Optional[_CallPlan] = None
         # Completed syncs. The chunk pipeline runs SERIAL during sync 0, when both
         # sides still register buffers, and pipelines from sync 1. See the doc.
         self._completed_syncs = 0
@@ -372,16 +372,16 @@ class ShardedRDTWeightTransferEngine(
         # The RPC thread hands pulled buffer views to this worker, which runs
         # materialize/scatter/quant/kernel_copy on its own stream while the next
         # pull proceeds. drain_pending() joins it before finalize.
-        self._proc_queue: Any | None = None
-        self._proc_thread: Any | None = None
-        self._proc_stream: Any | None = None
+        self._proc_queue: Optional[Any] = None
+        self._proc_thread: Optional[Any] = None
+        self._proc_stream: Optional[Any] = None
         # Dedicated quant thread (pass 2): own queue + stream so quant never
         # sits between two items' scatters on the scatter thread (measured to
         # stall the RPC thread's slot handshake ~0.5-0.75s/iter).
-        self._quant_queue: Any | None = None
-        self._quant_thread: Any | None = None
-        self._quant_stream: Any | None = None
-        self._proc_error: BaseException | None = None
+        self._quant_queue: Optional[Any] = None
+        self._quant_thread: Optional[Any] = None
+        self._quant_stream: Optional[Any] = None
+        self._proc_error: Optional[BaseException] = None
 
     def init_transfer_engine(self, init_info: ShardedRDTWeightTransferInitInfo) -> None:
         """Configure the ring, bind the producers, bake the replay plan, and

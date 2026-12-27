@@ -6,7 +6,7 @@ from __future__ import annotations
 import ast
 import json
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import Optional, Union, TYPE_CHECKING, Any, TypedDict
 
 import regex as re
 
@@ -55,7 +55,7 @@ class ExtractResult(TypedDict):
     """Return of ``extract_tool_calls`` (non-streaming)."""
 
     tools_called: bool
-    content: str | None
+    content: Optional[str]
     tool_calls: list[ToolCallDict]
 
 
@@ -69,8 +69,8 @@ class StreamToolCall(TypedDict):
 
     index: int
     new: bool
-    name: str | None
-    arguments: str | None
+    name: Optional[str]
+    arguments: Optional[str]
 
 
 class StreamDelta(TypedDict):
@@ -81,7 +81,7 @@ class StreamDelta(TypedDict):
     to one entry.
     """
 
-    content: str | None
+    content: Optional[str]
     tool_calls: list[StreamToolCall]
 
 
@@ -120,7 +120,7 @@ def detect_token_suffix(tokenizer: TokenizerLike) -> str:
             )
 
     structural_token_re = re.compile(
-        r"<(?:think|tool_calls|tool_call|arg_key|arg_value)(:[^\s>]+)?>"
+        r"<(?:Union[think, tool_calls]|Union[tool_call, arg_key]|arg_value)(:[^\s>]+)?>"
     )
     for token in tokenizer.get_vocab():
         match = structural_token_re.fullmatch(token)
@@ -239,14 +239,14 @@ def _is_only_string_type(
     """Return True if the parameter's type set is exactly {"string"}.
 
     Only pure string types get partial value streaming; compound types like
-    anyOf(string | array) do not, since the partial value might end up being a
+    anyOf(Union[string, array]) do not, since the partial value might end up being a
     JSON array or object.
     """
     types = _get_types(_get_arg_schema(function_name, arg_key, tools))
     return types == {"string"}
 
 
-def _try_parse_bool(value: str) -> bool | None:
+def _try_parse_bool(value: str) -> Optional[bool]:
     """Try to parse a string as bool; return None on failure."""
     lower = value.lower()
     if lower == "true":
@@ -256,7 +256,7 @@ def _try_parse_bool(value: str) -> bool | None:
     return None
 
 
-def _try_parse_int(value: str) -> int | None:
+def _try_parse_int(value: str) -> Optional[int]:
     """Try to parse a string as int; return None on failure."""
     try:
         return int(value)
@@ -264,7 +264,7 @@ def _try_parse_int(value: str) -> int | None:
         return None
 
 
-def _try_parse_wildcard_number(value: str) -> int | float | None:
+def _try_parse_wildcard_number(value: str) -> Union[int, Optional][float]:
     """Try to parse a string as a number (int or float).
 
     Decision rule: if the string contains '.' or 'e'/'E' (scientific notation),
@@ -374,11 +374,11 @@ class HYV4ToolExtractor:
         self.streamed_args_for_tool: list[str] = []
 
         # Streaming state: send tool name first, then return arguments at once
-        self._streaming_tool_name: str | None = None  # tool name being streamed
+        self._streaming_tool_name: Optional[str] = None  # tool name being streamed
 
         # State fields for incremental argument streaming
         self._completed_args: dict = {}  # closed {key: parsed_value}
-        self._current_arg_key: str | None = None  # key being collected
+        self._current_arg_key: Optional[str] = None  # key being collected
         self._current_arg_is_string: bool = False  # is current arg pure string?
         self._streamed_json_len: int = 0  # bytes of JSON already sent
 
@@ -586,7 +586,7 @@ class HYV4ToolExtractor:
         tools: list[ToolSchema] | None,
         *,
         guided: bool = False,
-    ) -> StreamDelta | None:
+    ) -> Optional[StreamDelta]:
         """Consume one engine delta and emit content / tool-call deltas.
 
         Two entry paths share the same incremental argument parser:
@@ -612,7 +612,7 @@ class HYV4ToolExtractor:
             A streaming delta carrying content and/or the tool calls drained
             from the buffer, or None when nothing can be emitted yet.
         """
-        content_delta: str | None = None
+        content_delta: Optional[str] = None
         tool_calls: list[StreamToolCall] = []
 
         if guided:
@@ -699,7 +699,7 @@ class HYV4ToolExtractor:
             # the chunk that first emits this tool's name, which is the only
             # chunk the wrapper mints an id + type for.
             name_new = False
-            pending_name: str | None = None
+            pending_name: Optional[str] = None
             if self._streaming_tool_name is None:
                 arg_idx = cur_text.find(self.arg_key_start_token, start_idx)
                 end_idx = cur_text.find(self.tool_call_end_token, start_idx)
@@ -778,9 +778,9 @@ class HYV4ToolExtractor:
     def _extract_streaming_incremental(
         self,
         name_new: bool,
-        pending_name: str | None,
+        pending_name: Optional[str],
         tools: list[ToolSchema] | None,
-    ) -> StreamDelta | None:
+    ) -> Optional[StreamDelta]:
         """Incremental phase-2: scan tags in buffer, emit JSON diffs.
 
         Strategy:
@@ -818,8 +818,8 @@ class HYV4ToolExtractor:
             last_closed_end = m.end()
         tail = args_text[last_closed_end:]
 
-        partial_key: str | None = None
-        partial_value: str | None = None
+        partial_key: Optional[str] = None
+        partial_value: Optional[str] = None
 
         ak_start = tail.find(self.arg_key_start_token)
         if ak_start != -1:
@@ -877,7 +877,7 @@ class HYV4ToolExtractor:
         snapshot = "{" + ", ".join(snapshot_parts) + "}"
 
         # --- compute diff ---
-        argument_diff: str | None = None
+        argument_diff: Optional[str] = None
 
         if is_complete:
             # Tool call finished - send everything remaining.
@@ -990,10 +990,10 @@ class HYV4ToolParser(ToolParser):
 
     def get_structural_tag(
         self,
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         *,
         reasoning: bool = False,
-    ) -> StructuralTag | None:
+    ) -> Optional[StructuralTag]:
         """Build a structural tag matching HYV4's tool tokens.
 
         Overridden only to pass the per-checkpoint ``token_suffix`` through to
@@ -1114,7 +1114,7 @@ class HYV4ToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         delta = self._extractor.extract_tool_calls_streaming(
             previous_text,
             current_text,

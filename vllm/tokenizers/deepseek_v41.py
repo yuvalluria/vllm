@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 import copy
-from typing import Any
+from typing import Union, Any
 
 from transformers import TokenizersBackend
 
@@ -56,7 +56,7 @@ def get_deepseek_v41_tokenizer(tokenizer: HfTokenizer) -> HfTokenizer:
             messages: list[ChatCompletionMessageParam],
             tools: list[dict[str, Any]] | None = None,
             **kwargs,
-        ) -> str | list[int]:
+        ) -> Union[str, list][int]:
             # The generic renderer's conversation has already flattened text
             # parts with '\n'. V4.1 encodes the original messages with '\n\n'.
             conversation = _normalize_messages(messages)

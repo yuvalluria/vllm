@@ -3,7 +3,7 @@
 
 from collections.abc import Callable
 from dataclasses import InitVar
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, ClassVar, Literal, cast
 
 from pydantic import Field, field_validator
 from typing_extensions import Self
@@ -53,7 +53,7 @@ class SchedulerConfig:
     In real usage, this should be set in `EngineArgs.create_engine_config`.
     """
 
-    max_num_scheduled_tokens: int | None = Field(default=None, ge=0)
+    max_num_scheduled_tokens: Optional[int] = Field(default=None, ge=0)
     """Maximum number of tokens that the scheduler may issue in a single iteration.
     
     This is usually equal to max_num_batched_tokens, but can be smaller in cases
@@ -71,7 +71,7 @@ class SchedulerConfig:
     """For chunked prefill, a request is considered long if the prompt is
     longer than this number of tokens. 0 disables the cap (default)."""
 
-    max_num_queued_reqs: int | None = Field(default=None, ge=0)
+    max_num_queued_reqs: Optional[int] = Field(default=None, ge=0)
     """Maximum number of requests that can be in-flight (waiting or running)
     at the same time, or None for no limit. When the limit is reached, new
     requests are rejected with HTTP 503 so the client can retry on another
@@ -84,7 +84,7 @@ class SchedulerConfig:
     ``data_parallel_size * max_num_seqs`` plus the desired queue depth if
     it should not bind before per-rank admission does."""
 
-    max_num_queued_tokens: int | None = Field(default=None, ge=0)
+    max_num_queued_tokens: Optional[int] = Field(default=None, ge=0)
     """Maximum total prompt tokens of requests currently in the prefill
     phase, or None for no limit. When the limit is reached, new requests
     are rejected with HTTP 503.
@@ -156,12 +156,12 @@ class SchedulerConfig:
 
     # scheduler class or path. "vllm.v1.core.sched.scheduler.Scheduler"
     # (default) or "mod.custom_class".
-    scheduler_cls: str | type[object] | None = None
+    scheduler_cls: Union[str, type][object] | None = None
     """The scheduler class to use. "vllm.v1.core.sched.scheduler.Scheduler" is
     the default scheduler. Can be a class directly or the path to a class of
     form "mod.custom_class"."""
 
-    disable_hybrid_kv_cache_manager: bool | None = None
+    disable_hybrid_kv_cache_manager: Optional[bool] = None
     """If set to True, KV cache manager will allocate the same size of KV cache
     for all attention layers even if there are multiple type of attention layers
     like full attention and sliding window attention.
@@ -187,7 +187,7 @@ class SchedulerConfig:
     once every N engine steps, aligned across DP ranks, to better balance
     per-step forward-pass times."""
 
-    async_scheduling: bool | None = None
+    async_scheduling: Optional[bool] = None
     """If set to False, disable async scheduling. Async scheduling helps to
     avoid gaps in GPU utilization, leading to better latency and throughput.
     """

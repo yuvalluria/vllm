@@ -64,7 +64,7 @@ class DSparkMarkovHead(nn.Module):
         draft_vocab_size: int,
         markov_rank: int,
         prefix: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         retain_weight_for_gather: bool = False,
     ) -> None:
         super().__init__()
@@ -216,7 +216,7 @@ class Qwen3DSparkModel(DFlashQwen3Model):
                 getattr(config, "dspark_draft_topk", None) is not None
             ),
         )
-        self.confidence_head: DSparkConfidenceHead | None = None
+        self.confidence_head: Optional[DSparkConfidenceHead] = None
         if getattr(config, "enable_confidence_head", False):
             with_markov = getattr(config, "confidence_head_with_markov", False)
             input_dim = config.hidden_size

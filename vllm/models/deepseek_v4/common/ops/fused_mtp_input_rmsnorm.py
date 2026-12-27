@@ -18,7 +18,7 @@ inputs_embeds[token, :], task k+1 is hnorm on previous_hidden_states[token, k, :
 """
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -314,7 +314,7 @@ class MTPSharedHeadRMSNormKernel(
         weight: torch.Tensor,
         eps: float,
         *,
-        _output: Any | None = None,
+        _output: Optional[Any] = None,
     ) -> LaunchSpec:
         num_tokens, hidden = hidden_states.shape
         if _output is None:

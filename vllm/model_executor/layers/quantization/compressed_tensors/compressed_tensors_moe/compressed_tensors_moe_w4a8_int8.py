@@ -50,7 +50,7 @@ class CompressedTensorsW4A8Int8MoEMethod(CompressedTensorsMoEMethod):
         weight_quant: QuantizationArgs,
         input_quant: QuantizationArgs,
         moe: FusedMoEConfig,
-        layer_name: str | None = None,
+        layer_name: Optional[str] = None,
     ):
         super().__init__(moe)
         self.has_bias = self.moe.has_bias
@@ -258,7 +258,7 @@ class CompressedTensorsW4A8Int8MoEMethod(CompressedTensorsMoEMethod):
 
     def get_fused_moe_quant_config(
         self, layer: torch.nn.Module
-    ) -> FusedMoEQuantConfig | None:
+    ) -> Optional[FusedMoEQuantConfig]:
         # Determine block shape from group_size
         # group_size=-1 means channel-wise: (-1, 1)
         # group_size=N means group-wise: (1, N)
@@ -271,7 +271,7 @@ class CompressedTensorsW4A8Int8MoEMethod(CompressedTensorsMoEMethod):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert self.is_monolithic
         assert self.moe_kernel is not None
@@ -296,8 +296,8 @@ class CompressedTensorsW4A8Int8MoEMethod(CompressedTensorsMoEMethod):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert self.moe_kernel is not None
         return self.moe_kernel.apply(

@@ -83,7 +83,7 @@ class SharedOffloadRegion:
         self,
         engine_id: str,
         num_chunks: int,
-        rank: int | None,
+        rank: Optional[int],
         kv_bytes_per_chunk: int,
         cpu_page_size: int,
         barrier: Callable[[], None] | None = None,
@@ -105,8 +105,8 @@ class SharedOffloadRegion:
             self._worker_area_end = (rank + 1) * cpu_page_size
         try:
             try:
-                self.fd: int | None = os.open(
-                    self.mmap_path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600
+                self.fd: Optional[int] = os.open(
+                    self.mmap_path, os.Union[O_CREAT, os].Union[O_EXCL, os].O_RDWR, 0o600
                 )
             except FileExistsError:
                 # Joiner path — another worker won O_EXCL. Reopen and wait
@@ -137,11 +137,11 @@ class SharedOffloadRegion:
                     self.total_size_bytes / 1e9,
                 )
 
-            self.mmap_obj: mmap.mmap | None = mmap.mmap(
+            self.mmap_obj: mmap.Optional[mmap] = mmap.mmap(
                 self.fd,
                 self.total_size_bytes,
                 flags=mmap.MAP_SHARED,
-                prot=mmap.PROT_READ | mmap.PROT_WRITE,
+                prot=mmap.Union[PROT_READ, mmap].PROT_WRITE,
             )
         except Exception:
             if self._creator:
@@ -215,13 +215,13 @@ class SharedOffloadRegion:
 
         Must be called once per canonical tensor. The full mmap layout is:
 
-            worker0_chunk0 | worker1_chunk0 | ... | worker{M-1}_chunk0
-            worker0_chunk1 | worker1_chunk1 | ... | worker{M-1}_chunk1
+            Union[worker0_chunk0, worker1_chunk0] | ... | worker{M-1}_chunk0
+            Union[worker0_chunk1, worker1_chunk1] | ... | worker{M-1}_chunk1
             ...
 
         Each worker_chunk cell is cpu_page_size bytes and holds all canonical
         tensors for that worker and chunk concatenated:
-            [ tensor0_data | tensor1_data | ... | tensor{L-1}_data ]
+            [ Union[tensor0_data, tensor1_data] | ... | tensor{L-1}_data ]
 
         Consecutive rows are separated by row_stride = cpu_page_size * M.
 
@@ -259,9 +259,9 @@ class SharedOffloadRegion:
             |<-------- canonical area ------->|<-------- unused ------->|
             |  all workers share this area    |                         |
             |                                 |                         |
-            | [ canonical_t0 | canonical_t1 ] |                         |
-            | [ canonical_t0 | canonical_t1 ] |                         |
-            | [ canonical_t0 | canonical_t1 ] |                         |
+            | [ Union[canonical_t0, canonical_t1] ] |                         |
+            | [ Union[canonical_t0, canonical_t1] ] |                         |
+            | [ Union[canonical_t0, canonical_t1] ] |                         |
             ^                ^
             _canonical_offset=0, then advances by each tensor's size
 

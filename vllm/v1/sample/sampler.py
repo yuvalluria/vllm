@@ -75,7 +75,7 @@ class Sampler(nn.Module):
         logits: torch.Tensor,
         sampling_metadata: SamplingMetadata,
         predict_bonus_token: bool = False,
-        logprobs_mode_override: LogprobsMode | None = None,
+        logprobs_mode_override: Optional[LogprobsMode] = None,
     ) -> SamplerOutput:
         logprobs_mode = logprobs_mode_override or self.logprobs_mode
         # NOTE(woosuk): Use the original logits (before any penalties or
@@ -83,7 +83,7 @@ class Sampler(nn.Module):
         # This is different from the V0 sampler, which uses the logits that
         # is used for sampling (after penalties and temperature scaling).
         num_logprobs = sampling_metadata.max_num_logprobs
-        raw_logprobs: torch.Tensor | None = None
+        raw_logprobs: torch.Optional[Tensor] = None
         if num_logprobs is not None or sampling_metadata.logprob_token_ids:
             if logprobs_mode == "raw_logprobs":
                 raw_logprobs = self.compute_logprobs(logits)
@@ -154,7 +154,7 @@ class Sampler(nn.Module):
         logprobs: torch.Tensor,
         logprob_token_ids: dict[int, list[int]],
         sampled: torch.Tensor,
-    ) -> LogprobsTensors | None:
+    ) -> Optional[LogprobsTensors]:
         """Gather logprobs for specific token IDs requested per request.
 
         Used by the generative_scoring API to return logprobs for an explicit
@@ -245,8 +245,8 @@ class Sampler(nn.Module):
         self,
         logits: torch.Tensor,
         sampling_metadata: SamplingMetadata,
-        logprobs_mode_override: LogprobsMode | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        logprobs_mode_override: Optional[LogprobsMode] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """Sample logits based on sampling metadata.
 
         The various logits processing functions called in this method

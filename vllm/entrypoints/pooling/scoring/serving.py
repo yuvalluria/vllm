@@ -141,7 +141,7 @@ class ServingScores(PoolingServing):
         final_res_batch: list[PoolingRequestOutput],
         request_id: str,
         model_name: str,
-        documents: ScoreInput | list[ScoreInput],
+        documents: Union[ScoreInput, list][ScoreInput],
         top_n: int,
     ) -> JSONResponse:
         if not isinstance(documents, list):

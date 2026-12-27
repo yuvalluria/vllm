@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from itertools import product
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -103,10 +103,10 @@ def generate_inputs() -> dict[CaseKey, tuple[Any, ...]]:
     return inputs
 
 
-_pick_cache: dict[tuple[int, int, int], CaseKey | None] = {}
+_pick_cache: dict[tuple[int, int, int], Optional[CaseKey]] = {}
 
 
-def pick_config(args: tuple[Any, ...], config_keys: list[CaseKey]) -> CaseKey | None:
+def pick_config(args: tuple[Any, ...], config_keys: list[CaseKey]) -> Optional[CaseKey]:
     """Pick the best pre-tuned config for the given input shape.
 
     Selection strategy:

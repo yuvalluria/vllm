@@ -20,7 +20,7 @@ in :meth:`InklingMoE.load_expert_weight`.
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 from torch import nn
@@ -156,9 +156,9 @@ def inkling_gate_select(
     n_routed_experts: int,
     topk: int,
     n_shared_experts: int,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     route_scale: float,
-    global_scale: torch.Tensor | None,
+    global_scale: torch.Optional[Tensor],
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Sigmoid + bias + top-k + log-sigmoid renorm; returns (weights, ids)."""
     assert logits.dtype == torch.float32
@@ -217,14 +217,14 @@ class InklingGate(nn.Module):
             torch.empty(padded_experts, d_model), requires_grad=False
         )
         set_weight_attrs(self.weight, {"weight_loader": self._load_weight})
-        self.global_scale: Parameter | None
+        self.global_scale: Optional[Parameter]
         if use_global_scale:
             self.global_scale = Parameter(
                 torch.empty(1, dtype=torch.float32), requires_grad=False
             )
         else:
             self.global_scale = None
-        self.bias: Parameter | None
+        self.bias: Optional[Parameter]
         if use_gate_bias:
             self.bias = Parameter(
                 torch.empty(n_routed_experts, dtype=torch.float32),
@@ -306,7 +306,7 @@ class InklingSinkExperts(nn.Module):
             torch.empty(d_model, n_experts * intermediate_pp),
             requires_grad=False,
         )
-        self._unit: torch.Tensor | None = None
+        self._unit: torch.Optional[Tensor] = None
 
     def load_weight(self, key: str, weight: torch.Tensor) -> list[str]:
         """Load one checkpoint sink tensor (stacked over the S experts)."""
@@ -378,7 +378,7 @@ class InklingSinkExpertsLinear(nn.Module):
             prefix=f"{prefix}.w2",
         )
         self._w2_input_pp = self.w2.input_size_per_partition
-        self._col_expert: torch.Tensor | None = None
+        self._col_expert: torch.Optional[Tensor] = None
 
     def _gamma_expand(self, gammas: torch.Tensor) -> torch.Tensor:
         if self._col_expert is None or self._col_expert.device != gammas.device:
@@ -415,7 +415,7 @@ class InklingMoE(nn.Module):
         config: InklingModelConfig,
         *,
         prefix: str = "",
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
     ) -> None:
         super().__init__()
         # Overfit to the served checkpoint: sigmoid gate renormalized after
@@ -493,7 +493,7 @@ class InklingMoE(nn.Module):
         # multi-stream overlap). The routed GEMM runs on the default stream and
         # the sink chain on the aux stream, joined via these two events by
         # ``maybe_execute_in_parallel``.
-        self._sink_stream: torch.cuda.Stream | None = aux_stream()
+        self._sink_stream: torch.cuda.Optional[Stream] = aux_stream()
         self._sink_events = (torch.cuda.Event(), torch.cuda.Event())
 
     def _select_routed(
@@ -519,7 +519,7 @@ class InklingMoE(nn.Module):
         weights, ids = self.gate.select_experts(gating_output)
         return weights[:, :topk].contiguous(), ids[:, :topk].contiguous()
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor | None:
+    def forward(self, x: torch.Tensor) -> torch.Optional[Tensor]:
         router_logits = self.gate.compute_logits(x)
         num_tokens = x.shape[0]
         # One gate select per layer: the routed slice is stashed for the

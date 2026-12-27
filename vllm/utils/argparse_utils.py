@@ -16,7 +16,7 @@ from argparse import (
     _ArgumentGroup,
 )
 from collections import defaultdict
-from typing import Any, NoReturn
+from typing import Optional, Any, NoReturn
 
 import regex as re
 import yaml
@@ -123,7 +123,7 @@ class FlexibleArgumentParser(ArgumentParser):
         '   --json-arg \'{"key4": ["value3", "value4", "value5"]}\'\n'
         "   --json-arg.key4+ value3 --json-arg.key4+='value4,value5'\n\n"
     )
-    _search_keyword: str | None = None
+    _search_keyword: Optional[str] = None
 
     def __init__(self, *args, **kwargs):
         # Set the default "formatter_class" to SortedHelpFormatter
@@ -259,7 +259,7 @@ class FlexibleArgumentParser(ArgumentParser):
     def parse_args(  # type: ignore[override]
         self,
         args: list[str] | None = None,
-        namespace: Namespace | None = None,
+        namespace: Optional[Namespace] = None,
     ):
         if args is None:
             args = sys.argv[1:]

@@ -35,8 +35,8 @@ class Qwen4ExpPLEGroupedNorm(nn.Module):
         self,
         hidden_size: int,
         eps: float,
-        group_size: int | None,
-        dtype: torch.dtype | None,
+        group_size: Optional[int],
+        dtype: torch.Optional[dtype],
     ) -> None:
         super().__init__()
         if group_size is not None and hidden_size % group_size:
@@ -69,7 +69,7 @@ class Qwen4ExpPLELayer(nn.Module, MambaBase):
         config: Qwen4ExpTextConfig,
         vllm_config: VllmConfig,
         layer_idx: int = 0,
-        ple_dense_layer_id: int | None = None,
+        ple_dense_layer_id: Optional[int] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()

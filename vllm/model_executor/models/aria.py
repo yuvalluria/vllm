@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Literal
+from typing import Optional, Union, Annotated, Literal
 
 import torch
 import torch.nn as nn
@@ -58,7 +58,7 @@ class AriaImagePixelInputs(TensorSchema):
     ]
 
     pixel_mask: Annotated[
-        torch.Tensor | None,
+        torch.Optional[Tensor],
         TensorShape("bn", "h", "w"),
     ]
 
@@ -69,7 +69,7 @@ class AriaVisionTransformer(Idefics3VisionTransformer, SupportsQuant):
     def __init__(
         self,
         config: Idefics2VisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__(config, quant_config=quant_config, prefix=prefix)
@@ -160,7 +160,7 @@ class AriaProjector(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        attn_mask: torch.Tensor | None = None,
+        attn_mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         batch_size, num_patches = x.shape[0], x.shape[1]
 
@@ -198,7 +198,7 @@ class AriaTextMoELayer(nn.Module):
     def __init__(
         self,
         config: AriaTextConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -275,7 +275,7 @@ class AriaTextModel(LlamaModel, SupportsQuant):
     # Aria packs all experts into single (transposed) fc1/fc2 tensors, which is
     # exactly the pre-fused checkpoint layout FusedMoE self-loads once fc1/fc2
     # are renamed to the fused gate_up_proj/down_proj names.
-    hf_to_vllm_mapper = LlamaModel.hf_to_vllm_mapper | WeightsMapper(
+    hf_to_vllm_mapper = LlamaModel.Union[hf_to_vllm_mapper, WeightsMapper](
         orig_to_new_substr={
             "experts.fc1": "experts.gate_up_proj",
             "experts.fc2": "experts.down_proj",
@@ -298,7 +298,7 @@ class AriaProcessingInfo(BaseProcessingInfo):
     def get_hf_processor(self, **kwargs: object):
         return self.ctx.get_hf_processor(AriaProcessor, **kwargs)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_num_image_tokens(self) -> int:
@@ -400,7 +400,7 @@ class AriaForConditionalGeneration(nn.Module, SupportsMultiModal):
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|fim_prefix|><|img|><|fim_suffix|>"
 
@@ -447,7 +447,7 @@ class AriaForConditionalGeneration(nn.Module, SupportsMultiModal):
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> AriaImagePixelInputs | None:
+    ) -> Optional[AriaImagePixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         pixel_mask = kwargs.pop("pixel_mask", None)
 
@@ -462,8 +462,8 @@ class AriaForConditionalGeneration(nn.Module, SupportsMultiModal):
 
     def _create_patch_attention_mask(
         self,
-        pixel_mask: torch.Tensor | None,
-    ) -> torch.Tensor | None:
+        pixel_mask: torch.Optional[Tensor],
+    ) -> torch.Optional[Tensor]:
         if pixel_mask is None:
             return None
 
@@ -506,12 +506,12 @@ class AriaForConditionalGeneration(nn.Module, SupportsMultiModal):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -527,7 +527,7 @@ class AriaForConditionalGeneration(nn.Module, SupportsMultiModal):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 

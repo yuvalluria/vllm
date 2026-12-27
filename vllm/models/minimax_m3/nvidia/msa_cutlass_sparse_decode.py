@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -264,7 +264,7 @@ def prepare_decode_metadata(
     num_kv_heads: int,
     page_size: int,
     topk_blocks: int,
-    plan_cache: MSACutlassDecodePlanCache | None = None,
+    plan_cache: Optional[MSACutlassDecodePlanCache] = None,
 ) -> MSACutlassDecodeMetadata:
     """Prepare graph-stable runtime metadata for one sparse decode step."""
     cache = plan_cache or MSACutlassDecodePlanCache()

@@ -131,7 +131,7 @@ class DPCoordinator:
         """Returns tuple of ZMQ input address, output address."""
         return self.coord_in_address, self.coord_out_address
 
-    def shutdown(self, timeout: float | None = None) -> None:
+    def shutdown(self, timeout: Optional[float] = None) -> None:
         """Shutdown coordinator process with configurable timeout."""
         if self._finalizer.detach() is not None:
             shutdown([self.proc], timeout=timeout)
@@ -140,7 +140,7 @@ class DPCoordinator:
 class EngineState:
     def __init__(self):
         # [waiting, running, kv_cache_usage]
-        self.request_counts: list[int | float] = [0, 0, 0.0]
+        self.request_counts: list[Union[int, float]] = [0, 0, 0.0]
 
 
 class DPCoordinatorProc:
@@ -203,7 +203,7 @@ class DPCoordinatorProc:
         stats_changed = False
         last_stats_step = -1
         last_stats_wave = -1
-        last_step_counts: list[list[int | float]] | None = None
+        last_step_counts: list[list[Union[int, float]]] | None = None
 
         with (
             make_zmq_socket(
@@ -458,7 +458,7 @@ class DPCoordinatorProc:
 
     @staticmethod
     def _send_start_wave(
-        socket: zmq.Socket, wave: int, exclude_engine_index: int | None
+        socket: zmq.Socket, wave: int, exclude_engine_index: Optional[int]
     ):
         """Broadcast the START_DP_WAVE message to all the engines.
         It includes the current wave number and index of engine which
@@ -468,7 +468,7 @@ class DPCoordinatorProc:
         wave_encoded = msgspec.msgpack.encode((wave, exclude_engine_index))
         socket.send_multipart((EngineCoreRequestType.START_DP_WAVE.value, wave_encoded))
 
-    def _get_engine_counts(self, do_copy=False) -> list[list[int | float]]:
+    def _get_engine_counts(self, do_copy=False) -> list[list[Union[int, float]]]:
         """Return list of [waiting, running] count lists for each engine."""
         if do_copy:
             return [copy.copy(e.request_counts) for e in self.engines]

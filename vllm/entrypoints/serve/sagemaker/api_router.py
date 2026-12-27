@@ -3,7 +3,7 @@
 import json
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
-from typing import Any
+from typing import Optional, Any
 
 import model_hosting_container_standards.sagemaker as sagemaker_standards
 import pydantic
@@ -23,14 +23,14 @@ from vllm.tasks import SupportedTask
 # TODO: RequestType = TypeForm[BaseModel] when recognized by type checkers
 # (requires typing_extensions >= 4.13)
 RequestType = Any
-GetHandlerFn = Callable[[Request], BaseServing | None]
+GetHandlerFn = Callable[[Request], Optional[BaseServing]]
 EndpointFn = Callable[[RequestType, Request], Awaitable[Any]]
 
 
 def attach_router(
     app: FastAPI,
     supported_tasks: tuple["SupportedTask", ...],
-    model_config: ModelConfig | None = None,
+    model_config: Optional[ModelConfig] = None,
 ):
     router = APIRouter()
 

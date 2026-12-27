@@ -29,10 +29,10 @@ def chunk_gated_delta_rule_fwd(
     scale: float,
     initial_state: torch.Tensor,
     output_final_state: bool,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
-    chunk_offsets: torch.Tensor | None = None,
-    core_attn_out: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
+    chunk_offsets: torch.Optional[Tensor] = None,
+    core_attn_out: torch.Optional[Tensor] = None,
 ):
     g = chunk_local_cumsum(
         g, chunk_size=FLA_CHUNK_SIZE, cu_seqlens=cu_seqlens, chunk_indices=chunk_indices
@@ -100,11 +100,11 @@ class ChunkGatedDeltaRuleFunction(torch.autograd.Function):
         scale: float,
         initial_state: torch.Tensor,
         output_final_state: bool,
-        cu_seqlens: torch.Tensor | None = None,
-        chunk_indices: torch.Tensor | None = None,
-        chunk_offsets: torch.Tensor | None = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
+        chunk_indices: torch.Optional[Tensor] = None,
+        chunk_offsets: torch.Optional[Tensor] = None,
         use_qk_l2norm_in_kernel: bool = False,
-        core_attn_out: torch.Tensor | None = None,
+        core_attn_out: torch.Optional[Tensor] = None,
     ):
         if use_qk_l2norm_in_kernel:
             q = l2norm_fwd(q)
@@ -144,11 +144,11 @@ def chunk_gated_delta_rule(
     scale: float = None,
     initial_state: torch.Tensor = None,
     output_final_state: bool = False,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
-    chunk_offsets: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
+    chunk_offsets: torch.Optional[Tensor] = None,
     use_qk_l2norm_in_kernel: bool = False,
-    core_attn_out: torch.Tensor | None = None,
+    core_attn_out: torch.Optional[Tensor] = None,
 ):
     r"""
     Args:

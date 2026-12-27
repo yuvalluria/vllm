@@ -103,11 +103,9 @@ class Ovis2_5Processor(ProcessorMixin):
     def __call__(
         self,
         images: ImageInput = None,
-        videos: np.ndarray | list[ImageInput] = None,
-        text: TextInput
-        | PreTokenizedInput
-        | list[TextInput]
-        | list[PreTokenizedInput] = None,
+        videos: np.Union[ndarray, list][ImageInput] = None,
+        text: Union[TextInput, PreTokenizedInput]
+        | Union[list[TextInput], list[PreTokenizedInput]] = None,
         **kwargs: Unpack[Ovis2_5ProcessorKwargs],
     ) -> BatchFeature:
         """
@@ -383,12 +381,12 @@ class Ovis2_5Processor(ProcessorMixin):
 
     def preprocess_multidata(
         self,
-        images: PIL.Image.Image | list[PIL.Image.Image] | None = None,
-        video: list[PIL.Image.Image] | np.ndarray | None = None,
-        do_convert_rgb: bool | None = True,
+        images: PIL.Image.Union[Image, list][PIL.Image.Image] | None = None,
+        video: list[PIL.Image.Image] | np.Optional[ndarray] = None,
+        do_convert_rgb: Optional[bool] = True,
         min_pixels: int = MIN_PIXELS,
         max_pixels: int = MAX_PIXELS,
-        return_tensors: str | None = "pt",
+        return_tensors: Optional[str] = "pt",
     ):
         is_video = False
         if images is not None:

@@ -47,7 +47,7 @@ class OffloadingConnectorWorker:
         self.spec = spec
         self.vllm_config = vllm_config
         self.kv_cache_config = kv_cache_config
-        self.worker: OffloadingWorker | None = None
+        self.worker: Optional[OffloadingWorker] = None
         # Non-writers still ack: pending_count waits for world_size per job.
         self._is_store_writer = (
             not self.spec.replicated_layout or self.spec.config.parallel.rank == 0
@@ -296,7 +296,7 @@ class OffloadingConnectorWorker:
 
         return set(), finished_recving
 
-    def build_connector_worker_meta(self) -> OffloadingWorkerMetadata | None:
+    def build_connector_worker_meta(self) -> Optional[OffloadingWorkerMetadata]:
         """Return completed transfer job IDs since the last call."""
         if not self._connector_worker_meta.completed_jobs:
             return None

@@ -89,7 +89,7 @@ class Hf3fsClient:
         self.iov_w = None
         try:
             # Create the file if it doesn't exist and set its size
-            self.file = os.open(self.path, os.O_RDWR | os.O_CREAT)
+            self.file = os.open(self.path, os.Union[O_RDWR, os].O_CREAT)
             os.ftruncate(self.file, size)
             register_fd(self.file)
 

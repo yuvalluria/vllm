@@ -78,7 +78,7 @@ class Dots3NoteForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return f"{IMAGE_START}{IMAGE_PAD}{IMAGE_END}"
         if modality.startswith("audio"):
@@ -126,7 +126,7 @@ class Dots3NoteForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
         )
 
         with self._mark_tower_model(vllm_config, {"image", "audio", "video"}):
-            self.visual: DotsMoEVitModel | None
+            self.visual: Optional[DotsMoEVitModel]
             if image_enabled:
                 assert vision_config_dict is not None
                 with _skip_linear_init():
@@ -135,7 +135,7 @@ class Dots3NoteForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
                     )
             else:
                 self.visual = None
-            self.audio_tower: Dots3NoteAudioModel | None
+            self.audio_tower: Optional[Dots3NoteAudioModel]
             if audio_enabled:
                 assert audio_config_dict is not None
                 self.audio_tower = Dots3NoteAudioModel(
@@ -166,7 +166,7 @@ class Dots3NoteForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
         if self.audio_tower is None:
             orig_to_new_prefix["audio_tower."] = None
         if orig_to_new_prefix:
-            self.hf_to_vllm_mapper = self.hf_to_vllm_mapper | WeightsMapper(
+            self.hf_to_vllm_mapper = self.Union[hf_to_vllm_mapper, WeightsMapper](
                 orig_to_new_prefix=orig_to_new_prefix
             )
 
@@ -296,12 +296,12 @@ class Dots3NoteForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         return self.language_model(
             input_ids,
             positions,
@@ -309,7 +309,7 @@ class Dots3NoteForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
             inputs_embeds,
         )
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

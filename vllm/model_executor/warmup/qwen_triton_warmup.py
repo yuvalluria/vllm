@@ -3,7 +3,7 @@
 """Warm up Qwen Triton kernels from the loaded model's compile keys."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -98,7 +98,7 @@ def _split_qwen_gdn_cache(kv_cache: object) -> tuple[torch.Tensor, torch.Tensor]
 
 def _qwen_gdn_warmup_config(
     static_forward_context: object,
-) -> _QwenGDNWarmupConfig | None:
+) -> Optional[_QwenGDNWarmupConfig]:
     found_layer = False
     for layer in _iter_qwen_gdn_layers(static_forward_context):
         found_layer = True

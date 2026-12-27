@@ -5,7 +5,7 @@ import time
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import NamedTuple
+from typing import Optional, NamedTuple
 
 import numpy as np
 import torch
@@ -713,7 +713,7 @@ class SingleDirectionOffloadingHandler:
 
     def shutdown(self) -> None:
         """Drain this direction and release its transfer-side resources."""
-        sync_error: Exception | None = None
+        sync_error: Optional[Exception] = None
         while self._transfers:
             transfer = self._transfers[0]
             try:
@@ -752,7 +752,7 @@ class CPUOffloadingWorker(OffloadingWorker):
         kv_caches: CanonicalKVCaches,
         blocks_per_chunk: int,
         num_cpu_chunks: int,
-        mmap_region: SharedOffloadRegion | None = None,
+        mmap_region: Optional[SharedOffloadRegion] = None,
         canonical_layout: bool = False,
     ):
         assert not canonical_layout or mmap_region is not None

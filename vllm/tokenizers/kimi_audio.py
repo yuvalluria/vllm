@@ -6,7 +6,7 @@ import contextlib
 import json
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, overload
+from typing import Optional, Union, Any, overload
 
 import pybase64
 import tiktoken
@@ -55,11 +55,11 @@ class KimiAudioTokenizer(TokenizerLike):
     @classmethod
     def from_pretrained(
         cls,
-        path_or_repo_id: str | Path,
+        path_or_repo_id: Union[str, Path],
         *args,
         trust_remote_code: bool = False,
-        revision: str | None = None,
-        download_dir: str | None = None,
+        revision: Optional[str] = None,
+        download_dir: Optional[str] = None,
         **kwargs,
     ) -> "KimiAudioTokenizer":
         if args:
@@ -268,7 +268,7 @@ class KimiAudioTokenizer(TokenizerLike):
             for token_id, token in self._added_tokens_decoder.items()
         }
 
-    def _maybe_truncate(self, tokens: list[int], max_length: int | None) -> list[int]:
+    def _maybe_truncate(self, tokens: list[int], max_length: Optional[int]) -> list[int]:
         if max_length is None or len(tokens) <= max_length:
             return tokens
         if self.truncation_side == "left":
@@ -278,8 +278,8 @@ class KimiAudioTokenizer(TokenizerLike):
     def encode(
         self,
         text: str,
-        truncation: bool | None = None,
-        max_length: int | None = None,
+        truncation: Optional[bool] = None,
+        max_length: Optional[int] = None,
         add_special_tokens: bool = True,
         **kwargs,
     ) -> list[int]:
@@ -318,7 +318,7 @@ class KimiAudioTokenizer(TokenizerLike):
     @overload
     def convert_tokens_to_ids(self, tokens: list[str]) -> list[int]: ...
 
-    def convert_tokens_to_ids(self, tokens: str | list[str]) -> int | list[int]:
+    def convert_tokens_to_ids(self, tokens: Union[str, list][str]) -> Union[int, list][int]:
         if isinstance(tokens, str):
             return self._token_to_id.get(tokens, self._unk_token_id)
         return [self._token_to_id.get(token, self._unk_token_id) for token in tokens]
@@ -339,11 +339,11 @@ class KimiAudioTokenizer(TokenizerLike):
 
     def __call__(
         self,
-        text: str | list[str],
-        text_pair: str | None = None,
+        text: Union[str, list][str],
+        text_pair: Optional[str] = None,
         add_special_tokens: bool = True,
         truncation: bool = False,
-        max_length: int | None = None,
+        max_length: Optional[int] = None,
         **kwargs,
     ) -> BatchEncoding:
         if text_pair is not None:
@@ -376,8 +376,8 @@ class KimiAudioTokenizer(TokenizerLike):
         return BatchEncoding({"input_ids": input_ids, "attention_mask": attention_mask})
 
     def get_chat_template(
-        self, chat_template: str | None, tools: list[dict[str, Any]] | None = None
-    ) -> str | None:
+        self, chat_template: Optional[str], tools: list[dict[str, Any]] | None = None
+    ) -> Optional[str]:
         del tools
         return chat_template
 
@@ -385,10 +385,10 @@ class KimiAudioTokenizer(TokenizerLike):
         self,
         messages: list[ChatCompletionMessageParam] | None = None,
         tools: list[dict[str, Any]] | None = None,
-        chat_template: str | None = None,
+        chat_template: Optional[str] = None,
         tokenize: bool = False,
         **kwargs,
-    ) -> str | list[int]:
+    ) -> Union[str, list][int]:
         # Handle both 'messages' (protocol) and 'conversation' (caller) parameter names
         conversation = messages if messages is not None else kwargs.get("conversation")
         if conversation is None:

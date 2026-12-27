@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import torch.nn as nn
@@ -55,12 +55,12 @@ class DeepseekV41ModelState(DefaultModelState):
         self,
         vllm_config: VllmConfig,
         model: nn.Module,
-        encoder_cache: EncoderCache | None,
+        encoder_cache: Optional[EncoderCache],
         device: torch.device,
     ):
         super().__init__(vllm_config, model, encoder_cache, device)
         depth = model.token_lookback_depth
-        self.lookback_token_ids: torch.Tensor | None = None
+        self.lookback_token_ids: torch.Optional[Tensor] = None
         if depth > 0:
             # Persistent so a captured graph can read it on replay.
             self.lookback_token_ids = torch.full(
@@ -69,7 +69,7 @@ class DeepseekV41ModelState(DefaultModelState):
 
     def prepare_inputs(
         self, input_batch: InputBatch, req_states: RequestState
-    ) -> dict[str, torch.Tensor | None]:
+    ) -> dict[str, torch.Optional[Tensor]]:
         model_inputs = super().prepare_inputs(input_batch, req_states)
         window = self.lookback_token_ids
         if window is None:

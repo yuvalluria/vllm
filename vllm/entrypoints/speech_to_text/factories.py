@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from fastapi import FastAPI
 
@@ -41,7 +41,7 @@ def init_speech_to_text_state(
     engine_client: "EngineClient",
     state: "State",
     args: "Namespace",
-    request_logger: RequestLogger | None,
+    request_logger: Optional[RequestLogger],
     supported_tasks: tuple["SupportedTask", ...],
 ):
     if "transcription" in supported_tasks:

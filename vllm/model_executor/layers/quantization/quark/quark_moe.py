@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -109,14 +109,14 @@ __all__ = [
 
 
 class QuarkMoEMethod(FusedMoEMethodBase):
-    supported_activation_quant_keys: list[QuantKey | None] = []
+    supported_activation_quant_keys: list[Optional[QuantKey]] = []
     supported_weight_quant_keys: list[QuantKey] = []
 
     def __init__(
         self,
         moe: FusedMoEConfig,
         weight_quant_key: QuantKey,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         super().__init__(moe)
         if activation_quant_key not in self.supported_activation_quant_keys:
@@ -135,8 +135,8 @@ class QuarkMoEMethod(FusedMoEMethodBase):
         layer_type: type[torch.nn.Module],
         layer_name: str,
     ) -> tuple[
-        QuantKey | None,
-        QuantKey | None,
+        Optional[QuantKey],
+        Optional[QuantKey],
         type["QuarkMoEMethod"] | None,
     ]:
         """Return the quantization target for a routed-experts layer."""
@@ -200,8 +200,8 @@ class QuarkMoEMethod(FusedMoEMethodBase):
         quant_config: "QuarkConfig",  # type: ignore # noqa E501 # noqa F821
         module: RoutedExperts,
         method_cls: type["QuarkMoEMethod"],
-        weight_quant_key: QuantKey | None,
-        activation_quant_key: QuantKey | None,
+        weight_quant_key: Optional[QuantKey],
+        activation_quant_key: Optional[QuantKey],
     ) -> "QuarkMoEMethod":
         if weight_quant_key is None:
             raise RuntimeError("Unsupported FusedMoe scheme")
@@ -247,7 +247,7 @@ class QuarkW8A8Fp8MoEMethod(QuarkMoEMethod):
         self,
         moe: FusedMoEConfig,
         weight_quant_key: QuantKey,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         super().__init__(moe, weight_quant_key, activation_quant_key)
         self.weight_dtype = "fp8"
@@ -624,8 +624,8 @@ class QuarkW8A8Fp8MoEMethod(QuarkMoEMethod):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert self.moe_kernel is not None
         return self.moe_kernel.apply(
@@ -663,7 +663,7 @@ class QuarkW8A8Int8MoEMethod(QuarkMoEMethod):
         self,
         moe: FusedMoEConfig,
         weight_quant_key: QuantKey,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         super().__init__(moe, weight_quant_key, activation_quant_key)
 
@@ -682,9 +682,9 @@ class QuarkW8A8Int8MoEMethod(QuarkMoEMethod):
         assert self.activation_quant_key is not None
         self.static_input_scales = self.activation_quant_key.scale.static
 
-        self.moe_quant_config: FusedMoEQuantConfig | None = None
-        self.moe_kernel: mk.FusedMoEKernel | None = None
-        self.int8_backend: Int8MoeBackend | None = None
+        self.moe_quant_config: Optional[FusedMoEQuantConfig] = None
+        self.moe_kernel: mk.Optional[FusedMoEKernel] = None
+        self.int8_backend: Optional[Int8MoeBackend] = None
         self.experts_cls: type[mk.FusedMoEExperts] | None = None
 
         # Dynamic-activation INT8 MoE goes through the oracle + modular kernel.
@@ -972,7 +972,7 @@ class QuarkW8A8Int8MoEMethod(QuarkMoEMethod):
 
     def get_fused_moe_quant_config(
         self, layer: torch.nn.Module
-    ) -> FusedMoEQuantConfig | None:
+    ) -> Optional[FusedMoEQuantConfig]:
         # Static-activation INT8 has no oracle backend (it uses the legacy
         # fused_experts path); build its config directly.
         if self.int8_backend is None:
@@ -1003,8 +1003,8 @@ class QuarkW8A8Int8MoEMethod(QuarkMoEMethod):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         if self.moe_kernel is not None:
             return self.moe_kernel.apply(
@@ -1048,7 +1048,7 @@ class QuarkW4A8Fp8MoEMethod(QuarkMoEMethod):
     def __init__(
         self,
         moe: FusedMoEConfig,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         super().__init__(moe, kInt4W4A8StaticChannelSym, activation_quant_key)
 
@@ -1176,8 +1176,8 @@ class QuarkW4A8Fp8MoEMethod(QuarkMoEMethod):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         from vllm.model_executor.layers.fused_moe.experts.rocm_aiter_moe import (
             rocm_aiter_fused_experts,
@@ -1210,7 +1210,7 @@ class QuarkOCP_MX_MoEMethod(QuarkMoEMethod):
         self,
         moe: FusedMoEConfig,
         weight_quant_key: QuantKey,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         super().__init__(moe, weight_quant_key, activation_quant_key)
         self.weight_dtype = next(
@@ -1219,7 +1219,7 @@ class QuarkOCP_MX_MoEMethod(QuarkMoEMethod):
             if quant_key == weight_quant_key
         )
         if activation_quant_key in {kFp8DynamicTensorSym, kFp8StaticTensorSym}:
-            self.input_dtype: str | None = "fp8"
+            self.input_dtype: Optional[str] = "fp8"
         elif activation_quant_key is None:
             self.input_dtype = None
         else:
@@ -1244,7 +1244,7 @@ class QuarkOCP_MX_MoEMethod(QuarkMoEMethod):
         # use kernel abstraction for all OCP MX MOE implementations.
         self.mxfp4_backend: Mxfp4MoeBackend = Mxfp4MoeBackend.NONE
         self.experts_cls: type[mk.FusedMoEExperts] | None = None
-        self.moe_kernel: mk.FusedMoEKernel | None = None
+        self.moe_kernel: mk.Optional[FusedMoEKernel] = None
 
         # Used for triton kernel precision configs (W4A8, TRITON backends)
         self.w13_precision_config = None
@@ -1499,7 +1499,7 @@ class QuarkOCP_MX_MoEMethod(QuarkMoEMethod):
 
     def get_fused_moe_quant_config(
         self, layer: RoutedExperts
-    ) -> FusedMoEQuantConfig | None:
+    ) -> Optional[FusedMoEQuantConfig]:
         # For oracle-based backends (W4A16, W4A8), use make_mxfp4_moe_quant_config
         if self.mxfp4_backend not in (Mxfp4MoeBackend.NONE, Mxfp4MoeBackend.EMULATION):
             # Determine scale source based on backend type
@@ -1583,8 +1583,8 @@ class QuarkOCP_MX_MoEMethod(QuarkMoEMethod):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert self.moe_kernel is not None
         return self.moe_kernel.apply(
@@ -1605,8 +1605,8 @@ class QuarkOCP_MX_MoEMethod(QuarkMoEMethod):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        input_ids: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         assert self.is_monolithic
         assert self.moe_kernel is not None
         return self.moe_kernel.apply_monolithic(
@@ -1629,7 +1629,7 @@ class QuarkNvfp4MoEMethod(QuarkMoEMethod):
         self,
         moe: FusedMoEConfig,
         quant_config: "QuarkConfig",  # type: ignore # noqa E501 # noqa F821
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         super().__init__(moe, kNvfp4Static, activation_quant_key)
         self.quant_config = quant_config
@@ -1812,7 +1812,7 @@ class QuarkNvfp4MoEMethod(QuarkMoEMethod):
 
     def get_fused_moe_quant_config(
         self, layer: torch.nn.Module
-    ) -> FusedMoEQuantConfig | None:
+    ) -> Optional[FusedMoEQuantConfig]:
         return make_nvfp4_moe_quant_config(
             backend=self.nvfp4_backend,
             w13_scale=layer.w13_weight_scale,
@@ -1833,8 +1833,8 @@ class QuarkNvfp4MoEMethod(QuarkMoEMethod):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert self.moe_kernel is not None
         return self.moe_kernel.apply(

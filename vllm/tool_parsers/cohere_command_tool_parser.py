@@ -46,8 +46,8 @@ class BaseCohereCommandToolParser(ToolParser):
         self._pending_streaming_tool_call_ids: dict[int, str] = {}
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         request = super().adjust_request(request)
         request.skip_special_tokens = False
         return request
@@ -61,7 +61,7 @@ class BaseCohereCommandToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         r = self.melody_streaming.write_decoded(delta_text)
         if r.content is not None:
             return DeltaMessage(content=r.content)

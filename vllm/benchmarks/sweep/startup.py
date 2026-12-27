@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
-from typing import ClassVar
+from typing import Optional, ClassVar
 
 from vllm.benchmarks.startup import add_cli_args as add_startup_cli_args
 from vllm.utils.argparse_utils import FlexibleArgumentParser
@@ -125,7 +125,7 @@ def _get_comb_base_path(
     return experiment_dir / sanitize_filename("-".join(parts))
 
 
-def _get_comb_run_path(base_path: Path, run_number: int | None) -> Path:
+def _get_comb_run_path(base_path: Path, run_number: Optional[int]) -> Path:
     if run_number is None:
         return base_path / "summary.json"
     return base_path / f"run={run_number}.json"
@@ -231,7 +231,7 @@ def run_combs(
     num_runs: int,
     show_stdout: bool,
     dry_run: bool,
-) -> "pd.DataFrame | None":
+) -> "pd.Optional[DataFrame]":
     all_data = list[dict[str, object]]()
     for serve_comb in serve_params:
         for startup_comb in startup_params:

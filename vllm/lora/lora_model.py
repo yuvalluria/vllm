@@ -98,7 +98,7 @@ class LoRAModel:
             is_3d_lora_weight=self.is_3d_lora_weight,
         )
 
-    def get_lora(self, module_name: str) -> LoRALayerWeights | None:
+    def get_lora(self, module_name: str) -> Optional[LoRALayerWeights]:
         """Get LoRA for a given module by name"""
         return self.loras.get(module_name, None)
 
@@ -120,9 +120,9 @@ class LoRAModel:
         tensors: dict[str, torch.Tensor],
         peft_helper: PEFTHelper,
         device: str = "cuda",
-        dtype: torch.dtype | None = None,
-        model_vocab_size: int | None = None,
-        weights_mapper: WeightsMapper | None = None,
+        dtype: torch.Optional[dtype] = None,
+        model_vocab_size: Optional[int] = None,
+        weights_mapper: Optional[WeightsMapper] = None,
         skip_prefixes: list[str] | None = None,
     ) -> "LoRAModel":
         """Create a LoRAModel from a dictionary of tensors."""
@@ -170,14 +170,14 @@ class LoRAModel:
         expected_lora_modules: set[str],
         peft_helper: PEFTHelper,
         *,
-        lora_model_id: int | None = None,
+        lora_model_id: Optional[int] = None,
         device: str = "cuda",
-        dtype: torch.dtype | None = None,
-        model_vocab_size: int | None = None,
-        weights_mapper: WeightsMapper | None = None,
-        tensorizer_config_dict: dict | None = None,
+        dtype: torch.Optional[dtype] = None,
+        model_vocab_size: Optional[int] = None,
+        weights_mapper: Optional[WeightsMapper] = None,
+        tensorizer_config_dict: Optional[dict] = None,
         skip_prefixes: list[str] | None = None,
-        moe_ep_spec: MoEEPLoadSpec | None = None,
+        moe_ep_spec: Optional[MoEEPLoadSpec] = None,
     ) -> "LoRAModel":
         """Create a LoRAModel from a local checkpoint.
 

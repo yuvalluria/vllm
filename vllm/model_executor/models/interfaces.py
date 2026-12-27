@@ -15,7 +15,7 @@ from collections.abc import (
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass
 from operator import attrgetter
-from typing import (
+from typing import Optional, Union, (
     TYPE_CHECKING,
     Any,
     ClassVar,
@@ -71,7 +71,7 @@ if TYPE_CHECKING:
 
 logger = init_logger(__name__)
 
-MultiModalEmbeddings: TypeAlias = list[Tensor] | Tensor | tuple[Tensor, ...]
+MultiModalEmbeddings: TypeAlias = list[Tensor] | Union[Tensor, tuple][Tensor, ...]
 """
 The output embeddings must be one of the following formats:
 
@@ -111,7 +111,7 @@ class StreamingTranscriptionPostProcessor:
         return text_delta
 
 
-def _require_is_multimodal(is_multimodal: Tensor | None) -> Tensor:
+def _require_is_multimodal(is_multimodal: Optional[Tensor]) -> Tensor:
     """
     A helper function to be used in the context of
     [vllm.model_executor.models.interfaces.SupportsMultiModal.embed_input_ids][]
@@ -145,7 +145,7 @@ class SupportsMultiModalEmbeddings(Protocol):
         input_ids: Tensor,
         multimodal_embeddings: None = None,
         *,
-        is_multimodal: Tensor | None = None,
+        is_multimodal: Optional[Tensor] = None,
     ) -> Tensor: ...
 
     @overload
@@ -224,7 +224,7 @@ class SupportsMultiModal(SupportsMultiModalEmbeddings, Protocol):
     """
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         """
         Get the placeholder text for the `i`th `modality` item in the prompt.
         """
@@ -300,7 +300,7 @@ class SupportsMultiModal(SupportsMultiModalEmbeddings, Protocol):
         self,
         vllm_config: "VllmConfig",
         *,
-        targets: type[nn.Module] | tuple[type[nn.Module], ...] | None = None,
+        targets: Union[type[nn.Module], tuple[type[nn.Module]], ...] | None = None,
     ):
         """
         Mark each child module that was assigned to this model during this context
@@ -336,7 +336,7 @@ class SupportsMultiModal(SupportsMultiModalEmbeddings, Protocol):
         vllm_config: "VllmConfig",
         modalities: set[str] | str,
         *,
-        targets: type[nn.Module] | tuple[type[nn.Module], ...] | None = None,
+        targets: Union[type[nn.Module], tuple[type[nn.Module]], ...] | None = None,
     ):
         """
         Mark each child module that was assigned to this model during this context
@@ -394,8 +394,8 @@ class SupportsMultiModal(SupportsMultiModalEmbeddings, Protocol):
         self,
         vllm_config: "VllmConfig",
         *,
-        language_targets: type[nn.Module] | tuple[type[nn.Module], ...],
-        tower_targets: dict[str, type[nn.Module] | tuple[type[nn.Module], ...]],
+        language_targets: Union[type[nn.Module], tuple[type[nn.Module]], ...],
+        tower_targets: Union[dict[str, type[nn.Module], tuple[type[nn.Module]], ...]],
     ):
         """
         Composite wrapper over `_mark_language_model` and
@@ -442,9 +442,9 @@ class SupportsMultiModal(SupportsMultiModalEmbeddings, Protocol):
         self,
         *,
         modality: str,
-        mm_kwargs: "MultiModalKwargsItem | None",
+        mm_kwargs: "Optional[MultiModalKwargsItem]",
         num_mm_embeds: int,
-    ) -> tuple[int, int | None]:
+    ) -> tuple[int, Optional[int]]:
         """
         Return ``(tower_tokens, connector_tokens)`` for multimodal LoRA mappings.
 
@@ -465,7 +465,7 @@ class SupportsMultiModal(SupportsMultiModalEmbeddings, Protocol):
         input_ids: Tensor,
         embed_input_ids: Callable[[Tensor], Tensor],
         *,
-        is_multimodal: Tensor | None,
+        is_multimodal: Optional[Tensor],
     ) -> Tensor:
         if is_multimodal is not None and self._has_oov_mm_tokens:
             # Force all input IDs to be in vocab; we do this instead of squeezing
@@ -485,7 +485,7 @@ class SupportsMultiModal(SupportsMultiModalEmbeddings, Protocol):
         input_ids: Tensor,
         multimodal_embeddings: None = None,
         *,
-        is_multimodal: Tensor | None = None,
+        is_multimodal: Optional[Tensor] = None,
     ) -> Tensor: ...
 
     @overload
@@ -500,9 +500,9 @@ class SupportsMultiModal(SupportsMultiModalEmbeddings, Protocol):
     def embed_input_ids(
         self,
         input_ids: Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: Tensor | None = None,
+        is_multimodal: Optional[Tensor] = None,
     ) -> Tensor:
         """
         Apply token embeddings to `input_ids`.
@@ -656,7 +656,7 @@ class SupportsScoreTemplate(Protocol):
     """
 
     @classmethod
-    def get_score_template(cls, query: str, document: str) -> str | None:
+    def get_score_template(cls, query: str, document: str) -> Optional[str]:
         """
         Generate a full prompt by populating the score template with query and document content.
         """  # noqa: E501
@@ -706,7 +706,7 @@ class SupportsLoRA(Protocol):
     packed_modules_mapping: dict[str, list[str]] = {}
     # Module prefixes to skip during LoRA loading (e.g., ["mtp."] for MTP layers)
     lora_skip_prefixes: ClassVar[list[str]] = []
-    lora_manager: "LoRAModelManager | None"
+    lora_manager: "Optional[LoRAModelManager]"
 
 
 # We can't use runtime_checkable with ClassVar for issubclass checks
@@ -792,11 +792,11 @@ class SupportsPP(Protocol):
 
     def forward(
         self,
-        input_ids: Tensor | None,
+        input_ids: Optional[Tensor],
         positions: Tensor,
         *,
-        intermediate_tensors: "IntermediateTensors | None",
-    ) -> "Tensor | IntermediateTensors | tuple[Tensor, list[Tensor]]":
+        intermediate_tensors: "Optional[IntermediateTensors]",
+    ) -> "Union[Tensor, IntermediateTensors] | tuple[Tensor, list[Tensor]]":
         """
         Accept [`IntermediateTensors`][vllm.sequence.IntermediateTensors] when
         PP rank > 0.
@@ -817,11 +817,11 @@ class _SupportsPPType(Protocol):
 
     def forward(
         self,
-        input_ids: Tensor | None,
+        input_ids: Optional[Tensor],
         positions: Tensor,
         *,
-        intermediate_tensors: "IntermediateTensors | None",
-    ) -> "Tensor | IntermediateTensors | tuple[Tensor, list[Tensor]]": ...
+        intermediate_tensors: "Optional[IntermediateTensors]",
+    ) -> "Union[Tensor, IntermediateTensors] | tuple[Tensor, list[Tensor]]": ...
 
 
 @overload
@@ -834,7 +834,7 @@ def supports_pp(model: object) -> TypeIs[SupportsPP]: ...
 
 def supports_pp(
     model: type[object] | object,
-) -> bool | TypeIs[type[SupportsPP]] | TypeIs[SupportsPP]:
+) -> Union[bool, TypeIs][type[SupportsPP]] | TypeIs[SupportsPP]:
     supports_attributes = _supports_pp_attributes(model)
     supports_inspect = _supports_pp_inspect(model)
 
@@ -1080,7 +1080,7 @@ class MixtureOfExperts(Protocol):
     ) -> None: ...
 
 
-def get_mixture_of_experts_model(model: object) -> MixtureOfExperts | None:
+def get_mixture_of_experts_model(model: object) -> Optional[MixtureOfExperts]:
     """Return the MixtureOfExperts contained within an arbitrary model.
 
     - If the model itself is a MixtureOfExperts, return the model directly.
@@ -1225,9 +1225,9 @@ class SupportsLateInteraction(Protocol):
 class SupportsQuant:
     """The interface required for all models that support quantization."""
 
-    hf_to_vllm_mapper: "WeightsMapper | None" = None
+    hf_to_vllm_mapper: "Optional[WeightsMapper]" = None
     packed_modules_mapping: dict[str, list[str]]
-    quant_config: QuantizationConfig | None = None
+    quant_config: Optional[QuantizationConfig] = None
 
     def __new__(cls, *args, **kwargs) -> Self:
         instance = super().__new__(cls)
@@ -1240,7 +1240,7 @@ class SupportsQuant:
         return instance
 
     @staticmethod
-    def _find_quant_config(*args, **kwargs) -> QuantizationConfig | None:
+    def _find_quant_config(*args, **kwargs) -> Optional[QuantizationConfig]:
         """Find quant config passed through model constructor args"""
         from vllm.config import VllmConfig  # avoid circular import
 
@@ -1365,7 +1365,7 @@ class SupportsTranscription(Protocol):
         return {k: v for k, v in LANGUAGES.items() if k not in cls.supported_languages}
 
     @classmethod
-    def validate_language(cls, language: str | None) -> str | None:
+    def validate_language(cls, language: Optional[str]) -> Optional[str]:
         """
         Ensure the language specified in the transcription request
         is a valid ISO 639-1 language code. If the request language is
@@ -1402,7 +1402,7 @@ class SupportsTranscription(Protocol):
         audio_duration_s: float,
         stt_config: "SpeechToTextConfig",
         model_config: "ModelConfig",
-    ) -> int | None:
+    ) -> Optional[int]:
         """
         Map from audio duration to number of audio tokens produced by the ASR
         model, without running a forward pass.
@@ -1610,7 +1610,7 @@ class EagleModelMixin:
         aux_hidden_states: list[torch.Tensor],
         layer_idx: int,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> list[torch.Tensor]:
         if layer_idx in self.aux_hidden_state_layers:
             value = hidden_states + residual if residual is not None else hidden_states
@@ -1629,7 +1629,7 @@ class EagleModelMixin:
         }
 
     def collect_remote_aux_hidden_states(
-        self, intermediate_tensors: "IntermediateTensors | None"
+        self, intermediate_tensors: "Optional[IntermediateTensors]"
     ) -> list[torch.Tensor]:
         total = self._aux_upstream_total_cached
         if total == 0:
@@ -1889,7 +1889,7 @@ class SupportsEncoderCudaGraph(Protocol):
         outputs: dict[str, torch.Tensor],
         indices: list[int],
         per_item_out_tokens: list[int],
-        dest: dict[int, torch.Tensor] | list[torch.Tensor | None],
+        dest: Union[dict[int, torch.Tensor], list[torch.Optional[Tensor]]],
         clone: bool = False,
         batch_mm_kwargs: dict[str, Any] | None = None,
     ) -> None:

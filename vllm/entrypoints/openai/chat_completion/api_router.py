@@ -30,11 +30,11 @@ router = APIRouter()
 ENDPOINT_LOAD_METRICS_FORMAT_HEADER_LABEL = "endpoint-load-metrics-format"
 
 
-def chat(request: Request) -> OpenAIServingChat | None:
+def chat(request: Request) -> Optional[OpenAIServingChat]:
     return request.app.state.openai_serving_chat
 
 
-def batch_chat(request: Request) -> OpenAIServingChatBatch | None:
+def batch_chat(request: Request) -> Optional[OpenAIServingChatBatch]:
     return request.app.state.openai_serving_chat_batch
 
 

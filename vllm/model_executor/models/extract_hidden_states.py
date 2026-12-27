@@ -10,7 +10,7 @@ extract_hidden_states speculative decoding method.
 
 from collections.abc import Iterable
 from dataclasses import replace
-from typing import ClassVar
+from typing import Optional, ClassVar
 
 import torch
 import torch.nn as nn
@@ -229,7 +229,7 @@ class CacheOnlyAttentionLayer(nn.Module, AttentionLayerBase):
         self,
         num_heads: int,
         head_size: int,
-        cache_config: CacheConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
         prefix: str = "",
         attn_type: AttentionType = AttentionType.DECODER,
     ):

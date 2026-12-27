@@ -55,9 +55,9 @@ class CompressedTensorsWNA16MoEMethod(CompressedTensorsMoEMethod):
     def __init__(
         self,
         weight_quant: QuantizationArgs,
-        input_quant: QuantizationArgs | None,
+        input_quant: Optional[QuantizationArgs],
         moe: FusedMoEConfig,
-        layer_name: str | None = None,
+        layer_name: Optional[str] = None,
     ):
         super().__init__(moe)
         self.weight_quant = weight_quant
@@ -140,8 +140,8 @@ class CompressedTensorsWNA16MoEMethod(CompressedTensorsMoEMethod):
         num_experts: int,
         hidden_size: int,
         intermediate_size_per_partition: int,
-        num_groups_w2: int | None = None,
-        num_groups_w13: int | None = None,
+        num_groups_w2: Optional[int] = None,
+        num_groups_w13: Optional[int] = None,
     ) -> tuple[int, int, int]:
         """
         Get the shape of the weight based on the weight name, number of experts
@@ -158,7 +158,7 @@ class CompressedTensorsWNA16MoEMethod(CompressedTensorsMoEMethod):
                 "num_groups_w2 must be provided for weight scales/zero_points"
             )
         w13_num_shards = 2 if self.moe.is_act_and_mul else 1
-        shape_map: dict[str, dict[str, tuple[int, int | None, int | None]]] = {
+        shape_map: dict[str, dict[str, tuple[int, Optional[int], Optional[int]]]] = {
             "w13_weight": {
                 "Flashinfer": (
                     num_experts,
@@ -485,7 +485,7 @@ class CompressedTensorsWNA16MoEMethod(CompressedTensorsMoEMethod):
 
     def get_fused_moe_quant_config(
         self, layer: torch.nn.Module
-    ) -> FusedMoEQuantConfig | None:
+    ) -> Optional[FusedMoEQuantConfig]:
         if self.wna16_backend == WNA16MoEBackend.HUMMING:
             from vllm.model_executor.layers.quantization.utils.humming_utils import (
                 get_humming_moe_quant_config,
@@ -514,7 +514,7 @@ class CompressedTensorsWNA16MoEMethod(CompressedTensorsMoEMethod):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert self.is_monolithic
         assert self.moe_kernel is not None
@@ -539,8 +539,8 @@ class CompressedTensorsWNA16MoEMethod(CompressedTensorsMoEMethod):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert not self.is_monolithic
         assert self.moe_kernel is not None

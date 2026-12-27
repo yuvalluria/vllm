@@ -6,7 +6,7 @@ import atexit
 import os
 import random
 import threading
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 import torch.distributed as dist
@@ -52,7 +52,7 @@ def _get_tuned_standalone_max_size(
     world_size: int,
     backend: str,
     group: ProcessGroup,
-) -> int | None:
+) -> Optional[int]:
     if backend != "mnnvl":
         return None
     capability = current_platform.get_device_capability()
@@ -353,7 +353,7 @@ class FlashInferAllReduce:
     def __init__(
         self,
         group: ProcessGroup,
-        device: int | str | torch.device,
+        device: Union[int, str] | torch.device,
     ):
         self.disabled = True
 

@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Callable
-from typing import Any
+from typing import Optional, Any
 
 import torch
 from torch.library import Library
@@ -80,11 +80,11 @@ logger = init_logger(__name__)
 
 vllm_helion_lib = Library("vllm_helion", "FRAGMENT")  # noqa
 
-ConfigPicker = Callable[[tuple[Any, ...], list[CaseKey]], CaseKey | None]
+ConfigPicker = Callable[[tuple[Any, ...], list[CaseKey]], Optional[CaseKey]]
 
 
 def validate_helion_settings(
-    helion_settings: helion.Settings | None, op_name: str
+    helion_settings: helion.Optional[Settings], op_name: str
 ) -> None:
     if helion_settings is None:
         return
@@ -113,7 +113,7 @@ def validate_helion_settings(
 
 def create_helion_decorated_kernel(
     raw_kernel_func: Callable,
-    helion_settings: helion.Settings | None = None,
+    helion_settings: helion.Optional[Settings] = None,
     extra_kwargs: dict[str, Any] | None = None,
 ) -> Any:
     kernel_kwargs: dict[str, Any] = {}
@@ -150,9 +150,9 @@ class ConfiguredHelionKernel:
     def __init__(
         self,
         op_name: str,
-        config_picker: ConfigPicker | None,
+        config_picker: Optional[ConfigPicker],
         raw_kernel_func: Callable,
-        helion_settings: helion.Settings | None = None,
+        helion_settings: helion.Optional[Settings] = None,
     ):
         self.op_name = op_name
         self.config_picker = config_picker
@@ -259,10 +259,10 @@ class HelionKernelWrapper:
         self,
         raw_kernel_func: Callable,
         op_name: str,
-        fake_impl: Callable | None,
+        fake_impl: Optional[Callable],
         config_picker: ConfigPicker,
         mutates_args: list[str] | None = None,
-        helion_settings: helion.Settings | None = None,
+        helion_settings: helion.Optional[Settings] = None,
         input_generator: (Callable[[], dict[CaseKey, tuple[Any, ...]]] | None) = None,
     ):
         # Validate helion_settings doesn't conflict with our custom autotuner
@@ -275,11 +275,11 @@ class HelionKernelWrapper:
         self._config_picker = config_picker
         self._input_generator = input_generator
         self._mutates_args = mutates_args
-        self._configured_kernel: ConfiguredHelionKernel | None = None
+        self._configured_kernel: Optional[ConfiguredHelionKernel] = None
         # TODO(@gmagogsfm): Remove this disable flag once integrated with vLLM IR,
         # which handles op enablement/disablement.
         self._disabled = False
-        self._disabled_reason: str | None = None
+        self._disabled_reason: Optional[str] = None
 
         try:
             if not _HOP_AVAILABLE:
@@ -375,13 +375,13 @@ def get_registered_kernels() -> dict[str, HelionKernelWrapper]:
     return _REGISTERED_KERNELS.copy()
 
 
-def get_kernel_by_name(kernel_name: str) -> HelionKernelWrapper | None:
+def get_kernel_by_name(kernel_name: str) -> Optional[HelionKernelWrapper]:
     return _REGISTERED_KERNELS.get(kernel_name)
 
 
 def infer_fake_impl(
     kernel_func: Callable,
-    helion_settings: helion.Settings | None = None,
+    helion_settings: helion.Optional[Settings] = None,
 ) -> Callable:
     def helion_fake_kernel(*args, **kwargs):
         kernel_kwargs = {}
@@ -401,12 +401,12 @@ def infer_fake_impl(
 
 
 def register_kernel(
-    op_name: str | None = None,
+    op_name: Optional[str] = None,
     *,
     config_picker: ConfigPicker,
-    fake_impl: Callable | None = None,
+    fake_impl: Optional[Callable] = None,
     mutates_args: list[str] | None = None,
-    helion_settings: helion.Settings | None = None,
+    helion_settings: helion.Optional[Settings] = None,
     input_generator: (Callable[[], dict[CaseKey, tuple[Any, ...]]] | None) = None,
 ) -> Callable[[Callable], HelionKernelWrapper]:
     """Register a Helion kernel with pre-tuned config selection.

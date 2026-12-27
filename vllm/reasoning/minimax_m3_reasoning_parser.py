@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Iterable, Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from vllm.entrypoints.generate.base.protocol import DeltaMessage
 from vllm.reasoning.basic_parsers import BaseThinkingReasoningParser
@@ -68,7 +68,7 @@ class MiniMaxM3ReasoningParser(BaseThinkingReasoningParser):
         self,
         delta_text: str,
         delta_token_ids: Sequence[int],
-        content: str | None,
+        content: Optional[str],
     ) -> list[int]:
         if content is None:
             return []
@@ -126,7 +126,7 @@ class MiniMaxM3ReasoningParser(BaseThinkingReasoningParser):
         return text
 
     @staticmethod
-    def _visible_delta(previous: str | None, current: str | None) -> str | None:
+    def _visible_delta(previous: Optional[str], current: Optional[str]) -> Optional[str]:
         if not current:
             return None
         if not previous:
@@ -136,7 +136,7 @@ class MiniMaxM3ReasoningParser(BaseThinkingReasoningParser):
             return delta or None
         return current
 
-    def _visible_segments(self, text: str) -> tuple[str | None, str | None]:
+    def _visible_segments(self, text: str) -> tuple[Optional[str], Optional[str]]:
         if not text:
             return None, None
 
@@ -170,8 +170,8 @@ class MiniMaxM3ReasoningParser(BaseThinkingReasoningParser):
     def extract_reasoning(
         self,
         model_output: str,
-        request: "ChatCompletionRequest | ResponsesRequest",
-    ) -> tuple[str | None, str | None]:
+        request: "Union[ChatCompletionRequest, ResponsesRequest]",
+    ) -> tuple[Optional[str], Optional[str]]:
         # MiniMax M3 can start a response with a stray closer. Drop that first
         # token only; later unmatched closers stay visible as content.
         if not self._initial_in_reasoning and model_output.startswith(self.end_token):
@@ -248,7 +248,7 @@ class MiniMaxM3ReasoningParser(BaseThinkingReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         if not delta_text:
             return None
 

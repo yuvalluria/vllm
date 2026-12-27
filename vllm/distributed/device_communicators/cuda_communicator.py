@@ -30,12 +30,12 @@ class CudaCommunicator(DeviceCommunicatorBase):
     def __init__(
         self,
         cpu_group: ProcessGroup,
-        device: torch.device | None = None,
-        device_group: ProcessGroup | None = None,
+        device: torch.Optional[device] = None,
+        device_group: Optional[ProcessGroup] = None,
         unique_name: str = "",
         global_ranks: list[int] | None = None,
-        global_world_size: int | None = None,
-        tcp_store_group: StatelessProcessGroup | None = None,
+        global_world_size: Optional[int] = None,
+        tcp_store_group: Optional[StatelessProcessGroup] = None,
         use_all2all: bool = False,
     ):
         super().__init__(
@@ -94,7 +94,7 @@ class CudaCommunicator(DeviceCommunicatorBase):
         )
         from vllm.distributed.device_communicators.symm_mem import SymmMemCommunicator
 
-        self.pynccl_comm: PyNcclCommunicator | None = None
+        self.pynccl_comm: Optional[PyNcclCommunicator] = None
         if self.world_size > 1:
             self.pynccl_comm = PyNcclCommunicator(
                 group=self.cpu_group if tcp_store_group is None else tcp_store_group,
@@ -103,12 +103,12 @@ class CudaCommunicator(DeviceCommunicatorBase):
             if is_symmetric_memory_enabled():
                 register_nccl_symmetric_ops(self.pynccl_comm)
 
-        self.ca_comm: CustomAllreduce | None = None
-        self.qr_comm: QuickAllReduce | None = None
-        self.symm_mem_comm: SymmMemCommunicator | None = None
-        self.fi_ar_comm: FlashInferAllReduce | None = None
-        self.fi_pcie_ipc_ar_comm: FlashInferPcieIpcAllReduce | None = None
-        self.aiter_ar_comm: AiterCustomAllreduce | None = None
+        self.ca_comm: Optional[CustomAllreduce] = None
+        self.qr_comm: Optional[QuickAllReduce] = None
+        self.symm_mem_comm: Optional[SymmMemCommunicator] = None
+        self.fi_ar_comm: Optional[FlashInferAllReduce] = None
+        self.fi_pcie_ipc_ar_comm: Optional[FlashInferPcieIpcAllReduce] = None
+        self.aiter_ar_comm: Optional[AiterCustomAllreduce] = None
 
         if use_torch_symm_mem and current_platform.is_cuda():
             self.symm_mem_comm = SymmMemCommunicator(
@@ -377,13 +377,13 @@ class CudaCommunicator(DeviceCommunicatorBase):
             torch.distributed.all_reduce(out, group=self.device_group)
         return out
 
-    def custom_all_gather(self, input_: torch.Tensor) -> torch.Tensor | None:
+    def custom_all_gather(self, input_: torch.Tensor) -> torch.Optional[Tensor]:
         ca_comm = self.ca_comm
         if ca_comm is None:
             return None
         return ca_comm.custom_all_gather(input_.contiguous())
 
-    def custom_reduce_scatter(self, input_: torch.Tensor) -> torch.Tensor | None:
+    def custom_reduce_scatter(self, input_: torch.Tensor) -> torch.Optional[Tensor]:
         ca_comm = self.ca_comm
         if ca_comm is None:
             return None
@@ -573,7 +573,7 @@ class CudaCommunicator(DeviceCommunicatorBase):
         pynccl_comm.reduce_scatter(symm_output, symm_input)
         return symm_output
 
-    def send(self, tensor: torch.Tensor, dst: int | None = None) -> None:
+    def send(self, tensor: torch.Tensor, dst: Optional[int] = None) -> None:
         """Sends a tensor to the destination rank in a blocking way"""
         """NOTE: `dst` is the local rank of the destination rank."""
         if dst is None:
@@ -586,7 +586,7 @@ class CudaCommunicator(DeviceCommunicatorBase):
             torch.distributed.send(tensor, self.ranks[dst], self.device_group)
 
     def recv(
-        self, size: torch.Size, dtype: torch.dtype, src: int | None = None
+        self, size: torch.Size, dtype: torch.dtype, src: Optional[int] = None
     ) -> torch.Tensor:
         """Receives a tensor from the source rank."""
         """NOTE: `src` is the local rank of the source rank."""
@@ -658,7 +658,7 @@ class CudaCommunicator(DeviceCommunicatorBase):
 
     def all_gatherv(
         self,
-        input_: torch.Tensor | list[torch.Tensor],
+        input_: torch.Union[Tensor, list][torch.Tensor],
         dim: int = 0,
         sizes: list[int] | None = None,
     ):
@@ -769,8 +769,7 @@ class CudaCommunicator(DeviceCommunicatorBase):
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         """
         Dispatch the hidden states and router logits to the appropriate device.
@@ -793,8 +792,7 @@ class CudaCommunicator(DeviceCommunicatorBase):
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         """
         Dispatch the hidden states and topk weights/ids to the appropriate device.

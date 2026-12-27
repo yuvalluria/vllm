@@ -88,7 +88,7 @@ class MiniMaxM3MultiTokenPredictorLayer(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         previous_hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_index: int = 0,
     ) -> torch.Tensor:
         assert inputs_embeds is not None
@@ -145,7 +145,7 @@ class MiniMaxM3MultiTokenPredictor(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         previous_hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
     ) -> torch.Tensor:
         if inputs_embeds is None:
@@ -183,11 +183,11 @@ class MiniMaxM3MTP(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
     ) -> torch.Tensor:
         return self.model(
@@ -198,19 +198,19 @@ class MiniMaxM3MTP(nn.Module):
         self,
         hidden_states: torch.Tensor,
         spec_step_idx: int = 0,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         current_step_idx = spec_step_idx % self.model.num_mtp_layers
         mtp_layer = self.model.layers[str(current_step_idx)]
         return self.logits_processor(
             self.lm_head, mtp_layer.final_layernorm(hidden_states)
         )
 
-    def _get_mtp_layer_idx_from_weight_name(self, name: str) -> int | None:
+    def _get_mtp_layer_idx_from_weight_name(self, name: str) -> Optional[int]:
         """Return the MTP layer index in *.mtp.layers.{idx}.*, else None."""
         match = re.search(r"\.mtp\.layers\.(\d+)\.", name)
         return int(match.group(1)) if match else None
 
-    def _map_checkpoint_name(self, name: str) -> str | None:
+    def _map_checkpoint_name(self, name: str) -> Optional[str]:
         """Map a full checkpoint key to this MTP module's parameter name.
 
         The MTP module only owns the *.mtp.layers.* weights plus the token
@@ -238,7 +238,7 @@ class MiniMaxM3MTP(nn.Module):
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
         # Map q/k/v projections to qkv_proj, and gate/up projections to gate_up_proj.
-        stacked_params_mapping: list[tuple[str, str, int | str]] = [
+        stacked_params_mapping: list[tuple[str, str, Union[int, str]]] = [
             # (param_name, shard_name, shard_id)
             (".qkv_proj", ".q_proj", "q"),
             (".qkv_proj", ".k_proj", "k"),

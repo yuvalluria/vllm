@@ -62,7 +62,7 @@ class BlockTables:
             (self.num_kv_cache_groups, self.max_num_reqs),
             dtype=torch.int32,
         )
-        self.fused_writer: FusedStagedWriter | None = None
+        self.fused_writer: Optional[FusedStagedWriter] = None
         if self.num_kv_cache_groups > 1:
             # Only the multi-group path uses the fused writer.
             self.fused_writer = FusedStagedWriter(
@@ -151,7 +151,7 @@ class BlockTables:
         idx_mapping: torch.Tensor,
         num_reqs_padded: int,
         out: tuple[torch.Tensor, ...] | None = None,
-        out_ptrs: torch.Tensor | None = None,
+        out_ptrs: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, ...]:
         if self.num_kv_cache_groups == 0:
             return ()
@@ -194,7 +194,7 @@ class BlockTables:
         query_start_loc: torch.Tensor,
         positions: torch.Tensor,
         num_tokens_padded: int,
-        out: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if self.num_kv_cache_groups == 0:
             return (self.slot_mappings if out is None else out)[:, :num_tokens_padded]

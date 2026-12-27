@@ -7,7 +7,7 @@ from abc import abstractmethod
 from collections.abc import Callable, Generator
 from contextlib import contextmanager, nullcontext
 from types import CodeType
-from typing import Any, ParamSpec, TypeVar
+from typing import Optional, Any, ParamSpec, TypeVar
 
 import torch
 
@@ -157,7 +157,7 @@ class TorchCompileWithNoGuardsWrapper:
             self._bytecode_hook_handle = (
                 torch._dynamo.convert_frame.register_bytecode_hook(self.bytecode_hook)
             )
-            self._compiled_bytecode: CodeType | None = None
+            self._compiled_bytecode: Optional[CodeType] = None
 
     def aot_compile(self, *args: Any, **kwargs: Any) -> Any:
         if not hasattr(self._compiled_callable, "aot_compile"):

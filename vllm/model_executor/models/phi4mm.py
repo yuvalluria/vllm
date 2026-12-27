@@ -3,7 +3,7 @@
 import math
 import typing
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 import torch
@@ -123,7 +123,7 @@ class Phi4MMImageEncoder(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str = "",
         model_dir: str = "",
     ) -> None:
@@ -478,7 +478,7 @@ class Phi4MMImagePixelInputs(TensorSchema):
     type: Literal["pixel_values"]
 
     pixel_values: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape(
             "bn", "p", 3, "h", "w", dynamic_dims={"p"}
         ),  # may be different per batch and image
@@ -495,7 +495,7 @@ class Phi4MMImagePixelInputs(TensorSchema):
     ]
 
     image_attention_mask: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", "nc", 32, 32, dynamic_dims={"nc"}),  # H_mask, W_mask
     ]
 
@@ -510,7 +510,7 @@ class Phi4MMAudioFeatureInputs(TensorSchema):
     type: Literal["audio_features"]
 
     audio_features: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", "t", 80, dynamic_dims={"t"}),
     ]
 
@@ -531,7 +531,7 @@ class Phi4MMAudioEmbeddingInputs(TensorSchema):
     ]
 
 
-Phi4MMAudioInputs: TypeAlias = Phi4MMAudioFeatureInputs | Phi4MMAudioEmbeddingInputs
+Phi4MMAudioInputs: TypeAlias = Union[Phi4MMAudioFeatureInputs, Phi4MMAudioEmbeddingInputs]
 
 
 class Phi4MMParsedModalities(typing.TypedDict, total=False):
@@ -540,8 +540,8 @@ class Phi4MMParsedModalities(typing.TypedDict, total=False):
 
 
 def stack_with_pad(
-    tensors: torch.Tensor | list[torch.Tensor],
-    padding_value: int | float = 0,
+    tensors: torch.Union[Tensor, list][torch.Tensor],
+    padding_value: Union[int, float] = 0,
 ) -> torch.Tensor:
     """
     Stack tensors, padding dimensions that differ across items.
@@ -600,7 +600,7 @@ class Phi4MMProcessingInfo(BaseProcessingInfo):
             expected_hidden_size=self._get_expected_hidden_size(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": None, "image": None}
 
     def _find_target_aspect_ratio(
@@ -1073,7 +1073,7 @@ class Phi4MMForCausalLM(nn.Module, SupportsLoRA, SupportsMultiModal):
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return f"<|image_{i}|>"
         if modality.startswith("audio"):
@@ -1134,7 +1134,7 @@ class Phi4MMForCausalLM(nn.Module, SupportsLoRA, SupportsMultiModal):
 
     def _parse_and_validate_audio_input(
         self, **kwargs: object
-    ) -> Phi4MMAudioInputs | None:
+    ) -> Optional[Phi4MMAudioInputs]:
         """
         Parse and validate the audio input to the model.  This handles both
         audio features and audio embeddings, but only the former is used for
@@ -1196,7 +1196,7 @@ class Phi4MMForCausalLM(nn.Module, SupportsLoRA, SupportsMultiModal):
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Phi4MMImagePixelInputs | None:
+    ) -> Optional[Phi4MMImagePixelInputs]:
         pixel_values = kwargs.get("input_image_embeds")
         if pixel_values is None:
             return None
@@ -1285,10 +1285,10 @@ class Phi4MMForCausalLM(nn.Module, SupportsLoRA, SupportsMultiModal):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> torch.Tensor:
         if intermediate_tensors is not None:
@@ -1306,7 +1306,7 @@ class Phi4MMForCausalLM(nn.Module, SupportsLoRA, SupportsMultiModal):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 

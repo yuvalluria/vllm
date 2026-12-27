@@ -199,7 +199,7 @@ class SpecDecodingProm:
 
     def __init__(
         self,
-        speculative_config: SpeculativeConfig | None,
+        speculative_config: Optional[SpeculativeConfig],
         labelnames: list[str],
         per_engine_labelvalues: dict[int, list[object]],
         is_diffusion: bool = False,

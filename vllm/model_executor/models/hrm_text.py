@@ -15,14 +15,14 @@ unconditionally on every metadata build) but with ``attn_type=DECODER``
 so the KV cache is allocated; see ``HrmTextAttention`` for usage.
 
 The on-disk ``attn.gqkv_proj.weight`` (rows concatenated as
-``[gate | q | k | v]``) is loaded by a single
+``[Union[gate, q] | Union[k, v]]``) is loaded by a single
 ``MergedColumnParallelLinear`` with four equal-sized output partitions;
 its weight loader auto-splits the fused tensor along the output dim by
 ``output_sizes`` (the same path used by Phi-3's fused gate_up_proj).
 """
 
 from collections.abc import Iterable
-from typing import Literal
+from typing import Optional, Union, Literal
 
 import torch
 from torch import nn
@@ -57,7 +57,7 @@ class HrmTextMLP(nn.Module):
         intermediate_size: int,
         hidden_act: str,
         bias: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -93,7 +93,7 @@ class HrmTextAttention(nn.Module):
 
     HF transformers writes a single fused ``attn.gqkv_proj.weight`` on
     disk (per ``transformers/conversion_mapping.py`` ``"hrm_text"``
-    mapping; rows are concatenated as ``[gate | q | k | v]`` along
+    mapping; rows are concatenated as ``[Union[gate, q] | Union[k, v]]`` along
     ``dim=0``). We mirror that on the model side with a single
     ``MergedColumnParallelLinear`` whose four equal output partitions
     are sharded along the head axis under TP; its weight loader
@@ -126,8 +126,8 @@ class HrmTextAttention(nn.Module):
         config: PretrainedConfig,
         layer_idx_in_stack: int,
         stack_kind: Literal["L", "H"],
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -153,7 +153,7 @@ class HrmTextAttention(nn.Module):
 
         bias = getattr(config, "attention_bias", False)
 
-        # gqkv_proj: 4-way fused [gate | q | k | v] matching the on-disk
+        # gqkv_proj: 4-way fused [Union[gate, q] | Union[k, v]] matching the on-disk
         # `attn.gqkv_proj.weight` row layout. MergedColumnParallelLinear's
         # weight_loader auto-splits the fused disk tensor along the output
         # dim by `output_sizes` (Phi-3's fused gate_up_proj path). MHA
@@ -249,8 +249,8 @@ class HrmTextDecoderLayer(nn.Module):
         config: PretrainedConfig,
         layer_idx_in_stack: int,
         stack_kind: Literal["L", "H"],
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -313,8 +313,8 @@ class HrmTextStack(nn.Module):
         self,
         config: PretrainedConfig,
         stack_kind: Literal["L", "H"],
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -420,10 +420,10 @@ class HrmTextModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if inputs_embeds is None:
             assert input_ids is not None
@@ -502,10 +502,10 @@ class HrmTextForCausalLM(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model(
             input_ids=input_ids,
@@ -517,7 +517,7 @@ class HrmTextForCausalLM(nn.Module):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.logits_processor(self.lm_head, hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

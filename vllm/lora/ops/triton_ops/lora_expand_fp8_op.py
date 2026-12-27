@@ -184,7 +184,7 @@ def _lora_expand_fp8(
     no_lora_flag_cpu: torch.Tensor,  # shape [1]
     num_active_loras: int,  # number of active LoRAs (unused here, for API compat)
     b_scale: list[torch.Tensor],  # LoRA B weight scale per slice
-    a_scale: torch.Tensor | None = None,  # Scale for shrink output (optional)
+    a_scale: torch.Optional[Tensor] = None,  # Scale for shrink output (optional)
     offset_start: int = 0,
     add_inputs: bool = False,
     group_k: int = 0,

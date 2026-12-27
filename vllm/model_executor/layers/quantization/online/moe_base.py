@@ -139,8 +139,8 @@ class OnlineMoEMethodBase(FusedMoEMethodBase):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        input_ids: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         assert self.is_monolithic
         assert self.moe_kernel is not None
         return self.moe_kernel.apply_monolithic(
@@ -164,8 +164,8 @@ class OnlineMoEMethodBase(FusedMoEMethodBase):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert not self.is_monolithic
         assert self.moe_kernel is not None

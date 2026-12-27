@@ -53,9 +53,9 @@ class CompressedTensorsWNA16(CompressedTensorsScheme):
         self,
         strategy: str,
         num_bits: int,
-        group_size: int | None = None,
-        symmetric: bool | None = True,
-        layer_name: str | None = None,
+        group_size: Optional[int] = None,
+        symmetric: Optional[bool] = True,
+        layer_name: Optional[str] = None,
     ):
         self.num_bits = num_bits
         self.pack_factor = Fraction(32, num_bits)
@@ -234,6 +234,6 @@ class CompressedTensorsWNA16(CompressedTensorsScheme):
         self.kernel.process_weights_after_loading(layer)
 
     def apply_weights(
-        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Tensor | None
+        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Optional[Tensor]
     ) -> torch.Tensor:
         return self.kernel.apply_weights(layer, x, bias)

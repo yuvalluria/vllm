@@ -41,7 +41,7 @@ try:
 except (ImportError, RuntimeError) as exc:
     # RuntimeError: torchcodec is installed but the system ffmpeg is missing.
     AudioDecoder = None  # type: ignore[assignment]
-    _torchcodec_import_exc: BaseException | None = exc
+    _torchcodec_import_exc: Optional[BaseException] = exc
 else:
     _torchcodec_import_exc = None
 
@@ -76,12 +76,12 @@ _DURATION_GUARD_MARGIN_S = 1.0
 
 
 def load_audio_pyav(
-    path: BytesIO | Path | str,
+    path: Union[BytesIO, Path] | str,
     *,
-    sr: float | None = 22050,
+    sr: Optional[float] = 22050,
     mono: bool = True,
-    max_duration_s: float | None = None,
-    max_decode_bytes: int | None = None,
+    max_duration_s: Optional[float] = None,
+    max_decode_bytes: Optional[int] = None,
 ) -> tuple[npt.NDArray, float]:
     """Load an audio file using PyAV (FFmpeg), returning float32 mono waveform.
 
@@ -202,12 +202,12 @@ def load_audio_pyav(
 
 
 def load_audio_soundfile(
-    path: BytesIO | Path | str,
+    path: Union[BytesIO, Path] | str,
     *,
-    sr: float | None = 22050,
+    sr: Optional[float] = 22050,
     mono: bool = True,
-    max_duration_s: float | None = None,
-    max_decode_bytes: int | None = None,
+    max_duration_s: Optional[float] = None,
+    max_decode_bytes: Optional[int] = None,
 ) -> tuple[np.ndarray, int]:
     """Load audio via soundfile"""
     with soundfile.SoundFile(path) as f:
@@ -244,12 +244,12 @@ def load_audio_soundfile(
 
 
 def load_audio_torchcodec(
-    path: BytesIO | Path | str,
+    path: Union[BytesIO, Path] | str,
     *,
-    sr: float | None = 22050,
+    sr: Optional[float] = 22050,
     mono: bool = True,
-    max_duration_s: float | None = None,
-    max_decode_bytes: int | None = None,
+    max_duration_s: Optional[float] = None,
+    max_decode_bytes: Optional[int] = None,
 ) -> tuple[npt.NDArray, float]:
     """Load an audio file using torchcodec, returning a float32 waveform.
 
@@ -401,13 +401,13 @@ _AUDIO_LOADERS: dict[str, Callable[..., tuple[npt.NDArray, float]]] = {
 
 
 def load_audio(
-    path: BytesIO | Path | str,
+    path: Union[BytesIO, Path] | str,
     *,
-    sr: float | None = 22050,
+    sr: Optional[float] = 22050,
     mono: bool = True,
-    max_duration_s: float | None = None,
-    max_decode_bytes: int | None = None,
-    backend: str | None = None,
+    max_duration_s: Optional[float] = None,
+    max_decode_bytes: Optional[int] = None,
+    backend: Optional[str] = None,
 ):
     """Load audio using the selected decoding backend.
 

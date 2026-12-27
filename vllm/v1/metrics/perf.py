@@ -11,7 +11,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
-from typing import Any, Protocol
+from typing import Optional, Union, Any, Protocol
 
 import prometheus_client
 import torch
@@ -94,7 +94,7 @@ class PerfStats:
     num_flops_per_gpu: int = 0
     num_read_bytes_per_gpu: int = 0
     num_write_bytes_per_gpu: int = 0
-    debug_stats: DebugPerfStats | None = None
+    debug_stats: Optional[DebugPerfStats] = None
 
 
 @dataclass
@@ -423,7 +423,7 @@ class AttentionMetrics(ComponentMetrics):
     cache_byte_size: int = Field(..., gt=0)
 
     # From BaseConfig Parser, overridden by AttentionQuantizationConfigParser
-    weight_byte_size: int | float = Field(..., gt=0)
+    weight_byte_size: Union[int, float] = Field(..., gt=0)
 
     # TODO: discern cases where we have mixture of different attention layer types
     # such as SWA, MLA, etc.
@@ -604,14 +604,14 @@ class MLAAttentionMetrics(ComponentMetrics):
     pp_size: int = Field(..., gt=0)
 
     # From BaseConfigParser, can be overridden by AttentionQuantizationConfigParser
-    weight_byte_size: int | float = Field(..., gt=0)
+    weight_byte_size: Union[int, float] = Field(..., gt=0)
 
     # From MLAConfigParser
     kv_lora_rank: int = Field(..., gt=0)
     qk_nope_head_dim: int = Field(..., gt=0)
     qk_rope_head_dim: int = Field(..., gt=0)
     v_head_dim: int = Field(..., gt=0)
-    q_lora_rank: int | None = Field(None)
+    q_lora_rank: Optional[int] = Field(None)
     cache_byte_size: int = Field(..., gt=0)
 
     @classmethod
@@ -967,7 +967,7 @@ class FfnMetrics(ComponentMetrics):
     # and can differ even from each other.
 
     # From BaseConfigParser, can be overridden by FfnQuantizationConfigParser
-    weight_byte_size: int | float = Field(..., gt=0)
+    weight_byte_size: Union[int, float] = Field(..., gt=0)
 
     @model_validator(mode="after")
     def validate_moe_fields(self) -> Self:
@@ -1479,7 +1479,7 @@ class PerfMetricsLogging:
         self.vllm_config = vllm_config
         self.pp_size = vllm_config.parallel_config.pipeline_parallel_size
 
-        self.debug_logging: PerfMetricsDebugLogging | None = None
+        self.debug_logging: Optional[PerfMetricsDebugLogging] = None
         if envs.VLLM_DEBUG_MFU_METRICS:
             self.debug_logging = PerfMetricsDebugLogging()
 

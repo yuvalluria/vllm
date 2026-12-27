@@ -70,7 +70,7 @@ class RobertaEmbedding(nn.Module):
         self,
         input_ids: torch.Tensor,
         position_ids: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         token_type_ids = _decode_token_type_ids(input_ids)
 
@@ -125,8 +125,8 @@ class RobertaEmbeddingModel(BertEmbeddingModel):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model(
             input_ids=input_ids,
@@ -137,7 +137,7 @@ class RobertaEmbeddingModel(BertEmbeddingModel):
 
     def _build_model(
         self, vllm_config: VllmConfig, prefix: str = ""
-    ) -> BertModel | BertWithRope:
+    ) -> Union[BertModel, BertWithRope]:
         hf_config = vllm_config.model_config.hf_config
         if getattr(hf_config, "position_embedding_type", "absolute") == "absolute":
             return BertModel(
@@ -150,7 +150,7 @@ class RobertaEmbeddingModel(BertEmbeddingModel):
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]):
         weights_list = list(weights)
-        orig_to_new_prefix: dict[str, str | None] = {"lm_head.": None}
+        orig_to_new_prefix: dict[str, Optional[str]] = {"lm_head.": None}
         has_roberta_prefix = any(
             name.startswith("roberta.") for name, _ in weights_list
         )
@@ -321,11 +321,11 @@ class RobertaForSequenceClassification(nn.Module, SupportsCrossEncoding):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        token_type_ids: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        token_type_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if token_type_ids is not None:
             assert self.roberta.config.vocab_size < (1 << TOKEN_TYPE_SHIFT)
@@ -381,11 +381,11 @@ class RobertaForTokenClassification(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        token_type_ids: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        token_type_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if token_type_ids is not None:
             assert self.roberta.config.vocab_size < (1 << TOKEN_TYPE_SHIFT)

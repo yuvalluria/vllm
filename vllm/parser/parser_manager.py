@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.logger import init_logger
 
@@ -23,9 +23,9 @@ class ParserManager:
     @classmethod
     def get_tool_parser(
         cls,
-        tool_parser_name: str | None = None,
+        tool_parser_name: Optional[str] = None,
         enable_auto_tools: bool = False,
-        model_name: str | None = None,
+        model_name: Optional[str] = None,
     ) -> type[ToolParser] | None:
         """Get the tool parser based on the name."""
         from vllm.tool_parsers import ToolParserManager
@@ -56,7 +56,7 @@ class ParserManager:
     @classmethod
     def get_reasoning_parser(
         cls,
-        reasoning_parser_name: str | None,
+        reasoning_parser_name: Optional[str],
     ) -> type[ReasoningParser] | None:
         """Get the reasoning parser based on the name."""
         from vllm.reasoning import ReasoningParserManager
@@ -74,10 +74,10 @@ class ParserManager:
     @classmethod
     def get_parser(
         cls,
-        tool_parser_name: str | None = None,
-        reasoning_parser_name: str | None = None,
+        tool_parser_name: Optional[str] = None,
+        reasoning_parser_name: Optional[str] = None,
         enable_auto_tools: bool = False,
-        model_name: str | None = None,
+        model_name: Optional[str] = None,
         is_harmony: bool = False,
     ) -> type[Parser] | None:
         """

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from copy import deepcopy
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 from safetensors.torch import _TYPES as _SAFETENSORS_TO_TORCH_DTYPE
@@ -110,7 +110,7 @@ class AutoGPTQConfig(QuantizationConfig):
         desc_act: bool,
         is_sym: bool,
         lm_head_quantized: bool,
-        dynamic: dict[str, dict[str, int | bool]],
+        dynamic: dict[str, dict[str, Union[int, bool]]],
         full_config: dict[str, Any],
         modules_in_block_to_quantize: list[str] | None = None,
     ) -> None:
@@ -137,7 +137,7 @@ class AutoGPTQConfig(QuantizationConfig):
         #  # positive match layer 10-15
         #  r"+:.*\.(?:1[0-5])\..*": {"bits": 8,},
         #  # positive match layer 16-21
-        #  r"+:.*\.(?:1[6-9]|20|21)\..*": {"bits": 8, "group_size": 64,},
+        #  r"+:.*\.(?:1[6-9]|Union[20, 21])\..*": {"bits": 8, "group_size": 64,},
         #  r"-:.*\.moe\..*": {}, # negative match (skip) all `moe` layers
         # }
         self.dynamic = dynamic
@@ -215,7 +215,7 @@ class AutoGPTQConfig(QuantizationConfig):
     @classmethod
     def override_quantization_method(
         cls, hf_quant_cfg, user_quant, hf_config=None
-    ) -> QuantizationMethods | None:
+    ) -> Optional[QuantizationMethods]:
         """Override to use AutoGPTQ for compatible GPTQ models."""
         quant_method = hf_quant_cfg.get("quant_method", "").lower()
 
@@ -236,7 +236,7 @@ class AutoGPTQConfig(QuantizationConfig):
 
     def get_quant_method(
         self, layer: torch.nn.Module, prefix: str
-    ) -> "QuantizeMethodBase | None":
+    ) -> "Optional[QuantizeMethodBase]":
         if isinstance(layer, RoutedExperts):
             from vllm.model_executor.layers.quantization.moe_wna16 import MoeWNA16Config
 
@@ -275,8 +275,8 @@ class AutoGPTQConfig(QuantizationConfig):
     def maybe_update_config(
         self,
         model_name: str,
-        hf_config: PretrainedConfig | None = None,
-        revision: str | None = None,
+        hf_config: Optional[PretrainedConfig] = None,
+        revision: Optional[str] = None,
     ):
         if self.modules_in_block_to_quantize:
             if is_list_of(self.modules_in_block_to_quantize, list):
@@ -443,7 +443,7 @@ class AutoGPTQLinearMethod(LinearMethodBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.kernel.apply_weights(layer, x, bias)
 
@@ -607,7 +607,7 @@ class AutoGPTQMoEMethod(FusedMoEMethodBase):
             layer.workspace = marlin_make_workspace_new(device, 4)
 
     def process_weights_after_loading(self, layer: RoutedExperts) -> None:
-        def replace_or_register(name: str, val: torch.Tensor | None):
+        def replace_or_register(name: str, val: torch.Optional[Tensor]):
             if val is None:
                 return
 
@@ -734,8 +734,8 @@ class AutoGPTQMoEMethod(FusedMoEMethodBase):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert not self.is_monolithic
         assert self.moe_kernel is not None
@@ -758,7 +758,7 @@ class AutoGPTQMoEMethod(FusedMoEMethodBase):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert self.is_monolithic
         assert self.moe_kernel is not None

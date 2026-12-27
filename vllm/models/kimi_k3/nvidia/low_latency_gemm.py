@@ -21,7 +21,7 @@ deserve their own table once retuned.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Optional, Literal
 
 import torch
 from torch import nn
@@ -43,7 +43,7 @@ from vllm.utils.multi_stream_utils import maybe_execute_in_parallel
 Backend = Literal["cute", "dsv3_fused_a"]
 # A resolved per-token-count call: the backend plus its CuTe config (None for
 # dsv3, which needs no config).
-ResolvedCall = tuple[Backend, SkinnyGemmConfig | None]
+ResolvedCall = tuple[Backend, Optional[SkinnyGemmConfig]]
 
 # TP8 KDA projection split, measured together under CUDA graph capture on B300.
 # Q/K/V/G stay on the graph's main stream while F_A/beta and F_B run on the
@@ -74,10 +74,10 @@ class ProjectionSpec:
     residual_configs: tuple[tuple[int, SkinnyGemmConfig], ...] = ()
     name: str = ""  # optional debug label; never used for dispatch
 
-    def cute_config(self, num_tokens: int) -> SkinnyGemmConfig | None:
+    def cute_config(self, num_tokens: int) -> Optional[SkinnyGemmConfig]:
         return dict(self.cute_configs).get(num_tokens)
 
-    def residual_config(self, num_tokens: int) -> SkinnyGemmConfig | None:
+    def residual_config(self, num_tokens: int) -> Optional[SkinnyGemmConfig]:
         return dict(self.residual_configs).get(num_tokens)
 
 
@@ -608,7 +608,7 @@ KIMI_K3_PROJECTIONS_SM90: dict[tuple[int, int], ProjectionSpec] = {
 
 def _backend_for(
     spec: ProjectionSpec, num_tokens: int, has_residual: bool
-) -> Backend | None:
+) -> Optional[Backend]:
     if has_residual:
         return "cute" if spec.residual_config(num_tokens) is not None else None
     if spec.cute_config(num_tokens) is not None:
@@ -624,7 +624,7 @@ def select_kimi_k3_backend(
     k: int,
     *,
     has_residual: bool = False,
-) -> Backend | None:
+) -> Optional[Backend]:
     """Backend for a local ``(N, K)`` at ``num_tokens``, or None to fall back."""
     spec = KIMI_K3_PROJECTIONS.get((n, k))
     return _backend_for(spec, num_tokens, has_residual) if spec is not None else None
@@ -698,7 +698,7 @@ def _residual_ok(x: torch.Tensor, weight: torch.Tensor, residual: torch.Tensor) 
 
 def _run_plan(
     plan: dict[int, ResolvedCall], x: torch.Tensor, weight: torch.Tensor
-) -> torch.Tensor | None:
+) -> torch.Optional[Tensor]:
     entry = plan.get(x.shape[0])
     if entry is None:
         return None
@@ -854,7 +854,7 @@ def _run_residual_plan(
     x: torch.Tensor,
     weight: torch.Tensor,
     residual: torch.Tensor,
-) -> torch.Tensor | None:
+) -> torch.Optional[Tensor]:
     config = residual_plan.get(x.shape[0])
     if config is None or not shape_dynamic_skinny_gemm.is_available():
         return None
@@ -864,8 +864,8 @@ def _run_residual_plan(
 def try_low_latency_gemm(
     x: torch.Tensor,
     weight: torch.Tensor,
-    residual: torch.Tensor | None = None,
-) -> torch.Tensor | None:
+    residual: torch.Optional[Tensor] = None,
+) -> torch.Optional[Tensor]:
     """Run the shape-selected low-latency kernel, or None to fall back.
 
     Resolves the plan from the shape table on each call; production installs a
@@ -898,7 +898,7 @@ class _KimiK3LowLatencyApply:
         self,
         layer: nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if (
             bias is None

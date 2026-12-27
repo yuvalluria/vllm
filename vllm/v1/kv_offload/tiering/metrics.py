@@ -4,7 +4,7 @@
 import functools
 import time
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Optional, Protocol
 
 from vllm.distributed.kv_transfer.kv_connector.v1.offloading.metrics import (
     OffloadingConnectorStats,
@@ -30,7 +30,7 @@ class _JobMetadataLike(Protocol):
 
 @dataclass(slots=True)
 class _RequestMetricsState:
-    observed_lookups: dict[TierLabel, dict[OffloadKey, float | None]] | None = field(
+    observed_lookups: dict[TierLabel, dict[OffloadKey, Optional[float]]] | None = field(
         default_factory=dict
     )
 
@@ -130,7 +130,7 @@ class TieringMetricsTracker:
             TieringOffloadingMetrics.PROMOTION_ALLOCATION_FAILURES
         )
 
-    def take_stats(self) -> OffloadingConnectorStats | None:
+    def take_stats(self) -> Optional[OffloadingConnectorStats]:
         active_transfer_stats = OffloadingConnectorStats()
         self._observe_active_transfer_stats(active_transfer_stats)
 
@@ -245,7 +245,7 @@ class TieringMetricsTracker:
         tier_label: TierLabel,
         result: LookupResult,
         lookup_duration: float,
-        async_start_time: float | None,
+        async_start_time: Optional[float],
     ) -> None:
         self._stats.increase_counter(
             TieringOffloadingMetrics.CHUNK_QUERIES,

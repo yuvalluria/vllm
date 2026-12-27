@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from functools import cached_property
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import torch
@@ -148,8 +148,8 @@ class FunAudioChatAudioAttention(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        attention_mask: torch.Tensor | None = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
+        attention_mask: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> torch.Tensor:
         del kwargs
@@ -161,7 +161,7 @@ class FunAudioChatAudioAttention(nn.Module):
             [self.q_size, self.kv_size, self.kv_size], dim=-1
         )
 
-        max_seqlen: torch.Tensor | None = None
+        max_seqlen: torch.Optional[Tensor] = None
         if cu_seqlens is not None:
             max_seqlen = (cu_seqlens[1:] - cu_seqlens[:-1]).max()
 
@@ -194,7 +194,7 @@ class FunAudioChatAudioEncoderLayer(nn.Module):
         self,
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
-        attention_mask: torch.Tensor | None = None,
+        attention_mask: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> tuple[torch.Tensor]:
         residual = hidden_states
@@ -468,9 +468,9 @@ class FunAudioChatDiscreteEncoder(nn.Module):
     def forward(
         self,
         audio_ids: torch.Tensor,
-        continuous_audio_features: torch.Tensor | None = None,
-        continuous_audio_output_lengths: torch.Tensor | None = None,
-        feature_exist_mask: torch.Tensor | None = None,
+        continuous_audio_features: torch.Optional[Tensor] = None,
+        continuous_audio_output_lengths: torch.Optional[Tensor] = None,
+        feature_exist_mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         del continuous_audio_output_lengths
 
@@ -545,7 +545,7 @@ class FunAudioChatProcessingInfo(BaseProcessingInfo):
             expected_hidden_size=self._get_expected_hidden_size(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": None}
 
     def get_target_channels(self) -> int:
@@ -768,7 +768,7 @@ class FunAudioChatForConditionalGeneration(nn.Module, SupportsMultiModal, Suppor
     hf_to_vllm_mapper = WeightsMapper(orig_to_new_prefix={"audio_invert_tower.": None})
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("audio"):
             return "<|audio_bos|><|AUDIO|><|audio_eos|>"
 
@@ -957,10 +957,10 @@ class FunAudioChatForConditionalGeneration(nn.Module, SupportsMultiModal, Suppor
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         del kwargs
         if intermediate_tensors is not None:
             inputs_embeds = None
@@ -972,7 +972,7 @@ class FunAudioChatForConditionalGeneration(nn.Module, SupportsMultiModal, Suppor
             inputs_embeds=inputs_embeds,
         )
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

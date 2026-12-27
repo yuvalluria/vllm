@@ -26,7 +26,7 @@ async def vllm_error_handler(req: Request, exc: VLLMError):
 
 
 async def engine_error_handler(
-    req: Request, exc: EngineDeadError | EngineGenerateError
+    req: Request, exc: Union[EngineDeadError, EngineGenerateError]
 ):
     """
     VLLM V1 AsyncLLM catches exceptions and returns

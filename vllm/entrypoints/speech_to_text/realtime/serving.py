@@ -4,7 +4,7 @@
 import asyncio
 from collections.abc import AsyncGenerator
 from functools import cached_property
-from typing import Literal, cast
+from typing import Optional, Literal, cast
 
 import numpy as np
 
@@ -32,7 +32,7 @@ class OpenAIServingRealtime(GenerateBaseServing):
         engine_client: EngineClient,
         models: OpenAIServingModels,
         *,
-        request_logger: RequestLogger | None,
+        request_logger: Optional[RequestLogger],
     ):
         super().__init__(
             engine_client=engine_client,

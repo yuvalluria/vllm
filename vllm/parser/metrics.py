@@ -6,14 +6,14 @@ from __future__ import annotations
 
 from enum import Enum
 from itertools import product
-from typing import cast
+from typing import Optional, Union, cast
 
 from prometheus_client import REGISTRY, Counter
 
-_model_name: str | None = None
+_model_name: Optional[str] = None
 
 _TOOL_CALL_PARSER_INVOCATIONS_TOTAL = "vllm:tool_call_parser_invocations_total"
-_tool_call_parser_invocations: Counter | None = None
+_tool_call_parser_invocations: Optional[Counter] = None
 
 
 class ToolCallOutcome(Enum):
@@ -64,7 +64,7 @@ def init_parser_metrics(*, model_name: str) -> None:
 
 def record_tool_parser_invocation(
     *,
-    is_tool_called: bool | Exception,
+    is_tool_called: Union[bool, Exception],
     is_streaming: bool,
     request: object,
 ) -> None:

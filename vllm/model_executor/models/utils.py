@@ -5,7 +5,7 @@ import itertools
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeAlias, overload
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal, Protocol, TypeAlias, overload
 
 import regex as re
 import torch
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 
 logger = init_logger(__name__)
 
-ShardId: TypeAlias = str | int | tuple[int, ...]
+ShardId: TypeAlias = Union[str, int] | tuple[int, ...]
 
 
 @dataclass
@@ -50,11 +50,11 @@ class WeightsMapper:
     If a key maps to a value of `None`, the corresponding weight is ignored."""
 
     orig_to_new_renaming: list["WeightRenaming"] = field(default_factory=list)
-    orig_to_new_regex: Mapping[re.Pattern, str | None] = field(default_factory=dict)
-    orig_to_new_substr: Mapping[str, str | None] = field(default_factory=dict)
+    orig_to_new_regex: Mapping[re.Pattern, Optional[str]] = field(default_factory=dict)
+    orig_to_new_substr: Mapping[str, Optional[str]] = field(default_factory=dict)
     orig_to_new_stacked: Mapping[str, tuple[str, ShardId]] = field(default_factory=dict)
-    orig_to_new_prefix: Mapping[str, str | None] = field(default_factory=dict)
-    orig_to_new_suffix: Mapping[str, str | None] = field(default_factory=dict)
+    orig_to_new_prefix: Mapping[str, Optional[str]] = field(default_factory=dict)
+    orig_to_new_suffix: Mapping[str, Optional[str]] = field(default_factory=dict)
 
     def __or__(self, other: "WeightsMapper") -> "WeightsMapper":
         """Combine two `WeightsMapper`s by merging their mappings."""
@@ -73,12 +73,12 @@ class WeightsMapper:
             orig_to_new_suffix={**self.orig_to_new_suffix, **other.orig_to_new_suffix},
         )
 
-    def _map_name(self, key: str) -> str | None:
+    def _map_name(self, key: str) -> Optional[str]:
         """Map a weight name (backward-compatible wrapper that discards shard_id)."""
         result = self._map_name_with_shard(key)
         return result[0] if result is not None else None
 
-    def _map_name_with_shard(self, key: str) -> tuple[str, ShardId | None] | None:
+    def _map_name_with_shard(self, key: str) -> tuple[str, Optional[ShardId]] | None:
         """Map a weight name and extract any shard_id metadata.
 
         Returns:
@@ -112,7 +112,7 @@ class WeightsMapper:
 
                 key = key.replace(substr, new_key, 1)
 
-        shard_id: ShardId | None = None
+        shard_id: Optional[ShardId] = None
         for substr, (new_key, new_shard_id) in self.orig_to_new_stacked.items():
             if substr in key:
                 key = key.replace(substr, new_key, 1)
@@ -421,7 +421,7 @@ class AutoWeightsLoader:
         self,
         weights: Iterable[tuple[str, torch.Tensor]],
         *,
-        mapper: WeightsMapper | None = None,
+        mapper: Optional[WeightsMapper] = None,
     ) -> set[str]:
         # Ignore unexpected biases (typically from GPTQ models)
         self.ignore_unexpected_suffixes.append(".bias")
@@ -477,7 +477,7 @@ def maybe_fuse_shared_experts(
     n_routed_experts: int,
     n_shared_experts: int,
     ckpt_prefix: str = "mlp.shared_experts",
-    enabled: bool | None = None,
+    enabled: Optional[bool] = None,
 ) -> Iterable[tuple[str, torch.Tensor]]:
     """Route AITER fused-shared-expert checkpoint weights into fused slots.
 
@@ -542,7 +542,7 @@ def maybe_fuse_shared_experts(
 
 def get_spec_layer_idx_from_weight_name(
     config: "ModelConfig", weight_name: str
-) -> int | None:
+) -> Optional[int]:
     """Return the MTP layer index a weight belongs to, or None.
 
     Args:
@@ -591,7 +591,7 @@ def init_vllm_registered_model(
     vllm_config: VllmConfig,
     *,
     prefix: str = "",
-    hf_config: "PretrainedConfig | None" = None,
+    hf_config: "Optional[PretrainedConfig]" = None,
     architectures: list[str] | None = None,
 ) -> nn.Module:
     """
@@ -726,7 +726,7 @@ def _merge_multimodal_embeddings(
 
 
 class StageMissingLayer(nn.Module):
-    def __init__(self, stage_name: str, module: nn.Module | None = None) -> None:
+    def __init__(self, stage_name: str, module: nn.Optional[Module] = None) -> None:
         super().__init__()
 
         self.stage_name = stage_name
@@ -749,7 +749,7 @@ class StageMissingLayer(nn.Module):
 def collect_children(
     module: nn.Module,
     *,
-    targets: type[nn.Module] | tuple[type[nn.Module], ...] | None = None,
+    targets: Union[type[nn.Module], tuple[type[nn.Module]], ...] | None = None,
 ):
     """
     Within this context, collect all direct child assignments to `module`,
@@ -782,7 +782,7 @@ def no_init_weights(
     module: nn.Module,
     placeholder: Callable[[nn.Module], nn.Module],
     *,
-    targets: type[nn.Module] | tuple[type[nn.Module], ...] | None = None,
+    targets: Union[type[nn.Module], tuple[type[nn.Module]], ...] | None = None,
 ):
     """
     Within this context, prevent weight initialization from using device memory and
@@ -949,7 +949,7 @@ def maybe_prefix(prefix: str, name: str) -> str:
     return name if not prefix else f"{prefix}.{name}"
 
 
-def get_draft_quant_config(vllm_config: VllmConfig) -> "QuantizationConfig | None":
+def get_draft_quant_config(vllm_config: VllmConfig) -> "Optional[QuantizationConfig]":
     """Get quantization config for Draft models.
 
     Draft models should use their own quantization config instead of the verifier/target
@@ -1121,7 +1121,7 @@ def scatter_output_slices(
     output: torch.Tensor,
     indices: list[int],
     per_item_out_tokens: list[int],
-    dest: dict[int, torch.Tensor] | list[torch.Tensor | None],
+    dest: Union[dict[int, torch.Tensor], list[torch.Optional[Tensor]]],
     clone: bool = False,
 ) -> None:
     """Slice a concatenated output tensor and scatter into dest by index."""
@@ -1133,7 +1133,7 @@ def scatter_output_slices(
         offset += n_tok
 
 
-def parse_diarized_timestamp(marker: str) -> float | None:
+def parse_diarized_timestamp(marker: str) -> Optional[float]:
     if (
         not marker
         or not marker.isascii()
@@ -1144,7 +1144,7 @@ def parse_diarized_timestamp(marker: str) -> float | None:
     return float(marker)
 
 
-def parse_diarized_speaker(speaker: str) -> str | None:
+def parse_diarized_speaker(speaker: str) -> Optional[str]:
     if (
         len(speaker) < 2
         or speaker[0] != "S"

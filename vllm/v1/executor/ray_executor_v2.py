@@ -6,7 +6,7 @@ import threading
 import weakref
 from collections import defaultdict, deque
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 from torch.distributed import TCPStore
 
@@ -68,7 +68,7 @@ class RayWorkerHandle:
     bundle_id_idx: int = -1
     """Placement group bundle index for the worker"""
 
-    run_ref: ObjectRef | None = None
+    run_ref: Optional[ObjectRef] = None
     """run() ObjectRef used as a sentinel for health monitoring"""
 
     def run(self):

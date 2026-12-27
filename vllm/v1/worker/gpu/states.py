@@ -123,7 +123,7 @@ class RequestState:
         self.all_token_ids.apply_write()
         self.num_computed_tokens.apply_write()
 
-    def remove_request(self, req_id: str) -> int | None:
+    def remove_request(self, req_id: str) -> Optional[int]:
         """Return the freed slot index, or None if the request was not found."""
         req_idx = self.req_id_to_index.pop(req_id, None)
         if req_idx is None:

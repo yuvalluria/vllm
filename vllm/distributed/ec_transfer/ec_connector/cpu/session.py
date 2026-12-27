@@ -29,7 +29,7 @@ import logging
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Optional, Any
 
 import msgspec
 
@@ -115,7 +115,7 @@ class ConsumerXfer:
     data: DataTransport
     consumer_session_id: str  # session identity; combined with mm_hash for notif_msg
 
-    transfer_handle: Any | None = field(default=None)
+    transfer_handle: Optional[Any] = field(default=None)
     _quarantined: bool = field(default=False, init=False)
 
     def handle_ack(self, ack: XferAck, agent_name: str) -> bool:
@@ -429,8 +429,8 @@ class ConsumerSession:
             uuid.uuid4()
         )  # stable identity for (session_id:mm_hash) keys
 
-        self._nixl_agent_name: str | None = None
-        self._nixl_metadata_bytes: bytes | None = None
+        self._nixl_agent_name: Optional[str] = None
+        self._nixl_metadata_bytes: Optional[bytes] = None
 
         self._xfers: dict[str, ConsumerXfer] = {}  # mm_hash → xfer
         self._quarantined: list[ConsumerXfer] = []  # DMA pending, to poll

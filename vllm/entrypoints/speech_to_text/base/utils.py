@@ -13,7 +13,7 @@ _READ_CHUNK_SIZE = 64 * KiB_bytes
 
 async def read_upload_with_limit(
     file: UploadFile,
-    max_size_mb: float | None = None,
+    max_size_mb: Optional[float] = None,
 ) -> bytes:
     """Read an uploaded file enforcing a size limit *before* full
     materialization.

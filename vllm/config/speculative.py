@@ -4,7 +4,7 @@
 import copy
 import functools
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING, Any, Literal, get_args
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal, get_args
 
 from pydantic import Field, SkipValidation, field_validator, model_validator
 from typing_extensions import Self
@@ -109,7 +109,7 @@ def _get_qwen3_omni_text_config(model_config: ModelConfig) -> Any:
     return text_config
 
 
-def _get_attention_head_dim(config: Any) -> int | None:
+def _get_attention_head_dim(config: Any) -> Optional[int]:
     head_dim = getattr(config, "head_dim", None)
     if head_dim is not None:
         return head_dim
@@ -375,16 +375,16 @@ def _validate_qwen3_omni_dspark(
 class SpeculativeConfig:
     """Configuration for speculative decoding."""
 
-    enforce_eager: bool | None = None
+    enforce_eager: Optional[bool] = None
     """Override the default enforce_eager from model_config"""
     # General speculative decoding control
     num_speculative_tokens: int = Field(default=None, gt=0)  # type: ignore[assignment]
     """The number of speculative tokens, if provided. It will default to the
     number in the draft model config if present, otherwise, it is required."""
-    model: str | None = None
+    model: Optional[str] = None
     """The name of the draft model, eagle head, or additional weights, if
     provided."""
-    method: SpeculativeMethod | None = None
+    method: Optional[SpeculativeMethod] = None
     """The name of the speculative method to use. If users provide and set the
     `model` param, the speculative method type will be detected automatically
     if possible, if `model` param is not provided, the method name must be
@@ -392,42 +392,42 @@ class SpeculativeConfig:
 
     If using `ngram` method, the related configuration `prompt_lookup_max` and
     `prompt_lookup_min` should be considered."""
-    draft_tensor_parallel_size: int | None = Field(default=None, ge=1)
+    draft_tensor_parallel_size: Optional[int] = Field(default=None, ge=1)
     """The degree of the tensor parallelism for the draft model. Can only be 1
     or the same as the target model's tensor parallel size."""
-    tensor_parallel_size: int | None = None
+    tensor_parallel_size: Optional[int] = None
     """Users should pass "draft_tensor_parallel_size". This parameter's purpose is to
     warn users when they mistakenly provide the wrong argument."""
 
     # Draft model configuration
-    quantization: me_quant.QuantizationMethods | str | None = None
+    quantization: me_quant.Union[QuantizationMethods, Optional][str] = None
     """Quantization method that was used to quantize the draft model weights.
     If `None`, we assume the model weights are not quantized. Note that it only
     takes effect when using the draft model-based speculative method."""
-    moe_backend: MoEBackend | None = None
+    moe_backend: Optional[MoEBackend] = None
     """MoE backend to use for the draft model. When `None`, the draft model
     inherits the target model's `--moe-backend` setting. Useful when the
     drafter and generator require different MoE kernels (e.g. quantized
     generator with unquantized drafter)."""
-    attention_backend: AttentionBackendEnum | None = None
+    attention_backend: Optional[AttentionBackendEnum] = None
     """Attention backend to use for the draft model. When `None`, the backend is
     automatically selected. Useful when the drafter requires a different attention
     backend (e.g. DFlash needs a backend that supports non-causal attention)."""
-    kv_cache_dtype: CacheDType | None = None
+    kv_cache_dtype: Optional[CacheDType] = None
     """KV cache dtype for the draft model. When `None`, the draft inherits the
     target model's `--kv-cache-dtype`."""
-    max_model_len: int | None = Field(default=None, ge=1)
+    max_model_len: Optional[int] = Field(default=None, ge=1)
     """The maximum model length of the draft model. Used when testing the
     ability to skip speculation for some sequences."""
-    revision: str | None = None
+    revision: Optional[str] = None
     """The specific model version to use for the draft model. It can be a
     branch name, a tag name, or a commit id. If unspecified, will use the
     default version."""
-    code_revision: str | None = None
+    code_revision: Optional[str] = None
     """The specific revision to use for the draft model code on Hugging Face
     Hub. It can be a branch name, a tag name, or a commit id. If unspecified,
     will use the default version."""
-    index_share_for_mtp_iteration: bool | None = None
+    index_share_for_mtp_iteration: Optional[bool] = None
     """Override whether MTP iterations reuse the first step's sparse indices.
     If `None`, use the value from the draft model's Hugging Face config."""
 
@@ -455,10 +455,10 @@ class SpeculativeConfig:
     method='draft_model'."""
 
     # Ngram proposer configuration
-    prompt_lookup_max: int | None = Field(default=None, ge=1)
+    prompt_lookup_max: Optional[int] = Field(default=None, ge=1)
     """Maximum size of ngram token window when using Ngram proposer, required
     when method is set to ngram."""
-    prompt_lookup_min: int | None = Field(default=None, ge=1)
+    prompt_lookup_min: Optional[int] = Field(default=None, ge=1)
     """Minimum size of ngram token window when using Ngram proposer, if
     provided. Defaults to 1."""
 
@@ -510,7 +510,7 @@ class SpeculativeConfig:
     tokens with estimated probability (based on frequency counts) greater than
     or equal to this value."""
 
-    draft_load_config: LoadConfig | None = None
+    draft_load_config: Optional[LoadConfig] = None
     """Load config for the draft model. If not specified, will use the load
     config from the target model."""
 
@@ -530,7 +530,7 @@ class SpeculativeConfig:
     non-increasing. Only valid when rejection_sample_method is 'synthetic'.
     Mutually exclusive with synthetic_acceptance_length."""
 
-    synthetic_acceptance_length: float | None = None
+    synthetic_acceptance_length: Optional[float] = None
     """Target mean acceptance length for synthetic rejection sampling, in
     [1, num_speculative_tokens + 1]. Resolved internally to
     synthetic_acceptance_rates. Only valid when rejection_sample_method is 'synthetic'.
@@ -554,7 +554,7 @@ class SpeculativeConfig:
     def _resolve_synthetic_acceptance_rates(
         n: int,
         rates: list[float] | None,
-        length: float | None,
+        length: Optional[float],
     ) -> list[float]:
         """Return per-position unconditional acceptance rates from exactly one
         of `rates` or `length` (validates range, length, and monotonicity)."""
@@ -593,7 +593,7 @@ class SpeculativeConfig:
     during rejection sampling. This comes at the cost of additional GPU memory
     usage."""
 
-    dspark_draft_topk: int | None = Field(default=None, ge=1)
+    dspark_draft_topk: Optional[int] = Field(default=None, ge=1)
     """For Qwen3 DSpark drafting, evaluate the Markov projection only for the
     top-k base-logit candidates. Requires draft tensor parallel size 1."""
 
@@ -1056,7 +1056,7 @@ class SpeculativeConfig:
 
     @staticmethod
     def compose_draft_hf_overrides(
-        target_hf_overrides: HfOverrides | None,
+        target_hf_overrides: Optional[HfOverrides],
     ) -> Callable[[PretrainedConfig], PretrainedConfig]:
         """Build the ``hf_overrides`` for the draft ``ModelConfig``.
 
@@ -1081,7 +1081,7 @@ class SpeculativeConfig:
         )
 
     @staticmethod
-    def _is_custom_proposer_path(model: str | None) -> bool:
+    def _is_custom_proposer_path(model: Optional[str]) -> bool:
         """True if ``model`` is a dotted import path (e.g. ``pkg.MyProposer``)."""
         if model is None:
             return False
@@ -1572,7 +1572,7 @@ class SpeculativeConfig:
 
     @staticmethod
     def _maybe_override_draft_max_model_len(
-        speculative_max_model_len: int | None,
+        speculative_max_model_len: Optional[int],
         draft_max_model_len: int,
         target_max_model_len: int,
     ) -> int:
@@ -1652,7 +1652,7 @@ class SpeculativeConfig:
     @staticmethod
     def _verify_and_get_draft_tp(
         target_parallel_config: ParallelConfig,
-        speculative_draft_tensor_parallel_size: int | None,
+        speculative_draft_tensor_parallel_size: Optional[int],
         draft_hf_config: PretrainedConfig,
     ) -> int:
         """

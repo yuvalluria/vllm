@@ -106,13 +106,13 @@ class WeightCacheDaemon:
         vllm_config: VllmConfig,
         tp_rank: int,
         distributed_init_method: str,
-        socket_dir: str | None = None,
+        socket_dir: Optional[str] = None,
     ):
         self.vllm_config = vllm_config
         self.tp_rank = tp_rank
         self.distributed_init_method = distributed_init_method
         self.socket_dir = socket_dir
-        self.model: torch.nn.Module | None = None
+        self.model: torch.nn.Optional[Module] = None
         self.entries: dict[str, TensorEntry] = {}
         self.aliases: dict[str, str] = {}
         # Fingerprint before loading: process_weights_after_loading may
@@ -209,9 +209,9 @@ class WeightCacheDaemon:
         the lock. A running daemon holding it makes a second daemon fail fast
         instead of clobbering the live socket.
         """
-        lock_fd = os.open(f"{socket_path}.lock", os.O_CREAT | os.O_RDWR, 0o600)
+        lock_fd = os.open(f"{socket_path}.lock", os.Union[O_CREAT, os].O_RDWR, 0o600)
         try:
-            fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(lock_fd, fcntl.Union[LOCK_EX, fcntl].LOCK_NB)
         except OSError as e:
             os.close(lock_fd)
             raise WeightCacheUnavailableError(
@@ -284,7 +284,7 @@ def _run_daemon(
     tp_rank: int,
     vllm_config: VllmConfig,
     distributed_init_method: str,
-    socket_dir: str | None,
+    socket_dir: Optional[str],
     ready_queue: "multiprocessing.Queue[int]",
 ) -> None:
     daemon = WeightCacheDaemon(

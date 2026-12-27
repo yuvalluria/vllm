@@ -8,7 +8,7 @@ https://arxiv.org/abs/2310.18547
 """
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -28,7 +28,7 @@ class PunicaWrapperABC(ABC):
     def update_metadata(
         self,
         mapping: "LoRAMapping",
-        lora_index_to_id: list[int | None],
+        lora_index_to_id: list[Optional[int]],
         max_loras: int,
         vocab_size: int,
         **kwargs,
@@ -46,7 +46,7 @@ class PunicaWrapperABC(ABC):
         lora_a_stacked: tuple[torch.Tensor, ...],
         scale: float,
         **kwargs,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         Performs GEMM  for multiple slices of lora_a.
         """
@@ -63,7 +63,7 @@ class PunicaWrapperABC(ABC):
         offset_start: int = 0,
         add_inputs=True,
         **kwargs,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         Performs GEMM for multiple slices of lora_b.
         """
@@ -77,7 +77,7 @@ class PunicaWrapperABC(ABC):
         lora_b_stacked: torch.Tensor,
         add_inputs: bool = True,
         **kwargs,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         Applies lora  specifically for VocabParallelEmbeddingWithLoRA,
         and this layer only requires the expand operation.
@@ -96,7 +96,7 @@ class PunicaWrapperABC(ABC):
         *,
         buffer: tuple[torch.Tensor, ...] | None = None,
         **kwargs,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         Applicable to linear-related lora.
         """
@@ -112,9 +112,9 @@ class PunicaWrapperABC(ABC):
         lora_b_stacked: torch.Tensor,
         scale,
         *,
-        buffer: torch.Tensor | None = None,
+        buffer: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         Applies lora  specifically for LogitsProcessorWithLoRA.
         """
@@ -132,7 +132,7 @@ class PunicaWrapperBase(PunicaWrapperABC):
         self,
         max_num_batched_tokens: int,
         max_batches: int,
-        device: torch.device | str,
+        device: torch.Union[device, str],
         **kwargs,
     ):
         self._token_lora_indices = torch.empty(
@@ -151,7 +151,7 @@ class PunicaWrapperBase(PunicaWrapperABC):
         # 4 is the number of indices tensors.
         # base_indices, sampler_indices, sampler_indices_padded,
         # embeddings_indices
-        self.indices_len: list[int | None] = [None] * 4
+        self.indices_len: list[Optional[int]] = [None] * 4
         # these attributes are the information required for sgmv kernel
         self._seq_start_locs = torch.empty(max_batches, dtype=torch.long, device=device)
         self._seq_lengths = torch.empty(max_batches, dtype=torch.long, device=device)
@@ -168,7 +168,7 @@ class PunicaWrapperBase(PunicaWrapperABC):
     def _update_base_metadata(
         self,
         mapping: "LoRAMapping",
-        lora_index_to_id: list[int | None],
+        lora_index_to_id: list[Optional[int]],
         max_loras: int,
         vocab_size: int,
     ):
@@ -270,7 +270,7 @@ class PunicaWrapperBase(PunicaWrapperABC):
     def update_metadata(
         self,
         mapping: "LoRAMapping",
-        lora_index_to_id: list[int | None],
+        lora_index_to_id: list[Optional[int]],
         max_loras: int,
         vocab_size: int,
         **kwargs,
@@ -292,7 +292,7 @@ class PunicaWrapperBase(PunicaWrapperABC):
         lora_a_stacked: tuple[torch.Tensor, ...],
         scale: float,
         **kwargs,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         Performs GEMM  for multiple slices of lora_a.
 
@@ -320,7 +320,7 @@ class PunicaWrapperBase(PunicaWrapperABC):
         offset_start: int = 0,
         add_inputs=True,
         **kwargs,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         Performs GEMM for multiple slices of lora_b.
 
@@ -351,7 +351,7 @@ class PunicaWrapperBase(PunicaWrapperABC):
         lora_b_stacked: torch.Tensor,
         add_inputs: bool = True,
         **kwargs,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         Applies lora  specifically for VocabParallelEmbeddingWithLoRA.
         and this layer only requires the expand operation.
@@ -379,7 +379,7 @@ class PunicaWrapperBase(PunicaWrapperABC):
         *,
         buffer: tuple[torch.Tensor, ...] | None = None,
         **kwargs,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         Applicable to linear-related lora.
 
@@ -413,9 +413,9 @@ class PunicaWrapperBase(PunicaWrapperABC):
         lora_b_stacked: torch.Tensor,
         scale,
         *,
-        buffer: torch.Tensor | None = None,
+        buffer: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         Applies lora  specifically for LogitsProcessorWithLoRA.
 
@@ -442,7 +442,7 @@ class PunicaWrapperBase(PunicaWrapperABC):
         num_experts: int,
         max_loras: int,
         adapter_enabled: torch.Tensor,
-        expert_map: torch.Tensor | None = None,
+        expert_map: torch.Optional[Tensor] = None,
         pad_sorted_ids: bool = False,
         naive_block_assignment: bool = False,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
@@ -460,9 +460,9 @@ class PunicaWrapperBase(PunicaWrapperABC):
         lora_a_stacked: tuple[torch.Tensor, ...],
         lora_b_stacked: tuple[torch.Tensor, ...],
         topk_weights: torch.Tensor,
-        sorted_token_ids: torch.Tensor | None,
+        sorted_token_ids: torch.Optional[Tensor],
         expert_ids: torch.Tensor,
-        num_tokens_post_padded: torch.Tensor | None,
+        num_tokens_post_padded: torch.Optional[Tensor],
         max_lora_rank: int,
         top_k_num: int,
         shrink_config,
@@ -471,7 +471,7 @@ class PunicaWrapperBase(PunicaWrapperABC):
         mul_routed_weight=False,
         fully_sharded: bool = False,
         offset: int = 0,
-        token_lora_mapping: torch.Tensor | None = None,
+        token_lora_mapping: torch.Optional[Tensor] = None,
     ):
         """
         Performs a fused forward computation for LoRA of
@@ -488,7 +488,7 @@ class PunicaWrapperBase(PunicaWrapperABC):
         lora_b_stacked: tuple[torch.Tensor, ...],
         topk_ids: torch.Tensor,
         topk_weights: torch.Tensor,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         w1: torch.Tensor,
         w2: torch.Tensor,
         num_tokens: int,
@@ -501,12 +501,12 @@ class PunicaWrapperBase(PunicaWrapperABC):
         fully_sharded: bool,
         use_tuned_config: bool,
         add_inputs: bool = True,
-        token_lora_mapping: torch.Tensor | None = None,
+        token_lora_mapping: torch.Optional[Tensor] = None,
     ) -> tuple[
-        torch.Tensor | None,
-        torch.Tensor | None,
-        torch.Tensor | None,
-        torch.Tensor | None,
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
     ]:
         """Apply w13 LoRA to y (intermediate_cache1) in-place before activation.
 
@@ -527,10 +527,10 @@ class PunicaWrapperBase(PunicaWrapperABC):
         lora_a_stacked: tuple[torch.Tensor, ...],
         lora_b_stacked: tuple[torch.Tensor, ...],
         topk_weights: torch.Tensor,
-        sorted_token_ids_lora: torch.Tensor | None,
-        expert_ids_lora: torch.Tensor | None,
-        num_tokens_post_padded_lora: torch.Tensor | None,
-        token_lora_mapping: torch.Tensor | None,
+        sorted_token_ids_lora: torch.Optional[Tensor],
+        expert_ids_lora: torch.Optional[Tensor],
+        num_tokens_post_padded_lora: torch.Optional[Tensor],
+        token_lora_mapping: torch.Optional[Tensor],
         num_tokens: int,
         w1: torch.Tensor,
         w2: torch.Tensor,

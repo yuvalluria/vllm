@@ -57,7 +57,7 @@ class ModernBertEmbeddings(nn.Module):
     def forward(
         self,
         input_ids: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if inputs_embeds is None:
             inputs_embeds = self.tok_embeddings(input_ids)
@@ -70,10 +70,10 @@ class ModernBertAttention(nn.Module):
     def __init__(
         self,
         config: ModernBertConfig,
-        layer_id: int | None = None,
+        layer_id: Optional[int] = None,
         prefix: str = "",
-        dtype: torch.dtype | None = None,
-        quant_config: QuantizationConfig | None = None,
+        dtype: torch.Optional[dtype] = None,
+        quant_config: Optional[QuantizationConfig] = None,
     ):
         super().__init__()
         self.config = config
@@ -99,7 +99,7 @@ class ModernBertAttention(nn.Module):
             # Transformers v5
             layer_type = layer_types[layer_id]
             rope_parameters = config.rope_parameters[layer_type]
-            sliding_window: int | None = None
+            sliding_window: Optional[int] = None
             if layer_type == "sliding_attention":
                 # Treats the local attention boundary as inclusive
                 sliding_window = config.sliding_window + 1
@@ -158,7 +158,7 @@ class ModernBertMLP(nn.Module):
         self,
         config: ModernBertConfig,
         prefix: str = "",
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
     ):
         super().__init__()
         self.config = config
@@ -189,9 +189,9 @@ class ModernBertLayer(nn.Module):
         self,
         config: ModernBertConfig,
         prefix: str = "",
-        layer_id: int | None = None,
-        dtype: torch.dtype | None = None,
-        quant_config: QuantizationConfig | None = None,
+        layer_id: Optional[int] = None,
+        dtype: torch.Optional[dtype] = None,
+        quant_config: Optional[QuantizationConfig] = None,
     ):
         super().__init__()
         self.config = config
@@ -309,8 +309,8 @@ class ModernBertModel(nn.Module):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if inputs_embeds is not None:
             hidden_states = inputs_embeds
@@ -426,10 +426,10 @@ class ModernBertForSequenceClassification(nn.Module, SupportsCrossEncoding):
 
     def forward(
         self,
-        input_ids: torch.LongTensor | None,
+        input_ids: torch.Optional[LongTensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model(
             input_ids=input_ids,
@@ -491,10 +491,10 @@ class ModernBertForTokenClassification(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         hidden_states = self.model(
             input_ids=input_ids,

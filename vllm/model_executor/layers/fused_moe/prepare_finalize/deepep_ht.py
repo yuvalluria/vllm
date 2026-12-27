@@ -87,18 +87,18 @@ class DeepEPHTPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
     def activation_format(self) -> mk.FusedMoEActivationFormat:
         return mk.FusedMoEActivationFormat.Standard
 
-    def max_num_tokens_per_rank(self) -> int | None:
+    def max_num_tokens_per_rank(self) -> Optional[int]:
         return None
 
-    def topk_indices_dtype(self) -> torch.dtype | None:
+    def topk_indices_dtype(self) -> torch.Optional[dtype]:
         return torch.int64
 
-    def _get_dispatch_config(self) -> deep_ep.Config | None:
+    def _get_dispatch_config(self) -> deep_ep.Optional[Config]:
         if self.num_dispatchers_ not in self.available_rank_configs:
             return None
         return deep_ep.Buffer.get_dispatch_config(self.num_dispatchers_)
 
-    def _get_combine_config(self) -> deep_ep.Config | None:
+    def _get_combine_config(self) -> deep_ep.Optional[Config]:
         if self.num_dispatchers_ not in self.available_rank_configs:
             return None
         return deep_ep.Buffer.get_combine_config(self.num_dispatchers_)
@@ -106,11 +106,11 @@ class DeepEPHTPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
     def _do_dispatch(
         self,
         tokens: torch.Tensor,
-        token_scales: torch.Tensor | None,
+        token_scales: torch.Optional[Tensor],
         rank_topk_ids: torch.Tensor,
         rank_topk_weights: torch.Tensor,
         num_experts: int,
-        a1_scale: torch.Tensor | None,
+        a1_scale: torch.Optional[Tensor],
         quant_config: FusedMoEQuantConfig,
         defer_input_quant: bool,
     ) -> Callable:
@@ -196,11 +196,11 @@ class DeepEPHTPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
         event: deep_ep.EventOverlap,
         has_scales: bool,
         token_data: tuple[torch.Tensor, torch.Tensor] | torch.Tensor,
-        expert_topk_ids: torch.Tensor | None,
+        expert_topk_ids: torch.Optional[Tensor],
         num_experts: int,
         expert_num_tokens_per_expert_list: list[int],
-        expert_topk_weights: torch.Tensor | None,
-        a1_scale: torch.Tensor | None,
+        expert_topk_weights: torch.Optional[Tensor],
+        a1_scale: torch.Optional[Tensor],
         quant_config: FusedMoEQuantConfig,
         defer_input_quant: bool,
     ) -> mk.PrepareResultType:
@@ -272,7 +272,7 @@ class DeepEPHTPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         quant_config: FusedMoEQuantConfig,
         defer_input_quant: bool = False,
@@ -327,7 +327,7 @@ class DeepEPHTPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         quant_config: FusedMoEQuantConfig,
         defer_input_quant: bool = False,
@@ -353,7 +353,7 @@ class DeepEPHTPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
         apply_router_weight_on_input: bool,
         weight_and_reduce_impl: mk.TopKWeightAndReduce,
         do_async: bool,
-    ) -> Callable | None:
+    ) -> Optional[Callable]:
         a2a_idx = dbo_current_ubatch_id()
         handle = self.handles[a2a_idx]
         assert handle is not None

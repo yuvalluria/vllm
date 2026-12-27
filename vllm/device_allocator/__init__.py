@@ -3,7 +3,7 @@
 
 import dataclasses
 from contextlib import AbstractContextManager
-from typing import Protocol, TypeAlias
+from typing import Optional, Protocol, TypeAlias
 
 import torch
 
@@ -18,14 +18,14 @@ HandleType: TypeAlias = tuple[int, int, int, list[int] | int]
 class AllocationData:
     handle: HandleType
     tag: str
-    cpu_backup_tensor: torch.Tensor | None = None
+    cpu_backup_tensor: torch.Optional[Tensor] = None
     is_asleep: bool = False
 
 
 class MemAllocator(Protocol):
-    def use_memory_pool(self, tag: str | None = None) -> AbstractContextManager: ...
+    def use_memory_pool(self, tag: Optional[str] = None) -> AbstractContextManager: ...
 
-    def sleep(self, offload_tags: tuple[str, ...] | str | None = None) -> None: ...
+    def sleep(self, offload_tags: tuple[str, ...] | Optional[str] = None) -> None: ...
 
     def discard(self, tags: tuple[str, ...] | str) -> None: ...
 

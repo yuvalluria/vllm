@@ -3,7 +3,7 @@
 # Datastructures defining a GPU input batch
 
 from dataclasses import dataclass
-from typing import cast
+from typing import Optional, cast
 
 import numpy as np
 import torch
@@ -36,20 +36,20 @@ class CachedRequestState:
     req_id: str
     prompt_token_ids: list[int] | None
     mm_features: list[MultiModalFeatureSpec]
-    sampling_params: SamplingParams | None
-    generator: torch.Generator | None
+    sampling_params: Optional[SamplingParams]
+    generator: torch.Optional[Generator]
 
     block_ids: tuple[list[int], ...]
     num_computed_tokens: int
     output_token_ids: list[int]
 
-    mrope_positions: torch.Tensor | None = None
-    mrope_position_delta: int | None = None
+    mrope_positions: torch.Optional[Tensor] = None
+    mrope_position_delta: Optional[int] = None
 
-    lora_request: LoRARequest | None = None
-    prompt_embeds: torch.Tensor | None = None
+    lora_request: Optional[LoRARequest] = None
+    prompt_embeds: torch.Optional[Tensor] = None
     # To accumulate prompt logprobs tensor chunks across prefill steps.
-    in_progress_prompt_logprobs_cpu: LogprobsTensors | None = None
+    in_progress_prompt_logprobs_cpu: Optional[LogprobsTensors] = None
 
     # Per-position mask for mixed-mode inputs (e.g chat completion with
     # prompt_embeds content parts). See `Request.prompt_is_token_ids`.
@@ -59,8 +59,8 @@ class CachedRequestState:
     prev_num_draft_len: int = 0
 
     # for pooling models
-    pooling_params: PoolingParams | None = None
-    pooling_states: PoolingStates | None = None
+    pooling_params: Optional[PoolingParams] = None
+    pooling_states: Optional[PoolingStates] = None
 
     def __post_init__(self):
         self.num_prompt_tokens = length_from_prompt_token_ids_or_embeds(
@@ -98,12 +98,12 @@ class InputBatch:
         block_sizes: list[int],  # The block_size of each kv cache group
         kernel_block_sizes: list[int],
         max_num_blocks_per_req: list[int],
-        logitsprocs: LogitsProcessors | None = None,
+        logitsprocs: Optional[LogitsProcessors] = None,
         logitsprocs_need_output_token_ids: bool = False,
         num_spec_tokens: int = 0,
         is_pooling_model: bool = False,
         cp_kv_cache_interleave_size: int = 1,
-        reasoning_config: ReasoningConfig | None = None,
+        reasoning_config: Optional[ReasoningConfig] = None,
         use_replayssm: bool = False,
         slot_mapping_modes: list[SlotMappingMode] | None = None,
     ):
@@ -122,7 +122,7 @@ class InputBatch:
         self.device = device
         self.vocab_size = vocab_size
 
-        self._req_ids: list[str | None] = []
+        self._req_ids: list[Optional[str]] = []
         self.req_id_to_index: dict[str, int] = {}
 
         # TODO(woosuk): This buffer could be too large if max_model_len is big.
@@ -279,8 +279,8 @@ class InputBatch:
         self.has_allowed_token_ids: set[str] = set()
         # NOTE(lufang): In the mask tensor, if the corresponding token allowed,
         # the value is False. Since we use masked_fill_ to set -inf.
-        self.allowed_token_ids_mask: torch.Tensor | None = None
-        self.allowed_token_ids_mask_cpu_tensor: torch.Tensor | None = None
+        self.allowed_token_ids_mask: torch.Optional[Tensor] = None
+        self.allowed_token_ids_mask_cpu_tensor: torch.Optional[Tensor] = None
 
         # req_index -> bad_words_token_ids
         self.bad_words_token_ids: dict[int, list[list[int]]] = {}
@@ -305,13 +305,13 @@ class InputBatch:
         self.pooling_states: dict[str, PoolingStates] = {}
 
         # Cached reference to the GPU tensor of previously sampled tokens
-        self.prev_sampled_token_ids: torch.Tensor | None = None
+        self.prev_sampled_token_ids: torch.Optional[Tensor] = None
         self.prev_req_id_to_index: dict[str, int] | None = None
         # These are used to update output_token_ids with real sampled
         # ids from prior step, if required by current sampling params
         # (e.g. penalties).
-        self.sampled_token_ids_cpu: torch.Tensor | None = None
-        self.async_copy_ready_event: torch.Event | None = None
+        self.sampled_token_ids_cpu: torch.Optional[Tensor] = None
+        self.async_copy_ready_event: torch.Optional[Event] = None
 
     @property
     def req_ids(self) -> list[str]:
@@ -523,7 +523,7 @@ class InputBatch:
         self.is_token_ids[req_index, start_index:end_token_index] = True
         cur_spec_token_ids.extend(spec_token_ids)
 
-    def remove_request(self, req_id: str) -> int | None:
+    def remove_request(self, req_id: str) -> Optional[int]:
         """This method must always be followed by a call to condense().
 
         Args:
@@ -917,7 +917,7 @@ class InputBatch:
             else []
         )
 
-        allowed_token_ids_mask: torch.Tensor | None = None
+        allowed_token_ids_mask: torch.Optional[Tensor] = None
         if not self.no_allowed_token_ids:
             assert self.allowed_token_ids_mask is not None
             copy_slice(
@@ -1143,7 +1143,7 @@ class InputBatch:
         )
 
     @property
-    def max_num_logprobs(self) -> int | None:
+    def max_num_logprobs(self) -> Optional[int]:
         return max(self.num_logprobs.values()) if self.num_logprobs else None
 
     @property

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any, Literal, TypeAlias
+from typing import Optional, Union, Any, Literal, TypeAlias
 
 from pydantic import (
     BaseModel,
@@ -45,7 +45,7 @@ class PlaceholderRangeInfo(BaseModel):
 
 
 def _has_serialized_mm_items(
-    payload: dict[str, list[str | None]] | None,
+    payload: dict[str, list[Optional[str]]] | None,
 ) -> bool:
     if not payload:
         return False
@@ -66,7 +66,7 @@ class MultiModalFeatures(BaseModel):
     mm_placeholders: dict[str, list[PlaceholderRangeInfo]]
     """Per-modality placeholder ranges in the token sequence."""
 
-    kwargs_data: dict[str, list[str | None]] | None = None
+    kwargs_data: dict[str, list[Optional[str]]] | None = None
     """Per-modality serialized tensor data.
 
     Each value is a list parallel to ``mm_hashes[modality]``.  A ``str``
@@ -75,7 +75,7 @@ class MultiModalFeatures(BaseModel):
     ``None`` for metadata-only (cache-hit) responses.
     """
 
-    mm_metadata: dict[str, list[str | None]] | None = None
+    mm_metadata: dict[str, list[Optional[str]]] | None = None
     """Per-modality serialized metadata for disaggregated prefill.
 
     Each value is a list parallel to ``mm_hashes[modality]``. A ``str``
@@ -172,7 +172,7 @@ class GenerateRequest(BaseModel):
     them (Fast tokenizer, text input, no multimodal data). List length
     equals `token_ids` length when present. None otherwise."""
 
-    features: MultiModalFeatures | None = None
+    features: Optional[MultiModalFeatures] = None
     """Multimodal hashes and placeholder positions (populated for MM inputs)."""
 
     content_parts: list[dict[str, Any]] | None = None
@@ -204,11 +204,11 @@ class GenerateRequest(BaseModel):
     sampling_params: SamplingParams
     """The sampling parameters for the model."""
 
-    model: str | None = None
+    model: Optional[str] = None
 
-    stream: bool | None = False
-    stream_options: StreamOptions | None = None
-    cache_salt: str | None = Field(
+    stream: Optional[bool] = False
+    stream_options: Optional[StreamOptions] = None
+    cache_salt: Optional[str] = Field(
         default=None,
         min_length=1,
         max_length=1024,
@@ -305,9 +305,9 @@ class GenerateRequest(BaseModel):
 
 class GenerateResponseChoice(BaseModel):
     index: int
-    logprobs: ChatCompletionLogProbs | None = None
+    logprobs: Optional[ChatCompletionLogProbs] = None
     # per OpenAI spec this is the default
-    finish_reason: str | None = "stop"
+    finish_reason: Optional[str] = "stop"
     token_ids: list[int] | None = None
     # Per-token expert routing decisions, base64-encoded ``.npy`` bytes
     # (numpy serialization). Shape after decode:
@@ -318,7 +318,7 @@ class GenerateResponseChoice(BaseModel):
     #   np.load(io.BytesIO(base64.b64decode(s)))
     # ``None`` if (a) the request was aborted before any forward pass,
     # or (b) ``enable_return_routed_experts`` is off server-side.
-    routed_experts: str | None = None
+    routed_experts: Optional[str] = None
     sampling_mask: list[list[int]] | None = None
 
     @field_validator("token_ids")
@@ -331,10 +331,10 @@ class GenerateResponseChoice(BaseModel):
 
 class GenerateResponseStreamChoice(BaseModel):
     index: int
-    logprobs: ChatCompletionLogProbs | None = None
-    finish_reason: str | None = None
+    logprobs: Optional[ChatCompletionLogProbs] = None
+    finish_reason: Optional[str] = None
     token_ids: list[int] | None = None
-    routed_experts: str | None = None
+    routed_experts: Optional[str] = None
     sampling_mask: list[list[int]] | None = None
 
 
@@ -348,7 +348,7 @@ class GenerateStreamResponse(BaseModel):
         ),
     )
     choices: list[GenerateResponseStreamChoice]
-    usage: UsageInfo | None = Field(default=None)
+    usage: Optional[UsageInfo] = Field(default=None)
 
 
 class GenerateResponse(BaseModel):
@@ -360,10 +360,10 @@ class GenerateResponse(BaseModel):
             "through out the inference process and return in response."
         ),
     )
-    model: str | None = None
-    created: int | None = None
+    model: Optional[str] = None
+    created: Optional[int] = None
     choices: list[GenerateResponseChoice]
-    usage: UsageInfo | None = Field(default=None)
+    usage: Optional[UsageInfo] = Field(default=None)
     prompt_logprobs: list[dict[int, Logprob] | None] | None = None
 
     kv_transfer_params: dict[str, Any] | None = Field(
@@ -388,20 +388,20 @@ class DerenderChatRequest(BaseModel):
     # --8<-- [start:derender-chat-request]
     stream: Literal[False] = False
 
-    model: str | None = None
+    model: Optional[str] = None
     """Served model name. Defaults to the server's served model name."""
 
     generate_response: GenerateResponse
     """The complete token-in / token-out engine response to derender."""
 
-    prompt_tokens: int | None = None
+    prompt_tokens: Optional[int] = None
     """Prompt token count for usage; defaults to 0 if omitted.
 
     GenerateResponse carries only output tokens; the caller already has
     len(GenerateRequest.token_ids) from the render step.
     """
 
-    chat_request: ChatCompletionRequest | None = None
+    chat_request: Optional[ChatCompletionRequest] = None
     """The original (post-adjust_request) ChatCompletionRequest from /render.
 
     Required by the parsing so that tool/reasoning parsers can receive the full
@@ -422,7 +422,7 @@ class DerenderCompletionRequest(BaseModel):
     # --8<-- [start:derender-completion-request]
     stream: Literal[False] = False
 
-    model: str | None = None
+    model: Optional[str] = None
     """Served model name. Defaults to the server's served model name."""
 
     generate_responses: list[GenerateResponse]
@@ -435,7 +435,7 @@ class DerenderCompletionRequest(BaseModel):
     If provided, len(prompt_tokens) must equal len(generate_responses).
     """
 
-    completion_request: CompletionRequest | None = None
+    completion_request: Optional[CompletionRequest] = None
     """The original (post-adjust_request) CompletionRequest from /render.
 
     Mirrors chat_request on DerenderChatRequest. Required by the parsing
@@ -511,10 +511,10 @@ class DerenderStreamState(BaseModel):
     """
 
     # TODO: Properties used in follow on PR for tool call parsing
-    last_content: str | None = None
+    last_content: Optional[str] = None
     """Last emitted cumulative assistant content text."""
 
-    last_reasoning: str | None = None
+    last_reasoning: Optional[str] = None
     """Last emitted cumulative reasoning text."""
 
     last_tool_call_ids: list[str] = Field(default_factory=list)
@@ -539,17 +539,17 @@ class DerenderChatStreamRequest(BaseModel):
 
     stream: Literal[True]
 
-    model: str | None = None
+    model: Optional[str] = None
     generate_chunk: GenerateStreamResponse
     """One SSE chunk from ``/inference/v1/generate`` (``stream=True``)."""
 
-    stream_state: DerenderStreamState | None = None
+    stream_state: Optional[DerenderStreamState] = None
     """Client carried detok state from the previous call. ``None`` on first."""
 
-    prompt_tokens: int | None = None
+    prompt_tokens: Optional[int] = None
     """Prompt token count for usage. Forwarded from the render step."""
 
-    chat_request: ChatCompletionRequest | None = None
+    chat_request: Optional[ChatCompletionRequest] = None
     """The original (post adjust_request) ChatCompletionRequest from /render."""
 
 
@@ -563,17 +563,17 @@ class DerenderCompletionStreamRequest(BaseModel):
 
     stream: Literal[True]
 
-    model: str | None = None
+    model: Optional[str] = None
     generate_chunk: GenerateStreamResponse
     """One SSE chunk from ``/inference/v1/generate``."""
 
-    stream_state: DerenderStreamState | None = None
+    stream_state: Optional[DerenderStreamState] = None
     """Client-carried detok state. ``None`` on the first call."""
 
-    prompt_tokens: int | None = None
+    prompt_tokens: Optional[int] = None
     """Prompt token count for usage."""
 
-    completion_request: CompletionRequest | None = None
+    completion_request: Optional[CompletionRequest] = None
     """The original (post adjust_request) CompletionRequest from /render."""
 
 
@@ -602,7 +602,7 @@ class DerenderCompletionStreamResponse(BaseModel):
 # ``stream`` validates as the non-streaming member
 # (``stream`` defaults to ``False`` there), so FastAPI can validate and dispatch both
 # shapes on a single path.
-DerenderChatRequestUnion: TypeAlias = DerenderChatRequest | DerenderChatStreamRequest
+DerenderChatRequestUnion: TypeAlias = Union[DerenderChatRequest, DerenderChatStreamRequest]
 DerenderCompletionRequestUnion: TypeAlias = (
-    DerenderCompletionRequest | DerenderCompletionStreamRequest
+    Union[DerenderCompletionRequest, DerenderCompletionStreamRequest]
 )

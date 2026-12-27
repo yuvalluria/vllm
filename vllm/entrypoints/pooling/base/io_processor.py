@@ -3,7 +3,7 @@
 
 from collections.abc import Sequence
 from concurrent.futures import Executor
-from typing import Any, Final, cast
+from typing import Optional, Union, Any, Final, cast
 
 from vllm import (
     PoolingParams,
@@ -201,7 +201,7 @@ class PoolingIOProcessor:
             **(ctx.tokenization_kwargs or {})
         )
 
-        pooling_params: PoolingParams | Sequence[PoolingParams]
+        pooling_params: Union[PoolingParams, Sequence][PoolingParams]
         if ctx.pooling_params is None:
             pooling_params = PoolingParams()
         else:
@@ -248,8 +248,7 @@ class PoolingIOProcessor:
 
     def render(
         self,
-        render_params: EncodeCMPLRenderParams
-        | EncodeChatRenderParams
+        render_params: Union[EncodeCMPLRenderParams, EncodeChatRenderParams]
         | ScoringRenderParams,
     ) -> PoolingEngineInput:
         if "conversations" in render_params:
@@ -283,7 +282,7 @@ class PoolingIOProcessor:
 
     def _validate_chat_template(
         self,
-        request_chat_template: str | None,
+        request_chat_template: Optional[str],
         chat_template_kwargs: dict[str, Any] | None,
         trust_request_chat_template: bool,
     ):
@@ -303,7 +302,7 @@ class PoolingIOProcessor:
 
     def _params_to_seq(
         self,
-        params: PoolingParams | Sequence[PoolingParams],
+        params: Union[PoolingParams, Sequence][PoolingParams],
         num_requests: int,
     ) -> Sequence[PoolingParams]:
         if isinstance(params, Sequence):
@@ -319,9 +318,9 @@ class PoolingIOProcessor:
 
     def _lora_request_to_seq(
         self,
-        lora_request: LoRARequest | None | Sequence[LoRARequest | None],
+        lora_request: Optional[LoRARequest] | Sequence[Optional[LoRARequest]],
         num_requests: int,
-    ) -> Sequence[LoRARequest | None]:
+    ) -> Sequence[Optional[LoRARequest]]:
         if isinstance(lora_request, Sequence):
             if len(lora_request) != num_requests:
                 raise VLLMValidationError(
@@ -335,7 +334,7 @@ class PoolingIOProcessor:
 
     def _priority_to_seq(
         self,
-        priority: int | Sequence[int] | None,
+        priority: Union[int, Sequence][int] | None,
         num_requests: int,
     ) -> Sequence[int]:
         if priority is not None:

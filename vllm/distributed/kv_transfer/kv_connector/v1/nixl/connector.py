@@ -12,7 +12,7 @@ and worker classes; the connector classes here only forward calls.
 * ``NixlConnector`` – backward-compatible alias for :class:`NixlPullConnector`.
 """
 
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -125,8 +125,8 @@ class NixlBaseConnector(KVConnectorBase_V1, SupportsHMA):
         self.engine_id: EngineId = vllm_config.kv_transfer_config.engine_id
         self.kv_transfer_config = vllm_config.kv_transfer_config
         # Subclasses must set self.connector_scheduler and self.connector_worker
-        self.connector_scheduler: NixlBaseConnectorScheduler | None = None
-        self.connector_worker: NixlBaseConnectorWorker | None = None
+        self.connector_scheduler: Optional[NixlBaseConnectorScheduler] = None
+        self.connector_worker: Optional[NixlBaseConnectorWorker] = None
 
     ############################################################
     # Class Methods
@@ -155,12 +155,12 @@ class NixlBaseConnector(KVConnectorBase_V1, SupportsHMA):
     # Scheduler Side Methods
     ############################################################
 
-    def get_finished_count(self) -> int | None:
+    def get_finished_count(self) -> Optional[int]:
         return None
 
     def get_num_new_matched_tokens(
         self, request: "Request", num_computed_tokens: int
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         assert self.connector_scheduler is not None
         return self.connector_scheduler.get_num_new_matched_tokens(
             request, num_computed_tokens
@@ -239,7 +239,7 @@ class NixlBaseConnector(KVConnectorBase_V1, SupportsHMA):
         assert self.connector_worker is not None
         return self.connector_worker.get_block_ids_with_load_errors()
 
-    def get_kv_connector_stats(self) -> KVConnectorStats | None:
+    def get_kv_connector_stats(self) -> Optional[KVConnectorStats]:
         if self.connector_worker is None:
             return None
         return self.connector_worker.get_kv_connector_stats()
@@ -247,7 +247,7 @@ class NixlBaseConnector(KVConnectorBase_V1, SupportsHMA):
     @classmethod
     def build_kv_connector_stats(
         cls, data: dict[str, Any] | None = None
-    ) -> KVConnectorStats | None:
+    ) -> Optional[KVConnectorStats]:
         return (
             NixlKVConnectorStats(data=data)
             if data is not None
@@ -297,7 +297,7 @@ class NixlBaseConnector(KVConnectorBase_V1, SupportsHMA):
         if self.connector_scheduler is not None:
             self.connector_scheduler.shutdown()
 
-    def get_handshake_metadata(self) -> KVConnectorHandshakeMetadata | None:
+    def get_handshake_metadata(self) -> Optional[KVConnectorHandshakeMetadata]:
         """
         Get the KVConnector handshake metadata for this connector.
         This metadata is used for out-of-band connector handshake
@@ -358,8 +358,8 @@ class NixlPushConnector(NixlBaseConnector):
             raise ValueError(
                 "NixlPushConnector does not support decode_context_parallel_size > 1."
             )
-        self.connector_scheduler: NixlPushConnectorScheduler | None = None
-        self.connector_worker: NixlPushConnectorWorker | None = None
+        self.connector_scheduler: Optional[NixlPushConnectorScheduler] = None
+        self.connector_worker: Optional[NixlPushConnectorWorker] = None
         if role == KVConnectorRole.SCHEDULER:
             self.connector_scheduler = NixlPushConnectorScheduler(
                 vllm_config, self.engine_id, kv_cache_config

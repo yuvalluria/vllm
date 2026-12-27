@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.config import ModelConfig
 from vllm.tasks import SupportedTask
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 def get_generate_invocation_types(
     supported_tasks: tuple["SupportedTask", ...],
-    model_config: ModelConfig | None = None,
+    model_config: Optional[ModelConfig] = None,
 ):
     # NOTE: Items defined earlier take higher priority
     invocation_types: list[tuple[RequestType, tuple[GetHandlerFn, EndpointFn]]] = []

@@ -286,7 +286,7 @@ class IncrementalLexer:
 
 
 def terminals_from_literals(
-    literals: Mapping[str, str | tuple[str, ...]],
+    literals: Mapping[str, Union[str, tuple][str, ...]],
 ) -> list[TerminalDef]:
     return [
         TerminalDef(

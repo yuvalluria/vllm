@@ -9,7 +9,7 @@ import time
 from collections import defaultdict
 from collections.abc import Collection
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import msgpack
 import msgspec
@@ -162,12 +162,12 @@ def get_moriio_expected_ack_count(producer_tp_size: int, consumer_tp_size: int) 
 
 
 def resolve_moriio_transfer_ack(
-    ack: MoRIIOTransferAck | TransferId,
+    ack: Union[MoRIIOTransferAck, TransferId],
     producer_tp_size: int,
     live_transfer_ids: Collection[TransferId],
     notification_counts: dict[TransferId, int],
     completed_transfer_ids: set[TransferId],
-) -> TransferId | None:
+) -> Optional[TransferId]:
     if isinstance(ack, str):
         ack = MoRIIOTransferAck(ack)
     transfer_id = ack.transfer_id
@@ -224,10 +224,10 @@ class MoRIIOConnector(KVConnectorBase_V1):
                 vllm_config.compilation_config.cudagraph_mode.name,
             )
         if role == KVConnectorRole.SCHEDULER:
-            self.connector_scheduler: MoRIIOConnectorScheduler | None = (
+            self.connector_scheduler: Optional[MoRIIOConnectorScheduler] = (
                 MoRIIOConnectorScheduler(vllm_config, self.engine_id)
             )
-            self.connector_worker: MoRIIOConnectorWorker | None = None
+            self.connector_worker: Optional[MoRIIOConnectorWorker] = None
         elif role == KVConnectorRole.WORKER:
             self.connector_scheduler = None
             self.connector_worker = MoRIIOConnectorWorker(
@@ -430,7 +430,7 @@ class MoRIIOConnectorScheduler:
         # connector_output.finished_sending so the scheduler frees the blocks to avoid
         # hanging indefinitely waiting for a free notification that never comes.
         # Value: (deadline, transfer_id) for unmapping after mutation.
-        self._deferred_send_deadlines: dict[ReqId, tuple[float, TransferId | None]] = {}
+        self._deferred_send_deadlines: dict[ReqId, tuple[float, Optional[TransferId]]] = {}
         self._defer_timeout = float(
             self.kv_transfer_config.kv_connector_extra_config.get(
                 "defer_timeout", MoRIIOConstants.DEFAULT_DEFER_TIMEOUT
@@ -447,7 +447,7 @@ class MoRIIOConnectorScheduler:
         self.request_id_to_transfer_id[request_id] = transfer_id
 
     def unmap_request_id(
-        self, request_id: ReqId, transfer_id: TransferId | None = None
+        self, request_id: ReqId, transfer_id: Optional[TransferId] = None
     ):
         """Unmap request_id/transfer_id. Uses transfer_id for lookup if
         exact request_id match fails (handles input_processor mutation)."""
@@ -598,7 +598,7 @@ class MoRIIOConnectorScheduler:
         request: "Request",
         blocks: "KVCacheBlocks",
         num_external_tokens: int,
-        connector_worker: "MoRIIOConnectorWorker | None" = None,
+        connector_worker: "Optional[MoRIIOConnectorWorker]" = None,
     ):
         """Scheduler-side post-allocation hook (decode leg in WRITE mode).
 
@@ -1254,7 +1254,7 @@ class MoRIIOConnectorWorker:
         self._reqs_to_send: dict[ReqId, float] = {}
 
         # Background thread for handling new handshake requests.
-        self._moriio_handshake_listener_t: threading.Thread | None = None
+        self._moriio_handshake_listener_t: threading.Optional[Thread] = None
         # Background thread for initializing new MoRIIO handshakes.
         self._handshake_initiation_executor = ThreadPoolExecutor(
             # MoRIIO is not guaranteed to be thread-safe, limit 1 worker.
@@ -1272,7 +1272,7 @@ class MoRIIOConnectorWorker:
         self.model_config = vllm_config.model_config
         self.cache_config = vllm_config.cache_config
 
-        self.block_window_per_layer: list[int | None] = []
+        self.block_window_per_layer: list[Optional[int]] = []
         self.use_mla = self.model_config.use_mla
         self.built_session = False
         self.built_write_session: defaultdict[str, list] = defaultdict(list)
@@ -1514,7 +1514,7 @@ class MoRIIOConnectorWorker:
         remote_tp_size: int,
         expected_engine_id: str,
         remote_dp_rank: int = 0,
-        remote_tp_rank: int | None = None,
+        remote_tp_rank: Optional[int] = None,
     ) -> set[str]:
         """Do a MoRIIO handshake with a remote instance.
 
@@ -1679,7 +1679,7 @@ class MoRIIOConnectorWorker:
         return is_mla_cache_layer(self.layer_to_spec, layer_name)
 
     def _get_layer_transfer_geometry(
-        self, layer_name: str, remote_num_blocks: int | None = None
+        self, layer_name: str, remote_num_blocks: Optional[int] = None
     ) -> LayerTransferGeometry:
         return get_layer_transfer_geometry(
             layer_name,
@@ -1728,7 +1728,7 @@ class MoRIIOConnectorWorker:
         self,
         layer_name: str,
         remote_moriio_meta: MoRIIOAgentMetadata,
-        remote_engine_id: EngineId | None,
+        remote_engine_id: Optional[EngineId],
     ) -> int:
         if not self.kv_layer_mr_offset or not remote_engine_id:
             return 0
@@ -2086,7 +2086,7 @@ class MoRIIOConnectorWorker:
         metadata: MoRIIOConnectorMetadata,
         layer_name: str,
         kv_layer: torch.Tensor,
-        attn_metadata: "AttentionMetadata | None",
+        attn_metadata: "Optional[AttentionMetadata]",
         **kwargs,
     ):
         if not self.is_producer:
@@ -2213,7 +2213,7 @@ class MoRIIOConnectorWorker:
             )
             # (engine_id, dp_rank, tp_rank_or_None); tp_rank is None on the legacy
             # path so _moriio_handshake falls back to its _remote_tp_rank mapping.
-            targets: list[tuple[Any, int, int | None]]
+            targets: list[tuple[Any, int, Optional[int]]]
             if flexible:
                 targets = [
                     (self.get_engine_name_with_dp_tp(remote_engine_id, dp, tp), dp, tp)
@@ -2545,8 +2545,8 @@ class MoRIIOConnectorWorker:
         local_block_ids: list[int],
         remote_block_ids: list[int],
         remote_moriio_meta: MoRIIOAgentMetadata,
-        remote_tp_size: int | None = None,
-        remote_engine_id: EngineId | None = None,
+        remote_tp_size: Optional[int] = None,
+        remote_engine_id: Optional[EngineId] = None,
     ) -> tuple[list[int], list[int], list[int]]:
         """Compute transfer offsets for block data.
 
@@ -2616,7 +2616,7 @@ class MoRIIOConnectorWorker:
         remote_notify_port: int,
         remote_tp_size: int,
         remote_dp_rank: int = 0,
-        chosen_tp: int | None = None,
+        chosen_tp: Optional[int] = None,
         flexible: bool = False,
     ) -> None:
         if self.mode == MoRIIOMode.WRITE:

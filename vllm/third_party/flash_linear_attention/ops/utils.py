@@ -13,7 +13,7 @@ import logging
 import os
 from collections.abc import Callable
 from enum import Enum
-from typing import Any, Literal
+from typing import Optional, Any, Literal
 
 import torch
 
@@ -47,7 +47,7 @@ def tensor_cache(fn: Callable[..., torch.Tensor]) -> Callable[..., torch.Tensor]
             A wrapped version of the input function with single-entry caching.
     """
 
-    cache_entries: tuple[tuple | None, dict | None, Any] = []
+    cache_entries: tuple[Optional[tuple], Optional[dict], Any] = []
     cache_size = 8
 
     @functools.wraps(fn)

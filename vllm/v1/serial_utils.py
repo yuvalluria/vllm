@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 from functools import partial
 from inspect import isclass
 from types import FunctionType
-from typing import Any, ClassVar, TypeAlias, cast, get_type_hints
+from typing import Optional, Union, Any, ClassVar, TypeAlias, cast, get_type_hints
 
 import cloudpickle
 import msgspec
@@ -51,12 +51,12 @@ MMF_CLASS_TO_FACTORY: dict[type[BaseMultiModalField], str] = {
     MultiModalBatchedField: "batched",
 }
 
-bytestr: TypeAlias = bytes | bytearray | memoryview | zmq.Frame
+bytestr: TypeAlias = Union[bytes, bytearray] | Union[memoryview, zmq].Frame
 
 
 class OOBTensorConsumer(ABC):
     @abstractmethod
-    def __call__(self, tensor: torch.Tensor) -> dict | None:
+    def __call__(self, tensor: torch.Tensor) -> Optional[dict]:
         """
         Called with tensors for the current message.
         Returns None to reject the tensor (falls back to regular serialization),
@@ -148,8 +148,8 @@ class MsgpackEncoder:
 
     def __init__(
         self,
-        size_threshold: int | None = None,
-        oob_tensor_consumer: OOBTensorConsumer | None = None,
+        size_threshold: Optional[int] = None,
+        oob_tensor_consumer: Optional[OOBTensorConsumer] = None,
     ):
         if size_threshold is None:
             size_threshold = envs.VLLM_MSGPACK_ZERO_COPY_THRESHOLD
@@ -236,7 +236,7 @@ class MsgpackEncoder:
 
     def _encode_ndarray(
         self, obj: np.ndarray
-    ) -> tuple[str, tuple[int, ...], int | memoryview]:
+    ) -> tuple[str, tuple[int, ...], Union[int, memoryview]]:
         assert self.aux_buffers is not None
         # If the array is non-contiguous, we need to copy it first
         arr_data = obj.data if obj.flags.c_contiguous else obj.tobytes()
@@ -256,7 +256,7 @@ class MsgpackEncoder:
 
     def _encode_tensor(
         self, obj: torch.Tensor
-    ) -> tuple[str, tuple[int, ...], int | dict | memoryview]:
+    ) -> tuple[str, tuple[int, ...], Union[int, dict] | memoryview]:
         oob_consumer = self.oob_tensor_consumer
         # view the tensor as a contiguous 1D array of bytes
         if obj.nbytes < self.size_threshold and obj.is_cpu:
@@ -322,9 +322,9 @@ class MsgpackDecoder:
 
     def __init__(
         self,
-        t: Any | None = None,
+        t: Optional[Any] = None,
         share_mem: bool = True,
-        oob_tensor_provider: OOBTensorProvider | None = None,
+        oob_tensor_provider: Optional[OOBTensorProvider] = None,
     ):
         self.share_mem = share_mem
         self.pin_tensors = PIN_MEMORY
@@ -337,7 +337,7 @@ class MsgpackDecoder:
         if envs.VLLM_ALLOW_INSECURE_SERIALIZATION:
             _log_insecure_serialization_warning()
 
-    def decode(self, bufs: bytestr | Sequence[bytestr]) -> Any:
+    def decode(self, bufs: Union[bytestr, Sequence][bytestr]) -> Any:
         if isinstance(bufs, bytestr):  # type: ignore
             return self.decoder.decode(bufs)
 
@@ -485,7 +485,7 @@ class MsgpackDecoder:
 
 def run_method(
     obj: Any,
-    method: str | bytes | Callable,
+    method: Union[str, bytes] | Callable,
     args: tuple[Any, ...],
     kwargs: dict[str, Any],
 ) -> Any:

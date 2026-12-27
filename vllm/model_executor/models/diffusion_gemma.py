@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from types import SimpleNamespace
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import torch
@@ -116,7 +116,7 @@ class DiffusionGemmaProcessingInfo(Gemma4ProcessingInfo):
         # accept any PretrainedConfig here.
         return self.ctx.get_hf_config()
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         # DiffusionGemma supports image and video inputs.
         return {"image": None, "video": None}
 
@@ -196,10 +196,10 @@ class DiffusionGemmaForConditionalGeneration(
 
         # ---- Vision tower ----
         vision_config = getattr(config, "vision_config", None)
-        self.embed_vision: Gemma4MultimodalEmbedder | None
+        self.embed_vision: Optional[Gemma4MultimodalEmbedder]
         if vision_config is not None:
             quant_config = vllm_config.quant_config
-            tower_quant: QuantizationConfig | None
+            tower_quant: Optional[QuantizationConfig]
             if quant_config and quant_config.get_name() in [
                 "bitsandbytes",
                 "torchao",
@@ -316,8 +316,8 @@ class DiffusionGemmaForConditionalGeneration(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: Any | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[Any] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: Any,
     ) -> torch.Tensor:
         if intermediate_tensors is not None:
@@ -330,7 +330,7 @@ class DiffusionGemmaForConditionalGeneration(
             **kwargs,
         )
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         if logits is not None and self.final_logit_softcapping is not None:
             logits = _softcap_logits(logits, self.final_logit_softcapping)
@@ -446,7 +446,7 @@ class DiffusionGemmaForConditionalGeneration(
             self.config = saved_config
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality == "image":
             return "<image_soft_token>"
         if modality == "video":
@@ -879,7 +879,7 @@ class DiffusionGemmaModelState(ModelState):
         scheduled_encoder_inputs: dict[str, list[int]],
         input_batch: InputBatch,
         req_states: RequestState,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if not self.supports_mm_inputs:
             return None
 
@@ -1014,7 +1014,7 @@ class DiffusionGemmaModelState(ModelState):
         ]
         if actual_num_reqs < num_reqs:
             self._causal_buf[actual_num_reqs:num_reqs] = False
-        causal: bool | torch.Tensor = self._causal_buf[:num_reqs]
+        causal: Union[bool, torch].Tensor = self._causal_buf[:num_reqs]
 
         return build_attn_metadata(
             attn_groups=attn_groups,
@@ -1062,7 +1062,7 @@ class DiffusionSampler:
         embed_weight: torch.Tensor,
         normalizer: torch.Tensor,
         sc_vocab_start: int = 0,
-        sc_vocab_end: int | None = None,
+        sc_vocab_end: Optional[int] = None,
         tp_size: int = 1,
         tp_group_name: str = "",
     ):
@@ -1198,7 +1198,7 @@ class DiffusionSampler:
         num_sampled: torch.Tensor,
         per_req_nlogits_np: np.ndarray,
         device: torch.device,
-        logprobs_tensors: LogprobsTensors | None = None,
+        logprobs_tensors: Optional[LogprobsTensors] = None,
     ) -> SamplerOutput:
         """Compute num_rejected and build SamplerOutput."""
         num_reqs = input_batch.num_reqs
@@ -1232,7 +1232,7 @@ class DiffusionSampler:
         self,
         logits: torch.Tensor,
         input_batch: Any,
-        draft_logits: torch.Tensor | None = None,
+        draft_logits: torch.Optional[Tensor] = None,
     ) -> SamplerOutput:
         num_reqs = input_batch.num_reqs
         device = logits.device

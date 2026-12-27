@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -112,7 +112,7 @@ class LMCacheConnectorV1(KVConnectorBase_V1):
 
         self._lmcache_engine = cls(vllm_config, role, self)
 
-        self._kv_cache_events: LMCacheKVEvents | None = None
+        self._kv_cache_events: Optional[LMCacheKVEvents] = None
 
     # ==============================
     # Worker-side methods
@@ -242,7 +242,7 @@ class LMCacheConnectorV1(KVConnectorBase_V1):
         # Fallback for older versions that don't support this method
         return set()
 
-    def get_kv_connector_kv_cache_events(self) -> LMCacheKVEvents | None:
+    def get_kv_connector_kv_cache_events(self) -> Optional[LMCacheKVEvents]:
         """
         Get the KV connector kv cache events collected during the last interval.
         """
@@ -275,7 +275,7 @@ class LMCacheConnectorV1(KVConnectorBase_V1):
         self,
         request: "Request",
         num_computed_tokens: int,
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         """
         Get number of new tokens that can be loaded from the
         external KV cache beyond the num_computed_tokens.

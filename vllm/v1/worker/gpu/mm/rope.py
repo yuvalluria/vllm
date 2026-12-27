@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import cast
+from typing import Optional, cast
 
 import torch
 import torch.nn as nn
@@ -126,7 +126,7 @@ def get_rope_state(
     max_num_tokens: int,
     max_model_len: int,
     device: torch.device,
-) -> RopeState | None:
+) -> Optional[RopeState]:
     """Create a RopeState if the model uses multi-dimensional RoPE."""
     if not model_config.uses_mrope:
         return None

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import math
 from abc import abstractmethod
-from typing import Any, ClassVar, cast
+from typing import Optional, Union, Any, ClassVar, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -37,7 +37,7 @@ class VideoLoaderRegistry(ExtensionManager):
 
     @staticmethod
     def _normalize_registered_video_processors(
-        video_processor: str | tuple[str, ...] | None,
+        video_processor: Union[str, tuple][str, ...] | None,
     ) -> tuple[str, ...]:
         if video_processor is None:
             return ()
@@ -56,7 +56,7 @@ class VideoLoaderRegistry(ExtensionManager):
         self,
         name: str,
         *,
-        video_processor: str | tuple[str, ...] | None = None,
+        video_processor: Union[str, tuple][str, ...] | None = None,
         requires_gpu: bool = False,
     ):
         processors = self._normalize_registered_video_processors(video_processor)
@@ -72,8 +72,8 @@ class VideoLoaderRegistry(ExtensionManager):
 
     def get_backend_for_video_processor(
         self,
-        video_processor: str | None,
-    ) -> str | None:
+        video_processor: Optional[str],
+    ) -> Optional[str]:
         if video_processor is None:
             return None
 
@@ -88,8 +88,8 @@ class VideoLoaderRegistry(ExtensionManager):
 
 
 def get_video_loader_backend_for_processor(
-    video_processor: str | None,
-) -> str | None:
+    video_processor: Optional[str],
+) -> Optional[str]:
     return VIDEO_LOADER_REGISTRY.get_backend_for_video_processor(video_processor)
 
 
@@ -743,7 +743,7 @@ class Glm5NextVideoBackend(VideoBackend):
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         frames = np.empty((len(wanted), height, width, 3), dtype=np.uint8)
         valid_frame_indices: list[int] = []
-        current: int | None = None
+        current: Optional[int] = None
         for target in wanted:
             gap = target - current if current is not None else None
             if gap is not None and 2 <= gap <= cls._SEEK_GAP_THRESHOLD:
@@ -945,7 +945,7 @@ class Molmo2VideoBackend(VideoLoader):
         total_frames: int,
         frame_sample_mode: str,
         candidate_target_fps: list[float],
-    ) -> float | None:
+    ) -> Optional[float]:
         """
         Get the target fps that best spans the videoand has the most frames sampled
         """
@@ -980,11 +980,11 @@ class Molmo2VideoBackend(VideoLoader):
     @classmethod
     def get_frame_times_and_chosen_fps(
         cls,
-        selected_target_fps: float | None,
+        selected_target_fps: Optional[float],
         total_frames: int,
         max_frames: int,
         video_fps: float,
-    ) -> tuple[float | None, npt.NDArray]:
+    ) -> tuple[Optional[float], npt.NDArray]:
         if selected_target_fps is None:
             frame_indices = np.linspace(
                 0, total_frames, max_frames, endpoint=False, dtype=int
@@ -1002,7 +1002,7 @@ class Molmo2VideoBackend(VideoLoader):
         duration: float,
         max_frames: int,
         frame_sample_mode: str,
-        max_fps: int | None,
+        max_fps: Optional[int],
         candidate_target_fps: list[float] | None = None,
         **kwargs,
     ) -> npt.NDArray:
@@ -1113,7 +1113,7 @@ class Molmo2VideoBackend(VideoLoader):
     def load_bytes_opencv(
         cls,
         data: bytes,
-        frame_sample_mode: str | None = None,
+        frame_sample_mode: Optional[str] = None,
         num_frames: int = -1,
         max_fps: int = 2,
         sampling_fps: int = 2,
@@ -1153,7 +1153,7 @@ class Molmo2VideoBackend(VideoLoader):
         num_frames: int = -1,
         **kwargs,
     ) -> tuple[npt.NDArray, dict[str, Any]]:
-        frame_sample_mode = cast(str | None, kwargs.pop("frame_sample_mode", None))
+        frame_sample_mode = cast(Optional[str], kwargs.pop("frame_sample_mode", None))
         max_fps = cast(int, kwargs.pop("max_fps", 2))
         sampling_fps = cast(int, kwargs.pop("sampling_fps", 2))
         out = cls.load_bytes_opencv(

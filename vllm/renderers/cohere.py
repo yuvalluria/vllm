@@ -91,7 +91,7 @@ from __future__ import annotations
 import copy
 import json
 from enum import Enum
-from typing import Any
+from typing import Optional, Union, Any
 
 from vllm.config import VllmConfig
 from vllm.entrypoints.chat_utils import (
@@ -321,7 +321,7 @@ def _normalize_tool_call(tc: dict[str, Any] | Any) -> dict[str, Any]:
     """Normalize an OpenAI tool call dict into melody's tool call shape.
 
     melody expects ``{id, name, parameters: <json str>}`` whereas OpenAI
-    delivers ``{id, type, function: {name, arguments: <json|str>}}``.
+    delivers ``{id, type, function: {name, arguments: <Union[json, str]>}}``.
     """
     # Pydantic objects
     if hasattr(tc, "model_dump"):
@@ -601,7 +601,7 @@ def _conversation_to_melody_messages(
 def _build_render_config(
     conversation: list[ConversationMessage],
     chat_template_kwargs: dict[str, Any],
-    chat_template: str | None = None,
+    chat_template: Optional[str] = None,
 ) -> tuple[str, dict[str, Any]]:
     """Build the ``render_cmd3`` / ``render_cmd4`` config dict.
 
@@ -671,7 +671,7 @@ def _build_render_config(
     if (rt := chat_template_kwargs.get("reasoning_type")) is not None:
         config["reasoning_type"] = str(rt)
     elif "thinking" in chat_template_kwargs:
-        # Cohere v2 ``thinking: {type: enabled|disabled}`` shorthand
+        # Cohere v2 ``thinking: {type: Union[enabled, disabled]}`` shorthand
         thinking = chat_template_kwargs["thinking"]
         t = thinking.get("type") if isinstance(thinking, dict) else thinking
         if t in ("enabled", "disabled"):
@@ -756,7 +756,7 @@ class CohereRenderer(BaseRenderer[HfTokenizer]):
     def __init__(
         self,
         config: VllmConfig,
-        tokenizer: HfTokenizer | None,
+        tokenizer: Optional[HfTokenizer],
     ) -> None:
         # Match HfRenderer in not mutating the cached tokenizer instance
         tokenizer = copy.copy(tokenizer)

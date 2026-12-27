@@ -59,7 +59,7 @@ class Moondream3TextConfig(PretrainedConfig):
         n_kv_heads: int = 32,
         prefix_attn: int = 730,
         rope_theta: float = 1500000.0,
-        moe: dict | None = None,
+        moe: Optional[dict] = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -109,7 +109,7 @@ class Moondream3Config(PretrainedConfig):
 
     def __init__(
         self,
-        config: dict | None = None,
+        config: Optional[dict] = None,
         **kwargs,
     ):
         config = config or {}

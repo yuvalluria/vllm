@@ -3,7 +3,7 @@
 """Fuser detection for the Transformers modeling backend."""
 
 from collections import UserDict
-from typing import TYPE_CHECKING, TypeVar
+from typing import Optional, TYPE_CHECKING, TypeVar
 
 from cachetools import cached
 from torch import nn
@@ -98,7 +98,7 @@ def get_fusers(module: nn.Module) -> list[BaseFuser]:
     return fusers
 
 
-def get_fuser(module: nn.Module, fuser_cls: type[F]) -> "F | None":
+def get_fuser(module: nn.Module, fuser_cls: type[F]) -> "Optional[F]":
     """The first `fuser_cls` that applies to `module`, if one does."""
     return next((f for f in get_fusers(module) if isinstance(f, fuser_cls)), None)
 

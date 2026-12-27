@@ -127,7 +127,7 @@ def _patch_make_bitmatrix_metadata() -> None:
         col_indx = kv_pairs >> 16
         offs_global = pid_m * BLOCK_SIZE + (kv_pairs & 0xFFFF)
         mask = col_indx != 0xFFFF
-        x = kv_pairs & 0xFFFF0000 | 0x00000001
+        x = kv_pairs & Union[0xFFFF0000, 0x00000001]
         cols_and_inclusive_run_lengths = tl.associative_scan(x, 0, _keyed_add)
         exclusive_run_lengths = (cols_and_inclusive_run_lengths - 1) & 0xFFFF
         row_sorted_indx = tl.load(
@@ -272,7 +272,7 @@ def _patch_legacy_routing_for_nonpow2_topk() -> None:
         offs = pid_m * BLOCK_SIZE + (kv_pairs & 0xFFFF)
         mask = expert != 0xFFFF
         gate_scal = tl.load(ExptScal + offs, mask=mask)
-        x = kv_pairs & 0xFFFF0000 | 0x00000001
+        x = kv_pairs & Union[0xFFFF0000, 0x00000001]
         run_lengths = tl.associative_scan(x, 0, _keyed_add)
         exclusive_run_lengths = (run_lengths - 1) & 0xFFFF
         gates = tl.load(PartialOffs + pid_m * stride_pm + expert * stride_pn, mask=mask)
@@ -546,10 +546,10 @@ def triton_kernel_moe_forward(
     topk: int,
     renormalize: bool,
     activation: MoEActivation = MoEActivation.SWIGLUOAI,
-    quant_config: FusedMoEQuantConfig | None = None,
+    quant_config: Optional[FusedMoEQuantConfig] = None,
     apply_router_weight_on_input: bool = False,
     global_num_experts: int = -1,
-    expert_map: torch.Tensor | None = None,
+    expert_map: torch.Optional[Tensor] = None,
     unpadded_N_w1=None,
     unpadded_K_w1=None,
     unpadded_N_w2=None,
@@ -650,14 +650,14 @@ def triton_kernel_fused_experts(
     scatter_indx,  # ScatterIndx
     topk: int,
     activation: MoEActivation = MoEActivation.SWIGLUOAI,
-    quant_config: FusedMoEQuantConfig | None = None,
+    quant_config: Optional[FusedMoEQuantConfig] = None,
     swiglu_alpha: float = 1.702,
     swiglu_limit: float = 7.0,
     apply_router_weight_on_input: bool = False,
     global_num_experts: int = -1,
-    expert_map: torch.Tensor | None = None,
-    intermediate_cache: torch.Tensor | None = None,
-    a1q_scale: torch.Tensor | None = None,
+    expert_map: torch.Optional[Tensor] = None,
+    intermediate_cache: torch.Optional[Tensor] = None,
+    a1q_scale: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Triton implementation of fused expert computation using OAI kernels."""
     assert activation == MoEActivation.SWIGLUOAI, (
@@ -926,8 +926,8 @@ class BaseOAITritonExperts(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kMxfp4Static, None),
@@ -1010,7 +1010,7 @@ class OAITritonExperts(BaseOAITritonExperts):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # workspace are allocated inside the kernel
@@ -1030,12 +1030,12 @@ class OAITritonExperts(BaseOAITritonExperts):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         if self.quant_config is None:
@@ -1106,7 +1106,7 @@ class UnfusedOAITritonExperts(LoRAExpertsMixin, BaseOAITritonExperts):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # workspace are allocated inside the kernel
@@ -1171,12 +1171,12 @@ class UnfusedOAITritonExperts(LoRAExpertsMixin, BaseOAITritonExperts):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         # Use local variable to help mypy narrow the type after None check
@@ -1345,8 +1345,8 @@ class OAITritonMxfp4ExpertsMonolithic(mk.FusedMoEExpertsMonolithic):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kMxfp4Static, None),
@@ -1370,8 +1370,8 @@ class OAITritonMxfp4ExpertsMonolithic(mk.FusedMoEExpertsMonolithic):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return routing_method in [
             RoutingMethodType.Renormalize,
@@ -1380,7 +1380,7 @@ class OAITritonMxfp4ExpertsMonolithic(mk.FusedMoEExpertsMonolithic):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         return True
@@ -1397,14 +1397,14 @@ class OAITritonMxfp4ExpertsMonolithic(mk.FusedMoEExpertsMonolithic):
         router_logits: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         # grouped topk + fused topk bias parameters
-        num_expert_group: int | None = None,
-        e_score_correction_bias: torch.Tensor | None = None,
-        routed_scaling_factor: float | None = None,
-        topk_group: int | None = None,
+        num_expert_group: Optional[int] = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
+        routed_scaling_factor: Optional[float] = None,
+        topk_group: Optional[int] = None,
     ) -> torch.Tensor:
         return triton_kernel_moe_forward(
             hidden_states=hidden_states,

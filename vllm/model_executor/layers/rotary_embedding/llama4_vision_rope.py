@@ -55,8 +55,8 @@ class Llama4VisionRotaryEmbedding(RotaryEmbeddingBase):
     def forward_native(  # type: ignore[override]
         self,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         assert key is not None
         # self.cos_sin_cache here is complex tensor so we cannot cast into
         # query's dtype directly with self._match_cos_sin_cache_dtype
@@ -78,6 +78,6 @@ class Llama4VisionRotaryEmbedding(RotaryEmbeddingBase):
     def forward_cuda(  # type: ignore[override]
         self,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         return self.forward_native(query, key)

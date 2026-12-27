@@ -1309,13 +1309,13 @@ def _topp_sb_mask_kernel(
             dmask = tl.exp(x - M) / Z == dup
             cum = tl.cumsum(dmask.to(tl.int32)).to(tl.float32) + num_preceding
             keep_dup = dmask & (cum <= numkeep)
-            keep = keep & (~dmask | keep_dup)
+            keep = keep & (~Union[dmask, keep_dup])
         tl.store(ROW + i + offs, tl.where(keep, x, MASK_VALUE), mask=mask_n)
 
 
 def _apply_topp_split(
     logits: torch.Tensor,
-    k: torch.Tensor | None,
+    k: torch.Optional[Tensor],
     p: torch.Tensor,
     mask_value: float,
     num_sm: int,
@@ -1388,8 +1388,8 @@ def _apply_topp_split(
 
 def apply_top_k_top_p_triton(
     logits: torch.Tensor,
-    k: torch.Tensor | None,
-    p: torch.Tensor | None,
+    k: torch.Optional[Tensor],
+    p: torch.Optional[Tensor],
     mask_value: float = float("-inf"),
 ) -> torch.Tensor:
     """

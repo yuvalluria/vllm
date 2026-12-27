@@ -5,7 +5,7 @@
 import ctypes
 import time
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, ClassVar, NamedTuple
+from typing import Optional, TYPE_CHECKING, ClassVar, NamedTuple
 
 import numpy as np
 
@@ -111,7 +111,7 @@ class ObjectStoreSecondaryTierManager(SecondaryTierManager):
         prefix: str = "",
         io_threads: int = 4,
         enable_kv_events: bool = False,
-        locality: str | None = None,
+        locality: Optional[str] = None,
     ):
         """
         Args:

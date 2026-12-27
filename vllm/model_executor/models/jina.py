@@ -79,11 +79,11 @@ class JinaForRanking(nn.Module, SupportsLateInteraction):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
@@ -116,7 +116,7 @@ class JinaForRankingPool(StepPool):
         pooled_data_lst = super().forward(hidden_states, pooling_metadata)
         prompt_token_ids_cpu = pooling_metadata.get_prompt_token_ids_cpu()
 
-        embeds_list = list[torch.Tensor | None]()
+        embeds_list = list[torch.Optional[Tensor]]()
         for data, token_ids_cpu in zip(pooled_data_lst, prompt_token_ids_cpu):
             # for unfinished chunked prefill
             if data is None:
@@ -155,7 +155,7 @@ _SUPPORTED_TASKS = {"retrieval", "text-matching", "classification", "clustering"
 def _load_adapter(
     model: str,
     task: str,
-    revision: str | None,
+    revision: Optional[str],
 ) -> tuple[dict, dict[str, torch.Tensor]] | None:
     """Load adapter config and weights from a local path or HF repo.
 
@@ -285,7 +285,7 @@ class JinaEmbeddingsV5DecoderModel(Qwen3ForCausalLM, VllmModelForPooling):
     """
 
     is_pooling_model = True
-    hf_to_vllm_mapper = Qwen3ForCausalLM.hf_to_vllm_mapper | WeightsMapper(
+    hf_to_vllm_mapper = Qwen3ForCausalLM.Union[hf_to_vllm_mapper, WeightsMapper](
         orig_to_new_prefix={"": "model."}
     )
 
@@ -312,7 +312,7 @@ class JinaEmbeddingsV5EncoderModel(LlamaForCausalLM, VllmModelForPooling):
     """
 
     is_pooling_model = True
-    hf_to_vllm_mapper = LlamaForCausalLM.hf_to_vllm_mapper | WeightsMapper(
+    hf_to_vllm_mapper = LlamaForCausalLM.Union[hf_to_vllm_mapper, WeightsMapper](
         orig_to_new_prefix={"": "model."}
     )
 

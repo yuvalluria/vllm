@@ -3,7 +3,7 @@
 
 import math
 from collections.abc import Mapping, Sequence
-from typing import Any, cast
+from typing import Optional, Any, cast
 
 import numpy.typing as npt
 import torch
@@ -76,7 +76,7 @@ class MiniMaxM3VLProcessingInfo(BaseProcessingInfo):
         # model loads without ``--trust-remote-code``.
         return self.ctx.get_hf_processor(MiniMaxVLProcessor, **kwargs)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": None}
 
     def get_mm_max_tokens_per_item(
@@ -292,14 +292,14 @@ class MiniMaxM3VLDummyInputsBuilder(BaseDummyInputsBuilder[MiniMaxM3VLProcessing
                 width=size.width,
                 height=size.height,
                 num_images=mm_counts.get("image", 0),
-                overrides=cast(ImageDummyOptions | None, mm_options.get("image")),
+                overrides=cast(Optional[ImageDummyOptions], mm_options.get("image")),
             ),
             "video": self._get_dummy_videos(
                 width=video_size.width,
                 height=video_size.height,
                 num_frames=num_frames,
                 num_videos=mm_counts.get("video", 0),
-                overrides=cast(VideoDummyOptions | None, mm_options.get("video")),
+                overrides=cast(Optional[VideoDummyOptions], mm_options.get("video")),
             ),
         }
 
@@ -326,7 +326,7 @@ class MiniMaxM3VLMultiModalProcessor(
         # With ``video_needs_metadata=True`` each video arrives as a
         # ``(frames, metadata)`` tuple. Split the frames back out and forward the
         # metadata as ``VideoMetadata`` so the processor emits timestamps.
-        videos = cast(list | None, mm_data.get("videos"))
+        videos = cast(Optional[list], mm_data.get("videos"))
         video_metadata: list[VideoMetadata] | None = None
         if videos:
             frames_only = []

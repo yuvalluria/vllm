@@ -198,11 +198,11 @@ class EplbModelState:
     rebalanced relies on the GIL to synchronize access between the main thread and
     the async worker.
     """
-    eplb_stats: EplbStats | None
+    eplb_stats: Optional[EplbStats]
     """
     EPLB stats for the model.
     """
-    cuda_device_index: int | None
+    cuda_device_index: Optional[int]
     """
     CUDA device index for the async EPLB worker thread.
     """
@@ -210,7 +210,7 @@ class EplbModelState:
     """
     The communicator for expert weight transfers.
     """
-    pending_result: AsyncEplbLayerResult | None = None
+    pending_result: Optional[AsyncEplbLayerResult] = None
     """
     Set by the async worker after all writes to expert_buffer are done. Consumed
     and reset to None by the main thread in move_to_workspace() after the contents of
@@ -268,7 +268,7 @@ class EplbState:
         Interval for expert rearrangement steps.
         This is a constant and is taken from the config.
         """
-        self.should_record_tensor: torch.Tensor | None = None
+        self.should_record_tensor: torch.Optional[Tensor] = None
         """
         Shared scalar bool tensor for all layers.  Every
         :class:`EplbLayerState` holds a reference to the **same** object so
@@ -283,11 +283,11 @@ class EplbState:
         """
         Event to signal when a new rearrangement is needed for the async thread.
         """
-        self.async_worker: threading.Thread | None = None
+        self.async_worker: threading.Optional[Thread] = None
         """
         Background thread handling async transfers.
         """
-        self.cuda_device_index: int | None = None
+        self.cuda_device_index: Optional[int] = None
         """
         CUDA device index for the async EPLB worker thread.
         """
@@ -498,7 +498,7 @@ class EplbState:
         self,
         model_config: ModelConfig,
         num_unpadded_tokens: int,
-        ubatch_slices: list | None = None,
+        ubatch_slices: Optional[list] = None,
     ) -> None:
         """Fill the per-[u]batch ``num_unpadded_tokens`` tensors before a
         forward pass.
@@ -727,7 +727,7 @@ class EplbState:
         self,
         is_profile: bool = False,
         rank_mapping: dict[int, int] | None = None,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         Rearrange the experts according to the current load.
 
@@ -1122,10 +1122,10 @@ class EplbState:
 class EplbLayerState:
     """Runtime EPLB data stored in the MoE layer."""
 
-    expert_load_view: torch.Tensor | None = None
-    logical_to_physical_map: torch.Tensor | None = None
-    logical_replica_count: torch.Tensor | None = None
-    should_record_tensor: torch.Tensor | None = None
+    expert_load_view: torch.Optional[Tensor] = None
+    logical_to_physical_map: torch.Optional[Tensor] = None
+    logical_replica_count: torch.Optional[Tensor] = None
+    should_record_tensor: torch.Optional[Tensor] = None
     """
     Shared scalar bool tensor controlling whether to accumulate expert load
     metrics during this forward pass.  All layers reference the **same**
@@ -1155,7 +1155,7 @@ class EplbLayerState:
 
 
 def _node_count_with_rank_mapping(
-    pg: ProcessGroup | StatelessProcessGroup,
+    pg: Union[ProcessGroup, StatelessProcessGroup],
     rank_mapping: dict[int, int],
 ) -> int:
     if isinstance(pg, ProcessGroup):

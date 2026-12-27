@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -184,7 +184,7 @@ class DFlash2Speculator(DFlashSpeculator):
         num_tokens_padded: int,
         attn_metadata: dict[str, Any] | None,
         slot_mappings: dict[str, torch.Tensor] | None,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
     ) -> None:
         last_hidden_states = self._run_model(

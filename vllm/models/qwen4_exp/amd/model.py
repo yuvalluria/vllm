@@ -84,8 +84,8 @@ from .qsa import Qwen4ExpQSAAttention
 
 
 def without_modelopt_fp4(
-    quant_config: QuantizationConfig | None,
-) -> QuantizationConfig | None:
+    quant_config: Optional[QuantizationConfig],
+) -> Optional[QuantizationConfig]:
     """Return ``None`` for weights excluded from Qwen4Exp ModelOpt-FP4."""
 
     if quant_config is not None and quant_config.get_name() == "modelopt_fp4":
@@ -191,7 +191,7 @@ class Qwen4ExpDecoderLayer(nn.Module):
             raise NotImplementedError(
                 "Qwen4Exp HC does not support sequence-parallel MoE"
             )
-        self.ple: Qwen4ExpPLELayer | None = None
+        self.ple: Optional[Qwen4ExpPLELayer] = None
         ple_layer_ids = config.ple_layer_ids
         if (self.layer_idx + 1) in ple_layer_ids:
             ple_layer_ids_sorted = sorted(set(ple_layer_ids))
@@ -274,13 +274,13 @@ class Qwen4ExpDecoderLayer(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        prev_block_output: torch.Tensor | None,
-        prev_injection: torch.Tensor | None,
+        prev_block_output: torch.Optional[Tensor],
+        prev_injection: torch.Optional[Tensor],
         positions: torch.Tensor,
         *,
-        input_ids: torch.Tensor | None,
-        query_start_loc: torch.Tensor | None,
-        ngram_context: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
+        query_start_loc: torch.Optional[Tensor],
+        ngram_context: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         attn_hc = self.attn_hyper_connection
         if self.ple is not None:
@@ -389,7 +389,7 @@ class Qwen4ExpMixtureOfExperts(MixtureOfExperts):
     }
 )
 class Qwen4ExpModel(nn.Module):
-    hf_to_vllm_mapper = Qwen3_5Model.hf_to_vllm_mapper | _HC_WEIGHTS_MAPPER
+    hf_to_vllm_mapper = Qwen3_5Model.Union[hf_to_vllm_mapper, _HC_WEIGHTS_MAPPER]
 
     def __init__(self, *, vllm_config: VllmConfig, prefix: str = "") -> None:
         super().__init__()
@@ -428,7 +428,7 @@ class Qwen4ExpModel(nn.Module):
             ["hidden_states"], intermediate_size
         )
 
-        self.hyper_connection_mixer: GatedResidual | None
+        self.hyper_connection_mixer: Optional[GatedResidual]
         if get_pp_group().is_last_rank:
             hc_config = HyperConnectionConfig(
                 hc_count=config.hc_count,
@@ -471,14 +471,14 @@ class Qwen4ExpModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        query_start_loc: torch.Tensor | None = None,
-        ngram_context: torch.Tensor | None = None,
-        deepstack_input_embeds: IntermediateTensors | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        query_start_loc: torch.Optional[Tensor] = None,
+        ngram_context: torch.Optional[Tensor] = None,
+        deepstack_input_embeds: Optional[IntermediateTensors] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -578,7 +578,7 @@ class Qwen4ExpModel(nn.Module):
             "token_lookup",
             "hyper_connection_mixer.block_inject_weight",
         )
-        mapper = self.hf_to_vllm_mapper | WeightsMapper(
+        mapper = self.Union[hf_to_vllm_mapper, WeightsMapper](
             orig_to_new_substr={substr: None for substr in skip_substrs}
         )
         # The final HC mixer only exists on the last PP rank; earlier ranks
@@ -661,12 +661,12 @@ class Qwen4ExpForCausalLM(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         # Forward kwargs unchanged so the runner's _maybe_add_ngram_kwargs
         # path (query_start_loc / ngram_context) reaches Qwen4ExpModel.
         return self.model(
@@ -803,10 +803,10 @@ class Qwen4ExpForCausalLM(
             ),
         )
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         return self.logits_processor(self.lm_head, hidden_states)
 
-    def get_mtp_target_hidden_states(self) -> torch.Tensor | None:
+    def get_mtp_target_hidden_states(self) -> torch.Optional[Tensor]:
         return self.model._mtp_hidden_buffer
 
     def get_mrope_input_positions(
@@ -818,7 +818,7 @@ class Qwen4ExpForCausalLM(
         return positions.unsqueeze(0).expand(3, -1), 0
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
-        mapper = self.hf_to_vllm_mapper | WeightsMapper(
+        mapper = self.Union[hf_to_vllm_mapper, WeightsMapper](
             orig_to_new_substr={"mtp.": None}
         )
         loader = AutoWeightsLoader(
@@ -940,9 +940,9 @@ class Qwen4ExpForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self._embed_text_input_ids(
             input_ids,
@@ -977,17 +977,17 @@ class Qwen4ExpForConditionalGeneration(
             self._set_deepstack_input_embeds(deepstack_input_embeds)
         return inputs_embeds
 
-    def get_mtp_target_hidden_states(self) -> torch.Tensor | None:
+    def get_mtp_target_hidden_states(self) -> torch.Optional[Tensor]:
         return self.language_model.get_mtp_target_hidden_states()
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
         if inputs_embeds is not None and get_pp_group().is_first_rank:
@@ -1011,7 +1011,7 @@ class Qwen4ExpForConditionalGeneration(
         return hidden_states
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
-        mapper = self.hf_to_vllm_mapper | WeightsMapper(
+        mapper = self.Union[hf_to_vllm_mapper, WeightsMapper](
             orig_to_new_substr={"mtp.": None},
             orig_to_new_prefix={"visual.": None} if self.language_model_only else {},
         )

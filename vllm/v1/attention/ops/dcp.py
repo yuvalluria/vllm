@@ -7,7 +7,7 @@ from __future__ import annotations
 import functools
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import Optional, Union, TYPE_CHECKING, Any, Protocol
 
 import torch
 import torch.distributed as dist
@@ -46,8 +46,8 @@ if TYPE_CHECKING:
 
 
 def _validate_dcp_empty_shard_args(
-    seq_lens: torch.Tensor | None,
-    query_start_loc: torch.Tensor | None,
+    seq_lens: torch.Optional[Tensor],
+    query_start_loc: torch.Optional[Tensor],
 ) -> bool:
     """Validate the empty-shard mask inputs.
 
@@ -70,8 +70,8 @@ def _validate_dcp_empty_shard_args(
 
 def mask_dcp_empty_shards_(
     lse: torch.Tensor,
-    seq_lens: torch.Tensor | None,
-    query_start_loc: torch.Tensor | None,
+    seq_lens: torch.Optional[Tensor],
+    query_start_loc: torch.Optional[Tensor],
 ) -> None:
     if not _validate_dcp_empty_shard_args(seq_lens, query_start_loc):
         return
@@ -240,10 +240,10 @@ class CorrectAttnCPOutKernel(VllmTritonJitKernel["CorrectAttnCPOutKernel.Compile
         self,
         vllm_config: Any,
         *,
-        output_dtype: torch.dtype | None = None,
-        num_heads: int | None = None,
-        head_dim: int | None = None,
-        is_base_e: bool | tuple[bool, ...] = (False, True),
+        output_dtype: torch.Optional[dtype] = None,
+        num_heads: Optional[int] = None,
+        head_dim: Optional[int] = None,
+        is_base_e: Union[bool, tuple][bool, ...] = (False, True),
     ) -> list[CompileKey]:
         from vllm.model_executor.layers.attention.mla_attention import (
             get_mla_dims,
@@ -419,10 +419,10 @@ def _cp_lse_common(
     cp_attn_out: torch.Tensor,
     cp_attn_lse: torch.Tensor,
     cp_group: GroupCoordinator,
-    ctx: CPTritonContext | None = None,
+    ctx: Optional[CPTritonContext] = None,
     is_lse_base_on_e=True,
-    seq_lens: torch.Tensor | None = None,
-    query_start_loc: torch.Tensor | None = None,
+    seq_lens: torch.Optional[Tensor] = None,
+    query_start_loc: torch.Optional[Tensor] = None,
 ):
     """
     cp_attn_out: [ B, H, D ]
@@ -453,11 +453,11 @@ def cp_lse_ag_out_rs(
     cp_attn_out: torch.Tensor,
     cp_attn_lse: torch.Tensor,
     cp_group: GroupCoordinator,
-    ctx: CPTritonContext | None = None,
+    ctx: Optional[CPTritonContext] = None,
     return_lse: bool = False,
     is_lse_base_on_e=True,
-    seq_lens: torch.Tensor | None = None,
-    query_start_loc: torch.Tensor | None = None,
+    seq_lens: torch.Optional[Tensor] = None,
+    query_start_loc: torch.Optional[Tensor] = None,
 ):
     """
     cp_attn_out: [ B, H, D ]
@@ -486,11 +486,11 @@ def cp_lse_ag_out_ar(
     cp_attn_out: torch.Tensor,
     cp_attn_lse: torch.Tensor,
     cp_group: GroupCoordinator,
-    ctx: CPTritonContext | None = None,
+    ctx: Optional[CPTritonContext] = None,
     return_lse: bool = False,
     is_lse_base_on_e=True,
-    seq_lens: torch.Tensor | None = None,
-    query_start_loc: torch.Tensor | None = None,
+    seq_lens: torch.Optional[Tensor] = None,
+    query_start_loc: torch.Optional[Tensor] = None,
 ):
     """
     cp_attn_out: [ B, H, D ]
@@ -520,7 +520,7 @@ def _lse_weighted_combine(
     lses: torch.Tensor,
     return_lse: bool = False,
     is_lse_base_on_e: bool = True,
-) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
     """
     CPU reference implementation for LSE-weighted combination.
 
@@ -837,8 +837,8 @@ def _dcp_a2a_pack_send(
     h_per_rank: int,
     head_dim: int,
     lse_pack_dim: int,
-    seq_lens: torch.Tensor | None = None,
-    query_start_loc: torch.Tensor | None = None,
+    seq_lens: torch.Optional[Tensor] = None,
+    query_start_loc: torch.Optional[Tensor] = None,
 ) -> None:
     # The empty-shard mask is fused into the pack kernel below rather than
     # applied as a separate pass: the mask is a pure function of seq_lens and
@@ -882,7 +882,7 @@ def _dcp_a2a_unpack_combine(
     lse_pack_dim: int,
     return_lse: bool,
     is_lse_base_on_e: bool,
-) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
     world_size, num_tokens, h_per_rank, _ = recv_buffer.shape
     out = torch.empty(
         (num_tokens, h_per_rank, head_dim),
@@ -923,12 +923,12 @@ def dcp_a2a_lse_reduce(
     cp_attn_out: torch.Tensor,
     cp_attn_lse: torch.Tensor,
     cp_group: GroupCoordinator,
-    ctx: CPTritonContext | None = None,
+    ctx: Optional[CPTritonContext] = None,
     return_lse: bool = False,
     is_lse_base_on_e: bool = True,
-    seq_lens: torch.Tensor | None = None,
-    query_start_loc: torch.Tensor | None = None,
-) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    seq_lens: torch.Optional[Tensor] = None,
+    query_start_loc: torch.Optional[Tensor] = None,
+) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
     """
     Combine partial attention outputs across DCP ranks using All-to-All.
 
@@ -1086,8 +1086,8 @@ class DirectDCPA2AWorkspace(DirectCPWorkspace):
         partial_output: torch.Tensor,
         partial_lse: torch.Tensor,
         is_lse_base_on_e: bool,
-        seq_lens: torch.Tensor | None = None,
-        query_start_loc: torch.Tensor | None = None,
+        seq_lens: torch.Optional[Tensor] = None,
+        query_start_loc: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         ubatch = dbo_current_ubatch_id()
         num_tokens = partial_output.shape[0]
@@ -1124,7 +1124,7 @@ def get_direct_dcp_a2a_workspace(
     head_dim: int,
     dtype: torch.dtype,
     num_ubatches: int,
-) -> DirectDCPA2AWorkspace | None:
+) -> Optional[DirectDCPA2AWorkspace]:
     if not direct_cp_enabled(
         group, dtype, envs.VLLM_USE_DIRECT_DCP_A2A, _A2A_SUPPORTED_DTYPES
     ):
@@ -1150,7 +1150,7 @@ def _q_gather_layout_supported(
     heads_per_rank: int,
     head_dim: int,
     dtype: torch.dtype,
-    padded_num_heads: int | None,
+    padded_num_heads: Optional[int],
 ) -> bool:
     element_size = torch.empty((), dtype=dtype).element_size()
     gathered_num_heads = world_size * heads_per_rank
@@ -1179,7 +1179,7 @@ class DirectDCPQGatherWorkspace(DirectCPWorkspace):
         head_dim: int,
         dtype: torch.dtype = torch.bfloat16,
         num_ubatches: int = 1,
-        padded_num_heads: int | None = None,
+        padded_num_heads: Optional[int] = None,
     ) -> None:
         if num_ubatches < 1:
             raise ValueError(
@@ -1283,8 +1283,8 @@ def get_direct_dcp_q_gather_workspace(
     head_dim: int,
     dtype: torch.dtype,
     num_ubatches: int,
-    padded_num_heads: int | None = None,
-) -> DirectDCPQGatherWorkspace | None:
+    padded_num_heads: Optional[int] = None,
+) -> Optional[DirectDCPQGatherWorkspace]:
     if not direct_cp_multicast_enabled(group, dtype, envs.VLLM_USE_DIRECT_DCP_Q_GATHER):
         return None
     if not _q_gather_layout_supported(
@@ -1401,7 +1401,7 @@ def get_direct_dcp_kv_gather_workspace(
     token_dim: int,
     dtype: torch.dtype,
     num_ubatches: int,
-) -> DirectDCPKVGatherWorkspace | None:
+) -> Optional[DirectDCPKVGatherWorkspace]:
     if not direct_cp_multicast_enabled(
         group,
         dtype,
@@ -1449,7 +1449,7 @@ class MLADCPManager:
         output_head_dim: int,
         query_dtype: torch.dtype,
         output_dtype: torch.dtype,
-        padded_num_heads: int | None,
+        padded_num_heads: Optional[int],
         is_lse_base_on_e: bool,
         use_pcp: bool,
     ) -> None:
@@ -1532,8 +1532,8 @@ class MLADCPManager:
         partial_output: torch.Tensor,
         partial_lse: torch.Tensor,
         is_lse_base_on_e: bool,
-        seq_lens: torch.Tensor | None = None,
-        query_start_loc: torch.Tensor | None = None,
+        seq_lens: torch.Optional[Tensor] = None,
+        query_start_loc: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # Forced MQA path pass all batch tokens (including prefill) into combine,
         # which may exceed the direct symmetric-memory workspace. Fall back to

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 import threading
-from typing import Any, ClassVar
+from typing import Optional, Any, ClassVar
 
 import numpy.typing as npt
 
@@ -19,7 +19,7 @@ def decode_deepstream(
     target: VideoTargetMetadata,
     sampling_kwargs: dict,
     *,
-    pool_size: int | None = None,
+    pool_size: Optional[int] = None,
     timeout_sec: float = 120.0,
 ) -> tuple[npt.NDArray, VideoSourceMetadata, list[int], list[int]]:
     from nvidia.deepstream_videodecode import probe_metadata
@@ -63,7 +63,7 @@ class DeepStreamVideoBackendMixin:
     _pool_lock: ClassVar[Any] = None
 
     @classmethod
-    def _get_pool(cls, pool_size: int | None = None):
+    def _get_pool(cls, pool_size: Optional[int] = None):
         """Lazy-initialize the shared decode pool on first use.
 
         ``pool_size`` (number of decode worker threads) comes from
@@ -100,7 +100,7 @@ class DeepStreamVideoBackendMixin:
         frame_indices: list[int],
         source: VideoSourceMetadata,
         codec: str = "",
-        pool_size: int | None = None,
+        pool_size: Optional[int] = None,
         timeout_sec: float = 120.0,
     ) -> tuple[npt.NDArray, list[int]]:
         """Decode the requested frame indices from raw container bytes.

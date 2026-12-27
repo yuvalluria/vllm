@@ -50,7 +50,7 @@ class LoRAKernelMeta:
     def make(
         max_loras: int,
         max_num_tokens: int,
-        device: torch.device | str,
+        device: torch.Union[device, str],
         captured_lora_counts: list[int] | None = None,
     ) -> "LoRAKernelMeta":
         token_lora_mapping = torch.empty(

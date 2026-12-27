@@ -3,7 +3,7 @@
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Literal, Protocol, TypeAlias, TypedDict
+from typing import Optional, Union, Annotated, Literal, Protocol, TypeAlias, TypedDict
 
 import torch
 import torch.nn as nn
@@ -69,7 +69,7 @@ class LlavaOnevisionVideoPixelInputs(TensorSchema):
     type: Literal["pixel_values_videos"] = "pixel_values_videos"
 
     pixel_values_videos: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", "f", 3, "h", "w", dynamic_dims={"f"}),
     ]
 
@@ -90,11 +90,11 @@ class LlavaOnevisionImagePixelInputs(TensorSchema):
     type: Literal["pixel_values"] = "pixel_values"
 
     pixel_values: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", "np", 3, "h", "w", dynamic_dims={"np"}),
     ]
 
-    image_sizes: Annotated[torch.Tensor | None, TensorShape("bn", 2)]
+    image_sizes: Annotated[torch.Optional[Tensor], TensorShape("bn", 2)]
 
 
 class LlavaOnevisionImageEmbeddingInputs(TensorSchema):
@@ -114,11 +114,11 @@ class LlavaOnevisionImageEmbeddingInputs(TensorSchema):
 
 
 LlavaOnevisionImageInputs: TypeAlias = (
-    LlavaOnevisionImagePixelInputs | LlavaOnevisionImageEmbeddingInputs
+    Union[LlavaOnevisionImagePixelInputs, LlavaOnevisionImageEmbeddingInputs]
 )
 
 LlavaOnevisionMultiInputs: TypeAlias = (
-    LlavaOnevisionImageInputs | LlavaOnevisionVideoPixelInputs
+    Union[LlavaOnevisionImageInputs, LlavaOnevisionVideoPixelInputs]
 )
 
 
@@ -127,8 +127,8 @@ class LlavaOnevisionLikeConfig(LlavaNextLikeConfig, Protocol):
 
 
 class LlavaOnevisionInputsByModality(TypedDict, total=False):
-    image: LlavaOnevisionImageInputs | None
-    video: LlavaOnevisionVideoPixelInputs | None
+    image: Optional[LlavaOnevisionImageInputs]
+    video: Optional[LlavaOnevisionVideoPixelInputs]
 
 
 class LlavaOnevisionProcessingInfo(LlavaNextProcessingInfo):
@@ -138,7 +138,7 @@ class LlavaOnevisionProcessingInfo(LlavaNextProcessingInfo):
     def get_hf_processor(self, **kwargs: object):
         return self.ctx.get_hf_processor(LlavaOnevisionProcessor, **kwargs)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": None}
 
     # Based on: https://github.com/huggingface/text-generation-inference/blob/v3.0.1/server/text_generation_server/models/vlm_causal_lm.py#L86
@@ -484,7 +484,7 @@ class LlavaOnevisionForConditionalGeneration(nn.Module, SupportsMultiModal, Supp
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<image>"
         if modality.startswith("video"):
@@ -527,7 +527,7 @@ class LlavaOnevisionForConditionalGeneration(nn.Module, SupportsMultiModal, Supp
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> LlavaOnevisionImageInputs | None:
+    ) -> Optional[LlavaOnevisionImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_sizes = kwargs.pop("image_sizes", None)
         image_embeds = kwargs.pop("image_embeds", None)
@@ -556,7 +556,7 @@ class LlavaOnevisionForConditionalGeneration(nn.Module, SupportsMultiModal, Supp
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> LlavaOnevisionVideoPixelInputs | None:
+    ) -> Optional[LlavaOnevisionVideoPixelInputs]:
         """
         A legal video input should have the following dimensions:
         {
@@ -604,7 +604,7 @@ class LlavaOnevisionForConditionalGeneration(nn.Module, SupportsMultiModal, Supp
 
     def _image_pixels_to_features(
         self,
-        vision_tower: CLIPVisionModel | SiglipVisionModel,
+        vision_tower: Union[CLIPVisionModel, SiglipVisionModel],
         pixel_values: torch.Tensor,
     ) -> torch.Tensor:
         # NOTE: we skip the step to select the vision feature layer since
@@ -724,7 +724,7 @@ class LlavaOnevisionForConditionalGeneration(nn.Module, SupportsMultiModal, Supp
     def _process_image_pixels(
         self,
         inputs: LlavaOnevisionImagePixelInputs,
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         pixel_values = inputs["pixel_values"]
 
         if isinstance(pixel_values, torch.Tensor):
@@ -757,7 +757,7 @@ class LlavaOnevisionForConditionalGeneration(nn.Module, SupportsMultiModal, Supp
     def _process_image_input(
         self,
         image_input: LlavaOnevisionImageInputs,
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         if isinstance(image_input, LlavaOnevisionImageEmbeddingInputs):
             return image_input["data"]
 
@@ -784,7 +784,7 @@ class LlavaOnevisionForConditionalGeneration(nn.Module, SupportsMultiModal, Supp
 
     def _video_pixels_to_features(
         self,
-        vision_tower: CLIPVisionModel | SiglipVisionModel,
+        vision_tower: Union[CLIPVisionModel, SiglipVisionModel],
         pixel_values: torch.Tensor,
     ) -> torch.Tensor:
         # NOTE: we skip the step to select the vision feature layer since
@@ -884,12 +884,12 @@ class LlavaOnevisionForConditionalGeneration(nn.Module, SupportsMultiModal, Supp
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for LlaVA-Onevision.
         Args:
             input_ids: Flattened (concatenated) input_ids corresponding to a
@@ -908,7 +908,7 @@ class LlavaOnevisionForConditionalGeneration(nn.Module, SupportsMultiModal, Supp
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

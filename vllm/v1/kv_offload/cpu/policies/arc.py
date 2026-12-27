@@ -57,7 +57,7 @@ class ARCCachePolicy(CachePolicy):
         self.b2: OrderedDict[OffloadKey, None] = OrderedDict()
 
     @override
-    def get(self, key: OffloadKey) -> ChunkStatus | None:
+    def get(self, key: OffloadKey) -> Optional[ChunkStatus]:
         return self.t1.get(key) or self.t2.get(key)
 
     @override

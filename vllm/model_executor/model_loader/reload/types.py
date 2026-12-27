@@ -21,13 +21,13 @@ class LayerReloadingInfo:
 
     # track how many elements are ready for loading, used by `online_process_loader`
     load_numel: int = 0
-    load_numel_total: int | None = None
+    load_numel_total: Optional[int] = None
 
     # used by `online_process_loader` to buffer args and tensors until ready to load
     loaded_weights: list[tuple[str, BoundArguments]] = field(default_factory=list)
 
     # kernel formatted tensors, copied into by `_layerwise_process` when reloading
-    kernel_tensors: LayerTensors | None = None
+    kernel_tensors: Optional[LayerTensors] = None
 
     # non-persistent buffer names captured with `kernel_tensors`, so buffer
     # persistence survives `_non_persistent_buffers_set` being mutated during reload

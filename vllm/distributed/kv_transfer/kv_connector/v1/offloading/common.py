@@ -15,7 +15,7 @@ ReqId = str
 class DirectionalTransferStats:
     bytes: int = 0
     time: float = 0.0
-    sizes: list[int | float] = field(default_factory=list)
+    sizes: list[Union[int, float]] = field(default_factory=list)
 
     def aggregate(
         self, other: "DirectionalTransferStats"

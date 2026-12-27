@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from functools import cached_property
-from typing import Any, Literal, cast
+from typing import Optional, Any, Literal, cast
 
 from packaging.version import parse
 from pydantic import Field, field_validator, model_validator
@@ -18,7 +18,7 @@ DetailedTraceModules = Literal["model", "worker", "all"]
 class ObservabilityConfig:
     """Configuration for observability - metrics and tracing."""
 
-    show_hidden_metrics_for_version: str | None = None
+    show_hidden_metrics_for_version: Optional[str] = None
     """Enable deprecated Prometheus metrics that have been hidden since the
     specified version. For example, if a previously deprecated metric has been
     hidden since the v0.7.0 release, you use
@@ -33,7 +33,7 @@ class ObservabilityConfig:
             return False
         return version._prev_minor_version_was(self.show_hidden_metrics_for_version)
 
-    otlp_traces_endpoint: str | None = None
+    otlp_traces_endpoint: Optional[str] = None
     """Target URL to which OpenTelemetry traces will be sent."""
 
     collect_detailed_traces: list[DetailedTraceModules] | None = None
@@ -131,7 +131,7 @@ class ObservabilityConfig:
 
     @field_validator("show_hidden_metrics_for_version")
     @classmethod
-    def _validate_show_hidden_metrics_for_version(cls, value: str | None) -> str | None:
+    def _validate_show_hidden_metrics_for_version(cls, value: Optional[str]) -> Optional[str]:
         if value is not None:
             # Raises an exception if the string is not a valid version.
             parse(value)
@@ -139,7 +139,7 @@ class ObservabilityConfig:
 
     @field_validator("otlp_traces_endpoint")
     @classmethod
-    def _validate_otlp_traces_endpoint(cls, value: str | None) -> str | None:
+    def _validate_otlp_traces_endpoint(cls, value: Optional[str]) -> Optional[str]:
         if value is not None:
             from vllm.tracing import is_tracing_available, otel_import_error_traceback
 

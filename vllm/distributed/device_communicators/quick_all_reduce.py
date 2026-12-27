@@ -61,7 +61,7 @@ class QuickAllReduce:
         ],
     }
 
-    def __init__(self, group: ProcessGroup, device: int | str | torch.device) -> None:
+    def __init__(self, group: ProcessGroup, device: Union[int, str] | torch.device) -> None:
         """
         Custom allreduce provides non-destructive acceleration and is
         available for CUDA and ROCm MI300 series.
@@ -259,7 +259,7 @@ class QuickAllReduce:
         self.disabled = False
 
     @staticmethod
-    def _get_qr_min_size(qr_max_size: int | None) -> int | None:
+    def _get_qr_min_size(qr_max_size: Optional[int]) -> Optional[int]:
         qr_min_size = envs.VLLM_ROCM_QUICK_REDUCE_MIN_SIZE_BYTES_MB
         if qr_min_size is None:
             return None
@@ -277,7 +277,7 @@ class QuickAllReduce:
         return qr_min_size
 
     @staticmethod
-    def _get_qr_quantization_min_size() -> int | None:
+    def _get_qr_quantization_min_size() -> Optional[int]:
         quantization_min_size = envs.VLLM_ROCM_QUICK_REDUCE_QUANTIZATION_MIN_SIZE_KB
         if quantization_min_size is None:
             return None

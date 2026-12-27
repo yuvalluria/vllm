@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from pydantic import Field
 
@@ -39,7 +39,7 @@ class EngramConfig:
     """Shard embeddings across TP and all DP ranks when enabled.
     Otherwise, each DP rank has a separate TP-sharded embedding replica."""
 
-    def verify_model_config(self, model_config: "ModelConfig | None") -> None:
+    def verify_model_config(self, model_config: "Optional[ModelConfig]") -> None:
         """Reject Engram configuration for models without supported embeddings."""
         from vllm.platforms import current_platform
 

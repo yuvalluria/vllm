@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import dataclass
-from typing import Any, ClassVar, cast
+from typing import Optional, Union, Any, ClassVar, cast
 
 import torch
 from torch import nn
@@ -37,7 +37,7 @@ class CompressorBackend(AttentionBackend):
         return "CompressorBackend"
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(1)]
 
     @classmethod
@@ -249,7 +249,7 @@ class DeepseekCompressor(nn.Module):
         kv_score: torch.Tensor,
         # [num_tokens]
         positions: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """Save states and return the BF16 latent for cache insertion and indexing.
 
         Only valid group-boundary rows are written.
@@ -292,7 +292,7 @@ class DeepseekCompressor(nn.Module):
 
     def insert_cache(
         self,
-        latent: torch.Tensor | None,
+        latent: torch.Optional[Tensor],
         positions: torch.Tensor,
         rotary_emb,
     ) -> None:

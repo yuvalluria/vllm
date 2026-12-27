@@ -11,7 +11,7 @@ from collections.abc import (
     Iterator,
     Sequence,
 )
-from typing import Any
+from typing import Optional, Union, Any
 from uuid import uuid4
 
 import psutil
@@ -25,7 +25,7 @@ from vllm.logger import init_logger
 logger = init_logger(__name__)
 
 
-def close_sockets(sockets: Sequence[zmq.Socket | zmq.asyncio.Socket]):
+def close_sockets(sockets: Sequence[zmq.Union[Socket, zmq].asyncio.Socket]):
     for sock in sockets:
         if sock is not None:
             sock.close(linger=0)
@@ -214,8 +214,8 @@ def get_open_ports_list(count: int = 5) -> list[int]:
 
 
 def _get_open_port(
-    start_port: int | None = None,
-    max_attempts: int | None = None,
+    start_port: Optional[int] = None,
+    max_attempts: Optional[int] = None,
 ) -> int:
     start_port = start_port if start_port is not None else envs.VLLM_PORT
     port = start_port
@@ -247,7 +247,7 @@ def _get_open_port(
             return s.getsockname()[1]
 
 
-def find_process_using_port(port: int) -> psutil.Process | None:
+def find_process_using_port(port: int) -> psutil.Optional[Process]:
     # TODO: We can not check for running processes with network
     # port on macOS. Therefore, we can not have a full graceful shutdown
     # of vLLM. For now, let's not look for processes in this case.
@@ -288,7 +288,7 @@ def split_zmq_path(path: str) -> tuple[str, str, str]:
     return scheme, host, port
 
 
-def make_zmq_path(scheme: str, host: str, port: int | None = None) -> str:
+def make_zmq_path(scheme: str, host: str, port: Optional[int] = None) -> str:
     """Make a ZMQ path from its parts.
 
     Args:
@@ -308,14 +308,14 @@ def make_zmq_path(scheme: str, host: str, port: int | None = None) -> str:
 
 # Adapted from: https://github.com/sgl-project/sglang/blob/v0.4.1/python/sglang/srt/utils.py#L783 # noqa: E501
 def make_zmq_socket(
-    ctx: zmq.asyncio.Context | zmq.Context,  # type: ignore[name-defined]
+    ctx: zmq.asyncio.Union[Context, zmq].Context,  # type: ignore[name-defined]
     path: str,
     socket_type: Any,
-    bind: bool | None = None,
-    identity: bytes | None = None,
-    linger: int | None = None,
+    bind: Optional[bool] = None,
+    identity: Optional[bytes] = None,
+    linger: Optional[int] = None,
     router_handover: bool = False,
-) -> zmq.Socket | zmq.asyncio.Socket:  # type: ignore[name-defined]
+) -> zmq.Union[Socket, zmq].asyncio.Socket:  # type: ignore[name-defined]
     """Make a ZMQ socket with the proper bind/connect semantics."""
 
     mem = psutil.virtual_memory()
@@ -372,9 +372,9 @@ def make_zmq_socket(
 def zmq_socket_ctx(
     path: str,
     socket_type: Any,
-    bind: bool | None = None,
+    bind: Optional[bool] = None,
     linger: int = 0,
-    identity: bytes | None = None,
+    identity: Optional[bytes] = None,
     router_handover: bool = False,
 ) -> Iterator[zmq.Socket]:
     """Context manager for a ZMQ socket"""

@@ -10,7 +10,7 @@
 from abc import abstractmethod
 from collections.abc import Hashable, Iterable, Mapping, Sequence
 from functools import cached_property
-from typing import Annotated, Any, Literal, TypeAlias, TypedDict, TypeVar
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias, TypedDict, TypeVar
 
 import torch
 import torch.nn as nn
@@ -92,10 +92,10 @@ class InternVLImageEmbeddingInputs(TensorSchema):
     """
 
     type: Literal["image_embeds"]
-    data: Annotated[torch.Tensor | list[torch.Tensor], TensorShape("n", "f", "h")]
+    data: Annotated[torch.Union[Tensor, list][torch.Tensor], TensorShape("n", "f", "h")]
 
 
-InternVLImageInputs: TypeAlias = InternVLImagePixelInputs | InternVLImageEmbeddingInputs
+InternVLImageInputs: TypeAlias = Union[InternVLImagePixelInputs, InternVLImageEmbeddingInputs]
 
 
 class InternVLVideoPixelInputs(TensorSchema):
@@ -122,15 +122,15 @@ class InternVLVideoEmbeddingInputs(TensorSchema):
     """
 
     type: Literal["video_embeds"]
-    data: Annotated[torch.Tensor | list[torch.Tensor], TensorShape("n", "f", "h")]
+    data: Annotated[torch.Union[Tensor, list][torch.Tensor], TensorShape("n", "f", "h")]
 
 
-InternVLVideoInputs: TypeAlias = InternVLVideoPixelInputs | InternVLVideoEmbeddingInputs
+InternVLVideoInputs: TypeAlias = Union[InternVLVideoPixelInputs, InternVLVideoEmbeddingInputs]
 
 
 class InternVLMultiModalInputs(TypedDict, total=False):
-    images: InternVLImageInputs | None
-    videos: InternVLVideoInputs | None
+    images: Optional[InternVLImageInputs]
+    videos: Optional[InternVLVideoInputs]
 
 
 class BaseInternVLProcessingInfo(BaseProcessingInfo):
@@ -140,7 +140,7 @@ class BaseInternVLProcessingInfo(BaseProcessingInfo):
     def get_hf_processor(self, **kwargs: object) -> InternVLProcessor:
         raise NotImplementedError
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_num_image_tokens(
@@ -587,7 +587,7 @@ class InternVLChatModel(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<image>"
         if modality.startswith("video"):
@@ -630,15 +630,15 @@ class InternVLChatModel(
                 prefix=maybe_prefix(prefix, "language_model"),
             )
 
-        self.img_context_token_id: int | None = None
-        self.video_context_token_id: int | None = None
+        self.img_context_token_id: Optional[int] = None
+        self.video_context_token_id: Optional[int] = None
 
         self.make_empty_intermediate_tensors = (
             self.language_model.make_empty_intermediate_tensors
         )
 
     def _patch_quant_config(
-        self, config: PretrainedConfig, quant_config: QuantizationConfig | None
+        self, config: PretrainedConfig, quant_config: Optional[QuantizationConfig]
     ):
         # the awq models from OpenGVLab missing `modules_to_not_convert`
         # patch the quant_config to add `modules_to_not_convert` back
@@ -653,7 +653,7 @@ class InternVLChatModel(
     def _init_vision_model(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         *,
         prefix: str,
     ):
@@ -716,7 +716,7 @@ class InternVLChatModel(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> InternVLImageInputs | None:
+    ) -> Optional[InternVLImageInputs]:
         pixel_values_flat = kwargs.pop("pixel_values_flat", None)
         image_num_patches = kwargs.pop("image_num_patches", None)
         image_embeds = kwargs.pop("image_embeds", None)
@@ -752,7 +752,7 @@ class InternVLChatModel(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> InternVLVideoInputs | None:
+    ) -> Optional[InternVLVideoInputs]:
         pixel_values_flat_video = kwargs.pop("pixel_values_flat_video", None)
         video_num_patches = kwargs.pop("video_num_patches", None)
         video_embeds = kwargs.pop("video_embeds", None)
@@ -788,7 +788,7 @@ class InternVLChatModel(
 
     def _process_vision_input(
         self,
-        image_input: InternVLImageInputs | InternVLVideoInputs,
+        image_input: Union[InternVLImageInputs, InternVLVideoInputs],
     ) -> tuple[torch.Tensor, ...]:
         if (
             image_input["type"] == "image_embeds"
@@ -859,9 +859,9 @@ class InternVLChatModel(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # This is to satisfy the type checker for each overload
         if multimodal_embeddings is None or is_multimodal is None:
@@ -875,10 +875,10 @@ class InternVLChatModel(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> IntermediateTensors:
         if intermediate_tensors is not None:
@@ -897,7 +897,7 @@ class InternVLChatModel(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

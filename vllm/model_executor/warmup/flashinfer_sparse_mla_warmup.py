@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """Warmup and autotune helpers for FlashInfer sparse MLA backends."""
 
-from typing import TYPE_CHECKING, cast
+from typing import Optional, TYPE_CHECKING, cast
 
 import torch
 
@@ -42,7 +42,7 @@ _FLASHINFER_SM120_SPARSE_MLA_DECODE_LABELS = {
 _SPARSE_MLA_MIXED_WARMUP_TOKENS = 16
 
 
-def _attention_backend_name(backend: object) -> str | None:
+def _attention_backend_name(backend: object) -> Optional[str]:
     get_name = getattr(backend, "get_name", None)
     if get_name is None:
         return None
@@ -64,7 +64,7 @@ def _has_deepseek_v4_sparse_mla_backend(runner: "GPUModelRunner") -> bool:
 def _flashinfer_sparse_mla_decode_label(
     runner: "GPUModelRunner",
     allowed_backends: frozenset[str],
-) -> str | None:
+) -> Optional[str]:
     for groups in getattr(runner, "attn_groups", []) or ():
         for group in groups:
             name = _attention_backend_name(getattr(group, "backend", None))
@@ -159,7 +159,7 @@ def _run_flashinfer_sparse_mla_decode_autotune(
     if not warmup_executed:
         return False
 
-    tune_results: bytes | None = None
+    tune_results: Optional[bytes] = None
     if is_leader and cache_path.exists():
         with open(cache_path, "rb") as f:
             tune_results = f.read()

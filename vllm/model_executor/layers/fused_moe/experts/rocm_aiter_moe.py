@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from enum import IntEnum
 from functools import lru_cache
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -118,7 +118,7 @@ def inject_shared_expert_weights(
     topk_ids: torch.Tensor,
     topk: int,
     num_fused_shared_experts: int,
-    shared_expert_weights: torch.Tensor | None = None,
+    shared_expert_weights: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Merge routed topk results with the shared expert buffer and inject
     dynamic per-token shared expert gate values for AITER fusion.
@@ -171,7 +171,7 @@ def rocm_aiter_grouped_topk(
     topk_group: int = 0,
     scoring_func: str = "softmax",
     routed_scaling_factor: float = 1.0,
-    e_score_correction_bias: torch.Tensor | None = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
     num_fused_shared_experts: int = 0,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     token = hidden_states.shape[0]
@@ -244,16 +244,16 @@ def rocm_aiter_fused_experts(
     moe_config: FusedMoEConfig,
     activation: MoEActivation = MoEActivation.SILU,
     apply_router_weight_on_input: bool = False,
-    expert_mask: torch.Tensor | None = None,
-    quant_config: FusedMoEQuantConfig | None = None,
-    a1q_scale: torch.Tensor | None = None,
-    num_local_tokens: torch.Tensor | None = None,
-    output_dtype: torch.dtype | None = None,
+    expert_mask: torch.Optional[Tensor] = None,
+    quant_config: Optional[FusedMoEQuantConfig] = None,
+    a1q_scale: torch.Optional[Tensor] = None,
+    num_local_tokens: torch.Optional[Tensor] = None,
+    output_dtype: torch.Optional[dtype] = None,
     moe_sorting_dispatch_policy: int = 0,
-    shared_w1: torch.Tensor | None = None,
-    shared_w2: torch.Tensor | None = None,
-    shared_w1_scale: torch.Tensor | None = None,
-    shared_w2_scale: torch.Tensor | None = None,
+    shared_w1: torch.Optional[Tensor] = None,
+    shared_w2: torch.Optional[Tensor] = None,
+    shared_w1_scale: torch.Optional[Tensor] = None,
+    shared_w2_scale: torch.Optional[Tensor] = None,
     shared_expert_id: int = -1,
 ) -> torch.Tensor:
     """ROCm AITER fused MoE expert computation."""
@@ -262,7 +262,7 @@ def rocm_aiter_fused_experts(
 
     # Gate/up interleave hint; only the SWIGLUOAI activations override it.
     activation_interleave = None
-    activation_method: ActivationMethod | ActivationType
+    activation_method: Union[ActivationMethod, ActivationType]
     if activation == MoEActivation.SILU:
         activation_method = ActivationMethod.SILU
     elif activation == MoEActivation.GELU:
@@ -480,8 +480,8 @@ class AiterExperts(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (None, None),
@@ -529,7 +529,7 @@ class AiterExperts(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # Workspaces are managed internally by AITER.
@@ -548,12 +548,12 @@ class AiterExperts(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         # TODO(rob): rocm_aiter_fused_experts uses self.quant_config's

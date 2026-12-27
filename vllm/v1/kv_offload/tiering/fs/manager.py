@@ -19,7 +19,7 @@ import functools
 import json
 import os
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, TYPE_CHECKING, ClassVar
 
 try:
     from vllm.fs_io_C import batch_lookup as batch_lookup_C
@@ -116,7 +116,7 @@ class FileSystemTierManager(SecondaryTierManager):
         n_read_threads: int = 16,
         n_write_threads: int = 16,
         enable_kv_events: bool = False,
-        locality: str | None = None,
+        locality: Optional[str] = None,
     ):
         """
         Args:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Sequence
-from typing import Any
+from typing import Union, Any
 
 from vllm import PoolingParams, PoolingRequestOutput
 from vllm.logger import init_logger
@@ -161,7 +161,7 @@ class PluginWithIOProcessorPlugins(PoolingIOProcessor):
 
         num_requests = len(prompts_seq)
 
-        pooling_params: PoolingParams | Sequence[PoolingParams]
+        pooling_params: Union[PoolingParams, Sequence][PoolingParams]
         if ctx.pooling_params is None:
             pooling_params = PoolingParams()
         else:

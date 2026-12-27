@@ -47,7 +47,7 @@ def install() -> None:
             [cached_idx] if cached_idx is not None else list(range(len(self.configs)))
         )
 
-        last_exc: Exception | None = None
+        last_exc: Optional[Exception] = None
         for idx in candidate_indices:
             config = self.configs[idx]
             if config.pre_hook is not None:

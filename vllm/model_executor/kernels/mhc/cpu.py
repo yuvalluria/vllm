@@ -16,7 +16,7 @@ def mhc_pre_cpu(
     hc_post_mult_value: float,
     sinkhorn_repeat: int,
     n_splits: int = 1,
-    norm_weight: torch.Tensor | None = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 0.0,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """CPU-ported mHC pre block (see `mhc_pre_torch` for the eager reference).

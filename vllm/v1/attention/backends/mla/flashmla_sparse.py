@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, Union, TYPE_CHECKING, ClassVar
 
 import torch
 
@@ -118,7 +118,7 @@ class FlashMLASparseBackend(AttentionBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [64]
 
     @staticmethod
@@ -155,14 +155,14 @@ class FlashMLASparseBackend(AttentionBackend):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: "CacheDType | None",
-        block_size: int | None,
+        kv_cache_dtype: "Optional[CacheDType]",
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
         use_mm_prefix: bool,
         device_capability: DeviceCapability,
-    ) -> str | None:
+    ) -> Optional[str]:
         if kv_cache_dtype == "nvfp4_ds_mla" and device_capability.major != 10:
             return (
                 f"FLASHMLA_SPARSE only supports the {kv_cache_dtype} kv-cache "
@@ -189,9 +189,9 @@ class FlashMLASparseMetadata(AttentionMetadata):
     num_decodes: int = 0
     num_prefills: int = 0
     num_decode_tokens: int = 0
-    seq_lens: torch.Tensor | None = None
+    seq_lens: torch.Optional[Tensor] = None
     prefill_max_seq_len: int = 0
-    prefill: MLACommonPrefillMetadata | None = None
+    prefill: Optional[MLACommonPrefillMetadata] = None
     cp_kv_cache_interleave_size: int = 1
 
     @dataclass
@@ -241,10 +241,10 @@ class FlashMLASparseMetadata(AttentionMetadata):
         num_prefill_tokens: int = 0
         num_decode_tokens: int = 0
 
-        decode: Decode | None = None
-        prefill: Prefill | None = None
+        decode: Optional[Decode] = None
+        prefill: Optional[Prefill] = None
 
-    fp8_extra_metadata: FP8SeparatePrefillDecode | FP8KernelMetadata | None = None
+    fp8_extra_metadata: Union[FP8SeparatePrefillDecode, Optional][FP8KernelMetadata] = None
     fp8_use_mixed_batch: bool = False
 
 
@@ -597,14 +597,14 @@ class FlashMLASparseImpl(SparseMLACommonImpl[FlashMLASparseMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA Specific Arguments
-        topk_indices_buffer: torch.Tensor | None = None,
-        indexer: "Indexer | None" = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
+        indexer: "Optional[Indexer]" = None,
         **mla_args,
     ) -> None:
         super().__init__(
@@ -830,7 +830,7 @@ class FlashMLASparseImpl(SparseMLACommonImpl[FlashMLASparseMetadata]):
         kv_c_and_k_pe_cache: torch.Tensor,
         topk_indices: torch.Tensor,
         attn_metadata: FlashMLASparseMetadata,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """Mixed batch FP8 forward path that treats all tokens as one batch.
 
         This is equivalent to main branch's approach and avoids the BF16
@@ -942,8 +942,8 @@ class FlashMLASparseImpl(SparseMLACommonImpl[FlashMLASparseMetadata]):
         q: torch.Tensor,
         kv_c_and_k_pe_cache: torch.Tensor,
         topk_indices: torch.Tensor,
-        topk_length: torch.Tensor | None = None,
-        actual_num_heads: int | None = None,
+        topk_length: torch.Optional[Tensor] = None,
+        actual_num_heads: Optional[int] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         num_tokens = q.shape[0]
         kv_c_and_k_pe_cache = kv_c_and_k_pe_cache.view(
@@ -984,11 +984,11 @@ class FlashMLASparseImpl(SparseMLACommonImpl[FlashMLASparseMetadata]):
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: FlashMLASparseMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         # NOTE(lucas): for the sparse FlashMLA kernels the kernels want to use
         # MQA 576/512 approach for both prefill and decode
 
@@ -1009,7 +1009,7 @@ class FlashMLASparseImpl(SparseMLACommonImpl[FlashMLASparseMetadata]):
 
         use_fp8_cache = self.kv_cache_dtype in QUANTIZED_DS_MLA_CACHE_FORMATS
 
-        lse: torch.Tensor | None = None
+        lse: torch.Optional[Tensor] = None
 
         if not use_fp8_cache:
             attn_out, bf16_lse = self._forward_bf16_kv(

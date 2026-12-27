@@ -26,7 +26,7 @@
 import typing
 from collections.abc import Callable, Iterable
 from itertools import islice
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 from torch import nn
@@ -106,8 +106,8 @@ class Glm4MoeLiteDecoderLayer(nn.Module):
         self,
         vllm_config: VllmConfig,
         prefix: str,
-        config: "Glm4MoeLiteConfig | None" = None,
-        topk_indices_buffer: torch.Tensor | None = None,
+        config: "Optional[Glm4MoeLiteConfig]" = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
     ) -> None:
         super().__init__()
 
@@ -131,7 +131,7 @@ class Glm4MoeLiteDecoderLayer(nn.Module):
         v_head_dim = getattr(config, "v_head_dim", 0)
         kv_lora_rank = getattr(config, "kv_lora_rank", 0)
 
-        attn_cls: Callable[..., Glm4MoeLiteMLAAttention | Glm4MoeLiteAttention]
+        attn_cls: Callable[..., Union[Glm4MoeLiteMLAAttention, Glm4MoeLiteAttention]]
         if model_config.use_mla:
             attn_cls = Glm4MoeLiteMLAAttention
         else:
@@ -182,8 +182,8 @@ class Glm4MoeLiteDecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
-        llama_4_scaling: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor],
+        llama_4_scaling: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # Self Attention
         if residual is None:
@@ -272,11 +272,11 @@ class Glm4MoeLiteModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -602,11 +602,11 @@ class Glm4MoeLiteForCausalLM(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
@@ -615,7 +615,7 @@ class Glm4MoeLiteForCausalLM(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 

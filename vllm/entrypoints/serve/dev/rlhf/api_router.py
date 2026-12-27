@@ -3,7 +3,7 @@
 
 import json
 from http import HTTPStatus
-from typing import Annotated
+from typing import Optional, Annotated
 
 from fastapi import APIRouter, Body, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -205,7 +205,7 @@ async def update_weights(raw_request: Request):
 @router.post("/finish_weight_update")
 async def finish_weight_update(
     raw_request: Request,
-    weight_version: Annotated[str | None, Body(embed=True)] = None,
+    weight_version: Annotated[Optional[str], Body(embed=True)] = None,
 ):
     await engine_client(raw_request).finish_weight_update(weight_version)
     return JSONResponse(content={"message": "Weight update finished"})

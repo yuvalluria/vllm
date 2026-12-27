@@ -235,7 +235,7 @@ def _hc_combine_kernel(
 def _hc_combine(
     residual: torch.Tensor,
     block_output: torch.Tensor,
-    injection_logits: torch.Tensor | None,
+    injection_logits: torch.Optional[Tensor],
     hc_count: int,
 ) -> torch.Tensor:
     N, DIM = residual.shape
@@ -348,7 +348,7 @@ def _hc_combine_norm_kernel(
 def _hc_combine_norm(
     residual: torch.Tensor,
     block_output: torch.Tensor,
-    injection_logits: torch.Tensor | None,
+    injection_logits: torch.Optional[Tensor],
     norm_weight: torch.Tensor,
     eps: float,
     hc_count: int,
@@ -406,7 +406,7 @@ def _hc_gate_mix_fake(
 def _hc_combine_fake(
     residual: torch.Tensor,
     block_output: torch.Tensor,
-    injection_logits: torch.Tensor | None,
+    injection_logits: torch.Optional[Tensor],
     hc_count: int,
 ) -> torch.Tensor:
     del block_output, injection_logits, hc_count
@@ -416,7 +416,7 @@ def _hc_combine_fake(
 def _hc_combine_norm_fake(
     residual: torch.Tensor,
     block_output: torch.Tensor,
-    injection_logits: torch.Tensor | None,
+    injection_logits: torch.Optional[Tensor],
     norm_weight: torch.Tensor,
     eps: float,
     hc_count: int,
@@ -469,7 +469,7 @@ def hc_gate_mix(x: torch.Tensor, gate: torch.Tensor, hc_count: int) -> torch.Ten
 def hc_combine(
     residual: torch.Tensor,
     block_output: torch.Tensor,
-    injection_logits: torch.Tensor | None,
+    injection_logits: torch.Optional[Tensor],
     hc_count: int,
 ) -> torch.Tensor:
     return torch.ops.vllm.qwen4_exp_hc_combine(
@@ -480,7 +480,7 @@ def hc_combine(
 def hc_combine_norm(
     residual: torch.Tensor,
     block_output: torch.Tensor,
-    injection_logits: torch.Tensor | None,
+    injection_logits: torch.Optional[Tensor],
     norm_weight: torch.Tensor,
     eps: float,
     hc_count: int,

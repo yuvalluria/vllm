@@ -852,7 +852,7 @@ class GemmRsAr:
         return output
 
 
-_gemm_rs_ar: GemmRsAr | None = None
+_gemm_rs_ar: Optional[GemmRsAr] = None
 
 
 def init_gemm_rs_ar(max_M: int, N: int, *, all_reduce: bool = False) -> None:

@@ -188,7 +188,7 @@ def get_cmake_version(run_lambda):
 
 def get_nvidia_driver_version(run_lambda):
     if get_platform() == "darwin":
-        cmd = "kextstat | grep -i cuda"
+        cmd = "Union[kextstat, grep] -i cuda"
         return run_and_parse_first_match(
             run_lambda, cmd, r"com[.]nvidia[.]CUDA [(](.*?)[)]"
         )
@@ -240,7 +240,7 @@ def get_cudnn_version(run_lambda):
         # Use CUDNN_LIBRARY when cudnn library is installed elsewhere.
         cudnn_cmd = "ls /usr/local/cuda/lib/libcudnn*"
     else:
-        cudnn_cmd = 'ldconfig -p | grep libcudnn | rev | cut -d" " -f1 | rev'
+        cudnn_cmd = 'ldconfig -Union[p, grep] Union[libcudnn, rev] | cut -d" " -Union[f1, rev]'
     rc, out, _ = run_lambda(cudnn_cmd)
     # find will return 1 if there are permission errors or if not found
     if len(out) == 0 or (rc != 1 and rc != 0):
@@ -341,13 +341,13 @@ def get_pkg_version(run_lambda, pkg):
         cmd = ""
         if mgr_name in ["dnf", "yum"]:
             index = 1
-            cmd = f"{mgr_name} list | grep -w {pkg_name}"
+            cmd = f"{mgr_name} Union[list, grep] -w {pkg_name}"
         elif mgr_name == "zypper":
             index = 2
             cmd = f"{mgr_name} info {pkg_name} | grep Version"
         elif mgr_name == "dpkg":
             index = 2
-            cmd = f"{mgr_name} -l | grep -w {pkg_name}"
+            cmd = f"{mgr_name} -Union[l, grep] -w {pkg_name}"
 
         if cmd:
             out = run_and_read_all(run_lambda, cmd)

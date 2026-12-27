@@ -20,7 +20,7 @@ class LoRALayerWeights:
         lora_alpha: int,
         lora_a: torch.Tensor,
         lora_b: torch.Tensor,
-        scaling: float | None = None,
+        scaling: Optional[float] = None,
     ) -> None:
         self.module_name = module_name
         self.rank = rank
@@ -103,9 +103,9 @@ class PackedLoRALayerWeights(LoRALayerWeights):
         self,
         module_name: str,
         rank: int,
-        lora_alphas: list[int | None],
-        lora_a: list[torch.Tensor | None],
-        lora_b: list[torch.Tensor | None],
+        lora_alphas: list[Optional[int]],
+        lora_a: list[torch.Optional[Tensor]],
+        lora_b: list[torch.Optional[Tensor]],
         scaling: list[float] | None = None,
     ) -> None:
         super().__init__(
@@ -125,7 +125,7 @@ class PackedLoRALayerWeights(LoRALayerWeights):
 
     @classmethod
     def pack(
-        cls, loras: GenericSequence["LoRALayerWeights | None"]
+        cls, loras: GenericSequence["Optional[LoRALayerWeights]"]
     ) -> "PackedLoRALayerWeights":
         """Pack a list of LoRAs into a single LoRA.
 
@@ -154,7 +154,7 @@ class PackedLoRALayerWeights(LoRALayerWeights):
     @classmethod
     def pack_moe(
         cls,
-        loras: GenericSequence["LoRALayerWeights | None"],
+        loras: GenericSequence["Optional[LoRALayerWeights]"],
         module_name: str,
         is_non_gated_moe: bool = False,
     ) -> "PackedLoRALayerWeights":
@@ -230,7 +230,7 @@ class PackedLoRALayerWeights(LoRALayerWeights):
     @classmethod
     def pack_moe_stacked(
         cls,
-        loras: GenericSequence["LoRALayerWeights | None"],
+        loras: GenericSequence["Optional[LoRALayerWeights]"],
         module_name: str,
     ) -> "PackedLoRALayerWeights":
         """Pack pre-stacked (3D) w1/w2/w3 expert LoRAs into a single LoRA.

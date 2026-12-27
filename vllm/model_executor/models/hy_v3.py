@@ -27,7 +27,7 @@
 import typing
 from collections.abc import Callable, Iterable
 from itertools import islice
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 from torch import nn
@@ -89,9 +89,9 @@ class HYV3FeedForward(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
-        expert_gate: torch.nn.Linear | None = None,
+        expert_gate: torch.nn.Optional[Linear] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -127,7 +127,7 @@ class HYV3MoEFused(nn.Module):
     def __init__(
         self,
         config: HYV3Config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         enable_eplb: bool = False,
     ):
@@ -161,7 +161,7 @@ class HYV3MoEFused(nn.Module):
             prefix=f"{prefix}.gate",
         )
 
-        self.shared_mlp: HYV3FeedForward | None
+        self.shared_mlp: Optional[HYV3FeedForward]
         if config.num_shared_experts > 0:
             self.shared_mlp = HYV3FeedForward(
                 hidden_size=config.hidden_size,
@@ -226,10 +226,10 @@ class HYV3Attention(nn.Module):
         num_kv_heads: int,
         rope_parameters: dict[str, Any],
         max_position_embeddings: int = 8192,
-        head_dim: int | None = None,
+        head_dim: Optional[int] = None,
         rms_norm_eps: float = 1e-5,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         dual_chunk_attention_config: dict[str, Any] | None = None,
     ) -> None:
@@ -305,7 +305,7 @@ class HYV3Attention(nn.Module):
 
         # HPC fused RoPE + QK-Norm + KV-Cache-Write (+ optional FP8 Q quant).
         # HunYuan V3 applies QK-Norm *before* RoPE, so NORM_THEN_ROPE.
-        self.hpc_rope_norm: HpcRopeNorm | None = None
+        self.hpc_rope_norm: Optional[HpcRopeNorm] = None
         if rope_support:
             self.hpc_rope_norm = HpcRopeNorm(
                 num_heads=self.num_heads,
@@ -363,8 +363,8 @@ class HYV3DecoderLayer(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -407,7 +407,7 @@ class HYV3DecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
         idx: int = -1,
     ) -> torch.Tensor:
         if residual is None:
@@ -468,7 +468,7 @@ class HYV3Model(nn.Module, MixtureOfExperts):
         # Set MoE hyperparameters
         self.num_expert_groups = 1
         self.moe_layers = []
-        example_layer: HYV3MoEFused | None = None
+        example_layer: Optional[HYV3MoEFused] = None
         for layer in self.layers:
             if isinstance(layer, PPMissingLayer):
                 continue
@@ -525,9 +525,9 @@ class HYV3Model(nn.Module, MixtureOfExperts):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -687,9 +687,9 @@ class HYV3ForCausalLM(nn.Module, SupportsPP, SupportsLoRA):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
@@ -699,7 +699,7 @@ class HYV3ForCausalLM(nn.Module, SupportsPP, SupportsLoRA):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 

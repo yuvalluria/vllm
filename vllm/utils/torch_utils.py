@@ -7,7 +7,7 @@ import random
 import sys
 import threading
 from collections.abc import Callable, Collection
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import Optional, Union, TYPE_CHECKING, Any, TypeVar
 
 import numpy as np
 import numpy.typing as npt
@@ -177,13 +177,13 @@ def set_default_torch_dtype(dtype: torch.dtype):
         torch.set_default_dtype(old_dtype)
 
 
-def _cgroup_cpu_limit() -> float | None:
+def _cgroup_cpu_limit() -> Optional[float]:
     """Effective CPU quota of this process's cgroup, None if unlimited.
 
     Resolves the process's own cgroup from /proc/self/cgroup and takes the
     tightest cpu.max (v2) or cfs quota (v1) along the hierarchy.
     """
-    limit: float | None = None
+    limit: Optional[float] = None
     try:
         with open("/proc/self/cgroup") as f:
             entries = [line.strip().split(":", 2) for line in f]
@@ -197,7 +197,7 @@ def _cgroup_cpu_limit() -> float | None:
                     limit = quota if limit is None else min(limit, quota)
                 path = path.rsplit("/", 1)[0]
 
-        def read_v2(cg_dir: str) -> float | None:
+        def read_v2(cg_dir: str) -> Optional[float]:
             try:
                 with open(os.path.join(cg_dir, "cpu.max")) as f:
                     quota, period = f.read().split()
@@ -205,7 +205,7 @@ def _cgroup_cpu_limit() -> float | None:
             except (OSError, ValueError):
                 return None
 
-        def read_v1(cg_dir: str) -> float | None:
+        def read_v1(cg_dir: str) -> Optional[float]:
             try:
                 with open(os.path.join(cg_dir, "cpu.cfs_quota_us")) as f:
                     quota = int(f.read())
@@ -293,7 +293,7 @@ def set_torch_threads_for_runtime() -> None:
 
 
 @contextlib.contextmanager
-def set_default_torch_num_threads(num_threads: int | None = None):
+def set_default_torch_num_threads(num_threads: Optional[int] = None):
     """
     Sets the default number of threads for PyTorch to the given value.
 
@@ -414,10 +414,10 @@ def _generate_random_fp8(
     # it may occur Inf or NaN if we directly use torch.randint
     # to generate random data for fp8 data.
     # For example, s.11111.00 in fp8e5m2 format represents Inf.
-    #     | E4M3        | E5M2
+    #     | Union[E4M3, E5M2]
     # -----|-------------|-------------------
-    # Inf | N/A         | s.11111.00
-    # NaN | s.1111.111  | s.11111.{01,10,11}
+    # Union[Inf, N]/Union[A, s].11111.00
+    # Union[NaN, s].1111.Union[111, s].11111.{01,10,11}
     from vllm import _custom_ops as ops
 
     tensor_tmp = torch.empty_like(tensor, dtype=torch.float16)
@@ -427,8 +427,8 @@ def _generate_random_fp8(
 
 
 def get_kv_cache_torch_dtype(
-    cache_dtype: str | torch.dtype | None,
-    model_dtype: str | torch.dtype | None = None,
+    cache_dtype: Union[str, torch].Optional[dtype],
+    model_dtype: Union[str, torch].Optional[dtype] = None,
 ) -> torch.dtype:
     if isinstance(cache_dtype, str):
         if cache_dtype == "auto":
@@ -449,7 +449,7 @@ def get_kv_cache_torch_dtype(
     return torch_dtype
 
 
-def get_kv_cache_quant_algo_string(quant_cfg: dict[str, Any]) -> str | None:
+def get_kv_cache_quant_algo_string(quant_cfg: dict[str, Any]) -> Optional[str]:
     """Get the KV cache quantization algorithm string from the quantization config.
 
     Maps various FP8 format names to vLLM's standard cache dtype strings.
@@ -534,7 +534,7 @@ def kv_cache_dtype_str_to_dtype(
     return STR_DTYPE_TO_TORCH_DTYPE[kv_cache_dtype]
 
 
-def set_random_seed(seed: int | None) -> None:
+def set_random_seed(seed: Optional[int]) -> None:
     if seed is not None:
         random.seed(seed)
         np.random.seed(seed)
@@ -556,7 +556,7 @@ def nvfp4_split_data_scale(
 
     The input is a 4D uint8 tensor whose last dimension is
     ``full_dim = data_dim + scale_dim``.  The physical layout within each
-    side is ``[data | scale]``, both packed contiguously.
+    side is ``[Union[data, scale]]``, both packed contiguously.
 
     The caller is responsible for slicing K and V from the combined cache
     first (e.g. ``kv_cache.split(num_kv_heads, dim=1)``).
@@ -605,11 +605,11 @@ def create_kv_caches_with_random_flash(
     num_layers: int,
     num_heads: int,
     head_size: int,
-    cache_dtype: str | torch.dtype | None,
-    model_dtype: str | torch.dtype | None = None,
-    seed: int | None = None,
-    device: str | None = "cuda",
-    cache_layout: str | None = "NHD",
+    cache_dtype: Union[str, torch].Optional[dtype],
+    model_dtype: Union[str, torch].Optional[dtype] = None,
+    seed: Optional[int] = None,
+    device: Optional[str] = "cuda",
+    cache_layout: Optional[str] = "NHD",
 ) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
     set_random_seed(seed)
 
@@ -627,7 +627,7 @@ def create_kv_caches_with_random_flash(
     for _ in range(num_layers):
         if isinstance(cache_dtype, str) and cache_dtype.startswith("nvfp4"):
             # Full page dim: fp4 data + fp8 block scales per head.
-            # Per page layout: [K_data | K_scale | V_data | V_scale]
+            # Per page layout: [Union[K_data, K_scale] | Union[V_data, V_scale]]
             # Returns [:, 0] and [:, 1] like all other dtypes.
             full_dim = nvfp4_kv_cache_full_dim(head_size)
             nvfp4_shape = (num_blocks, 2, block_size, num_heads, full_dim)
@@ -661,10 +661,10 @@ def create_kv_caches_with_random(
     num_layers: int,
     num_heads: int,
     head_size: int,
-    cache_dtype: str | torch.dtype | None,
-    model_dtype: str | torch.dtype | None = None,
-    seed: int | None = None,
-    device: str | None = "cuda",
+    cache_dtype: Union[str, torch].Optional[dtype],
+    model_dtype: Union[str, torch].Optional[dtype] = None,
+    seed: Optional[int] = None,
+    device: Optional[str] = "cuda",
 ) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
     if cache_dtype == "fp8" and head_size % 16:
         raise ValueError(
@@ -704,9 +704,9 @@ def create_kv_caches_with_random(
 
 
 def async_tensor_h2d(
-    data: list | np.ndarray | torch.Tensor,
-    device: str | torch.device,
-    dtype: torch.dtype | None = None,
+    data: Union[list, np].Union[ndarray, torch].Tensor,
+    device: Union[str, torch].device,
+    dtype: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     """Copy list/numpy array/tensor async from host to device."""
     if isinstance(data, np.ndarray):
@@ -729,7 +729,7 @@ def make_ndarray_with_pad(
     pad: T,
     dtype: npt.DTypeLike,
     *,
-    max_len: int | None = None,
+    max_len: Optional[int] = None,
 ) -> npt.NDArray:
     """
     Make a padded array from 2D inputs.
@@ -754,8 +754,8 @@ def make_tensor_with_pad(
     pad: T,
     dtype: torch.dtype,
     *,
-    max_len: int | None = None,
-    device: str | torch.device | None = None,
+    max_len: Optional[int] = None,
+    device: Union[str, torch].Optional[device] = None,
     pin_memory: bool = False,
 ) -> torch.Tensor:
     """
@@ -838,10 +838,10 @@ def current_stream() -> torch.cuda.Stream:
 #
 # aux_stream() is currently used for:
 #   - MoE shared_expert overlap with router
-_aux_stream: torch.cuda.Stream | None = None
+_aux_stream: torch.cuda.Optional[Stream] = None
 
 
-def aux_stream() -> torch.cuda.Stream | None:
+def aux_stream() -> torch.cuda.Optional[Stream]:
     """
     Ensures aux_stream is initialized only once
     """
@@ -869,11 +869,9 @@ def weak_ref_tensor(tensor: Any) -> Any:
 
 
 def weak_ref_tensors(
-    tensors: torch.Tensor
-    | list[torch.Tensor]
-    | tuple[torch.Tensor]
+    tensors: torch.Union[Tensor, Union][list[torch.Tensor], tuple[torch.Tensor]]
     | IntermediateTensors,
-) -> torch.Tensor | list[Any] | tuple[Any] | Any:
+) -> torch.Union[Tensor, Union][list[Any], tuple[Any]] | Any:
     """
     Convenience function to create weak references to tensors,
     for single tensor, list of tensors or tuple of tensors.
@@ -1013,19 +1011,19 @@ if HAS_OPAQUE_TYPE:
 # On torch >= 2.11 (with VLLM_USE_LAYERNAME enabled), custom op
 # layer_name parameters use LayerName; otherwise they remain plain str.
 if TYPE_CHECKING:
-    from typing import TypeAlias
+    from typing import Optional, Union, TypeAlias
 
-    LayerNameType: TypeAlias = str | LayerName
+    LayerNameType: TypeAlias = Union[str, LayerName]
 else:
     LayerNameType = LayerName if _USE_LAYERNAME else str
 
 
-def _resolve_layer_name(layer_name: str | LayerName) -> str:
+def _resolve_layer_name(layer_name: Union[str, LayerName]) -> str:
     """Unwrap a LayerName to str, or return str unchanged."""
     return layer_name.value if isinstance(layer_name, LayerName) else layer_name
 
 
-def _encode_layer_name(layer_name: str) -> str | LayerName:
+def _encode_layer_name(layer_name: str) -> Union[str, LayerName]:
     """Wrap a str layer name as LayerName when enabled."""
     return LayerName(layer_name) if _USE_LAYERNAME else layer_name
 
@@ -1043,9 +1041,9 @@ def direct_register_custom_op(
     op_name: str,
     op_func: Callable,
     mutates_args: list[str] | None = None,
-    fake_impl: Callable | None = None,
-    target_lib: Library | None = None,
-    dispatch_key: str | None = None,
+    fake_impl: Optional[Callable] = None,
+    target_lib: Optional[Library] = None,
+    dispatch_key: Optional[str] = None,
     tags: tuple[torch.Tag, ...] = (),
 ):
     """

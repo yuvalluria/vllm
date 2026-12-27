@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from contextlib import contextmanager
-from typing import Any, Literal
+from typing import Optional, Union, Any, Literal
 
 import torch
 
@@ -41,7 +41,7 @@ class WorkerLoRAManager:
     ):
         self._lora_model_cls = lora_model_cls
         self.embedding_modules = embedding_modules
-        self._cached_dummy_lora: None | Literal[False] | LoRAModel = False
+        self._cached_dummy_lora: Union[None, Literal][False] | LoRAModel = False
         self.max_num_seqs = vllm_config.scheduler_config.max_num_seqs
         self.max_num_batched_tokens = (
             vllm_config.scheduler_config.max_num_batched_tokens
@@ -190,7 +190,7 @@ class WorkerLoRAManager:
     def pin_adapter(self, adapter_id: int) -> bool:
         return self._adapter_manager.pin_adapter(adapter_id)
 
-    def set_active_adapters(self, requests: set[Any], mapping: Any | None) -> None:
+    def set_active_adapters(self, requests: set[Any], mapping: Optional[Any]) -> None:
         self._apply_adapters(requests)
         if mapping is not None:
             self._adapter_manager.set_adapter_mapping(mapping)

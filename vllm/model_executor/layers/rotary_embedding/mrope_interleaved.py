@@ -102,8 +102,8 @@ class MRotaryEmbeddingInterleaved(MRotaryEmbedding):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """Forward pass with interleaved rotary embedding."""
         cos_sin, positions = self._rebuild_pos_emb(positions)
         cos, sin = cos_sin.chunk(2, dim=-1)

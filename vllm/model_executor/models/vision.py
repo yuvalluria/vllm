@@ -5,7 +5,7 @@ import itertools
 import math
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import Final, Generic, Literal, Protocol, TypeAlias, TypeVar
+from typing import Optional, Union, Final, Generic, Literal, Protocol, TypeAlias, TypeVar
 
 import torch
 import torch.nn as nn
@@ -86,7 +86,7 @@ def _get_vit_attn_backend(
     head_size: int,
     dtype: torch.dtype,
     *,
-    attn_backend_override: AttentionBackendEnum | None = None,
+    attn_backend_override: Optional[AttentionBackendEnum] = None,
 ) -> AttentionBackendEnum:
     """
     Get the available attention backend for Vision Transformer.
@@ -116,7 +116,7 @@ def get_vit_attn_backend(
     )
 
 
-def get_multimodal_config() -> MultiModalConfig | None:
+def get_multimodal_config() -> Optional[MultiModalConfig]:
     """Return the current ``MultiModalConfig``, or ``None`` when no engine
     config context is active (e.g., during unit tests) or when the current
     ``model_config`` does not carry a ``multimodal_config`` (e.g., minimal
@@ -127,7 +127,7 @@ def get_multimodal_config() -> MultiModalConfig | None:
     return getattr(vllm_config.model_config, "multimodal_config", None)
 
 
-def get_fp8_padded_hidden_size(num_heads: int, head_dim: int) -> int | None:
+def get_fp8_padded_hidden_size(num_heads: int, head_dim: int) -> Optional[int]:
     """Return the padded hidden size for FP8 ViT encoder attention, or
     ``None`` when FP8 is not enabled.
 
@@ -141,7 +141,7 @@ def get_fp8_padded_hidden_size(num_heads: int, head_dim: int) -> int | None:
     return num_heads * round_up(head_dim, 16)
 
 
-def is_vit_use_data_parallel(num_heads: int | None = None) -> bool:
+def is_vit_use_data_parallel(num_heads: Optional[int] = None) -> bool:
     """
     Get the tensor parallel type for Vision Transformer.
     """
@@ -164,12 +164,12 @@ def is_vit_use_data_parallel(num_heads: int | None = None) -> bool:
 VisionFeatureSelectStrategyStr = Literal["class", "default", "full"]
 
 VisionFeatureSelectStrategy: TypeAlias = (
-    VisionFeatureSelectStrategyStr | Callable[[torch.Tensor], torch.Tensor]
+    Union[VisionFeatureSelectStrategyStr, Callable][[torch.Tensor], torch.Tensor]
 )
 
 
 def _get_vision_feature_selector(
-    strategy: VisionFeatureSelectStrategy | str,
+    strategy: Union[VisionFeatureSelectStrategy, str],
 ) -> Callable[[torch.Tensor], torch.Tensor]:
     if callable(strategy):
         return strategy
@@ -190,7 +190,7 @@ def _get_vision_feature_selector(
 
 def get_num_selected_vision_tokens(
     num_vision_tokens: int,
-    strategy: VisionFeatureSelectStrategy | str,
+    strategy: Union[VisionFeatureSelectStrategy, str],
 ) -> int:
     if callable(strategy):
         dummy_features = torch.empty(1, num_vision_tokens, 64)  # [B, L, D]
@@ -210,13 +210,13 @@ def get_num_selected_vision_tokens(
 
 
 def resolve_visual_encoder_outputs(
-    encoder_outputs: torch.Tensor | list[torch.Tensor],
-    post_layer_norm: torch.nn.LayerNorm | None,
+    encoder_outputs: torch.Union[Tensor, list][torch.Tensor],
+    post_layer_norm: torch.nn.Optional[LayerNorm],
     *,
     select_layers: list[int] | None = None,
-    max_possible_layers: int | None = None,
+    max_possible_layers: Optional[int] = None,
     last_hs_proc: Callable[[torch.Tensor], torch.Tensor] | None = None,
-    feature_select_strategy: VisionFeatureSelectStrategy | None = None,
+    feature_select_strategy: Optional[VisionFeatureSelectStrategy] = None,
 ) -> torch.Tensor:
     """Given the outputs a visual encoder module that may correspond to the
     output of the last layer, or a list of hidden states to be stacked,

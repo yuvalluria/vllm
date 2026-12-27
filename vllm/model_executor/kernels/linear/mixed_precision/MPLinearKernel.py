@@ -19,7 +19,7 @@ class MPLinearLayerConfig:
     act_type: torch.dtype
     group_size: int
     zero_points: bool
-    out_type: torch.dtype | None = None
+    out_type: torch.Optional[dtype] = None
 
 
 class MPLinearKernel(ABC):
@@ -30,7 +30,7 @@ class MPLinearKernel(ABC):
 
     @classmethod
     @abstractmethod
-    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, Optional[str]]:
         raise NotImplementedError
 
     def __init__(
@@ -38,7 +38,7 @@ class MPLinearKernel(ABC):
         c: MPLinearLayerConfig,
         w_q_param_name: str,
         w_s_param_name: str,
-        w_zp_param_name: str | None = None,
+        w_zp_param_name: Optional[str] = None,
     ) -> None:
         assert self.can_implement(c)
         self.config = c
@@ -46,7 +46,7 @@ class MPLinearKernel(ABC):
         self.w_s_name = w_s_param_name
         if c.zero_points:
             assert w_zp_param_name is not None
-        self.w_zp_name: str | None = w_zp_param_name
+        self.w_zp_name: Optional[str] = w_zp_param_name
 
     @abstractmethod
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -57,12 +57,12 @@ class MPLinearKernel(ABC):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         raise NotImplementedError
 
     def _transform_param(
-        self, layer: torch.nn.Module, name: str | None, fn: Callable
+        self, layer: torch.nn.Module, name: Optional[str], fn: Callable
     ) -> None:
         if name is not None and getattr(layer, name, None) is not None:
             old_param = getattr(layer, name)
@@ -78,7 +78,7 @@ class MPLinearKernel(ABC):
     ) -> tuple[
         torch.Tensor,  # w_q
         torch.Tensor,  # w_s
-        torch.Tensor | None,  # w_zp
+        torch.Optional[Tensor],  # w_zp
     ]:
         return (
             getattr(layer, self.w_q_name),

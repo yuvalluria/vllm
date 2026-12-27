@@ -32,7 +32,7 @@ Out of scope (extension points, not wired here): prefill context parallelism
 """
 
 import math
-from typing import TYPE_CHECKING, cast
+from typing import Optional, Union, TYPE_CHECKING, cast
 
 import torch
 import torch.nn.functional as F
@@ -133,13 +133,13 @@ class MultiHeadLatentAttention(nn.Module, AttentionLayerBase):
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
         v_head_dim: int,
-        q_lora_rank: int | None,
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         use_output_gate: bool = False,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
-        aux_stream: torch.cuda.Stream | None = None,
+        aux_stream: torch.cuda.Optional[Stream] = None,
         use_rope: bool = False,
         non_causal_multi_token_decode: bool = False,
         run_gemm_rs_ar: bool = False,
@@ -160,7 +160,7 @@ class MultiHeadLatentAttention(nn.Module, AttentionLayerBase):
         self.rms_norm_eps = config.rms_norm_eps
         self.layer_name = prefix
 
-        self.rotary_emb: RotaryEmbedding | None = None
+        self.rotary_emb: Optional[RotaryEmbedding] = None
         if use_rope:
             rope_parameters = dict(config.rope_parameters)
             if rope_parameters["rope_type"] != "default":
@@ -203,12 +203,12 @@ class MultiHeadLatentAttention(nn.Module, AttentionLayerBase):
         # ---- Pre-attention projections (fusable front-end) ----
         # Exactly one query layout is constructed below. Kimi-K3 uses q-LoRA;
         # Kimi-Linear uses independent full-rank Q and KV projections.
-        self.fused_qkv_a_proj: MergedColumnParallelLinear | None = None
-        self.fused_qkv_a_g_proj: KimiK3MergedQKVGateLinear | None = None
-        self.q_proj: ColumnParallelLinear | None = None
-        self.kv_a_proj_with_mqa: ReplicatedLinear | None = None
-        self.g_proj: ColumnParallelLinear | None = None
-        self.aux_stream: torch.cuda.Stream | None = None
+        self.fused_qkv_a_proj: Optional[MergedColumnParallelLinear] = None
+        self.fused_qkv_a_g_proj: Optional[KimiK3MergedQKVGateLinear] = None
+        self.q_proj: Optional[ColumnParallelLinear] = None
+        self.kv_a_proj_with_mqa: Optional[ReplicatedLinear] = None
+        self.g_proj: Optional[ColumnParallelLinear] = None
+        self.aux_stream: torch.cuda.Optional[Stream] = None
         self._gate_events: tuple[torch.cuda.Event, torch.cuda.Event] | None = None
 
         # Kimi-K3: low-rank Q and KV projections share one input projection.
@@ -370,7 +370,7 @@ class MultiHeadLatentAttention(nn.Module, AttentionLayerBase):
             "parallelism."
         )
         self.dcp_world_size = parallel_config.decode_context_parallel_size
-        self.dcp_manager: MLADCPManager | None = None
+        self.dcp_manager: Optional[MLADCPManager] = None
         if self.dcp_world_size > 1:
             query_dtype = (
                 torch.float8_e4m3fn
@@ -547,7 +547,7 @@ class MultiHeadLatentAttention(nn.Module, AttentionLayerBase):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """Run the q-LoRA path, including gate overlap when eligible."""
         q_lora_rank = self.q_lora_rank
         assert q_lora_rank is not None
@@ -596,7 +596,7 @@ class MultiHeadLatentAttention(nn.Module, AttentionLayerBase):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """Run the full-rank Q path with an optional sequential gate."""
         q_proj = self.q_proj
         kv_a_proj_with_mqa = self.kv_a_proj_with_mqa
@@ -702,7 +702,7 @@ class MultiHeadLatentAttention(nn.Module, AttentionLayerBase):
             )
             # BMM1: absorb q_nope into latent space. (N,B,P) x (N,P,L) -> (B,N,L)
             ql_nope = torch.bmm(mqa_q_nope.transpose(0, 1), self.W_UK_T).transpose(0, 1)
-            # Fused: concat mqa_q = [ql_nope | q_pe] and insert the decode-token
+            # Fused: concat mqa_q = [Union[ql_nope, q_pe]] and insert the decode-token
             # latent into the paged cache (one launch, right before forward_mqa).
             mqa_q = self._decode_concat_cache(
                 ql_nope,
@@ -740,8 +740,8 @@ class MultiHeadLatentAttention(nn.Module, AttentionLayerBase):
         q_pe: torch.Tensor,
         kv_c_normed: torch.Tensor,
         k_pe: torch.Tensor,
-        positions: torch.Tensor | None,
-        cos_sin_cache: torch.Tensor | None,
+        positions: torch.Optional[Tensor],
+        cos_sin_cache: torch.Optional[Tensor],
         slot_mapping: torch.Tensor,
     ) -> torch.Tensor:
         """Fused decode query-concat + latent cache insert, dispatched by cache
@@ -843,7 +843,7 @@ class MultiHeadLatentAttention(nn.Module, AttentionLayerBase):
         kv_b_proj_input_dtype = _get_kv_b_proj_input_dtype(self.kv_b_proj, fp8_prefill)
 
         def run_chunk(
-            chunk, out: torch.Tensor | None = None
+            chunk, out: torch.Optional[Tensor] = None
         ) -> tuple[torch.Tensor, torch.Tensor]:
             self._gather_context_latent(chunk, kv_cache, prefill, fp8_prefill)
             gathered = workspace[: chunk.num_context_tokens]
@@ -974,8 +974,8 @@ class MultiHeadLatentAttention(nn.Module, AttentionLayerBase):
         q: torch.Tensor,
         kv_c_normed: torch.Tensor,
         k_pe: torch.Tensor,
-        positions: torch.Tensor | None,
-        cos_sin_cache: torch.Tensor | None,
+        positions: torch.Optional[Tensor],
+        cos_sin_cache: torch.Optional[Tensor],
         slot_mapping: torch.Tensor,
         attn_metadata,
         out: torch.Tensor,
@@ -1046,7 +1046,7 @@ class MultiHeadLatentAttention(nn.Module, AttentionLayerBase):
                 cos_sin_cache,
             )
         else:
-            # Concat full K = [k_nope | k_pe] and insert [kv_c_normed | k_pe]
+            # Concat full K = [Union[k_nope, k_pe]] and insert [Union[kv_c_normed, k_pe]]
             # into the paged cache for these prefill tokens, in one launch.
             k = fused_mla_key_concat_kv_cache_insert(
                 q,

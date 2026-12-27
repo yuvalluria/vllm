@@ -3,7 +3,7 @@
 """Attention layer with AiterFlashAttention."""
 
 from dataclasses import dataclass, replace
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 
@@ -363,7 +363,7 @@ logger = init_logger(__name__)
 @dataclass
 class AiterFlashAttentionDecodeMetadata:
     max_query_len: int
-    uniform_query_len: int | None
+    uniform_query_len: Optional[int]
 
 
 @dataclass
@@ -392,7 +392,7 @@ class AiterChunkContextMetadata:
     max_seq_lens: list[int]
     num_chunks: int
     total_token_per_batch: list[int]
-    swa_metadata: AiterChunkSlidingWindowMetadata | None
+    swa_metadata: Optional[AiterChunkSlidingWindowMetadata]
 
 
 @dataclass
@@ -436,9 +436,9 @@ class AiterFlashAttentionMetadata:
     num_extends: int
     num_extend_tokens: int
 
-    decode_metadata: AiterFlashAttentionDecodeMetadata | None
-    prefill_metadata: AiterFlashAttentionPrefillMetadata | None
-    extend_metadata: AiterFlashAttentionChunkPrefillMetadata | None
+    decode_metadata: Optional[AiterFlashAttentionDecodeMetadata]
+    prefill_metadata: Optional[AiterFlashAttentionPrefillMetadata]
+    extend_metadata: Optional[AiterFlashAttentionChunkPrefillMetadata]
 
     # For cascade attention.
     use_cascade: bool
@@ -447,7 +447,7 @@ class AiterFlashAttentionMetadata:
     # since we might integrate per token quant for kv cache in the future.
     k_scale: dict[str, torch.Tensor] | None
     v_scale: dict[str, torch.Tensor] | None
-    kv_sharing_metadata: AiterKVSharingMetadata | None = None
+    kv_sharing_metadata: Optional[AiterKVSharingMetadata] = None
 
 
 class AiterFlashAttentionMetadataBuilder(
@@ -853,7 +853,7 @@ class AiterFlashAttentionBackend(AttentionBackend):
         return attn_type in (AttentionType.DECODER,)
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         if not rocm_aiter_ops.is_shuffle_kv_cache_enabled():
             return [16, 32]
         # Only gluon serves 128-token pages; the pa_fwd_asm/ll4mi decode
@@ -952,12 +952,12 @@ class AiterFlashAttentionImpl(AttentionImpl):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None = None,
+        logits_soft_cap: Optional[float] = None,
         attn_type: AttentionType = AttentionType.DECODER,
-        kv_sharing_target_layer_name: int | None = None,
-        sinks: torch.Tensor | None = None,
+        kv_sharing_target_layer_name: Optional[int] = None,
+        sinks: torch.Optional[Tensor] = None,
     ) -> None:
         self.num_heads = num_heads
         self.head_size = head_size
@@ -1178,13 +1178,13 @@ class AiterFlashAttentionImpl(AttentionImpl):
         self,
         layer: torch.nn.Module,
         query: torch.Tensor,
-        key: torch.Tensor | None,
-        value: torch.Tensor | None,
+        key: torch.Optional[Tensor],
+        value: torch.Optional[Tensor],
         kv_cache: torch.Tensor,
         attn_metadata: AiterFlashAttentionMetadata,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Forward pass with AiterFlashAttention.
 

@@ -182,7 +182,7 @@ class NVLM_D_Model(InternVLChatModel):
     def _init_vision_model(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         *,
         prefix: str,
     ):

@@ -8,7 +8,7 @@ import copy
 import math
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Any, ClassVar
+from typing import Optional, Union, Any, ClassVar
 
 import torch
 
@@ -183,11 +183,11 @@ class B12xPagedAttentionBackend(AttentionBackend):
         return B12xPagedMetadataBuilder
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return list(_B12X_SUPPORTED_PAGE_SIZES)
 
     @classmethod
-    def supports_block_size(cls, block_size: int | None) -> bool:
+    def supports_block_size(cls, block_size: Optional[int]) -> bool:
         return block_size is None or int(block_size) in _B12X_SUPPORTED_PAGE_SIZES
 
     @classmethod
@@ -219,14 +219,14 @@ class B12xPagedAttentionBackend(AttentionBackend):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: CacheDType | None,
-        block_size: int | None,
+        kv_cache_dtype: Optional[CacheDType],
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
         use_mm_prefix: bool,
         device_capability: DeviceCapability,
-    ) -> str | None:
+    ) -> Optional[str]:
         if dtype != torch.bfloat16:
             return "b12x currently requires bfloat16 queries"
         if kv_cache_dtype == "float16":
@@ -334,12 +334,12 @@ class B12xPagedAttentionImpl(AttentionImpl[B12xPagedMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None = None,
+        logits_soft_cap: Optional[float] = None,
         attn_type: AttentionType = AttentionType.DECODER,
-        kv_sharing_target_layer_name: str | None = None,
-        sinks: torch.Tensor | None = None,
+        kv_sharing_target_layer_name: Optional[str] = None,
+        sinks: torch.Optional[Tensor] = None,
     ) -> None:
         if alibi_slopes is not None:
             raise NotImplementedError("b12x does not support ALiBi.")
@@ -854,7 +854,7 @@ class B12xPagedAttentionImpl(AttentionImpl[B12xPagedMetadata]):
         layer: AttentionLayer,
         num_reqs: int,
         device: torch.device,
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor]]:
         if not _is_b12x_fp8_kv_cache(self.kv_cache_dtype):
             return None, None
         if num_reqs <= 0:
@@ -983,8 +983,8 @@ class B12xPagedAttentionImpl(AttentionImpl[B12xPagedMetadata]):
         kv_cache: torch.Tensor,
         attn_metadata: B12xPagedMetadata,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         del key, value
         if output_scale is not None or output_block_scale is not None:

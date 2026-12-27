@@ -9,7 +9,7 @@ import weakref
 from collections import defaultdict, deque
 from collections.abc import Mapping, Sequence
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any, Final, Literal, cast, overload
+from typing import Optional, Union, TYPE_CHECKING, Any, Final, Literal, cast, overload
 
 import jinja2
 import jinja2.ext
@@ -207,7 +207,7 @@ def _build_mixed_prompt_embeds(
     return full_embeds, is_token_ids.tolist()
 
 
-_PROCESSOR_CHAT_TEMPLATES = dict[tuple[str, str | None, str | None, bool], str | None]()
+_PROCESSOR_CHAT_TEMPLATES = dict[tuple[str, Optional[str], Optional[str], bool], Optional[str]]()
 """
 Used in `_try_get_processor_chat_template` to avoid calling
 `cached_get_processor` again if the processor fails to be loaded.
@@ -219,10 +219,10 @@ This is needed because `lru_cache` does not cache when an exception happens.
 def _try_get_processor_chat_template(
     tokenizer: HfTokenizer,
     *,
-    revision: str | None,
-    code_revision: str | None,
+    revision: Optional[str],
+    code_revision: Optional[str],
     trust_remote_code: bool,
-) -> str | None:
+) -> Optional[str]:
     cache_key = (
         tokenizer.name_or_path,
         revision,
@@ -262,11 +262,11 @@ def _try_get_processor_chat_template(
 
 def resolve_chat_template(
     tokenizer: HfTokenizer,
-    chat_template: str | None,
+    chat_template: Optional[str],
     tools: list[dict[str, Any]] | None,
     *,
     model_config: ModelConfig,
-) -> str | None:
+) -> Optional[str]:
     # 1st priority: The given chat template
     if chat_template is not None:
         # Resolve template names (e.g. "tool_use") to actual Jinja content
@@ -338,7 +338,7 @@ def _is_attr_access(node: jinja2.nodes.Node, varname: str, key: str) -> bool:
 def _is_var_or_elems_access(
     node: jinja2.nodes.Node,
     varname: str,
-    key: str | None = None,
+    key: Optional[str] = None,
 ) -> bool:
     if isinstance(node, jinja2.nodes.Filter):
         return node.node is not None and _is_var_or_elems_access(
@@ -470,7 +470,7 @@ def _iter_nodes_assign_content_item(root: jinja2.nodes.Node):
                 yield loop_ast, loop_target.name
 
 
-def _try_extract_ast(chat_template: str) -> jinja2.nodes.Template | None:
+def _try_extract_ast(chat_template: str) -> jinja2.nodes.Optional[Template]:
     import transformers.utils.chat_template_utils as hf_chat_utils
 
     try:
@@ -564,7 +564,7 @@ def _consolidate_system_messages(
 
 _CONTENT_FORMATS_MAXSIZE = 32
 _CONTENT_FORMATS = dict[
-    tuple[str | None, bool, str, str | None, str | None, bool],
+    tuple[Optional[str], bool, str, Optional[str], Optional[str], bool],
     "ChatTemplateContentFormat",
 ]()
 """
@@ -579,7 +579,7 @@ whether the processor template is tried, and its contents never reach the AST.
 
 
 def _resolve_chat_template_content_format(
-    chat_template: str | None,
+    chat_template: Optional[str],
     tools: list[dict[str, Any]] | None,
     tokenizer: HfTokenizer,
     *,
@@ -624,7 +624,7 @@ def _resolve_chat_template_content_format(
 
 
 def resolve_chat_template_content_format(
-    chat_template: str | None,
+    chat_template: Optional[str],
     tools: list[dict[str, Any]] | None,
     given_format: ChatTemplateContentFormatOption,
     tokenizer: HfTokenizer,
@@ -733,14 +733,14 @@ def resolve_chat_template_kwargs(
     # Allow standard HF parameters even if tokenizer uses **kwargs to receive them
     hf_base_params = _get_hf_base_chat_template_params()
 
-    accept_vars = (fn_kw | template_vars | hf_base_params) - unexpected_vars
+    accept_vars = (Union[fn_kw, template_vars] | hf_base_params) - unexpected_vars
     return {k: v for k, v in chat_template_kwargs.items() if k in accept_vars}
 
 
 def _template_error_reason(exc: BaseException) -> str:
     # Extract the most specific reason from a chat template error chain.
     seen: set[int] = set()
-    current: BaseException | None = exc
+    current: Optional[BaseException] = exc
     while current is not None and id(current) not in seen:
         seen.add(id(current))
         if isinstance(current, jinja2.TemplateError):
@@ -756,7 +756,7 @@ def safe_apply_chat_template(
     conversation: list[ConversationMessage],
     *,
     tools: list[dict[str, Any]] | None = ...,
-    chat_template: str | None = ...,
+    chat_template: Optional[str] = ...,
     tokenize: Literal[True] = ...,
     return_assistant_tokens_mask: Literal[False] = ...,
     **kwargs,
@@ -768,7 +768,7 @@ def safe_apply_chat_template(
     conversation: list[ConversationMessage],
     *,
     tools: list[dict[str, Any]] | None = ...,
-    chat_template: str | None = ...,
+    chat_template: Optional[str] = ...,
     tokenize: Literal[False] = ...,
     return_assistant_tokens_mask: Literal[False] = ...,
     **kwargs,
@@ -780,7 +780,7 @@ def safe_apply_chat_template(
     conversation: list[ConversationMessage],
     *,
     tools: list[dict[str, Any]] | None = ...,
-    chat_template: str | None = ...,
+    chat_template: Optional[str] = ...,
     return_assistant_tokens_mask: Literal[True],
     **kwargs,
 ) -> tuple[list[int], list[int] | None]: ...
@@ -790,11 +790,11 @@ def safe_apply_chat_template(
     conversation: list[ConversationMessage],
     *,
     tools: list[dict[str, Any]] | None = None,
-    chat_template: str | None = None,
+    chat_template: Optional[str] = None,
     tokenize: bool = True,
     return_assistant_tokens_mask: bool = False,
     **kwargs,
-) -> str | list[int] | tuple[list[int], list[int] | None]:
+) -> Union[str, Union][list[int], tuple[list[int]], list[int] | None]:
     chat_template = resolve_chat_template(
         tokenizer,
         chat_template=chat_template,
@@ -958,10 +958,10 @@ def build_video_prompts_from_mm_data(
 
 
 def replace_vision_chunk_video_placeholder(
-    prompt_raw: str | list[int],
+    prompt_raw: Union[str, list][int],
     mm_data: MultiModalDataDict,
-    video_placeholder: str | None,
-) -> str | list[int]:
+    video_placeholder: Optional[str],
+) -> Union[str, list][int]:
     # get video placeholder, replace it with runtime video-chunk prompts
     if video_placeholder and isinstance(prompt_raw, str):
         video_prompts = build_video_prompts_from_mm_data(mm_data)
@@ -987,7 +987,7 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
     def __init__(
         self,
         config: VllmConfig,
-        tokenizer: HfTokenizer | None,
+        tokenizer: Optional[HfTokenizer],
     ) -> None:
         # Ensure the og tokenizer is never modified by maybe_make_thread_pool
         tokenizer = copy.copy(tokenizer)
@@ -1025,7 +1025,7 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
         model_config = self.model_config
         tokenizer = self.get_tokenizer()
 
-        prompt_embeds_placeholder_token_id: int | None = None
+        prompt_embeds_placeholder_token_id: Optional[int] = None
         if model_config.enable_prompt_embeds:
             prompt_embeds_placeholder_token_id = (
                 _ensure_prompt_embeds_placeholder_token(tokenizer)
@@ -1145,7 +1145,7 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
         model_config = self.model_config
         tokenizer = self.get_tokenizer()
 
-        prompt_embeds_placeholder_token_id: int | None = None
+        prompt_embeds_placeholder_token_id: Optional[int] = None
         if model_config.enable_prompt_embeds:
             prompt_embeds_placeholder_token_id = (
                 _ensure_prompt_embeds_placeholder_token(tokenizer)
@@ -1196,7 +1196,7 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
                     **chat_template_kwargs,
                 ),
             )
-            prompt_raw: str | list[int] = result_with_mask[0]
+            prompt_raw: Union[str, list][int] = result_with_mask[0]
             assistant_tokens_mask = result_with_mask[1]
         else:
             prompt_raw = await self._apply_chat_template_async(
@@ -1263,7 +1263,7 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
         prompt: TokensPrompt,
         *,
         skip_mm_cache: bool = False,
-    ) -> TokensInput | MultiModalInput:
+    ) -> Union[TokensInput, MultiModalInput]:
         """Pre-expand `prompt_embeds` sentinels before delegating to the MM
         processor, then attach `prompt_embeds` modality data to the result.
 
@@ -1300,7 +1300,7 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
         prompt: TokensPrompt,
         *,
         skip_mm_cache: bool = False,
-    ) -> TokensInput | MultiModalInput:
+    ) -> Union[TokensInput, MultiModalInput]:
         """Async equivalent of `_process_tokens`."""
         assistant_tokens_mask = cast(dict, prompt).pop("_assistant_tokens_mask", None)
         prompt_embeds_info = cast(dict, prompt).pop("_prompt_embeds", None)
@@ -1417,7 +1417,7 @@ class HfRenderer(BaseRenderer[HfTokenizer]):
             )
 
         cast(
-            MultiModalKwargsItems[MultiModalKwargsItem | None],
+            MultiModalKwargsItems[Optional[MultiModalKwargsItem]],
             engine_input["mm_kwargs"],
         )["prompt_embeds"] = pe_kwargs_items
         engine_input["mm_hashes"] = {

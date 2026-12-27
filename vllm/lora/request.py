@@ -25,8 +25,8 @@ class LoRARequest(
     lora_name: str
     lora_int_id: int
     lora_path: str = ""
-    base_model_name: str | None = msgspec.field(default=None)
-    tensorizer_config_dict: dict | None = None
+    base_model_name: Optional[str] = msgspec.field(default=None)
+    tensorizer_config_dict: Optional[dict] = None
     load_inplace: bool = False
     is_3d_lora_weight: bool = False
     """Whether this adapter's MoE weights are stored in the 3D fused

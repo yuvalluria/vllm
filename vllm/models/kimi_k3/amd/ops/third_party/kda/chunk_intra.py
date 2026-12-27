@@ -573,12 +573,12 @@ def chunk_kda_fwd_kernel_intra_sub_chunk(
 def chunk_kda_fwd_intra(
     q: torch.Tensor,
     k: torch.Tensor,
-    gk: torch.Tensor | None = None,
-    beta: torch.Tensor | None = None,
-    scale: float | None = None,
-    cu_seqlens: torch.LongTensor | None = None,
+    gk: torch.Optional[Tensor] = None,
+    beta: torch.Optional[Tensor] = None,
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[LongTensor] = None,
     chunk_size: int = 64,
-    chunk_indices: torch.LongTensor | None = None,
+    chunk_indices: torch.Optional[LongTensor] = None,
     safe_gate: bool = False,
 ):
     B, T, H, K, HV = *k.shape, gk.shape[2]

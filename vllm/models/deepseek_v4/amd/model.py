@@ -85,8 +85,8 @@ class DeepseekV4MLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        swiglu_limit: float | None = None,
-        quant_config: QuantizationConfig | None = None,
+        swiglu_limit: Optional[float] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         is_sequence_parallel: bool = False,
         prefix: str = "",
@@ -126,7 +126,7 @@ class DeepseekV4MLP(nn.Module):
         # gate_up_proj B-preshuffle (ColumnParallel -> no all-reduce); set at load.
         self._gateup = rocm_aiter_ops.is_enabled()
         # Block scale for the preshuffled gate_up weight; None = not preshuffled.
-        self._gateup_scale: torch.Tensor | None = None
+        self._gateup_scale: torch.Optional[Tensor] = None
 
     def prepare_gateup_preshuffle(self) -> None:
         # B-preshuffle the gate_up_proj weight in place (single weight).
@@ -368,7 +368,7 @@ class DeepseekV4HeterogeneousSharedRoutedExperts(RoutedExperts):
     ):
         self._shared_expert_ref = weakref.ref(shared_expert)
         self.shared_expert_id = shared_expert_id
-        self._routed_quant_config: FusedMoEQuantConfig | None = None
+        self._routed_quant_config: Optional[FusedMoEQuantConfig] = None
         super().__init__(*args, **kwargs)
         if self.expert_map_manager.num_fused_shared_experts != 1:
             raise ValueError("Heterogeneous fusion requires one appended expert.")
@@ -434,7 +434,7 @@ class DeepseekV4HeterogeneousSharedRoutedExperts(RoutedExperts):
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         shared_experts=None,
-        shared_experts_input: torch.Tensor | None = None,
+        shared_experts_input: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if shared_experts is not None or shared_experts_input is not None:
             raise ValueError("The heterogeneous expert owns the shared path.")
@@ -651,7 +651,7 @@ class DeepseekV4MoE(nn.Module):
         )
 
     def forward(
-        self, hidden_states: torch.Tensor, input_ids: torch.Tensor | None = None
+        self, hidden_states: torch.Tensor, input_ids: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         if self.gate.tid2eid is not None and input_ids is None:
             raise ValueError("DeepSeek V4 hash MoE routing requires input_ids.")
@@ -675,7 +675,7 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         vllm_config,
         prefix,
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         aux_stream_list: list[torch.cuda.Stream] | None = None,
         fuse_heterogeneous_shared_expert: bool = False,
     ):
@@ -773,7 +773,7 @@ class DeepseekV4DecoderLayer(nn.Module):
         hc_fn: torch.Tensor,
         hc_scale: torch.Tensor,
         hc_base: torch.Tensor,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ):
         """Reduce HC residual streams to the next sub-layer input.
@@ -808,10 +808,10 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         x: torch.Tensor,
         positions: torch.Tensor,
-        input_ids: torch.Tensor | None,
-        post_mix: torch.Tensor | None = None,
-        res_mix: torch.Tensor | None = None,
-        residual: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor],
+        post_mix: torch.Optional[Tensor] = None,
+        res_mix: torch.Optional[Tensor] = None,
+        residual: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         attn_norm_weight = self.attn_norm.weight if self.fuse_mhc_rmsnorm else None
         attn_norm_eps = (
@@ -877,12 +877,12 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         x: torch.Tensor,
         positions: torch.Tensor,
-        input_ids: torch.Tensor | None,
-        post_mix: torch.Tensor | None = None,
-        res_mix: torch.Tensor | None = None,
-        residual: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor],
+        post_mix: torch.Optional[Tensor] = None,
+        res_mix: torch.Optional[Tensor] = None,
+        residual: torch.Optional[Tensor] = None,
     ) -> tuple[
-        torch.Tensor, torch.Tensor | None, torch.Tensor | None, torch.Tensor | None
+        torch.Tensor, torch.Optional[Tensor], torch.Optional[Tensor], torch.Optional[Tensor]
     ]:
         residual = x
         x, post, comb = self.hc_pre(
@@ -905,12 +905,12 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         x: torch.Tensor,
         positions: torch.Tensor,
-        input_ids: torch.Tensor | None,
-        post_mix: torch.Tensor | None = None,
-        res_mix: torch.Tensor | None = None,
-        residual: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor],
+        post_mix: torch.Optional[Tensor] = None,
+        res_mix: torch.Optional[Tensor] = None,
+        residual: torch.Optional[Tensor] = None,
     ) -> tuple[
-        torch.Tensor, torch.Tensor | None, torch.Tensor | None, torch.Tensor | None
+        torch.Tensor, torch.Optional[Tensor], torch.Optional[Tensor], torch.Optional[Tensor]
     ]:
         if not self.use_fused_mhc:
             return self._forward_unfused_post_pre(
@@ -1052,9 +1052,9 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -1074,7 +1074,7 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
         # On the fused path the final layer's hc_post output is reused below
         # (avoids computing hc_post twice when the last layer is also an aux
         # layer).
-        final_aux_recon: torch.Tensor | None = None
+        final_aux_recon: torch.Optional[Tensor] = None
         for idx, layer in enumerate(
             islice(self.layers, self.start_layer, self.end_layer),
             start=self.start_layer,
@@ -1319,7 +1319,7 @@ def _make_deepseek_v4_weights_mapper(
     # When shared experts are fused into the routed MXFP4 grouped GEMM, the
     # shared_experts tensors are redirected to routed expert slots ; leave
     # their names untouched here.
-    orig_to_new_substr: dict[str, str | None] = (
+    orig_to_new_substr: dict[str, Optional[str]] = (
         {}
         if fuse_shared_experts
         else {".shared_experts.w2": ".shared_experts.down_proj"}
@@ -1388,7 +1388,7 @@ class DeepseekV4ForCausalLM(nn.Module, SupportsPP, SupportsEagle3):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 
@@ -1396,15 +1396,15 @@ class DeepseekV4ForCausalLM(nn.Module, SupportsPP, SupportsEagle3):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
         return hidden_states
 
-    def get_mtp_target_hidden_states(self) -> torch.Tensor | None:
+    def get_mtp_target_hidden_states(self) -> torch.Optional[Tensor]:
         """Pre-hc_head residual stream buffer (max_num_batched_tokens,
         hc_mult * hidden_size) for the MTP draft model. Populated by
         forward(); valid after each target step."""

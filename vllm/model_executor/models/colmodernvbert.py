@@ -108,7 +108,7 @@ class ColModernVBertProcessingInfo(BaseProcessingInfo):
     def get_hf_config(self) -> ColModernVBertConfig:
         return self.ctx.get_hf_config(ColModernVBertConfig)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_image_size_with_most_features(self) -> ImageSize:
@@ -340,8 +340,8 @@ class ColModernVBertForRetrieval(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         hidden_states = self.text_embeddings(input_ids, inputs_embeds=inputs_embeds)
 

@@ -160,7 +160,7 @@ class Siglip2Attention(nn.Module):
     def __init__(
         self,
         config: Siglip2VisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -208,7 +208,7 @@ class Siglip2Attention(nn.Module):
         self,
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
-        max_seqlen: int | torch.Tensor,
+        max_seqlen: Union[int, torch].Tensor,
     ) -> torch.Tensor:
         qkv, _ = self.qkv_proj(
             hidden_states
@@ -242,7 +242,7 @@ class Siglip2MLP(nn.Module):
     def __init__(
         self,
         config: Siglip2VisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -280,7 +280,7 @@ class Siglip2EncoderLayer(nn.Module):
     def __init__(
         self,
         config: Siglip2VisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -302,7 +302,7 @@ class Siglip2EncoderLayer(nn.Module):
         self,
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
-        max_seqlen: int | torch.Tensor,
+        max_seqlen: Union[int, torch].Tensor,
     ) -> torch.Tensor:
         """
         Args:
@@ -339,8 +339,8 @@ class Siglip2Encoder(nn.Module):
     def __init__(
         self,
         config: Siglip2VisionConfig,
-        quant_config: QuantizationConfig | None = None,
-        num_hidden_layers_override: int | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        num_hidden_layers_override: Optional[int] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -366,9 +366,9 @@ class Siglip2Encoder(nn.Module):
         self,
         inputs_embeds: torch.Tensor,
         cu_seqlens: torch.Tensor,
-        max_seqlen: int | torch.Tensor,
+        max_seqlen: Union[int, torch].Tensor,
         return_all_hidden_states: bool = False,
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         hidden_states_pool = [inputs_embeds]
         hidden_states = inputs_embeds
 
@@ -389,9 +389,9 @@ class Siglip2VisionTransformer(nn.Module):
     def __init__(
         self,
         config: Siglip2VisionConfig,
-        quant_config: QuantizationConfig | None = None,
-        num_hidden_layers_override: int | None = None,
-        require_post_norm: bool | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        num_hidden_layers_override: Optional[int] = None,
+        require_post_norm: Optional[bool] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -470,9 +470,9 @@ class Siglip2Model(torch.nn.Module):
     def __init__(
         self,
         config: Siglip2VisionConfig,
-        quant_config: QuantizationConfig | None = None,
-        num_hidden_layers_override: int | None = None,
-        require_post_norm: bool | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        num_hidden_layers_override: Optional[int] = None,
+        require_post_norm: Optional[bool] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -485,7 +485,7 @@ class Siglip2Model(torch.nn.Module):
             prefix=maybe_prefix(prefix, "vision_model"),
         )
         if self.vision_model.post_layernorm is None:
-            self.hf_to_vllm_mapper = self.hf_to_vllm_mapper | WeightsMapper(
+            self.hf_to_vllm_mapper = self.Union[hf_to_vllm_mapper, WeightsMapper](
                 orig_to_new_prefix={"vision_model.post_layernorm.": None}
             )
 

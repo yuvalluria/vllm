@@ -42,7 +42,7 @@ CUTLASS_BLOCK_FP8_SUPPORTED = cutlass_block_fp8_supported()
 
 
 def per_tensor_dequantize(
-    tensor: torch.Tensor, inv_scale: float | torch.Tensor
+    tensor: torch.Tensor, inv_scale: Union[float, torch].Tensor
 ) -> torch.Tensor:
     fake_qweight = tensor.to(torch.float16)
     dq_weight = fake_qweight * inv_scale
@@ -109,8 +109,8 @@ def requantize_with_max_scale(
 def normalize_e4m3fn_to_e4m3fnuz(
     weight: torch.Tensor,
     weight_scale: torch.Tensor,
-    input_scale: torch.Tensor | None = None,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+    input_scale: torch.Optional[Tensor] = None,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
     assert weight.dtype == torch.float8_e4m3fn
     # The bits pattern 10000000(-128) represents zero in e4m3fn
     # but NaN in e4m3fnuz. So here we set it to 0.

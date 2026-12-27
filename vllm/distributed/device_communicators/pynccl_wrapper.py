@@ -26,7 +26,7 @@ import ctypes
 import functools
 import platform
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 import torch
 from torch.distributed import ReduceOp
@@ -132,7 +132,7 @@ class ncclDataTypeEnum:
         return dtype in cls._torch_to_nccl_map()
 
     @classmethod
-    def try_from_torch(cls, dtype: torch.dtype) -> int | None:
+    def try_from_torch(cls, dtype: torch.dtype) -> Optional[int]:
         return cls._torch_to_nccl_map().get(dtype)
 
     @classmethod
@@ -373,7 +373,7 @@ class NCCLLibrary:
     #  to the corresponding dictionary
     path_to_dict_mapping: dict[str, dict[str, Any]] = {}
 
-    def __init__(self, so_file: str | None = None):
+    def __init__(self, so_file: Optional[str] = None):
         so_file = so_file or find_nccl_library()
 
         try:

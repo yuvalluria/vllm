@@ -33,7 +33,7 @@ from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import timedelta
 from multiprocessing import shared_memory
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import Optional, Union, TYPE_CHECKING, Any, Protocol
 from unittest.mock import patch
 
 import torch
@@ -110,7 +110,7 @@ class _RetainedHandle:
 
 
 def _split_tensor_dict(
-    tensor_dict: dict[str, torch.Tensor | Any],
+    tensor_dict: dict[str, torch.Union[Tensor, Any]],
 ) -> tuple[list[tuple[str, Any]], list[torch.Tensor]]:
     """Split the tensor dictionary into two parts:
     1. A list of (key, value) pairs. If the value is a tensor, it is replaced
@@ -151,7 +151,7 @@ def _get_unique_name(name: str) -> str:
     return newname
 
 
-_groups: dict[str, Callable[[], "GroupCoordinator | None"]] = {}
+_groups: dict[str, Callable[[], "Optional[GroupCoordinator]"]] = {}
 
 
 def _register_group(group: "GroupCoordinator") -> None:
@@ -248,9 +248,9 @@ def patched_fused_scaled_matmul_reduce_scatter_fake(
     scatter_dim_after_maybe_reshape: int,
     group_name: str,
     output_shape: list[int],
-    bias: torch.Tensor | None = None,
-    result_scale: torch.Tensor | None = None,
-    out_dtype: torch.dtype | None = None,
+    bias: torch.Optional[Tensor] = None,
+    result_scale: torch.Optional[Tensor] = None,
+    out_dtype: torch.Optional[dtype] = None,
     use_fast_accum: bool = False,
 ) -> torch.Tensor:
     # Copied from
@@ -307,7 +307,7 @@ def _platform_device_type() -> str:
         return "cpu"
 
 
-def _device_backend_str(torch_distributed_backend: str | Backend) -> str:
+def _device_backend_str(torch_distributed_backend: Union[str, Backend]) -> str:
     """Normalize ``torch_distributed_backend`` to the ``"<device>:<backend>"``
     format required by ``split_group``'s ``backend`` argument.
 
@@ -323,7 +323,7 @@ def _device_backend_str(torch_distributed_backend: str | Backend) -> str:
 def _create_subgroups_split_group(
     group_ranks: list[list[int]],
     group_name: str,
-    torch_distributed_backend: str | Backend,
+    torch_distributed_backend: Union[str, Backend],
 ) -> tuple[ProcessGroup, ProcessGroup]:
     """Create the device + CPU subgroups for ``GroupCoordinator`` via
     ``torch.distributed.split_group``.
@@ -368,9 +368,9 @@ def patched_fused_scaled_matmul_reduce_scatter(
     scatter_dim_after_maybe_reshape: int,
     group_name: str,
     output_shape: list[int],
-    bias: torch.Tensor | None = None,
-    result_scale: torch.Tensor | None = None,
-    out_dtype: torch.dtype | None = None,
+    bias: torch.Optional[Tensor] = None,
+    result_scale: torch.Optional[Tensor] = None,
+    out_dtype: torch.Optional[dtype] = None,
     use_fast_accum: bool = False,
 ) -> torch.Tensor:
     return torch.ops.symm_mem.fused_scaled_matmul_reduce_scatter(
@@ -434,27 +434,27 @@ class GroupCoordinator:
     world_size: int  # size of the group
     # difference between `local_rank` and `rank_in_group`:
     # if we have a group of size 4 across two nodes:
-    # Process | Node | Rank | Local Rank | Rank in Group
-    #   0     |   0  |  0   |     0      |       0
-    #   1     |   0  |  1   |     1      |       1
-    #   2     |   1  |  2   |     0      |       2
-    #   3     |   1  |  3   |     1      |       3
+    # Union[Process, Node] | Union[Rank, Local] Union[Rank, Rank] in Group
+    #   Union[0, 0]  |  Union[0, 0]      |       0
+    #   Union[1, 0]  |  Union[1, 1]      |       1
+    #   Union[2, 1]  |  Union[2, 0]      |       2
+    #   Union[3, 1]  |  Union[3, 1]      |       3
     local_rank: int  # local rank used to assign devices
     rank_in_group: int  # rank inside the group
     cpu_group: ProcessGroup  # group for CPU communication
     device_group: ProcessGroup  # group for device communication
     # device communicator (if use_device_communicator=True)
-    device_communicator: DeviceCommunicatorBase | None
-    mq_broadcaster: Any | None  # shared memory broadcaster
+    device_communicator: Optional[DeviceCommunicatorBase]
+    mq_broadcaster: Optional[Any]  # shared memory broadcaster
 
     def __init__(
         self,
         group_ranks: list[list[int]],
         local_rank: int,
-        torch_distributed_backend: str | Backend,
+        torch_distributed_backend: Union[str, Backend],
         use_device_communicator: bool,  # whether to use device communicator
         use_message_queue_broadcaster: bool = False,
-        group_name: str | None = None,
+        group_name: Optional[str] = None,
         use_all2all: bool = False,
     ):
         group_name = group_name or "anonymous"
@@ -555,7 +555,7 @@ class GroupCoordinator:
 
         from vllm.distributed.device_communicators.shm_broadcast import MessageQueue
 
-        self.mq_broadcaster: MessageQueue | None = None
+        self.mq_broadcaster: Optional[MessageQueue] = None
         if use_message_queue_broadcaster and self.world_size > 1:
             self.mq_broadcaster = MessageQueue.create_from_process_group(
                 self.cpu_group, 1 << 22, 6
@@ -582,7 +582,7 @@ class GroupCoordinator:
         # without calling ``super().__init__``.
         self._pending_isends: deque[tuple[list[Handle], list[torch.Tensor]]] = deque()
 
-    def make_sibling_device_group(self, group_desc: str | None = None) -> ProcessGroup:
+    def make_sibling_device_group(self, group_desc: Optional[str] = None) -> ProcessGroup:
         """Create a new device-side ProcessGroup with the same per-rank membership
         as this coordinator's `device_group`, but backed by a distinct communicator.
         This is a collective call: every world rank must invoke it. Used where we
@@ -591,7 +591,7 @@ class GroupCoordinator:
         from vllm.distributed.utils import get_distributed_timeout_or_none
 
         device_timeout = get_distributed_timeout_or_none()
-        sibling: ProcessGroup | None = None
+        sibling: Optional[ProcessGroup] = None
         for ranks in self.group_ranks:
             pg = torch.distributed.new_group(
                 ranks,
@@ -666,7 +666,7 @@ class GroupCoordinator:
         return self.ranks[(rank_in_group - 1) % world_size]
 
     @contextmanager
-    def graph_capture(self, graph_capture_context: GraphCaptureContext | None = None):
+    def graph_capture(self, graph_capture_context: Optional[GraphCaptureContext] = None):
         if graph_capture_context is None:
             stream = torch.cuda.Stream()
             graph_capture_context = GraphCaptureContext(stream)
@@ -771,7 +771,7 @@ class GroupCoordinator:
 
     def all_gatherv(
         self,
-        input_: torch.Tensor | list[torch.Tensor],
+        input_: torch.Union[Tensor, list][torch.Tensor],
         dim: int = 0,
         sizes: list[int] | None = None,
     ):
@@ -809,7 +809,7 @@ class GroupCoordinator:
 
     def gather(
         self, input_: torch.Tensor, dst: int = 0, dim: int = -1
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         NOTE: We assume that the input tensor is on the same device across
         all the ranks.
@@ -838,7 +838,7 @@ class GroupCoordinator:
         )
         return input_
 
-    def broadcast_object(self, obj: Any | None = None, src: int = 0):
+    def broadcast_object(self, obj: Optional[Any] = None, src: int = 0):
         """Broadcast the input object.
         NOTE: `src` is the local rank of the source rank.
         """
@@ -863,7 +863,7 @@ class GroupCoordinator:
             return recv[0]
 
     def broadcast_object_list(
-        self, obj_list: list[Any], src: int = 0, group: ProcessGroup | None = None
+        self, obj_list: list[Any], src: int = 0, group: Optional[ProcessGroup] = None
     ):
         """Broadcast the input object list.
         NOTE: `src` is the local rank of the source rank.
@@ -971,11 +971,11 @@ class GroupCoordinator:
 
     def broadcast_tensor_dict(
         self,
-        tensor_dict: dict[str, torch.Tensor | Any] | None = None,
+        tensor_dict: dict[str, torch.Union[Tensor, Any]] | None = None,
         src: int = 0,
-        group: ProcessGroup | None = None,
-        metadata_group: ProcessGroup | None = None,
-    ) -> dict[str, torch.Tensor | Any] | None:
+        group: Optional[ProcessGroup] = None,
+        metadata_group: Optional[ProcessGroup] = None,
+    ) -> dict[str, torch.Union[Tensor, Any]] | None:
         """Broadcast the input tensor dictionary.
         NOTE: `src` is the local rank of the source rank.
         """
@@ -1055,7 +1055,7 @@ class GroupCoordinator:
         self,
         key: str,
         numel: int,
-        all_gather_group: "GroupCoordinator | None",
+        all_gather_group: "Optional[GroupCoordinator]",
         all_gather_tensors: dict[str, bool] | None,
     ) -> bool:
         if all_gather_group is None:
@@ -1067,11 +1067,11 @@ class GroupCoordinator:
 
     def send_tensor_dict(
         self,
-        tensor_dict: dict[str, torch.Tensor | Any],
-        dst: int | None = None,
-        all_gather_group: "GroupCoordinator | None" = None,
+        tensor_dict: dict[str, torch.Union[Tensor, Any]],
+        dst: Optional[int] = None,
+        all_gather_group: "Optional[GroupCoordinator]" = None,
         all_gather_tensors: dict[str, bool] | None = None,
-    ) -> dict[str, torch.Tensor | Any] | None:
+    ) -> dict[str, torch.Union[Tensor, Any]] | None:
         """Send the input tensor dictionary.
         NOTE: `dst` is the local rank of the source rank.
 
@@ -1148,9 +1148,9 @@ class GroupCoordinator:
 
     def isend_tensor_dict(
         self,
-        tensor_dict: dict[str, torch.Tensor | Any],
-        dst: int | None = None,
-        all_gather_group: "GroupCoordinator | None" = None,
+        tensor_dict: dict[str, torch.Union[Tensor, Any]],
+        dst: Optional[int] = None,
+        all_gather_group: "Optional[GroupCoordinator]" = None,
         all_gather_tensors: dict[str, bool] | None = None,
     ) -> list[Handle]:
         """Send the input tensor dictionary asynchronously.
@@ -1232,10 +1232,10 @@ class GroupCoordinator:
 
     def recv_tensor_dict(
         self,
-        src: int | None = None,
-        all_gather_group: "GroupCoordinator | None" = None,
+        src: Optional[int] = None,
+        all_gather_group: "Optional[GroupCoordinator]" = None,
         all_gather_tensors: dict[str, bool] | None = None,
-    ) -> dict[str, torch.Tensor | Any] | None:
+    ) -> dict[str, torch.Union[Tensor, Any]] | None:
         """Recv the input tensor dictionary.
         NOTE: `src` is the local rank of the source rank.
 
@@ -1270,11 +1270,11 @@ class GroupCoordinator:
 
     def irecv_tensor_dict(
         self,
-        src: int | None = None,
-        all_gather_group: "GroupCoordinator | None" = None,
+        src: Optional[int] = None,
+        all_gather_group: "Optional[GroupCoordinator]" = None,
         all_gather_tensors: dict[str, bool] | None = None,
     ) -> tuple[
-        dict[str, torch.Tensor | Any] | None,
+        dict[str, torch.Union[Tensor, Any]] | None,
         list[Handle],
         list[Callable[[], None]],
     ]:
@@ -1363,7 +1363,7 @@ class GroupCoordinator:
         """
         torch.distributed.barrier(group=self.cpu_group)
 
-    def send(self, tensor: torch.Tensor, dst: int | None = None) -> None:
+    def send(self, tensor: torch.Tensor, dst: Optional[int] = None) -> None:
         """Sends a tensor to the destination rank in a blocking way"""
         """NOTE: `dst` is the local rank of the destination rank."""
         if self.device_communicator is None:
@@ -1371,7 +1371,7 @@ class GroupCoordinator:
         self.device_communicator.send(tensor, dst)
 
     def recv(
-        self, size: torch.Size, dtype: torch.dtype, src: int | None = None
+        self, size: torch.Size, dtype: torch.dtype, src: Optional[int] = None
     ) -> torch.Tensor:
         """Receives a tensor from the source rank."""
         """NOTE: `src` is the local rank of the source rank."""
@@ -1401,8 +1401,7 @@ class GroupCoordinator:
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         if self.device_communicator is not None:
             return self.device_communicator.dispatch_router_logits(
@@ -1445,9 +1444,9 @@ class GroupCoordinator:
             return hidden_states
 
 
-_WORLD: GroupCoordinator | None = None
-_INNER_DP_WORLD: GroupCoordinator | None = None
-_NODE_COUNT: int | None = None
+_WORLD: Optional[GroupCoordinator] = None
+_INNER_DP_WORLD: Optional[GroupCoordinator] = None
+_NODE_COUNT: Optional[int] = None
 
 
 def get_world_group() -> GroupCoordinator:
@@ -1477,7 +1476,7 @@ def init_model_parallel_group(
     local_rank: int,
     backend: str,
     use_message_queue_broadcaster: bool = False,
-    group_name: str | None = None,
+    group_name: Optional[str] = None,
     use_device_communicator: bool = True,
     use_all2all: bool = False,
 ) -> GroupCoordinator:
@@ -1521,12 +1520,12 @@ def _init_stateless_group(
 
 def _replace_active_groups(
     *,
-    world: GroupCoordinator | None,
-    dp: GroupCoordinator | None,
-    ep: GroupCoordinator | None,
-    eplb: GroupCoordinator | None,
-    node_count: int | None,
-) -> tuple[GroupCoordinator | None, ...]:
+    world: Optional[GroupCoordinator],
+    dp: Optional[GroupCoordinator],
+    ep: Optional[GroupCoordinator],
+    eplb: Optional[GroupCoordinator],
+    node_count: Optional[int],
+) -> tuple[Optional[GroupCoordinator], ...]:
     """Replace the active groups and return the groups they replaced.
 
     The caller must destroy the returned DP, EP, WORLD, and EPLB groups
@@ -1543,7 +1542,7 @@ def _replace_active_groups(
     return old_groups
 
 
-_TP: GroupCoordinator | None = None
+_TP: Optional[GroupCoordinator] = None
 
 
 def get_tp_group() -> GroupCoordinator:
@@ -1551,7 +1550,7 @@ def get_tp_group() -> GroupCoordinator:
     return _TP
 
 
-_ETP: GroupCoordinator | None = None
+_ETP: Optional[GroupCoordinator] = None
 
 
 def get_etp_group() -> GroupCoordinator:
@@ -1560,7 +1559,7 @@ def get_etp_group() -> GroupCoordinator:
     return _ETP
 
 
-_DCP: GroupCoordinator | None = None
+_DCP: Optional[GroupCoordinator] = None
 
 
 def get_dcp_group() -> GroupCoordinator:
@@ -1568,7 +1567,7 @@ def get_dcp_group() -> GroupCoordinator:
     return _DCP
 
 
-_PP: GroupCoordinator | None = None
+_PP: Optional[GroupCoordinator] = None
 
 
 def get_pp_group() -> GroupCoordinator:
@@ -1576,7 +1575,7 @@ def get_pp_group() -> GroupCoordinator:
     return _PP
 
 
-_DP: GroupCoordinator | None = None
+_DP: Optional[GroupCoordinator] = None
 
 
 def get_dp_group() -> GroupCoordinator:
@@ -1584,7 +1583,7 @@ def get_dp_group() -> GroupCoordinator:
     return _DP
 
 
-_EP: GroupCoordinator | None = None
+_EP: Optional[GroupCoordinator] = None
 
 
 def get_ep_group() -> GroupCoordinator:
@@ -1596,7 +1595,7 @@ def get_ep_group() -> GroupCoordinator:
     return _EP
 
 
-_EPLB: GroupCoordinator | None = None
+_EPLB: Optional[GroupCoordinator] = None
 
 
 def get_eplb_group() -> GroupCoordinator:
@@ -1608,7 +1607,7 @@ def get_eplb_group() -> GroupCoordinator:
     return _EPLB
 
 
-_PCP: GroupCoordinator | None = None
+_PCP: Optional[GroupCoordinator] = None
 
 
 def get_pcp_group() -> GroupCoordinator:
@@ -1619,7 +1618,7 @@ def get_pcp_group() -> GroupCoordinator:
 @contextmanager
 def graph_capture(
     device: torch.device,
-    graph_capture_context: GraphCaptureContext | None = None,
+    graph_capture_context: Optional[GraphCaptureContext] = None,
 ):
     """
     `graph_capture` is a context manager which should surround the code that
@@ -1658,11 +1657,11 @@ def _init_process_group_for_split_group(
     *,
     backend: str,
     distributed_init_method: str,
-    store: Store | None,
+    store: Optional[Store],
     world_size: int,
     rank: int,
     local_rank: int,
-    timeout: timedelta | None,
+    timeout: Optional[timedelta],
 ) -> None:
     """Initialize the default PG with both CPU (gloo) and device (e.g. nccl)
     backends and an eager ``device_id`` binding so that subgroups can be
@@ -1676,7 +1675,7 @@ def _init_process_group_for_split_group(
         visible_device_index = current_platform.logical_device_id_to_visible_device_id(
             local_rank
         )
-        device_id: torch.device | None = torch.device(f"cuda:{visible_device_index}")
+        device_id: torch.Optional[device] = torch.device(f"cuda:{visible_device_index}")
     else:
         init_backend = "gloo"
         device_id = None
@@ -1758,7 +1757,7 @@ def init_distributed_environment(
     distributed_init_method: str = "env://",
     local_rank: int = -1,
     backend: str = "nccl",
-    timeout: timedelta | None = None,
+    timeout: Optional[timedelta] = None,
 ):
     logger.debug(
         "world_size=%d rank=%d local_rank=%d distributed_init_method=%s backend=%s",
@@ -1921,8 +1920,8 @@ def initialize_model_parallel(
     tensor_model_parallel_size: int = 1,
     pipeline_model_parallel_size: int = 1,
     prefill_context_model_parallel_size: int = 1,
-    decode_context_model_parallel_size: int | None = 1,
-    backend: str | None = None,
+    decode_context_model_parallel_size: Optional[int] = 1,
+    backend: Optional[str] = None,
 ) -> None:
     """
     Initialize model parallel groups.
@@ -1956,7 +1955,7 @@ def initialize_model_parallel(
     data_parallel_size = config.parallel_config.data_parallel_size
     enable_elastic_ep = config.parallel_config.enable_elastic_ep
     parallel_config = config.parallel_config
-    coord_store: Store | None = None
+    coord_store: Optional[Store] = None
     if enable_elastic_ep:
         coord_store = get_cached_tcp_store_client(
             parallel_config.data_parallel_master_ip,
@@ -2190,8 +2189,8 @@ def ensure_model_parallel_initialized(
     tensor_model_parallel_size: int,
     pipeline_model_parallel_size: int,
     prefill_context_model_parallel_size: int = 1,
-    decode_context_model_parallel_size: int | None = 1,
-    backend: str | None = None,
+    decode_context_model_parallel_size: Optional[int] = 1,
+    backend: Optional[str] = None,
 ) -> None:
     """Helper to initialize model parallel groups if they are not initialized,
     or ensure tensor-parallel and pipeline-parallel sizes are equal to expected
@@ -2369,7 +2368,7 @@ def cleanup_dist_env_and_memory(shutdown_ray: bool = False):
 
 
 def in_the_same_node_as(
-    pg: ProcessGroup | StatelessProcessGroup, source_rank: int = 0
+    pg: Union[ProcessGroup, StatelessProcessGroup], source_rank: int = 0
 ) -> list[bool]:
     """
     This is a collective operation that returns if each rank is in the same node
@@ -2516,7 +2515,7 @@ def is_local_first_rank() -> bool:
         return True
 
 
-def _node_count(pg: ProcessGroup | StatelessProcessGroup) -> int:
+def _node_count(pg: Union[ProcessGroup, StatelessProcessGroup]) -> int:
     """
     Returns the total number of nodes in the process group.
 

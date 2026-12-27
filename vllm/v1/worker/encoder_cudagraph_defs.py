@@ -49,7 +49,7 @@ class EncoderItemSpec:
 class EncoderCudaGraphPathConfig:
     """Capture policy for one independently replayable encoder path."""
 
-    min_token_budget: int | None = None
+    min_token_budget: Optional[int] = None
     """Smallest capture budget, or the model default minimum when unset."""
 
     allow_zero_tokens: bool = False
@@ -126,7 +126,7 @@ class EncoderCudaGraphReplayBuffers:
     Keys match ``EncoderCudaGraphConfig.buffer_keys``.
     """
 
-    values: dict[str, torch.Tensor | None]
+    values: dict[str, torch.Optional[Tensor]]
     """Data to copy into the captured buffers before replay.
     ``None`` values leave the corresponding captured buffer
     unchanged."""

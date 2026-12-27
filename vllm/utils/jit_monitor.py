@@ -27,7 +27,7 @@ import importlib
 import os
 from collections.abc import Iterator, Mapping
 from contextlib import suppress
-from typing import Any, Literal, cast
+from typing import Optional, Any, Literal, cast
 
 from vllm.logger import init_logger
 from vllm.platforms import current_platform
@@ -121,7 +121,7 @@ def _handle_jit_event(
     backend: str,
     event: str,
     fn_name: str,
-    detail: str | None = None,
+    detail: Optional[str] = None,
 ) -> None:
     message = (
         "%s %s during inference: %s%s. "
@@ -375,7 +375,7 @@ def _tilelang_cache_miss_key(
     jit_impl: object,
     args: tuple[object, ...],
     kwargs: Mapping[str, object],
-) -> object | None:
+) -> Optional[object]:
     if kwargs.get("__return_compile_arguments", False):
         return None
 
@@ -453,7 +453,7 @@ def _format_verbose_tilelang_compile_details(
 
 def _log_tilelang_jit_compile(
     fn_name: str,
-    detail: str | None = None,
+    detail: Optional[str] = None,
 ) -> None:
     _handle_jit_event(
         backend="TileLang",

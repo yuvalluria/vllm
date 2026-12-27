@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 
-from typing import Annotated, Any, Literal
+from typing import Optional, Union, Annotated, Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -34,8 +34,8 @@ def reject_removed_pooling_parameters(data):
 
 class PoolingBasicRequestMixin(OpenAIBaseModel):
     # --8<-- [start:pooling-common-params]
-    model: str | None = None
-    user: str | None = None
+    model: Optional[str] = None
+    user: Optional[str] = None
     # --8<-- [end:pooling-common-params]
 
     # --8<-- [start:pooling-common-extra-params]
@@ -81,7 +81,7 @@ class PoolingBasicRequestMixin(OpenAIBaseModel):
         default=None,
         description="Additional kwargs to pass to the HF processor.",
     )
-    cache_salt: str | None = Field(
+    cache_salt: Optional[str] = Field(
         default=None,
         min_length=1,
         max_length=1024,
@@ -110,10 +110,10 @@ class PoolingBasicRequestMixin(OpenAIBaseModel):
         model_config: ModelConfig,
         *,
         add_special_tokens: bool,
-        max_total_tokens: int | None,
+        max_total_tokens: Optional[int],
         max_output_tokens: int,
         max_total_tokens_param: str = "max_model_len",
-        max_output_tokens_param: str | None = None,
+        max_output_tokens_param: Optional[str] = None,
     ) -> TokenizeParams:
         encoder_config = model_config.encoder_config or {}
         if max_output_tokens_param is None:
@@ -152,10 +152,10 @@ class PoolingTokenizeParamsMixin:
         model_config: ModelConfig,
         *,
         add_special_tokens: bool,
-        max_total_tokens: int | None,
+        max_total_tokens: Optional[int],
         max_output_tokens: int,
         max_total_tokens_param: str = "max_model_len",
-        max_output_tokens_param: str | None = None,
+        max_output_tokens_param: Optional[str] = None,
     ) -> TokenizeParams:
         raise NotImplementedError
 
@@ -173,7 +173,7 @@ class FixedMaxLenTokenizeParamsMixin(PoolingTokenizeParamsMixin):
 class EmbeddingTokenizeParamsMixin(PoolingTokenizeParamsMixin):
     def build_tok_params(self, model_config: ModelConfig) -> TokenizeParams:
         default_max_total_tokens = model_config.max_model_len
-        max_total_tokens: int | None = default_max_total_tokens
+        max_total_tokens: Optional[int] = default_max_total_tokens
         max_output_tokens = 0
 
         pooler_config = model_config.pooler_config
@@ -195,7 +195,7 @@ class EmbeddingTokenizeParamsMixin(PoolingTokenizeParamsMixin):
 
 class CompletionRequestMixin(OpenAIBaseModel):
     # --8<-- [start:completion-params]
-    input: list[int] | list[list[int]] | str | list[str]
+    input: Union[list[int], list[list[int]]] | Union[str, list][str]
     # --8<-- [end:completion-params]
 
     # --8<-- [start:completion-extra-params]
@@ -239,7 +239,7 @@ class ChatRequestOptionsMixin(OpenAIBaseModel):
             "default)."
         ),
     )
-    chat_template: str | None = Field(
+    chat_template: Optional[str] = Field(
         default=None,
         description=(
             "A Jinja template to use for this conversion. "
@@ -278,7 +278,7 @@ class ChatRequestOptionsMixin(OpenAIBaseModel):
 
     def build_chat_params(
         self,
-        default_template: str | None,
+        default_template: Optional[str],
         default_template_content_format: ChatTemplateContentFormatOption,
     ) -> ChatParams:
         return ChatParams(
@@ -328,11 +328,11 @@ class EncodingRequestMixin(OpenAIBaseModel):
 
 class EmbedRequestMixin(EncodingRequestMixin):
     # --8<-- [start:embed-params]
-    dimensions: int | None = None
+    dimensions: Optional[int] = None
     # --8<-- [end:embed-params]
 
     # --8<-- [start:embed-extra-params]
-    use_activation: bool | None = Field(
+    use_activation: Optional[bool] = Field(
         default=None,
         description="Whether to use activation for the pooler outputs. "
         "`None` uses the pooler's default, which is `True` in most cases.",
@@ -342,7 +342,7 @@ class EmbedRequestMixin(EncodingRequestMixin):
 
 class ClassifyRequestMixin(OpenAIBaseModel):
     # --8<-- [start:classify-extra-params]
-    use_activation: bool | None = Field(
+    use_activation: Optional[bool] = Field(
         default=None,
         description="Whether to use activation for the pooler outputs. "
         "`None` uses the pooler's default, which is `True` in most cases.",

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from itertools import chain
 from multiprocessing import shared_memory
 from multiprocessing.synchronize import Lock as LockType
-from typing import Any
+from typing import Optional, Union, Any
 from unittest.mock import patch
 
 import torch
@@ -47,22 +47,22 @@ class SingleWriterShmRingBuffer:
                    ^start=end(0)
 
     After allocating 20 bytes (id=0):
-    [id:0|size:20|data........][...................................]
+    [id:Union[0, size]:Union[20, data]........][...................................]
     ^start(0)                  ^end(28)
 
     After allocating 30 bytes (id=1):
-    [id:0|size:20|data........][id:1|size:30|data..............][..]
+    [id:Union[0, size]:Union[20, data]........][id:Union[1, size]:Union[30, data]..............][..]
     ^start(0)                                                   ^end(66)
     ```
 
     Scenario 2: Memory Reclamation
     ```
     Before freeing (both buffers still in use):
-    [id:0|size:20|data........][id:1|size:30|data..............][..]
+    [id:Union[0, size]:Union[20, data]........][id:Union[1, size]:Union[30, data]..............][..]
     ^start(0)                                                   ^end(66)
 
     After id:0 is marked free by readers:
-    [FREED.................... ][id:1|size:30|data..............][..]
+    [FREED.................... ][id:Union[1, size]:Union[30, data]..............][..]
                                 ^start(28)                       ^end(66)
 
     After both are freed:
@@ -77,14 +77,14 @@ class SingleWriterShmRingBuffer:
                                                          ^start=end(66)
 
     Allocate 40 bytes (id=2) - only 34 bytes available at end, so wraparound:
-    [id:2|size:40|data........................][FREED.............][..]
+    [id:Union[2, size]:Union[40, data]........................][FREED.............][..]
                                               ^end(148)            ^start(66)
     ```
 
     Scenario 4: Error Handling - Out of Space
     ```
     Starting from after wraparound allocation in Scenario 3:
-    [id:2|size:40|data........................][FREED.............][..]
+    [id:Union[2, size]:Union[40, data]........................][FREED.............][..]
                                               ^end(148)            ^start(66)
 
     Trying to allocate 20 more bytes:
@@ -109,7 +109,7 @@ class SingleWriterShmRingBuffer:
     def __init__(
         self,
         data_buffer_size: int,
-        name: str | None = None,
+        name: Optional[str] = None,
         create: bool = False,
     ):
         self.data_buffer_size = data_buffer_size
@@ -258,7 +258,7 @@ class SingleWriterShmRingBuffer:
     def free_buf(
         self,
         is_free_fn: Callable[[int, memoryview], bool],
-        nbytes: int | None = None,
+        nbytes: Optional[int] = None,
     ) -> Iterable[int]:
         """
         Free a buffer of the given size. This is a no-op in shared memory,
@@ -354,7 +354,7 @@ class MsgpackSerde(ObjectSerde):
         self.mm_decoder = MsgpackDecoder(MultiModalKwargsItem, share_mem=False)
         self._mm_kwargs_item_cls = MultiModalKwargsItem
 
-    def serialize(self, value: Any) -> tuple[bytes | list[bytes], int, bytes, int]:
+    def serialize(self, value: Any) -> tuple[Union[bytes, list][bytes], int, bytes, int]:
         len_arr = None
         if isinstance(value, (torch.Tensor, self._mm_kwargs_item_cls)):
             type_name = type(value).__name__
@@ -408,7 +408,7 @@ class ShmObjectStorageHandle:
     n_readers: int
     ring_buffer_handle: tuple[int, str]
     serde_class: type[ObjectSerde]
-    reader_lock: LockType | None
+    reader_lock: Optional[LockType]
 
 
 class SingleWriterShmObjectStorage:
@@ -456,7 +456,7 @@ class SingleWriterShmObjectStorage:
         n_readers: int,
         ring_buffer: SingleWriterShmRingBuffer,
         serde_class: type[ObjectSerde] = MsgpackSerde,
-        reader_lock: LockType | None = None,
+        reader_lock: Optional[LockType] = None,
     ):
         """
         Initialize the object storage.
@@ -504,7 +504,7 @@ class SingleWriterShmObjectStorage:
 
     def copy_to_buffer(
         self,
-        data: bytes | list[bytes],
+        data: Union[bytes, list][bytes],
         data_bytes: int,
         metadata: bytes,
         md_bytes: int,

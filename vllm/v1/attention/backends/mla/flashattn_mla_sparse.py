@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Optional, Union, Any, ClassVar
 
 import torch
 
@@ -40,7 +40,7 @@ class FlashAttnMLASparseBackend(AttentionBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [64]
 
     @staticmethod
@@ -76,14 +76,14 @@ class FlashAttnMLASparseBackend(AttentionBackend):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: CacheDType | None,
-        block_size: int | None,
+        kv_cache_dtype: Optional[CacheDType],
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
         use_mm_prefix: bool,
         device_capability: DeviceCapability,
-    ) -> str | None:
+    ) -> Optional[str]:
         if kv_cache_dtype not in (None, "auto", "float16", "bfloat16"):
             return (
                 "FlashAttention MLA Sparse currently supports only FP16/BF16 KV cache"
@@ -124,7 +124,7 @@ class FlashAttnMLASparseMetadata(AttentionMetadata):
     num_prefills: int = 0
     num_decode_tokens: int = 0
     prefill_max_seq_len: int = 0
-    prefill: MLACommonPrefillMetadata | None = None
+    prefill: Optional[MLACommonPrefillMetadata] = None
     cp_kv_cache_interleave_size: int = 1
 
 
@@ -158,13 +158,13 @@ class FlashAttnMLASparseImpl(SparseMLACommonImpl[FlashAttnMLASparseMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
-        topk_indices_buffer: torch.Tensor | None = None,
-        indexer: Any | None = None,
+        kv_sharing_target_layer_name: Optional[str],
+        topk_indices_buffer: torch.Optional[Tensor] = None,
+        indexer: Optional[Any] = None,
         **mla_args: Any,
     ) -> None:
         unsupported_features = [alibi_slopes, sliding_window, logits_soft_cap]
@@ -200,11 +200,11 @@ class FlashAttnMLASparseImpl(SparseMLACommonImpl[FlashAttnMLASparseMetadata]):
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: FlashAttnMLASparseMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if not isinstance(q, tuple):
             raise NotImplementedError(
                 "FlashAttnMLASparseImpl expects split (q_nope, q_rope) input."

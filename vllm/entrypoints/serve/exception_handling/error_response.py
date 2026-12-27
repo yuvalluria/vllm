@@ -12,12 +12,12 @@ logger = init_logger(__name__)
 
 
 def create_error_response(
-    message: str | Exception,
+    message: Union[str, Exception],
     err_type: str = "BadRequestError",
     status_code: HTTPStatus = HTTPStatus.BAD_REQUEST,
-    param: str | None = None,
+    param: Optional[str] = None,
 ) -> ErrorResponse:
-    exc: Exception | None = None
+    exc: Optional[Exception] = None
 
     if isinstance(message, Exception):
         exc = message

@@ -31,7 +31,7 @@ _HPC_GATED_GEMM_CAPABILITIES: frozenset[int] = frozenset({100, 103})
 
 
 def hpc_gated_mla_supported(
-    gating_type: str | None, attn_output_gate: torch.nn.Module | None
+    gating_type: Optional[str], attn_output_gate: torch.nn.Optional[Module]
 ) -> bool:
     """Gate for running the MLA output gating through hpc.gated_mla_gemm."""
     if not envs.VLLM_ENABLE_HPC_OPS:

@@ -215,7 +215,7 @@ def _minimax_qk_norm_fusion(
     tp_rank: int,
     tp_world: int,
     eps: float,
-    workspace: torch.Tensor | None,
+    workspace: torch.Optional[Tensor],
 ) -> tuple[torch.Tensor, torch.Tensor]:
     assert qkv.ndim == 2
     num_tokens = qkv.shape[0]
@@ -261,7 +261,7 @@ def _minimax_qk_norm_fusion_fake(
     tp_rank: int,
     tp_world: int,
     eps: float,
-    workspace: torch.Tensor | None,
+    workspace: torch.Optional[Tensor],
 ) -> tuple[torch.Tensor, torch.Tensor]:
     assert qkv.ndim == 2
     num_tokens = qkv.shape[0]
@@ -286,8 +286,8 @@ class MiniMaxText01RMSNormTP(CustomOp):
         hidden_size: int,
         eps: float = 1e-6,
         *,
-        weight_shard_world_size: int | None = None,
-        weight_shard_rank: int | None = None,
+        weight_shard_world_size: Optional[int] = None,
+        weight_shard_rank: Optional[int] = None,
     ) -> None:
         super().__init__()
         self.tp_world = get_tensor_model_parallel_world_size()
@@ -337,8 +337,8 @@ class MiniMaxText01RMSNormTP(CustomOp):
     def weight_loader(
         param: nn.Parameter,
         loaded_weight: torch.Tensor,
-        shard_world_size: int | None = None,
-        shard_rank: int | None = None,
+        shard_world_size: Optional[int] = None,
+        shard_rank: Optional[int] = None,
     ) -> None:
         if shard_world_size is None:
             shard_world_size = get_tensor_model_parallel_world_size()
@@ -365,8 +365,8 @@ class MiniMaxText01RMSNormTP(CustomOp):
     def forward(
         self,
         x: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         assert residual is None, "RMSNorm does not support residual connection."
         return self._forward(x)
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.config.utils import config
 
@@ -32,10 +32,10 @@ class SpeechToTextParams:
     model_config: ModelConfig
     """Model configuration."""
 
-    language: str | None = None
+    language: Optional[str] = None
     """ISO 639-1 language code (validated / auto-detected)."""
 
-    hotwords: str | None = None
+    hotwords: Optional[str] = None
     """
     hotwords refers to a list of important words or phrases that the model
     should pay extra attention to during transcription.
@@ -47,7 +47,7 @@ class SpeechToTextParams:
     request_prompt: str = ""
     """Optional text prompt to guide the model."""
 
-    to_language: str | None = None
+    to_language: Optional[str] = None
     """Target language for translation (model-dependent)."""
 
 
@@ -60,7 +60,7 @@ class SpeechToTextConfig:
     16kHz audio input. The input audio will be automatically resampled to this
     rate before processing."""
 
-    max_audio_clip_s: int | None = 30
+    max_audio_clip_s: Optional[int] = 30
     """Maximum duration in seconds for a single audio clip without chunking.
     Audio longer than this will be split into smaller chunks if
     `allow_audio_chunking` evaluates to True, otherwise it will be rejected. 
@@ -71,7 +71,7 @@ class SpeechToTextConfig:
     splitting long audio. This helps maintain context across chunk boundaries
     and improves transcription quality at split points."""
 
-    min_energy_split_window_size: int | None = 1600
+    min_energy_split_window_size: Optional[int] = 1600
     """Window size in samples for finding low-energy (quiet) regions to split
     audio chunks. The algorithm looks for the quietest moment within this
     window to minimize cutting through speech. Default 1600 samples ≈ 100ms

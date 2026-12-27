@@ -25,7 +25,7 @@ class ProcessorInputs:
 
     prompt: list[int]
     mm_data_items: MultiModalDataItems
-    mm_uuid_items: MultiModalUUIDItems | None = None
+    mm_uuid_items: Optional[MultiModalUUIDItems] = None
     hf_processor_mm_kwargs: Mapping[str, object] = field(default_factory=dict)
     media_io_kwargs: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
 

@@ -31,7 +31,7 @@ class KimiK25VisionConfig(PretrainedConfig):
         merge_type: str = "sd2_tpool",
         # MM Projector
         mm_projector_type: str = "patchmerger",
-        mm_hidden_size: int | None = None,
+        mm_hidden_size: Optional[int] = None,
         projector_hidden_act: str = "gelu",
         projector_ln_eps: float = 1e-5,
         **kwargs,
@@ -79,8 +79,8 @@ class KimiK25Config(PretrainedConfig):
 
     def __init__(
         self,
-        vision_config: dict | KimiK25VisionConfig | None = None,
-        text_config: dict | DeepseekV3Config | None = None,
+        vision_config: Union[dict, Optional][KimiK25VisionConfig] = None,
+        text_config: Union[dict, Optional][DeepseekV3Config] = None,
         ignore_index: int = -100,
         media_placeholder_token_id: int = 163605,
         pad_token_id: int = 0,

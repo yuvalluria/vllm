@@ -17,7 +17,7 @@ class Mxfp8LinearLayerConfig:
     uint8 (E8M0) per-block scales at block size 32.
     """
 
-    bmm_batch_size: int | None = None
+    bmm_batch_size: Optional[int] = None
 
 
 class Mxfp8LinearKernel(ABC):
@@ -32,7 +32,7 @@ class Mxfp8LinearKernel(ABC):
         assert self.is_supported()[0]
         self.config = c
 
-    def input_quant_key(self) -> QuantKey | None:
+    def input_quant_key(self) -> Optional[QuantKey]:
         """Return the input quantization key supported by this kernel. If the kernel
         does not support input quantization outside of the kernel, return None.
         """
@@ -41,13 +41,13 @@ class Mxfp8LinearKernel(ABC):
     @classmethod
     @abstractmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         raise NotImplementedError
 
     @classmethod
     @abstractmethod
-    def can_implement(cls, c: Mxfp8LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: Mxfp8LinearLayerConfig) -> tuple[bool, Optional[str]]:
         raise NotImplementedError
 
     @abstractmethod
@@ -59,6 +59,6 @@ class Mxfp8LinearKernel(ABC):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         raise NotImplementedError

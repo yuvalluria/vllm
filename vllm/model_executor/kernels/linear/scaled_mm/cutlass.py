@@ -33,14 +33,14 @@ from .ScaledMMLinearKernel import (
 class CutlassInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cuda():
             return False, "requires CUDA."
         return True, None
 
     @classmethod
-    def can_implement(cls, c: Int8ScaledMMLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: Int8ScaledMMLinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -122,7 +122,7 @@ class CutlassInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         w_q, w_s, i_s, i_zp, azp_adj = self._get_layer_params(layer)
 
@@ -157,22 +157,22 @@ class CutlassFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
     def __init__(
         self, c: FP8ScaledMMLinearLayerConfig, layer_param_names: Sequence[str]
     ) -> None:
-        self.logical_output_size: int | None = None
+        self.logical_output_size: Optional[int] = None
         super().__init__(c, layer_param_names)
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cuda():
             return False, "requires CUDA."
         return True, None
 
     @classmethod
-    def can_implement(cls, c: FP8ScaledMMLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: FP8ScaledMMLinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
-    def input_quant_key(self) -> QuantKey | None:
+    def input_quant_key(self) -> Optional[QuantKey]:
         """Only static per-tensor activation quantization is supported for external
         quantization."""
         if self.config.activation_quant_key == kFp8StaticTensorSym:
@@ -248,7 +248,7 @@ class CutlassFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
         out_dtype: torch.dtype,
         As: torch.Tensor,
         Bs: torch.Tensor,
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
         output_shape: list,
     ) -> torch.Tensor:
         padded_k, padded_n = B.shape

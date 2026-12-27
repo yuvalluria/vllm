@@ -22,8 +22,8 @@ class HummingNvFp4LinearKernel(NvFp4LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cuda():
             return False, "Humming only supported on CUDA"
 
@@ -36,7 +36,7 @@ class HummingNvFp4LinearKernel(NvFp4LinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -68,7 +68,7 @@ class HummingNvFp4LinearKernel(NvFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return apply_humming_linear(
             layer,

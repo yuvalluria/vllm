@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Any
+from typing import Optional, Union, Any
 
 import transformers
 
@@ -25,10 +25,10 @@ class Granite4VisionConfig(transformers.PretrainedConfig):
         image_seq_length: int = 576,
         image_grid_pinpoints: list[list[int]] | None = None,
         vision_feature_select_strategy: str = "full",
-        vision_feature_layer: int | list[int] = -2,
+        vision_feature_layer: Union[int, list][int] = -2,
         projector_hidden_act: str = "gelu",
         projector_dropout: float = 0.1,
-        downsample_rate: str | None = None,
+        downsample_rate: Optional[str] = None,
         use_image_newline_parameter: bool = True,
         deepstack_layer_map: list[list[int]] | None = None,
         use_spatial_sampling: bool = False,
@@ -37,9 +37,9 @@ class Granite4VisionConfig(transformers.PretrainedConfig):
         spatial_target_layers: list[int] | None = None,
         # Hub aliases — base model config uses different field names
         vision_layer_to_llm_layer: list[list[int]] | None = None,
-        use_checkerboard_sampling: bool | None = None,
-        checkerboard_stride: int | None = None,
-        checkerboard_vision_layer: int | None = None,
+        use_checkerboard_sampling: Optional[bool] = None,
+        checkerboard_stride: Optional[int] = None,
+        checkerboard_vision_layer: Optional[int] = None,
         checkerboard_llm_layers: list[int] | None = None,
         **kwargs: Any,
     ):

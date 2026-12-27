@@ -46,7 +46,7 @@ class QuarkNVFP4(QuarkScheme):
 
     def __init__(
         self,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         super().__init__(kNvfp4Static, activation_quant_key)
         self.kernel = init_nvfp4_linear_kernel()
@@ -159,6 +159,6 @@ class QuarkNVFP4(QuarkScheme):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.kernel.apply_weights(layer=layer, x=x, bias=bias)

@@ -24,7 +24,7 @@
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from functools import partial
-from typing import Any, cast
+from typing import Optional, Union, Any, cast
 
 import numpy as np
 import torch
@@ -240,7 +240,7 @@ class Qwen3OmniMoeAudioAttention(nn.Module):
         self,
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
-        max_seqlen: torch.Tensor | None,
+        max_seqlen: torch.Optional[Tensor],
     ) -> torch.Tensor:
         seq_length, _ = hidden_states.size()
         qkv, _ = self.qkv_proj(hidden_states)
@@ -299,7 +299,7 @@ class Qwen3OmniMoeAudioEncoderLayer(nn.Module):
         self,
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
-        max_seqlen: torch.Tensor | None,
+        max_seqlen: torch.Optional[Tensor],
     ) -> torch.Tensor:
         """
         Args:
@@ -426,7 +426,7 @@ class Qwen3OmniMoeAudioEncoder(nn.Module):
             dtype=torch.get_default_dtype(),
         )
 
-    def compute_attn_mask_seqlen(self, cu_seqlens: torch.Tensor) -> torch.Tensor | None:
+    def compute_attn_mask_seqlen(self, cu_seqlens: torch.Tensor) -> torch.Optional[Tensor]:
         """Compute max_seqlen only for flash attention backends."""
         max_seqlen = None
         if self.attn_backend in {
@@ -603,7 +603,7 @@ class Qwen3_VisionMLP(nn.Module):
         hidden_features: int,
         bias: bool = False,
         act_fn: Callable[[torch.Tensor], torch.Tensor] = F.silu,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -638,7 +638,7 @@ class Qwen3_VisionBlock(nn.Module):
         mlp_hidden_dim: int,
         act_fn: Callable[[torch.Tensor], torch.Tensor] = F.silu,
         norm_layer: Callable[[int], nn.Module] | None = None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -668,8 +668,8 @@ class Qwen3_VisionBlock(nn.Module):
         cu_seqlens: torch.Tensor,
         rotary_pos_emb_cos: torch.Tensor,
         rotary_pos_emb_sin: torch.Tensor,
-        max_seqlen: torch.Tensor | None,  # Only used for Flash Attention
-        sequence_lengths: torch.Tensor | None,  # Only used for FlashInfer CuDNN backend
+        max_seqlen: torch.Optional[Tensor],  # Only used for Flash Attention
+        sequence_lengths: torch.Optional[Tensor],  # Only used for FlashInfer CuDNN backend
     ) -> torch.Tensor:
         x = x + self.attn(
             self.norm1(x),
@@ -692,7 +692,7 @@ class Qwen3_VisionPatchMerger(nn.Module):
         norm_layer: Callable[[int], nn.Module] | None = None,
         spatial_merge_size: int = 2,
         use_postshuffle_norm: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -754,7 +754,7 @@ class Qwen3Omni_VisionTransformer(nn.Module):
         self,
         vision_config,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -1078,12 +1078,12 @@ class Qwen3MoeLLMModel(Qwen3MoeModel):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        deepstack_input_embeds: IntermediateTensors | None = None,
-    ) -> torch.Tensor | IntermediateTensors | tuple[torch.Tensor, list[torch.Tensor]]:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        deepstack_input_embeds: Optional[IntermediateTensors] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors] | tuple[torch.Tensor, list[torch.Tensor]]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -1176,7 +1176,7 @@ class Qwen3OmniMoeThinkerProcessingInfo(
         assert isinstance(feature_extractor, WhisperFeatureExtractor)
         return feature_extractor
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": None, "image": None, "video": None}
 
     def get_mm_max_tokens_per_item(
@@ -1637,7 +1637,7 @@ class Qwen3OmniMoeThinkerForConditionalGeneration(
     supported_languages = ISO639_1_SUPPORTED_LANGS
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|vision_start|><|image_pad|><|vision_end|>"
         if modality.startswith("video"):
@@ -1714,7 +1714,7 @@ class Qwen3OmniMoeThinkerForConditionalGeneration(
     def _get_deepstack_input_embeds(
         self,
         num_tokens: int,
-    ) -> IntermediateTensors | None:
+    ) -> Optional[IntermediateTensors]:
         if not getattr(self, "deepstack_input_embeds", None):
             return None  # If vision tower is skipped
         if num_tokens > self.deepstack_input_embeds[0].size(0):
@@ -1796,7 +1796,7 @@ class Qwen3OmniMoeThinkerForConditionalGeneration(
                 )
         return mm_input_by_modality
 
-    def embed_multimodal(self, **kwargs: object) -> MultiModalEmbeddings | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[MultiModalEmbeddings]:
         mm_input_by_modality = self._parse_and_validate_multimodal_inputs(**kwargs)
         if not mm_input_by_modality:
             return []
@@ -1823,9 +1823,9 @@ class Qwen3OmniMoeThinkerForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self._embed_text_input_ids(
             input_ids,
@@ -1867,7 +1867,7 @@ class Qwen3OmniMoeThinkerForConditionalGeneration(
             if is_interleaved:
                 # Use input_ids-based mask for all vision positions when
                 # audio and video tokens are interleaved.
-                is_vision = is_video | is_image
+                is_vision = Union[is_video, is_image]
             else:
                 is_vision = torch.zeros_like(is_multimodal)
                 mm_positions = torch.nonzero(is_multimodal, as_tuple=True)[0]
@@ -1940,12 +1940,12 @@ class Qwen3OmniMoeThinkerForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -1973,7 +1973,7 @@ class Qwen3OmniMoeThinkerForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
@@ -2328,9 +2328,9 @@ class Qwen3OmniMoeThinkerForConditionalGeneration(
         self,
         *,
         modality: str,
-        mm_kwargs: MultiModalKwargsItem | None,
+        mm_kwargs: Optional[MultiModalKwargsItem],
         num_mm_embeds: int,
-    ) -> tuple[int, int | None]:
+    ) -> tuple[int, Optional[int]]:
         if modality in ("image", "video"):
             hf_config = self.config
             vision_config = hf_config.vision_config

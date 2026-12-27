@@ -75,7 +75,7 @@ class KeyMetadata:
         """Get all (rank, page) pairs for this key."""
         return [(rank, page) for rank, page in self.rank_to_page.items()]
 
-    def get_rank_page(self, rank: int) -> int | None:
+    def get_rank_page(self, rank: int) -> Optional[int]:
         """Get page index for a specific rank."""
         return self.rank_to_page.get(rank)
 
@@ -209,7 +209,7 @@ class GlobalMetadataState:
                     results.append(key_meta.is_complete())
             return results
 
-    def get_key_locations(self, rank: int, keys: list[str]) -> list[int | None]:
+    def get_key_locations(self, rank: int, keys: list[str]) -> list[Optional[int]]:
         """Get page indices for keys on a specific rank.
 
         Args:
@@ -242,7 +242,7 @@ class GlobalMetadataState:
 class Hf3fsMetadataServer:
     """HF3FS Metadata Server with improved key-based organization."""
 
-    def __init__(self, persistence_path: str | None = None, save_interval: int = 60):
+    def __init__(self, persistence_path: Optional[str] = None, save_interval: int = 60):
         self.state = GlobalMetadataState()
         if HAS_ORJSON:
             self.app = FastAPI(default_response_class=ORJSONResponse)

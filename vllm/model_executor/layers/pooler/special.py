@@ -39,8 +39,8 @@ class DispatchPooler(Pooler):
         cls,
         pooler_config: PoolerConfig,
         *,
-        pooling: SequencePoolingMethod | SequencePoolingFn | None = None,
-        classifier: ClassifierFn | None = None,
+        pooling: Union[SequencePoolingMethod, Optional][SequencePoolingFn] = None,
+        classifier: Optional[ClassifierFn] = None,
     ):
         return cls(
             {
@@ -82,7 +82,7 @@ class DispatchPooler(Pooler):
         poolers_by_task = self.poolers_by_task
         cursor = pooling_metadata.pooling_cursor
 
-        outputs = list[torch.Tensor | None]()
+        outputs = list[torch.Optional[Tensor]]()
         offset = 0
         token_offset = 0
         for task, group in groupby(pooling_metadata.tasks):
@@ -174,7 +174,7 @@ class BOSEOSFilter(Pooler):
 
     def forward(
         self,
-        hidden_states: torch.Tensor | list[torch.Tensor],
+        hidden_states: torch.Union[Tensor, list][torch.Tensor],
         pooling_metadata: PoolingMetadata,
     ) -> PoolerOutput:
         pooled_outputs = self.pooler(hidden_states, pooling_metadata)

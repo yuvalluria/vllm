@@ -276,7 +276,7 @@ class ImageEncoderViT(nn.Module):
             embed_dim=embed_dim,
         )
 
-        self.pos_embed: nn.Parameter | None = None
+        self.pos_embed: nn.Optional[Parameter] = None
         if use_abs_pos:
             # Initialize absolute positional embedding with pretrain image size.
             self.pos_embed = nn.Parameter(
@@ -777,7 +777,7 @@ class DeepCLIPVisionEmbeddings(CLIPVisionEmbeddings):
             return abs_pos
 
     def forward(
-        self, pixel_values: torch.Tensor, patch_embeds: torch.Tensor | None = None
+        self, pixel_values: torch.Tensor, patch_embeds: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         batch_size = pixel_values.shape[0]
         if patch_embeds is not None:
@@ -798,9 +798,9 @@ class DeepCLIPVisionTransformer(nn.Module):
     def __init__(
         self,
         config: CLIPVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
-        num_hidden_layers_override: int | None = None,
+        num_hidden_layers_override: Optional[int] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -840,7 +840,7 @@ class DeepCLIPVisionTransformer(nn.Module):
     def forward(
         self,
         pixel_values: torch.Tensor,
-        patch_embeds: torch.Tensor | None = None,
+        patch_embeds: torch.Optional[Tensor] = None,
         *,
         select_layers: list[int] | None = None,
     ) -> torch.Tensor:

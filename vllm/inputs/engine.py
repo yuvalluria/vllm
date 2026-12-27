@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Literal, TypeAlias
+from typing import Optional, Union, TYPE_CHECKING, Literal, TypeAlias
 
 from typing_extensions import NotRequired, TypedDict, assert_never
 
@@ -53,8 +53,8 @@ class TokensInput(_InputOptions):
 def tokens_input(
     prompt_token_ids: list[int],
     *,
-    prompt: str | None = None,
-    cache_salt: str | None = None,
+    prompt: Optional[str] = None,
+    cache_salt: Optional[str] = None,
 ) -> TokensInput:
     """
     Construct [`TokensInput`][vllm.inputs.engine.TokensInput]
@@ -99,8 +99,8 @@ class EmbedsInput(_InputOptions):
 def embeds_input(
     prompt_embeds: "torch.Tensor",
     *,
-    prompt: str | None = None,
-    cache_salt: str | None = None,
+    prompt: Optional[str] = None,
+    cache_salt: Optional[str] = None,
     prompt_token_ids: list[int] | None = None,
     is_token_ids: list[bool] | None = None,
 ) -> EmbedsInput:
@@ -170,8 +170,8 @@ def mm_input(
     mm_hashes: MultiModalHashes,
     mm_placeholders: MultiModalPlaceholders,
     *,
-    prompt: str | None = None,
-    cache_salt: str | None = None,
+    prompt: Optional[str] = None,
+    cache_salt: Optional[str] = None,
 ) -> MultiModalInput:
     inputs = MultiModalInput(
         type="multimodal",
@@ -210,7 +210,7 @@ def mm_enc_dec_input(
     encoder_inputs: MultiModalInput,
     decoder_prompt_token_ids: list[int],
     *,
-    decoder_prompt: str | None = None,
+    decoder_prompt: Optional[str] = None,
 ) -> MultiModalEncDecInput:
     inputs = MultiModalEncDecInput(
         type="multimodal",
@@ -231,21 +231,21 @@ def mm_enc_dec_input(
     return inputs
 
 
-DecoderOnlyEngineInput: TypeAlias = TokensInput | EmbedsInput | MultiModalInput
+DecoderOnlyEngineInput: TypeAlias = Union[TokensInput, EmbedsInput] | MultiModalInput
 """
 A rendered [`DecoderOnlyPrompt`][vllm.inputs.llm.DecoderOnlyPrompt]
 which can be passed to `LLMEngine.add_request` or `AsyncLLM.add_request`.
 """
 
 
-EncoderInput: TypeAlias = TokensInput | MultiModalEncDecInput
+EncoderInput: TypeAlias = Union[TokensInput, MultiModalEncDecInput]
 """
 A rendered [`EncoderPrompt`][vllm.inputs.llm.EncoderPrompt]
 which can be passed to `LLMEngine.add_request` or `AsyncLLM.add_request`.
 """
 
 
-DecoderEngineInput: TypeAlias = TokensInput | MultiModalInput
+DecoderEngineInput: TypeAlias = Union[TokensInput, MultiModalInput]
 """
 A rendered [`DecoderPrompt`][vllm.inputs.llm.DecoderPrompt]
 which can be passed to `LLMEngine.add_request` or `AsyncLLM.add_request`.
@@ -270,14 +270,14 @@ class EncoderDecoderInput(TypedDict):
     """The time when the input was received (before rendering)."""
 
 
-SingletonInput: TypeAlias = DecoderOnlyEngineInput | MultiModalEncDecInput
+SingletonInput: TypeAlias = Union[DecoderOnlyEngineInput, MultiModalEncDecInput]
 """
 A rendered [`SingletonPrompt`][vllm.inputs.llm.SingletonPrompt]
 which can be passed to `LLMEngine.add_request` or `AsyncLLM.add_request`.
 """
 
 
-EngineInput: TypeAlias = DecoderOnlyEngineInput | EncoderDecoderInput
+EngineInput: TypeAlias = Union[DecoderOnlyEngineInput, EncoderDecoderInput]
 """
 A rendered [`PromptType`][vllm.inputs.llm.PromptType]
 which can be passed to `LLMEngine.add_request` or `AsyncLLM.add_request`.
@@ -330,7 +330,7 @@ def _prepare_decoder_input_ids_for_generation(
 
 def build_enc_dec_input(
     encoder_input: SingletonInput,
-    decoder_input: SingletonInput | None,
+    decoder_input: Optional[SingletonInput],
     decoder_start_token_id: int,
     skip_decoder_start_token: bool = False,
 ) -> EncoderDecoderInput:
@@ -380,7 +380,7 @@ def build_enc_dec_input(
 
 def split_enc_dec_input(
     inputs: EngineInput,
-) -> tuple[SingletonInput | None, SingletonInput]:
+) -> tuple[Optional[SingletonInput], SingletonInput]:
     if inputs["type"] == "enc_dec":
         return inputs["encoder_prompt"], inputs["decoder_prompt"]
 

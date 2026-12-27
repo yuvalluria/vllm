@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Any, TypeAlias, TypeVar, final
+from typing import Optional, Union, TYPE_CHECKING, Any, TypeAlias, TypeVar, final
 
 from typing_extensions import NotRequired, TypedDict
 
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 _T = TypeVar("_T")
 
-ModalityData: TypeAlias = _T | list[_T | None] | None
+ModalityData: TypeAlias = Union[_T, list][Optional[_T]] | None
 """
 Either a single data item, or a list of data items. Can only be None if UUID
 is provided.
@@ -50,7 +50,7 @@ The built-in modalities are defined by
 [`MultiModalDataBuiltins`][vllm.inputs.llm.MultiModalDataBuiltins].
 """
 
-MultiModalUUIDDict: TypeAlias = Mapping[str, Sequence[str | None] | str]
+MultiModalUUIDDict: TypeAlias = Mapping[str, Sequence[Optional[str]] | str]
 """
 A dictionary containing user-provided UUIDs for items in each modality.
 If a UUID for an item is not provided, its entry will be `None` and
@@ -67,7 +67,7 @@ class _PromptOptions(TypedDict):
     [`SingletonPrompt`][vllm.inputs.llm.SingletonPrompt] types.
     """
 
-    multi_modal_data: NotRequired[MultiModalDataDict | None]
+    multi_modal_data: NotRequired[Optional[MultiModalDataDict]]
     """
     Optional multi-modal data to pass to the model,
     if the model supports it.
@@ -150,7 +150,7 @@ class EmbedsPrompt(_PromptOptions):
 
 
 DecoderOnlyPrompt: TypeAlias = (
-    str | TextPrompt | list[int] | TokensPrompt | EmbedsPrompt
+    Union[str, TextPrompt] | list[int] | Union[TokensPrompt, EmbedsPrompt]
 )
 """
 Schema of a prompt for a decoder-only model:
@@ -165,7 +165,7 @@ For encoder-decoder models, passing a singleton prompt is shorthand for passing
 """
 
 
-EncoderPrompt: TypeAlias = str | TextPrompt | list[int] | TokensPrompt
+EncoderPrompt: TypeAlias = Union[str, TextPrompt] | list[int] | TokensPrompt
 """
 Schema of a prompt for the encoder part of a encoder-decoder model:
 
@@ -175,7 +175,7 @@ Schema of a prompt for the encoder part of a encoder-decoder model:
 """
 
 
-DecoderPrompt: TypeAlias = str | TextPrompt | list[int] | TokensPrompt
+DecoderPrompt: TypeAlias = Union[str, TextPrompt] | list[int] | TokensPrompt
 """
 Schema of a prompt for the decoder part of an encoder-decoder model:
 
@@ -199,7 +199,7 @@ class ExplicitEncoderDecoderPrompt(TypedDict):
     encoder_prompt: EncoderPrompt
     """The prompt for the encoder part of the model."""
 
-    decoder_prompt: DecoderPrompt | None
+    decoder_prompt: Optional[DecoderPrompt]
     """
     The prompt for the decoder part of the model.
 
@@ -207,7 +207,7 @@ class ExplicitEncoderDecoderPrompt(TypedDict):
     """
 
 
-EncoderDecoderPrompt: TypeAlias = EncoderPrompt | ExplicitEncoderDecoderPrompt
+EncoderDecoderPrompt: TypeAlias = Union[EncoderPrompt, ExplicitEncoderDecoderPrompt]
 """
 Schema for a prompt for an encoder-decoder model.
 
@@ -216,7 +216,7 @@ considered to be `None` (i.e., infer automatically).
 """
 
 
-SingletonPrompt: TypeAlias = DecoderOnlyPrompt | EncoderPrompt | DecoderPrompt
+SingletonPrompt: TypeAlias = Union[DecoderOnlyPrompt, EncoderPrompt] | DecoderPrompt
 """
 Schema for a single prompt. This is as opposed to a data structure
 which encapsulates multiple prompts, such as
@@ -224,7 +224,7 @@ which encapsulates multiple prompts, such as
 """
 
 
-PromptType: TypeAlias = DecoderOnlyPrompt | EncoderDecoderPrompt
+PromptType: TypeAlias = Union[DecoderOnlyPrompt, EncoderDecoderPrompt]
 """
 Schema for any prompt, regardless of model type.
 

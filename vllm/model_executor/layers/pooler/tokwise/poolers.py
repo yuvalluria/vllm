@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Callable, Set
-from typing import TypeAlias
+from typing import Optional, Union, TypeAlias
 
 import torch
 
@@ -42,7 +42,7 @@ TokenPoolingHeadFn: TypeAlias = Callable[
     list[TokenPoolerHeadOutputItem],
 ]
 
-TokenPoolerOutput: TypeAlias = list[torch.Tensor | None]
+TokenPoolerOutput: TypeAlias = list[torch.Optional[Tensor]]
 
 
 class TokenPooler(Pooler):
@@ -57,8 +57,8 @@ class TokenPooler(Pooler):
 
     def __init__(
         self,
-        pooling: TokenPoolingMethod | TokenPoolingFn,
-        head: TokenPoolerHead | TokenPoolingHeadFn | None = None,
+        pooling: Union[TokenPoolingMethod, TokenPoolingFn],
+        head: Union[TokenPoolerHead, Optional][TokenPoolingHeadFn] = None,
     ) -> None:
         super().__init__()
 
@@ -99,7 +99,7 @@ class TokenPooler(Pooler):
 
 
 def pooler_for_token_embed(
-    pooler_config: PoolerConfig, projector: ProjectorFn | None = None
+    pooler_config: PoolerConfig, projector: Optional[ProjectorFn] = None
 ) -> TokenPooler:
     pooling = get_tok_pooling_method(pooler_config.get_tok_pooling_type())
 
@@ -119,9 +119,9 @@ def pooler_for_token_embed(
 def pooler_for_token_classify(
     pooler_config: PoolerConfig,
     *,
-    pooling: TokenPoolingMethod | TokenPoolingFn | None = None,
-    classifier: ClassifierFn | None = None,
-    act_fn: PoolerActivation | None = None,
+    pooling: Union[TokenPoolingMethod, Optional][TokenPoolingFn] = None,
+    classifier: Optional[ClassifierFn] = None,
+    act_fn: Optional[PoolerActivation] = None,
 ) -> TokenPooler:
     if pooling is None:
         pooling = get_tok_pooling_method(pooler_config.get_tok_pooling_type())

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 import torch.nn as nn
@@ -43,12 +43,12 @@ class ExtractHiddenStatesProposer:
         self.dtype = vllm_config.model_config.dtype
         self.dp_rank = vllm_config.parallel_config.data_parallel_rank
 
-        self.eplb_state: EplbState | None = None
+        self.eplb_state: Optional[EplbState] = None
 
         # Model and attention layer tracking (initialized in load_model)
-        self.model: nn.Module | None = None
+        self.model: nn.Optional[Module] = None
         self.attn_layer_names: list[str] = []
-        self.attn_metadata_builder: AttentionMetadataBuilder | None = None
+        self.attn_metadata_builder: Optional[AttentionMetadataBuilder] = None
         self.kv_cache_gid: int = -1
 
         # Maximum number of tokens for buffers
@@ -91,8 +91,7 @@ class ExtractHiddenStatesProposer:
         sampled_token_ids: torch.Tensor,
         target_hidden_states: list[torch.Tensor],
         common_attn_metadata: CommonAttentionMetadata,
-        slot_mappings: dict[str, torch.Tensor]
-        | list[dict[str, torch.Tensor]]
+        slot_mappings: Union[dict[str, torch.Tensor], list[dict[str, torch.Tensor]]]
         | None = None,
     ) -> torch.Tensor:
         """Propose draft tokens by calling the ExtractHiddenStatesModel model.
@@ -177,7 +176,7 @@ class ExtractHiddenStatesProposer:
     def _get_slot_mapping(
         self,
         num_tokens: int,
-        slot_mapping: torch.Tensor | None = None,
+        slot_mapping: torch.Optional[Tensor] = None,
     ) -> dict[str, torch.Tensor]:
         """Return slot_mapping dict for cache-only attention layers.
 
@@ -196,7 +195,7 @@ class ExtractHiddenStatesProposer:
         self,
         num_tokens: int,
         use_cudagraphs: bool = True,
-    ) -> tuple[CUDAGraphMode, int, torch.Tensor | None]:
+    ) -> tuple[CUDAGraphMode, int, torch.Optional[Tensor]]:
         cudagraph_mode, batch_desc = self.cudagraph_dispatcher.dispatch(
             num_tokens,
             valid_modes=({CUDAGraphMode.NONE} if not use_cudagraphs else None),

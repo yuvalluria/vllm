@@ -7,7 +7,7 @@ Structured key for identifying kernel config/autotune/benchmark cases.
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Optional, Any
 
 
 class CaseKey(dict[str, Any]):
@@ -32,8 +32,8 @@ class CaseKey(dict[str, Any]):
                 "CaseKey requires at least one key-value pair. "
                 "Use CaseKey.default() for the default config key."
             )
-        self._str: str | None = None
-        self._hash: int | None = None
+        self._str: Optional[str] = None
+        self._hash: Optional[int] = None
 
     @classmethod
     def default(cls) -> CaseKey:

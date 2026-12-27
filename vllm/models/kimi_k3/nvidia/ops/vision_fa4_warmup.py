@@ -34,7 +34,7 @@ class KimiK3VisionFA4WarmupConfig:
 class _FA4WarmupProbe:
     batch_size: int
     max_seqlen: int
-    dispatch_key: tuple[int, bool, int | None]
+    dispatch_key: tuple[int, bool, Optional[int]]
 
 
 def _combine_log_max_splits(head_dim: int, num_splits: int) -> int:
@@ -50,7 +50,7 @@ def _get_dispatch(
     batch_size: int,
     max_seqlen: int,
     num_sms: int,
-) -> tuple[int, bool, int | None]:
+) -> tuple[int, bool, Optional[int]]:
     # These are the shape-dependent fields in FA4's forward and combine
     # compile keys for noncausal varlen MHA. Compile units still pass
     # num_splits=0 so the production selector makes the final decision.
@@ -84,7 +84,7 @@ def _get_warmup_probes(
     if config.max_batch_size <= 0 or config.max_seqlen <= 0:
         return ()
 
-    probes: dict[tuple[int, bool, int | None], _FA4WarmupProbe] = {}
+    probes: dict[tuple[int, bool, Optional[int]], _FA4WarmupProbe] = {}
 
     def add_probe(batch_size: int, max_seqlen: int) -> None:
         dispatch_key = _get_dispatch(

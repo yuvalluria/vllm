@@ -126,7 +126,7 @@ class GatedResidual(nn.Module):
 
     def mix(
         self, hidden_states: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
         xn = grouped_gemma_rmsnorm(
             hidden_states,
             self.hc_norm.weight,
@@ -154,7 +154,7 @@ class GatedResidual(nn.Module):
         hidden_states: torch.Tensor,
         prev_block_output: torch.Tensor,
         prev_injection: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
         """Consume a pending combine, then prepare the next block input.
 
         ``hidden_states`` is the multi-stream state from before the pending

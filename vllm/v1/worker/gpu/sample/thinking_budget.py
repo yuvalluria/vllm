@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import numpy as np
 import torch
@@ -24,7 +24,7 @@ class ThinkingBudgetState:
     def __init__(
         self,
         req_states: RequestState,
-        reasoning_config: "ReasoningConfig | None",
+        reasoning_config: "Optional[ReasoningConfig]",
     ):
         self.req_states = req_states
         self.max_num_reqs = req_states.max_num_reqs

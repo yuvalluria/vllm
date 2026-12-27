@@ -24,9 +24,9 @@ def set_default_max_concurrency(n: int) -> None:
 
 
 def async_copy_to_gpu(
-    x: torch.Tensor | np.ndarray,
-    out: torch.Tensor | None = None,
-    device: torch.device | None = None,
+    x: torch.Union[Tensor, np].ndarray,
+    out: torch.Optional[Tensor] = None,
+    device: torch.Optional[device] = None,
 ) -> torch.Tensor:
     if isinstance(x, np.ndarray):
         x = torch.from_numpy(x)
@@ -42,7 +42,7 @@ def async_copy_to_gpu(
 
 
 class UvaBuffer:
-    def __init__(self, size: int | Sequence[int], dtype: torch.dtype):
+    def __init__(self, size: Union[int, Sequence][int], dtype: torch.dtype):
         if not is_uva_available():
             raise RuntimeError("UVA is not available")
         self.cpu = torch.zeros(size, dtype=dtype, device="cpu", pin_memory=True)
@@ -58,9 +58,9 @@ class UvaBufferPool:
 
     def __init__(
         self,
-        size: int | Sequence[int],
+        size: Union[int, Sequence][int],
         dtype: torch.dtype,
-        max_concurrency: int | None = None,
+        max_concurrency: Optional[int] = None,
     ):
         if max_concurrency is None:
             max_concurrency = _DEFAULT_MAX_CONCURRENCY
@@ -73,7 +73,7 @@ class UvaBufferPool:
         # Current buffer index
         self._curr = 0
 
-    def copy_to_uva(self, x: torch.Tensor | np.ndarray | list) -> torch.Tensor:
+    def copy_to_uva(self, x: torch.Union[Tensor, np].Union[ndarray, list]) -> torch.Tensor:
         # Round robin to the next buffer.
         self._curr = (self._curr + 1) % self.max_concurrency
         buf = self._uva_bufs[self._curr]
@@ -89,8 +89,8 @@ class UvaBufferPool:
 
     def copy_to_gpu(
         self,
-        x: torch.Tensor | np.ndarray,
-        out: torch.Tensor | None = None,
+        x: torch.Union[Tensor, np].ndarray,
+        out: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         uva = self.copy_to_uva(x)
         # CPU-to-GPU copy
@@ -100,9 +100,9 @@ class UvaBufferPool:
 class UvaBackedTensor:
     def __init__(
         self,
-        size: int | Sequence[int],
+        size: Union[int, Sequence][int],
         dtype: torch.dtype,
-        max_concurrency: int | None = None,
+        max_concurrency: Optional[int] = None,
     ):
         self.dtype = dtype
 
@@ -114,7 +114,7 @@ class UvaBackedTensor:
         self.pool = UvaBufferPool(size, dtype, max_concurrency)
         self.gpu = self.pool.copy_to_uva(self.np)
 
-    def copy_to_uva(self, n: int | None = None) -> torch.Tensor:
+    def copy_to_uva(self, n: Optional[int] = None) -> torch.Tensor:
         # CPU-to-CPU copy
         self.gpu = self.pool.copy_to_uva(self.np[:n] if n is not None else self.np)
         return self.gpu
@@ -123,10 +123,10 @@ class UvaBackedTensor:
 class StagedWriteTensor:
     def __init__(
         self,
-        size: int | Sequence[int],
+        size: Union[int, Sequence][int],
         dtype: torch.dtype,
         device: torch.device,
-        max_concurrency: int | None = None,
+        max_concurrency: Optional[int] = None,
         uva_instead_of_gpu: bool = False,
     ):
         if max_concurrency is None:
@@ -152,7 +152,7 @@ class StagedWriteTensor:
 
         self._staged_write_indices: list[int] = []
         self._staged_write_starts: list[int] = []
-        self._staged_write_contents: list[int | float] = []
+        self._staged_write_contents: list[Union[int, float]] = []
         self._staged_write_cu_lens: list[int] = []
 
         new_buffer = partial(UvaBufferPool, max_concurrency=max_concurrency)
@@ -163,7 +163,7 @@ class StagedWriteTensor:
         self.write_contents = new_buffer(1, dtype=dtype) if uva_instead_of_gpu else None
 
     def stage_write(
-        self, index: int, start: int, x: Iterable[int] | Iterable[float]
+        self, index: int, start: int, x: Union[Iterable[int], Iterable[float]]
     ) -> None:
         assert index >= 0
         assert start >= 0
@@ -225,7 +225,7 @@ class FusedStagedWriter:
     """Applies the staged writes of several `StagedWriteTensor`s at once."""
 
     def __init__(
-        self, device: torch.device, max_writes: int, max_concurrency: int | None = None
+        self, device: torch.device, max_writes: int, max_concurrency: Optional[int] = None
     ):
         new_pool = partial(
             UvaBufferPool, dtype=torch.int32, max_concurrency=max_concurrency
@@ -246,7 +246,7 @@ class FusedStagedWriter:
         group_ids: list[int] = []
         indices: list[int] = []
         starts: list[int] = []
-        contents: list[int | float] = []
+        contents: list[Union[int, float]] = []
         cu_lens: list[int] = []
 
         for group_id, t in enumerate(tensors):

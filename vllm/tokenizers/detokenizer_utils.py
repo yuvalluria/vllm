@@ -8,7 +8,7 @@ import json
 from vllm.tokenizers import TokenizerLike
 
 
-def _replace_none_with_empty(tokens: list[str | None]):
+def _replace_none_with_empty(tokens: list[Optional[str]]):
     for i, token in enumerate(tokens):
         if token is None:
             tokens[i] = ""
@@ -63,7 +63,7 @@ _CACHED_MARKER_KEY = "_vllm_space_marker_cache"
 _NOT_CACHED = "__not_computed__"
 
 
-def _get_leading_space_marker(tokenizer: TokenizerLike) -> str | None:
+def _get_leading_space_marker(tokenizer: TokenizerLike) -> Optional[str]:
     """Read the space marker from the tokenizer's pre_tokenizer config.
 
     Only Metaspace pre_tokenizers (used by SentencePiece-based models like

@@ -3,7 +3,7 @@
 """LoRA utilities for the Model Runner V2 and cudagraph."""
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -18,7 +18,7 @@ NO_LORA_ID = 0
 
 
 def get_lora_capture_cases(
-    lora_config: "LoRAConfig | None",
+    lora_config: "Optional[LoRAConfig]",
     compilation_config: "CompilationConfig",
 ) -> list[int]:
     """
@@ -37,7 +37,7 @@ def get_lora_capture_cases(
 
 
 def get_num_active_loras_for_dispatch(
-    lora_config: "LoRAConfig | None",
+    lora_config: "Optional[LoRAConfig]",
     lora_state: "LoraState",
     req_ids: list[str],
     dummy_run: bool,
@@ -51,7 +51,7 @@ def get_num_active_loras_for_dispatch(
 
 
 def create_lora_capture_hook(
-    lora_config: "LoRAConfig | None",
+    lora_config: "Optional[LoRAConfig]",
     runner: Any,
 ) -> Callable[[int, int, int], None] | None:
     """Create a hook to set up LoRA state before each cudagraph capture."""
@@ -81,7 +81,7 @@ class LoraState:
         self.lora_requests: dict[str, LoRARequest] = {}
 
     def add_request(
-        self, req_id: str, req_index: int, lora_request: LoRARequest | None
+        self, req_id: str, req_index: int, lora_request: Optional[LoRARequest]
     ) -> None:
         if lora_request is not None:
             self.lora_requests[req_id] = lora_request

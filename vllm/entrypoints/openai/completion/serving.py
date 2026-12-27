@@ -5,7 +5,7 @@ import asyncio
 import time
 from collections.abc import AsyncGenerator, AsyncIterator
 from collections.abc import Sequence as GenericSequence
-from typing import cast
+from typing import Optional, Union, cast
 
 from fastapi import Request
 
@@ -59,7 +59,7 @@ class OpenAIServingCompletion(GenerateBaseServing):
         models: OpenAIServingModels,
         *,
         online_renderer: "OnlineRenderer",
-        request_logger: RequestLogger | None,
+        request_logger: Optional[RequestLogger],
         return_tokens_as_token_ids: bool = False,
         enable_prompt_tokens_details: bool = False,
         enable_force_include_usage: bool = False,
@@ -109,8 +109,8 @@ class OpenAIServingCompletion(GenerateBaseServing):
     async def create_completion(
         self,
         request: CompletionRequest,
-        raw_request: Request | None = None,
-    ) -> AsyncGenerator[str, None] | CompletionResponse | ErrorResponse:
+        raw_request: Optional[Request] = None,
+    ) -> AsyncGenerator[str, None] | Union[CompletionResponse, ErrorResponse]:
         """Completion API similar to OpenAI's API.
 
         See https://platform.openai.com/docs/api-reference/completions/create
@@ -127,8 +127,8 @@ class OpenAIServingCompletion(GenerateBaseServing):
     async def _create_completion(
         self,
         request: CompletionRequest,
-        raw_request: Request | None = None,
-    ) -> AsyncGenerator[str, None] | CompletionResponse | ErrorResponse:
+        raw_request: Optional[Request] = None,
+    ) -> AsyncGenerator[str, None] | Union[CompletionResponse, ErrorResponse]:
         if request.stream and request.use_beam_search:
             return self.create_error_response(
                 "Streaming is not currently supported with beam search"
@@ -165,7 +165,7 @@ class OpenAIServingCompletion(GenerateBaseServing):
                 truncate_prompt_tokens=request.truncate_prompt_tokens,
             )
 
-            sampling_params: SamplingParams | BeamSearchParams
+            sampling_params: Union[SamplingParams, BeamSearchParams]
             if request.use_beam_search:
                 sampling_params = request.to_beam_search_params(
                     max_tokens, self.default_sampling_params
@@ -237,7 +237,7 @@ class OpenAIServingCompletion(GenerateBaseServing):
             )
 
         # Non-streaming response
-        final_res_batch: list[RequestOutput | None] = [None] * num_prompts
+        final_res_batch: list[Optional[RequestOutput]] = [None] * num_prompts
         try:
             async for i, res in result_generator:
                 final_res_batch[i] = res
@@ -287,7 +287,7 @@ class OpenAIServingCompletion(GenerateBaseServing):
         created_time: int,
         model_name: str,
         num_prompts: int,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         request_metadata: RequestResponseMetadata,
     ) -> AsyncGenerator[str, None]:
         num_choices = 1 if request.n is None else request.n
@@ -303,7 +303,7 @@ class OpenAIServingCompletion(GenerateBaseServing):
             stream_options, self.enable_force_include_usage
         )
 
-        last_res: RequestOutput | None = None
+        last_res: Optional[RequestOutput] = None
         try:
             async for prompt_idx, res in result_generator:
                 last_res = res
@@ -458,7 +458,7 @@ class OpenAIServingCompletion(GenerateBaseServing):
                 # only emitted when usage reporting is enabled (i.e.
                 # ``stream_options.include_usage=true`` or
                 # ``--enable-force-include-usage``).
-                stream_per_request_metrics: PerRequestMetrics | None = None
+                stream_per_request_metrics: Optional[PerRequestMetrics] = None
                 # See note in request_output_to_completion_response: suppress when
                 # not attributable to one stream (multi-prompt or n>1).
                 if num_prompts == 1 and (request.n or 1) == 1:
@@ -507,7 +507,7 @@ class OpenAIServingCompletion(GenerateBaseServing):
         request_id: str,
         created_time: int,
         model_name: str,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         request_metadata: RequestResponseMetadata,
     ) -> CompletionResponse:
         choices: list[CompletionResponseChoice] = []
@@ -614,7 +614,7 @@ class OpenAIServingCompletion(GenerateBaseServing):
 
         request_metadata.final_usage_info = usage
 
-        per_request_metrics: PerRequestMetrics | None = None
+        per_request_metrics: Optional[PerRequestMetrics] = None
         # Per-request metrics (timing + spec-decode acceptance) describe a single
         # generation stream, so suppress them when they cannot be attributed to
         # one: multiple prompts (timestamps span prompts) or n>1 (stats belong to
@@ -654,14 +654,14 @@ class OpenAIServingCompletion(GenerateBaseServing):
         token_ids: GenericSequence[int],
         top_logprobs: GenericSequence[dict[int, Logprob] | None],
         num_output_top_logprobs: int,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         logprob_token_ids: list[int] | None = None,
         initial_text_offset: int = 0,
-        return_as_token_id: bool | None = None,
+        return_as_token_id: Optional[bool] = None,
     ) -> CompletionLogProbs:
         """Create logprobs for OpenAI Completion API."""
         out_text_offset: list[int] = []
-        out_token_logprobs: list[float | None] = []
+        out_token_logprobs: list[Optional[float]] = []
         out_tokens: list[str] = []
         out_top_logprobs: list[dict[str, float] | None] = []
 

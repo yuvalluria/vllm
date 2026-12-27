@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 logger = init_logger(__name__)
 
 
-def _get_kda_layer(worker: Worker) -> KimiK3DeltaAttention | None:
+def _get_kda_layer(worker: Worker) -> Optional[KimiK3DeltaAttention]:
     from vllm.models.kimi_k3.nvidia.kda import KimiK3DeltaAttention
 
     compilation_config = getattr(

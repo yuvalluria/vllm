@@ -431,8 +431,8 @@ def invoke_moe_batched_triton_kernel(
     expert_num_tokens: torch.Tensor,  # [E]
     compute_type: tl.dtype,
     # Quantization data
-    A_scale: torch.Tensor | None,
-    B_scale: torch.Tensor | None,
+    A_scale: torch.Optional[Tensor],
+    B_scale: torch.Optional[Tensor],
     B_zp: torch.Tensor,
     # Quantization schemes
     use_fp8_w8a8: bool,
@@ -595,8 +595,8 @@ class NaiveBatchedExperts(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         raise NotImplementedError(
             "NaiveBatchedExperts is not yet used by an Oracle. "
@@ -629,7 +629,7 @@ class NaiveBatchedExperts(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         assert self.num_dispatchers is not None
@@ -659,12 +659,12 @@ class NaiveBatchedExperts(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         assert hidden_states.dim() == 3
@@ -710,15 +710,15 @@ class NaiveBatchedExperts(mk.FusedMoEExpertsModular):
 
 def batched_moe_kernel_quantize_input(
     A: torch.Tensor,
-    A_scale: torch.Tensor | None,
+    A_scale: torch.Optional[Tensor],
     num_tokens: int,
     E: int,
     N: int,
     expert_num_tokens: torch.Tensor,
-    qtype: torch.dtype | None,
+    qtype: torch.Optional[dtype],
     per_act_token_quant: bool,
     block_shape: list[int] | None = None,
-) -> tuple[torch.Tensor, torch.Tensor | None]:
+) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
     if _is_capturing_or_compiling():
         # Note: this does a bunch of extra work because expert_num_tokens is
         # ignored but it does support torch.compile + cudagraphs.
@@ -813,8 +813,8 @@ class BatchedTritonExperts(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         p = current_platform
         if p.is_rocm():
@@ -828,7 +828,7 @@ class BatchedTritonExperts(mk.FusedMoEExpertsModular):
             p.is_cuda() and p.has_device_capability((8, 9))
         )
 
-        supported: list[tuple[QuantKey | None, QuantKey | None]] = [(None, None)]
+        supported: list[tuple[Optional[QuantKey], Optional[QuantKey]]] = [(None, None)]
         if device_supports_fp8:
             supported += [
                 (kFp8Static128BlockSym, kFp8Dynamic128Sym),
@@ -870,7 +870,7 @@ class BatchedTritonExperts(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         assert self.num_dispatchers is not None
@@ -894,12 +894,12 @@ class BatchedTritonExperts(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         # Check constraints.

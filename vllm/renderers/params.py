@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal, TypeVar, cast
 
 from vllm.exceptions import VLLMValidationError
 from vllm.inputs import EmbedsPrompt, TextPrompt, TokensPrompt
@@ -84,7 +84,7 @@ def recursively_merge_kwargs(
 class ChatParams:
     """Configuration to control how to parse chat messages."""
 
-    chat_template: str | None = None
+    chat_template: Optional[str] = None
     """The chat template to apply."""
 
     chat_template_content_format: "ChatTemplateContentFormatOption" = "auto"
@@ -102,10 +102,10 @@ class ChatParams:
     return_assistant_tokens_mask: bool = False
     """Request a per-token assistant mask from apply_chat_template."""
 
-    tool_choice: Any | None = None
+    tool_choice: Optional[Any] = None
     """Request-level tool choice for renderers that need API metadata."""
 
-    response_format: Any | None = None
+    response_format: Optional[Any] = None
     """Request-level response format for renderers that need API metadata."""
 
     def with_defaults(
@@ -153,7 +153,7 @@ class ChatParams:
 class TokenizeParams:
     """Configuration to control how prompts are tokenized."""
 
-    max_total_tokens: int | None
+    max_total_tokens: Optional[int]
     """
     Maximum allowed number of input + output tokens.
     
@@ -163,14 +163,14 @@ class TokenizeParams:
     max_output_tokens: int = 0
     """Maximum requested number of output tokens."""
 
-    pad_prompt_tokens: int | None = None
+    pad_prompt_tokens: Optional[int] = None
     """
     Number of tokens to pad to:
     - `None` means no padding.
     - `-1` maps to `max_input_tokens`.
     """
 
-    truncate_prompt_tokens: int | None = None
+    truncate_prompt_tokens: Optional[int] = None
     """
     Number of tokens to keep:
     - `None` means no truncation.
@@ -214,7 +214,7 @@ class TokenizeParams:
     """Override this to edit the message for validation errors."""
 
     @property
-    def max_input_tokens(self) -> int | None:
+    def max_input_tokens(self) -> Optional[int]:
         """Maximum allowed number of input tokens."""
         if self.max_total_tokens is None:
             return None
@@ -351,7 +351,7 @@ class TokenizeParams:
             add_special_tokens=self.add_special_tokens,
         )
 
-    def _text_len_check(self, tokenizer: TokenizerLike | None, text: str) -> str:
+    def _text_len_check(self, tokenizer: Optional[TokenizerLike], text: str) -> str:
         """Apply length checks to prompt text if necessary."""
         max_input_tokens = self.max_input_tokens
         if max_input_tokens is None or tokenizer is None:
@@ -382,7 +382,7 @@ class TokenizeParams:
         return text
 
     def _get_text_truncation_offset(
-        self, tokenizer: TokenizerLike | None, text: str
+        self, tokenizer: Optional[TokenizerLike], text: str
     ) -> int:
         """Return the number of source characters removed from the left.
 
@@ -406,11 +406,11 @@ class TokenizeParams:
 
         return max(len(text) - max_input_chars, 0)
 
-    def _text_lowercase(self, tokenizer: TokenizerLike | None, text: str) -> str:
+    def _text_lowercase(self, tokenizer: Optional[TokenizerLike], text: str) -> str:
         """Apply lowercase to prompt text if necessary."""
         return text.lower() if self.do_lower_case else text
 
-    def _validate_text(self, tokenizer: TokenizerLike | None, text: str) -> str:
+    def _validate_text(self, tokenizer: Optional[TokenizerLike], text: str) -> str:
         """Apply all validators to prompt text."""
         for validator in (
             self._text_len_check,
@@ -422,7 +422,7 @@ class TokenizeParams:
 
     def apply_pre_tokenization(
         self,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         prompt: TextPrompt,
     ) -> TextPrompt:
         """
@@ -435,7 +435,7 @@ class TokenizeParams:
 
         return prompt
 
-    def _token_padding(self, tokenizer: TokenizerLike | None, tokens: _S) -> _S:
+    def _token_padding(self, tokenizer: Optional[TokenizerLike], tokens: _S) -> _S:
         """Apply padding to prompt tokens if necessary."""
         pad_length = self.pad_prompt_tokens
         if pad_length is not None and pad_length < 0:
@@ -458,8 +458,8 @@ class TokenizeParams:
         return tokens + [tokenizer.pad_token_id] * (pad_length - len(tokens))
 
     def _truncation_slice(
-        self, tokenizer: TokenizerLike | None, length: int
-    ) -> slice | None:
+        self, tokenizer: Optional[TokenizerLike], length: int
+    ) -> Optional[slice]:
         """The slice truncation applies to a sequence of `length` tokens.
 
         `None` means no truncation. Anything parallel to the prompt tokens
@@ -483,7 +483,7 @@ class TokenizeParams:
 
         return slice(0, max_length)
 
-    def _token_truncation(self, tokenizer: TokenizerLike | None, tokens: _S) -> _S:
+    def _token_truncation(self, tokenizer: Optional[TokenizerLike], tokens: _S) -> _S:
         """Apply truncation to prompt tokens if necessary."""
         truncation = self._truncation_slice(tokenizer, len(tokens))
         if truncation is None:
@@ -491,7 +491,7 @@ class TokenizeParams:
 
         return tokens[truncation]
 
-    def _token_len_check(self, tokenizer: TokenizerLike | None, tokens: _S) -> _S:
+    def _token_len_check(self, tokenizer: Optional[TokenizerLike], tokens: _S) -> _S:
         """Apply length checks to prompt tokens if necessary."""
         max_input_tokens = self.max_input_tokens
         if max_input_tokens is None:
@@ -518,7 +518,7 @@ class TokenizeParams:
 
         return tokens
 
-    def _validate_tokens(self, tokenizer: TokenizerLike | None, tokens: _S) -> _S:
+    def _validate_tokens(self, tokenizer: Optional[TokenizerLike], tokens: _S) -> _S:
         """Apply all validators to a token sequence."""
         # Truncation runs before padding, matching the Transformers pipeline
         # these parameters are named after. Padding first would let a
@@ -535,9 +535,9 @@ class TokenizeParams:
 
     def apply_post_tokenization(
         self,
-        tokenizer: TokenizerLike | None,
-        prompt: TokensPrompt | EmbedsPrompt,
-    ) -> TokensPrompt | EmbedsPrompt:
+        tokenizer: Optional[TokenizerLike],
+        prompt: Union[TokensPrompt, EmbedsPrompt],
+    ) -> Union[TokensPrompt, EmbedsPrompt]:
         """
         Ensure that the prompt meets the requirements set out by this config.
         If that is not possible, raise a `VLLMValidationError`.

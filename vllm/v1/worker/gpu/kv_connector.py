@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -34,7 +34,7 @@ class KVConnector:
 
     def post_forward(
         self, finished_req_ids: set[str], wait_for_save: bool = True
-    ) -> KVConnectorOutput | None:
+    ) -> Optional[KVConnectorOutput]:
         return None
 
     def no_forward(self, scheduler_output: "SchedulerOutput") -> ModelRunnerOutput:
@@ -85,7 +85,7 @@ class ActiveKVConnector(KVConnector):
 
     def post_forward(
         self, finished_req_ids: set[str], wait_for_save: bool = True
-    ) -> KVConnectorOutput | None:
+    ) -> Optional[KVConnectorOutput]:
         if self._disabled:
             return None
 

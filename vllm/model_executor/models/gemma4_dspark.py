@@ -34,8 +34,8 @@ class Gemma4DSparkAttention(Gemma4MTPAttention):
     def __init__(
         self,
         config,
-        cache_config: CacheConfig | None,
-        quant_config: QuantizationConfig | None,
+        cache_config: Optional[CacheConfig],
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
     ) -> None:
         layer_idx = extract_layer_index(prefix)
@@ -117,8 +117,8 @@ class Gemma4DSparkDecoderLayer(Gemma4MTPDecoderLayer):
     def __init__(
         self,
         config,
-        cache_config: CacheConfig | None,
-        quant_config: QuantizationConfig | None,
+        cache_config: Optional[CacheConfig],
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
     ) -> None:
         super().__init__(
@@ -213,7 +213,7 @@ class Gemma4DSparkModel(DFlashQwen3Model):
     ) -> None:
         self._hidden_norm_weight = self.hidden_norm.weight.data
         self._fused_k_weight = torch.cat([a.k_proj.weight for a in layers_attn], dim=0)
-        self._fused_k_bias: torch.Tensor | None = (
+        self._fused_k_bias: torch.Optional[Tensor] = (
             torch.cat([a.k_proj.bias for a in layers_attn], dim=0) if has_bias else None
         )
         self._k_norm_weights = torch.stack(
@@ -255,7 +255,7 @@ class Gemma4DSparkModel(DFlashQwen3Model):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        input_embeds: torch.Tensor | None = None,
+        input_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         hidden_states = (
             self.embed_input_ids(input_ids) if input_embeds is None else input_embeds

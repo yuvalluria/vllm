@@ -79,8 +79,8 @@ class Lfm2ToolParser(ToolParser):
         self._trailing_emitted: str = ""
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         request = super().adjust_request(request)
         if request.tools and request.tool_choice != "none":
             # The <|tool_call_start|>/<|tool_call_end|> sentinels are
@@ -124,7 +124,7 @@ class Lfm2ToolParser(ToolParser):
     @classmethod
     def _extract_tool_call_text(
         cls, model_output: str
-    ) -> tuple[str | None, str | None]:
+    ) -> tuple[Optional[str], Optional[str]]:
         """Extract the pythonic call text and surrounding content.
 
         Returns (tool_text, content) where tool_text is the text between
@@ -253,7 +253,7 @@ class Lfm2ToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         # If the tool call start token hasn't appeared yet, stream as content.
         if TOOL_CALL_START not in current_text:
             return DeltaMessage(content=delta_text)
@@ -317,7 +317,7 @@ class Lfm2ToolParser(ToolParser):
         # candidate an IndentationError (the non-streaming path strips it too).
         tool_text = tool_text.lstrip()
 
-        def _content_only_or_none() -> DeltaMessage | None:
+        def _content_only_or_none() -> Optional[DeltaMessage]:
             """Return a content-only delta if any content arrived in this
             chunk, otherwise None. Used on incremental-parse failure paths
             so leading/trailing content is never silently dropped.

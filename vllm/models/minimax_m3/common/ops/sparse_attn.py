@@ -476,8 +476,8 @@ _KV_SCALE_PER_TOKEN_HEAD = 2
 def _kv_scale_args(
     output: torch.Tensor,
     num_kv_heads: int,
-    k_scale: torch.Tensor | None,
-    v_scale: torch.Tensor | None,
+    k_scale: torch.Optional[Tensor],
+    v_scale: torch.Optional[Tensor],
 ) -> tuple[torch.Tensor, torch.Tensor, int, int, int, int, int]:
     if k_scale is None and v_scale is None:
         return output, output, 0, 0, 0, 0, _KV_SCALE_NONE
@@ -523,8 +523,8 @@ def minimax_m3_sparse_attn(
     num_kv_heads: int,
     sm_scale: float,
     output: torch.Tensor,  # [total_q, num_heads, head_dim]
-    k_scale: torch.Tensor | None = None,
-    v_scale: torch.Tensor | None = None,
+    k_scale: torch.Optional[Tensor] = None,
+    v_scale: torch.Optional[Tensor] = None,
 ) -> None:
     """GQA block-sparse attention over the selected blocks. block_size_q == 1."""
     total_q, num_heads, head_dim = q.shape
@@ -608,8 +608,8 @@ def minimax_m3_sparse_attn_decode(
     sm_scale: float,
     output: torch.Tensor,  # [total_q, num_heads, head_dim]
     decode_query_len: int,
-    k_scale: torch.Tensor | None = None,
-    v_scale: torch.Tensor | None = None,
+    k_scale: torch.Optional[Tensor] = None,
+    v_scale: torch.Optional[Tensor] = None,
 ) -> None:
     """GQA block-sparse attention for decode (split-K over the top-k blocks)."""
     total_q, num_heads, head_dim = q.shape

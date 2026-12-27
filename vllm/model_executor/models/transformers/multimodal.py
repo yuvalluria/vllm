@@ -19,7 +19,7 @@
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from contextlib import ExitStack, contextmanager
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import torch
 import transformers
@@ -521,7 +521,7 @@ class LegacyMultiModalProcessor(_MultiModalProcessorBase):
         processed_data: "BatchFeature",
         mm_items: MultiModalDataItems,
         hf_processor_mm_kwargs: Mapping[str, object],
-        mm_token_type_ids: torch.Tensor | None,
+        mm_token_type_ids: torch.Optional[Tensor],
     ) -> dict[str, list[PlaceholderRange]]:
         """Split the positions the processor marks as image into one placeholder per
         item, sized by the token count it reports for each image."""
@@ -709,7 +709,7 @@ class OffsetsMultiModalProcessor(_MultiModalProcessorBase):
         hf_processor = self.info.get_hf_processor(**hf_processor_mm_kwargs)
         tokenizer = self.info.get_tokenizer()
 
-        def get_target_token_ids(token: str | int | Sequence[int]) -> list[int]:
+        def get_target_token_ids(token: Union[str, int] | Sequence[int]) -> list[int]:
             if isinstance(token, str):
                 return cached_encode(tokenizer, token, add_special_tokens=False)
             if isinstance(token, int):
@@ -994,12 +994,12 @@ class MultiModalMixin(SupportsMultiModal, SupportsMRoPE):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         # Positions shape handling for MRoPE models
         if self.model_config.uses_mrope:
             # [3, seq_len] -> [3, 1, seq_len]
@@ -1089,7 +1089,7 @@ class MultiModalMixin(SupportsMultiModal, SupportsMRoPE):
         return list(torch.split(embeddings, token_split_sizes, dim=0))
 
     def _process_audio_input(self, **kwargs) -> list[torch.Tensor] | None:
-        input_features: torch.Tensor | None = kwargs.pop("input_features", None)
+        input_features: torch.Optional[Tensor] = kwargs.pop("input_features", None)
         if input_features is None:
             input_features = kwargs.pop("input_values", None)
         if input_features is None:
@@ -1128,8 +1128,8 @@ class MultiModalMixin(SupportsMultiModal, SupportsMRoPE):
         return embeddings
 
     def _process_image_input(self, **kwargs) -> list[torch.Tensor] | None:
-        pixel_values: torch.Tensor | None = kwargs.pop("pixel_values", None)
-        image_embeds: torch.Tensor | None = kwargs.pop("image_embeds", None)
+        pixel_values: torch.Optional[Tensor] = kwargs.pop("pixel_values", None)
+        image_embeds: torch.Optional[Tensor] = kwargs.pop("image_embeds", None)
         # Model might use `image_patches` instead of `pixel_values`
         if pixel_values is None:
             pixel_values = kwargs.pop("image_patches", None)

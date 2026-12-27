@@ -199,8 +199,8 @@ class NemotronConfig(PretrainedConfig):
         if self.rope_parameters is None:
             return
 
-        rope_type: str | None = self.rope_parameters.get("rope_type", None)
-        factor: float | None = self.rope_parameters.get("factor", None)
+        rope_type: Optional[str] = self.rope_parameters.get("rope_type", None)
+        factor: Optional[float] = self.rope_parameters.get("factor", None)
 
         if rope_type not in {"default", "linear", "dynamic"}:
             raise ValueError(

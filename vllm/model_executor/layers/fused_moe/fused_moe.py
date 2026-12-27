@@ -5,7 +5,7 @@
 import functools
 import json
 import os
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -616,10 +616,10 @@ def invoke_fused_moe_wna16_cuda_kernel(
     A: torch.Tensor,
     B: torch.Tensor,
     C: torch.Tensor,
-    B_scale: torch.Tensor | None,
-    B_zp: torch.Tensor | None,
-    topk_weights: torch.Tensor | None,
-    sorted_token_ids: torch.Tensor | None,
+    B_scale: torch.Optional[Tensor],
+    B_zp: torch.Optional[Tensor],
+    topk_weights: torch.Optional[Tensor],
+    sorted_token_ids: torch.Optional[Tensor],
     expert_ids: torch.Tensor,
     num_tokens_post_padded: torch.Tensor,
     mul_routed_weight: bool,
@@ -674,9 +674,9 @@ def invoke_fused_moe_wna16_triton_kernel(
     A: torch.Tensor,
     B: torch.Tensor,
     C: torch.Tensor,
-    B_scale: torch.Tensor | None,
-    B_zp: torch.Tensor | None,
-    topk_weights: torch.Tensor | None,
+    B_scale: torch.Optional[Tensor],
+    B_zp: torch.Optional[Tensor],
+    topk_weights: torch.Optional[Tensor],
     sorted_token_ids: torch.Tensor,
     expert_ids: torch.Tensor,
     num_tokens_post_padded: torch.Tensor,
@@ -764,10 +764,10 @@ def invoke_fused_moe_triton_kernel(
     A: torch.Tensor,
     B: torch.Tensor,
     C: torch.Tensor,
-    A_scale: torch.Tensor | None,
-    B_scale: torch.Tensor | None,
-    topk_weights: torch.Tensor | None,
-    sorted_token_ids: torch.Tensor | None,
+    A_scale: torch.Optional[Tensor],
+    B_scale: torch.Optional[Tensor],
+    topk_weights: torch.Optional[Tensor],
+    sorted_token_ids: torch.Optional[Tensor],
     expert_ids: torch.Tensor,
     num_tokens_post_padded: torch.Tensor,
     mul_routed_weight: bool,
@@ -780,7 +780,7 @@ def invoke_fused_moe_triton_kernel(
     use_int4_w4a16: bool,
     per_channel_quant: bool,
     block_shape: list[int] | None = None,
-    B_bias: torch.Tensor | None = None,
+    B_bias: torch.Optional[Tensor] = None,
 ):
     assert topk_weights is not None or not mul_routed_weight
     assert topk_weights is None or topk_weights.stride(1) == 1
@@ -914,11 +914,11 @@ def dispatch_fused_moe_kernel(
     A: torch.Tensor,
     B: torch.Tensor,
     C: torch.Tensor,
-    A_scale: torch.Tensor | None,
-    B_scale: torch.Tensor | None,
-    B_zp: torch.Tensor | None,
-    topk_weights: torch.Tensor | None,
-    sorted_token_ids: torch.Tensor | None,
+    A_scale: torch.Optional[Tensor],
+    B_scale: torch.Optional[Tensor],
+    B_zp: torch.Optional[Tensor],
+    topk_weights: torch.Optional[Tensor],
+    sorted_token_ids: torch.Optional[Tensor],
     expert_ids: torch.Tensor,
     num_tokens_post_padded: torch.Tensor,
     mul_routed_weight: bool,
@@ -931,7 +931,7 @@ def dispatch_fused_moe_kernel(
     use_int4_w4a16: bool,
     per_channel_quant: bool,
     block_shape: list[int] | None = None,
-    B_bias: torch.Tensor | None = None,
+    B_bias: torch.Optional[Tensor] = None,
 ) -> None:
     assert topk_weights is not None or not mul_routed_weight
     assert topk_weights is None or topk_weights.stride(1) == 1
@@ -1093,7 +1093,7 @@ def zero_experts_compute_triton(
 
 # Adapted from: https://github.com/sgl-project/sglang/pull/2628
 def get_config_file_name(
-    E: int, N: int, dtype: str | None, block_shape: list[int] | None = None
+    E: int, N: int, dtype: Optional[str], block_shape: list[int] | None = None
 ) -> str:
     device_name = get_device_name_as_file_name()
     # Set device_name to H200 if a device from the H200 family is detected
@@ -1111,9 +1111,9 @@ def get_config_file_name(
 def get_moe_configs(
     E: int,
     N: int,
-    dtype: str | None,
-    block_n: int | None = None,
-    block_k: int | None = None,
+    dtype: Optional[str],
+    block_n: Optional[int] = None,
+    block_k: Optional[int] = None,
 ) -> dict[int, Any] | None:
     """
     Return optimized configurations for the fused MoE kernel.
@@ -1302,7 +1302,7 @@ def get_default_config(
     N: int,
     K: int,
     topk: int,
-    dtype: str | None,
+    dtype: Optional[str],
     block_shape: list[int] | None = None,
 ) -> dict[str, int]:
     if envs.VLLM_BATCH_INVARIANT:
@@ -1423,7 +1423,7 @@ def try_get_optimal_moe_config(
     w1_shape: tuple[int, ...],
     w2_shape: tuple[int, ...],
     top_k: int,
-    dtype: str | None,
+    dtype: Optional[str],
     M: int,
     block_shape: list[int] | None = None,
 ) -> dict[str, int]:
@@ -1463,19 +1463,19 @@ def fused_experts_op(
     use_int8_w8a8: bool = False,
     use_int8_w8a16: bool = False,
     use_int4_w4a16: bool = False,
-    ocp_mx_scheme: str | None = None,
+    ocp_mx_scheme: Optional[str] = None,
     per_channel_quant: bool = False,
     global_num_experts: int = -1,
-    expert_map: torch.Tensor | None = None,
-    w1_scale: torch.Tensor | None = None,
-    w2_scale: torch.Tensor | None = None,
-    w1_zp: torch.Tensor | None = None,
-    w2_zp: torch.Tensor | None = None,
-    a1_scale: torch.Tensor | None = None,
-    a2_scale: torch.Tensor | None = None,
+    expert_map: torch.Optional[Tensor] = None,
+    w1_scale: torch.Optional[Tensor] = None,
+    w2_scale: torch.Optional[Tensor] = None,
+    w1_zp: torch.Optional[Tensor] = None,
+    w2_zp: torch.Optional[Tensor] = None,
+    a1_scale: torch.Optional[Tensor] = None,
+    a2_scale: torch.Optional[Tensor] = None,
     block_shape: list[int] | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     return fused_experts_impl(
         hidden_states,
@@ -1517,19 +1517,19 @@ def fused_experts_op_fake(
     use_int8_w8a8: bool = False,
     use_int8_w8a16: bool = False,
     use_int4_w4a16: bool = False,
-    ocp_mx_scheme: str | None = None,
+    ocp_mx_scheme: Optional[str] = None,
     per_channel_quant: bool = False,
     global_num_experts: int = -1,
-    expert_map: torch.Tensor | None = None,
-    w1_scale: torch.Tensor | None = None,
-    w2_scale: torch.Tensor | None = None,
-    w1_zp: torch.Tensor | None = None,
-    w2_zp: torch.Tensor | None = None,
-    a1_scale: torch.Tensor | None = None,
-    a2_scale: torch.Tensor | None = None,
+    expert_map: torch.Optional[Tensor] = None,
+    w1_scale: torch.Optional[Tensor] = None,
+    w2_scale: torch.Optional[Tensor] = None,
+    w1_zp: torch.Optional[Tensor] = None,
+    w2_zp: torch.Optional[Tensor] = None,
+    a1_scale: torch.Optional[Tensor] = None,
+    a2_scale: torch.Optional[Tensor] = None,
     block_shape: list[int] | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     return torch.empty_like(hidden_states)
 
@@ -1547,13 +1547,13 @@ def _prepare_expert_assignment(
     num_tokens: int,
     top_k_num: int,
     global_num_experts: int,
-    expert_map: torch.Tensor | None,
+    expert_map: torch.Optional[Tensor],
     *,
     use_int8_w8a16: bool = False,
     use_int4_w4a16: bool = False,
     block_shape: list[int] | None = None,
     ignore_invalid_experts: bool = False,
-) -> tuple[torch.Tensor | None, torch.Tensor, torch.Tensor]:
+) -> tuple[torch.Optional[Tensor], torch.Tensor, torch.Tensor]:
     """Prepare expert assignments for the aligned and low-latency Triton paths."""
     # SPARSITY_FACTOR is a heuristic margin ensuring tokens_in_chunk * top_k
     # activates only a small fraction of total experts
@@ -1599,8 +1599,8 @@ def fused_experts(
     activation: MoEActivation = MoEActivation.SILU,
     apply_router_weight_on_input: bool = False,
     global_num_experts: int = -1,
-    expert_map: torch.Tensor | None = None,
-    quant_config: FusedMoEQuantConfig | None = None,
+    expert_map: torch.Optional[Tensor] = None,
+    quant_config: Optional[FusedMoEQuantConfig] = None,
 ) -> torch.Tensor:
     """Run fused MoE expert computation using Triton kernels."""
     if quant_config is None:
@@ -1637,7 +1637,7 @@ def fused_experts(
 def _get_config_quant_dtype(
     use_fp8_w8a8: bool,
     use_int8_w8a8: bool,
-) -> None | torch.dtype | str:
+) -> Union[None, torch].Union[dtype, str]:
     """
     Get the quantization type based on the quantization strategy flags.
     We don't have a quant_config at this point so we need to work backwards.
@@ -1665,19 +1665,19 @@ def fused_experts_impl(
     use_int8_w8a8: bool = False,
     use_int8_w8a16: bool = False,
     use_int4_w4a16: bool = False,
-    ocp_mx_scheme: str | None = None,
+    ocp_mx_scheme: Optional[str] = None,
     per_channel_quant: bool = False,
     global_num_experts: int = -1,
-    expert_map: torch.Tensor | None = None,
-    w1_scale: torch.Tensor | None = None,
-    w2_scale: torch.Tensor | None = None,
-    w1_zp: torch.Tensor | None = None,
-    w2_zp: torch.Tensor | None = None,
-    a1_scale: torch.Tensor | None = None,
-    a2_scale: torch.Tensor | None = None,
+    expert_map: torch.Optional[Tensor] = None,
+    w1_scale: torch.Optional[Tensor] = None,
+    w2_scale: torch.Optional[Tensor] = None,
+    w1_zp: torch.Optional[Tensor] = None,
+    w2_zp: torch.Optional[Tensor] = None,
+    a1_scale: torch.Optional[Tensor] = None,
+    a2_scale: torch.Optional[Tensor] = None,
     block_shape: list[int] | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     if ocp_mx_scheme is not None:
         raise NotImplementedError(

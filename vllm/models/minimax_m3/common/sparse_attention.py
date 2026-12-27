@@ -16,7 +16,7 @@ keep these names and stay in this module.
 """
 
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 
@@ -69,7 +69,7 @@ def _minimax_m3_aiter_sparse_pa_requested() -> bool:
 def minimax_m3_rebase_slots_to_page16(
     slot_mapping: torch.Tensor,
     block_size: int,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Rebase a token slot mapping onto AITER's page-16 page numbering.
 
@@ -159,7 +159,7 @@ class MiniMaxM3SparseBackend(AttentionBackend):
         return [128]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         # Page size == sparse block size (one sparse block per KV page).
         return [128]
 
@@ -196,8 +196,8 @@ class MiniMaxM3SparsePrefillMetadata:
     # Per-query-token request id and absolute KV position, built once per step
     # for the AITER sparse PA block-table kernel. See
     # ``minimax_m3_query_token_positions``.
-    query_req_id: torch.Tensor | None = None
-    query_abs_pos: torch.Tensor | None = None
+    query_req_id: torch.Optional[Tensor] = None
+    query_abs_pos: torch.Optional[Tensor] = None
 
 
 @dataclass
@@ -226,13 +226,13 @@ class MiniMaxM3SparseMetadata(AttentionMetadata):
     num_prefills: int
     num_prefill_tokens: int
 
-    prefill: MiniMaxM3SparsePrefillMetadata | None = None
-    decode: MiniMaxM3SparseDecodeMetadata | None = None
+    prefill: Optional[MiniMaxM3SparsePrefillMetadata] = None
+    decode: Optional[MiniMaxM3SparseDecodeMetadata] = None
 
     # ``slot_mapping`` rebased onto the page-16 numbering AITER's KV writer
     # uses when both K/V sides share a block. Only set for the AITER sparse PA
     # path; see ``MiniMaxM3SparseMetadataBuilder.build``.
-    page16_slot_mapping: torch.Tensor | None = None
+    page16_slot_mapping: torch.Optional[Tensor] = None
 
 
 class MiniMaxM3SparseMetadataBuilder(AttentionMetadataBuilder[MiniMaxM3SparseMetadata]):
@@ -264,7 +264,7 @@ class MiniMaxM3SparseMetadataBuilder(AttentionMetadataBuilder[MiniMaxM3SparseMet
         # The request itself, not the gate: the buffer is the same whatever the
         # head count, and a builder cannot see which indexer its layers picked.
         self.use_aiter_sparse_pa = _minimax_m3_aiter_sparse_pa_requested()
-        self.page16_slot_mapping_buffer: torch.Tensor | None = None
+        self.page16_slot_mapping_buffer: torch.Optional[Tensor] = None
         if self.use_aiter_sparse_pa:
             self.page16_slot_mapping_buffer = torch.empty(
                 vllm_config.scheduler_config.max_num_batched_tokens,
@@ -300,7 +300,7 @@ class MiniMaxM3SparseMetadataBuilder(AttentionMetadataBuilder[MiniMaxM3SparseMet
             common_attn_metadata.compute_num_computed_tokens(), non_blocking=True
         )
 
-        prefill_metadata: MiniMaxM3SparsePrefillMetadata | None = None
+        prefill_metadata: Optional[MiniMaxM3SparsePrefillMetadata] = None
         if num_prefills > 0:
             seq_lens_cpu = common_attn_metadata.seq_lens_cpu_upper_bound
             assert seq_lens_cpu is not None
@@ -338,7 +338,7 @@ class MiniMaxM3SparseMetadataBuilder(AttentionMetadataBuilder[MiniMaxM3SparseMet
                 query_abs_pos=query_abs_pos,
             )
 
-        decode_metadata: MiniMaxM3SparseDecodeMetadata | None = None
+        decode_metadata: Optional[MiniMaxM3SparseDecodeMetadata] = None
         if num_decodes > 0:
             qsl_cpu = common_attn_metadata.query_start_loc_cpu
             query_lens_cpu = qsl_cpu[1 : num_decodes + 1] - qsl_cpu[:num_decodes]
@@ -393,7 +393,7 @@ class MiniMaxM3SparseImpl(AttentionImplBase[MiniMaxM3SparseMetadata]):
         num_heads: int,
         head_size: int,
         scale: float,
-        num_kv_heads: int | None = None,
+        num_kv_heads: Optional[int] = None,
         kv_cache_dtype: str = "auto",
         *,
         topk_blocks: int,
@@ -425,7 +425,7 @@ class MiniMaxM3SparseImpl(AttentionImplBase[MiniMaxM3SparseMetadata]):
         kv_cache: torch.Tensor,
         output: torch.Tensor,
         *,
-        query_fp8: torch.Tensor | None = None,
+        query_fp8: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Attend the queries to the indexer-selected blocks. Per kernel.
 
@@ -449,7 +449,7 @@ class MiniMaxM3SparseTritonImpl(MiniMaxM3SparseImpl):
         kv_cache: torch.Tensor,
         output: torch.Tensor,
         *,
-        query_fp8: torch.Tensor | None = None,
+        query_fp8: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         attn_metadata = get_forward_context().attn_metadata
         if not isinstance(attn_metadata, dict):

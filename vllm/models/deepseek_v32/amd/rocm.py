@@ -49,7 +49,7 @@ class DeepseekV32MLAAttention(DeepseekV32Attention):
             attn_backend=DeepseekV32MLASparseBackend,
         )
 
-        self.indexer_op: SparseAttnIndexer | None = None
+        self.indexer_op: Optional[SparseAttnIndexer] = None
         if self.indexer is not None:
             self.indexer_op = SparseAttnIndexer(
                 self.indexer.k_cache,
@@ -119,8 +119,8 @@ class DeepseekV32MLAAttention(DeepseekV32Attention):
     def _run_indexer(
         self,
         q_c: torch.Tensor,
-        index_q_fp8: torch.Tensor | None,
-        index_weights_out: torch.Tensor | None,
+        index_q_fp8: torch.Optional[Tensor],
+        index_weights_out: torch.Optional[Tensor],
     ) -> None:
         """Run the ROCm sparse indexer (forward_hip) if this layer has an indexer."""
         if self.indexer_op is not None:
@@ -131,7 +131,7 @@ class DeepseekV32MLAAttention(DeepseekV32Attention):
         ql_nope: torch.Tensor,
         mqa_q: torch.Tensor,
         num_actual: int,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         if self._fp8_kv:
             # fp8 KV: mqa_q is the full [ql_nope; q_pe] packed as fp8.
             return mqa_q[:num_actual]
@@ -178,8 +178,8 @@ class DeepseekV32MLAAttention(DeepseekV32Attention):
         q_c: torch.Tensor,
         kv_c: torch.Tensor,
         k_pe: torch.Tensor,
-        index_k: torch.Tensor | None,
-        index_weights: torch.Tensor | None,
+        index_k: torch.Optional[Tensor],
+        index_weights: torch.Optional[Tensor],
         output: torch.Tensor,
     ) -> None:
         forward_context = get_forward_context()

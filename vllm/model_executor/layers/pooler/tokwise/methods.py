@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from abc import ABC, abstractmethod
 from collections.abc import Set
-from typing import TypeAlias
+from typing import Optional, Union, TypeAlias
 
 import torch
 import torch.nn as nn
@@ -14,7 +14,7 @@ from vllm.tasks import PoolingTask
 from vllm.utils.torch_utils import async_tensor_h2d
 from vllm.v1.pool.metadata import PoolingMetadata
 
-TokenPoolingMethodOutputItem: TypeAlias = torch.Tensor | None
+TokenPoolingMethodOutputItem: TypeAlias = torch.Optional[Tensor]
 
 
 class TokenPoolingMethod(nn.Module, ABC):
@@ -116,7 +116,7 @@ class StepPool(AllPool):
         prompt_token_ids_cpu = pooling_metadata.get_prompt_token_ids_cpu()
         pooling_params = pooling_metadata.pooling_params
 
-        pooled_data = list[torch.Tensor | None]()
+        pooled_data = list[torch.Optional[Tensor]]()
         for data, token_id_cpu, pooling_param in zip(
             pooled_data_lst, prompt_token_ids_cpu, pooling_params
         ):
@@ -140,7 +140,7 @@ class StepPool(AllPool):
         return pooled_data
 
 
-def get_tok_pooling_method(pooling_type: TokenPoolingType | str):
+def get_tok_pooling_method(pooling_type: Union[TokenPoolingType, str]):
     if pooling_type == "ALL":
         return AllPool()
     if pooling_type == "STEP":

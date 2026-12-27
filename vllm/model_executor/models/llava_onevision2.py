@@ -26,7 +26,7 @@ import hashlib
 import importlib
 from collections.abc import Callable, Iterable, Mapping, Sequence, Sized
 from functools import lru_cache
-from typing import (
+from typing import Optional, Union, (
     Annotated,
     Any,
     Literal,
@@ -123,7 +123,7 @@ logger = init_logger(__name__)
 @lru_cache
 def _load_ov2_processor(
     model: str,
-    revision: str | None,
+    revision: Optional[str],
     trust_remote_code: bool,
     **kwargs: Any,
 ):
@@ -730,13 +730,13 @@ class LlavaOnevision2VideoPixelInputs(TensorSchema):
 
 
 LlavaOnevision2ImageInputs = (
-    LlavaOnevision2ImagePixelInputs | LlavaOnevision2ImageEmbeddingInputs
+    Union[LlavaOnevision2ImagePixelInputs, LlavaOnevision2ImageEmbeddingInputs]
 )
 
 
 class LlavaOnevision2InputsByModality(TypedDict, total=False):
-    images: LlavaOnevision2ImageInputs | None
-    videos: LlavaOnevision2VideoPixelInputs | None
+    images: Optional[LlavaOnevision2ImageInputs]
+    videos: Optional[LlavaOnevision2VideoPixelInputs]
 
 
 class LlavaOnevision2VisionRotaryEmbedding(nn.Module):
@@ -842,7 +842,7 @@ class LlavaOnevision2VisionMLP(nn.Module):
         in_features: int,
         hidden_features: int,
         bias: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         use_data_parallel: bool = False,
     ) -> None:
@@ -887,7 +887,7 @@ class LlavaOnevision2VisionAttn(nn.Module):
         embed_dim: int,
         num_heads: int,
         projection_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         use_data_parallel: bool = False,
     ) -> None:
@@ -961,8 +961,8 @@ class LlavaOnevision2VisionAttn(nn.Module):
         x: torch.Tensor,
         cu_seqlens: torch.Tensor,
         rotary_pos_emb: torch.Tensor,
-        max_seqlen: torch.Tensor | None = None,
-        sequence_lengths: torch.Tensor | None = None,
+        max_seqlen: torch.Optional[Tensor] = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         x, _ = self.qkv(x)
         seq_len = x.shape[0]
@@ -1017,7 +1017,7 @@ class LlavaOnevision2VisionTowerBlock(nn.Module):
         num_heads: int,
         mlp_hidden_dim: int,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         use_data_parallel: bool = False,
     ) -> None:
@@ -1046,8 +1046,8 @@ class LlavaOnevision2VisionTowerBlock(nn.Module):
         x: torch.Tensor,
         cu_seqlens: torch.Tensor,
         rotary_pos_emb: torch.Tensor,
-        max_seqlen: torch.Tensor | None = None,
-        sequence_lengths: torch.Tensor | None = None,
+        max_seqlen: torch.Optional[Tensor] = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         x = x + self.self_attn(
             self.layer_norm1(x),
@@ -1067,7 +1067,7 @@ class LlavaOnevision2PatchMerger(nn.Module):
         context_dim: int,
         spatial_merge_size: int = 2,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         use_data_parallel: bool = False,
     ) -> None:
@@ -1097,7 +1097,7 @@ class LlavaOnevision2PatchMerger(nn.Module):
         )
 
     def forward(
-        self, x: torch.Tensor, patch_positions: torch.Tensor | None = None
+        self, x: torch.Tensor, patch_positions: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         # patch_positions accepted for API symmetry with the HF impl,
         # but unused: pixel_values already arrive in spatial-merge block
@@ -1134,7 +1134,7 @@ class LlavaOnevision2VisionTower(nn.Module):
         vision_config,
         text_hidden_size: int,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         use_data_parallel: bool = False,
     ) -> None:
@@ -1336,7 +1336,7 @@ class LlavaOnevision2ProcessingInfo(BaseProcessingInfo):
         image_height: int,
         num_frames: int = 1,
         do_resize: bool = True,
-        image_processor: Qwen2VLImageProcessor | None,
+        image_processor: Optional[Qwen2VLImageProcessor],
     ) -> tuple[ImageSize, int]:
         if image_processor is None:
             image_processor = self.get_image_processor()
@@ -1376,7 +1376,7 @@ class LlavaOnevision2ProcessingInfo(BaseProcessingInfo):
         *,
         image_width: int,
         image_height: int,
-        image_processor: Qwen2VLImageProcessor | None,
+        image_processor: Optional[Qwen2VLImageProcessor],
     ) -> int:
         _, n = self._get_vision_info(
             image_width=image_width,
@@ -1403,7 +1403,7 @@ class LlavaOnevision2ProcessingInfo(BaseProcessingInfo):
         image_width: int,
         image_height: int,
         num_frames: int,
-        image_processor: Qwen2VLImageProcessor | None = None,
+        image_processor: Optional[Qwen2VLImageProcessor] = None,
     ) -> int:
         _, n = self._get_vision_info(
             image_width=image_width,
@@ -1453,7 +1453,7 @@ class LlavaOnevision2ProcessingInfo(BaseProcessingInfo):
             num_frames=self.get_num_frames_with_most_features(seq_len, mm_counts),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": None}
 
 
@@ -1540,7 +1540,7 @@ class LlavaOnevision2MultiModalDataParser(MultiModalDataParser):
 
     def _parse_image_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[ImageItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[ImageItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             required, optional = self.embedding_field_sets("image")
@@ -2033,7 +2033,7 @@ class LlavaOnevision2ForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|vision_start|><|image_pad|><|vision_end|>"
         if modality.startswith("video"):
@@ -2096,7 +2096,7 @@ class LlavaOnevision2ForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> LlavaOnevision2ImageInputs | None:
+    ) -> Optional[LlavaOnevision2ImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -2162,7 +2162,7 @@ class LlavaOnevision2ForConditionalGeneration(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> LlavaOnevision2VideoPixelInputs | None:
+    ) -> Optional[LlavaOnevision2VideoPixelInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)
         patch_positions_videos = kwargs.pop("patch_positions_videos", None)
@@ -2266,7 +2266,7 @@ class LlavaOnevision2ForConditionalGeneration(
     def get_input_embeddings(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
     ) -> torch.Tensor:
         inputs_embeds = self.language_model.get_input_embeddings(input_ids)
         if multimodal_embeddings is not None and len(multimodal_embeddings) != 0:
@@ -2281,10 +2281,10 @@ class LlavaOnevision2ForConditionalGeneration(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         # V1 precomputes multimodal ``inputs_embeds`` via ``embed_multimodal`` /
         # ``get_input_embeddings``, so the model forward only threads them into
         # the language model (image + video share the same embedding merge).

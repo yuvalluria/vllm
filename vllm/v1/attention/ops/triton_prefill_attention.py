@@ -223,10 +223,10 @@ def context_attention_fwd(
     b_seq_len: torch.Tensor,
     max_input_len: int,
     is_causal: bool = True,
-    softmax_scale: float | None = None,
-    sliding_window_q: int | None = None,
-    sliding_window_k: int | None = None,
-    sinks: torch.Tensor | None = None,
+    softmax_scale: Optional[float] = None,
+    sliding_window_q: Optional[int] = None,
+    sliding_window_k: Optional[int] = None,
+    sinks: torch.Optional[Tensor] = None,
     sinks_bias_key0: bool = False,
 ):
     """

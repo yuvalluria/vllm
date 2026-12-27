@@ -4,7 +4,7 @@
 
 import ast
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, TYPE_CHECKING, ClassVar
 
 from torch import fx, nn
 
@@ -53,7 +53,7 @@ class MergedColumnParallelFuser(StackedFuser):
     @classmethod
     def match(
         cls, graph: fx.Graph, module: nn.Module
-    ) -> "MergedColumnParallelFuser | None":
+    ) -> "Optional[MergedColumnParallelFuser]":
         """Fuse the module's sibling linears when there is only one such group."""
         by_input: dict[fx.Node, list[fx.Node]] = {}
         for node in graph.nodes:

@@ -7,7 +7,7 @@ Architecture: Siglip2 vision tower + MLP projector + Phi3 language model.
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Any, Literal
+from typing import Optional, Union, Annotated, Any, Literal
 
 import torch
 import torch.nn as nn
@@ -69,7 +69,7 @@ _IMAGE_TOKEN_ID = 100256  # <|dummy_0|> in the Phi-4 tokenizer
 
 
 class Phi4SiglipProcessingInfo(BaseProcessingInfo):
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def _get_vision_config(self) -> dict:
@@ -260,7 +260,7 @@ class Phi4ForCausalLMV(nn.Module, SupportsMultiModal, SupportsPP):
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return DEFAULT_IMAGE_TOKEN
         raise ValueError("Only image modality is supported")
@@ -345,7 +345,7 @@ class Phi4ForCausalLMV(nn.Module, SupportsMultiModal, SupportsPP):
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Phi4SiglipImagePixelInputs | None:
+    ) -> Optional[Phi4SiglipImagePixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         pixel_attention_mask = kwargs.pop("pixel_attention_mask", None)
         spatial_shapes = kwargs.pop("spatial_shapes", None)
@@ -398,12 +398,12 @@ class Phi4ForCausalLMV(nn.Module, SupportsMultiModal, SupportsPP):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -418,7 +418,7 @@ class Phi4ForCausalLMV(nn.Module, SupportsMultiModal, SupportsPP):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

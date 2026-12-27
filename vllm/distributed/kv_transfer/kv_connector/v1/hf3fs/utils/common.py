@@ -46,7 +46,7 @@ class RequestSchedulingState:
     """Unified request scheduling state management."""
 
     request_id: str
-    request: Request | None = None
+    request: Optional[Request] = None
 
     # Token and block tracking
     token_ids: list[int] = field(default_factory=list)
@@ -54,7 +54,7 @@ class RequestSchedulingState:
     num_saved_blocks: int = 0
 
     # Load operation info
-    load_op: LoadBlockInfo | None = None
+    load_op: Optional[LoadBlockInfo] = None
 
     # Scheduling phase
     phase: str = "NEW"  # NEW -> WAITING_TO_LOAD -> ACTIVE -> FINISHED
@@ -94,15 +94,15 @@ class HF3FSRequestMetadata:
     request_id: str
     token_ids: list[int]
     block_ids: list[int]
-    load_block_op: LoadBlockInfo | None = None
-    save_block_op: SaveBlockInfo | None = None
+    load_block_op: Optional[LoadBlockInfo] = None
+    save_block_op: Optional[SaveBlockInfo] = None
 
     @staticmethod
     def from_scheduling_state(
         state: "RequestSchedulingState",
         block_size: int,
-        load_op: LoadBlockInfo | None = None,
-        skip_leading_blocks: int | None = None,
+        load_op: Optional[LoadBlockInfo] = None,
+        skip_leading_blocks: Optional[int] = None,
     ) -> Optional["HF3FSRequestMetadata"]:
         """Create request metadata from scheduling state."""
         token_count = len(state.token_ids)

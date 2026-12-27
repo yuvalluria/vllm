@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import time
-from typing import Any, TypeAlias
+from typing import Optional, Union, Any, TypeAlias
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -35,7 +35,7 @@ class ScoringRequestMixin(PoolingBasicRequestMixin, ClassifyRequestMixin):
             "applies to the combined query+document)."
         ),
     )
-    instruction: str | None = Field(
+    instruction: Optional[str] = Field(
         default=None,
         description=(
             "Task instruction prepended to each scored pair via the chat "
@@ -82,14 +82,14 @@ class ScoringRequestMixin(PoolingBasicRequestMixin, ClassifyRequestMixin):
 
 
 class ScoreDataRequest(ScoringRequestMixin):
-    data_1: ScoreInput | list[ScoreInput]
-    data_2: ScoreInput | list[ScoreInput]
+    data_1: Union[ScoreInput, list][ScoreInput]
+    data_2: Union[ScoreInput, list][ScoreInput]
 
 
 class ScoreQueriesDocumentsRequest(ScoringRequestMixin):
     # --8<-- [start:score-request-params]
-    queries: ScoreInput | list[ScoreInput]
-    documents: ScoreInput | list[ScoreInput]
+    queries: Union[ScoreInput, list][ScoreInput]
+    documents: Union[ScoreInput, list][ScoreInput]
     # --8<-- [end:score-request-params]
 
     @property
@@ -102,8 +102,8 @@ class ScoreQueriesDocumentsRequest(ScoringRequestMixin):
 
 
 class ScoreQueriesItemsRequest(ScoringRequestMixin):
-    queries: ScoreInput | list[ScoreInput]
-    items: ScoreInput | list[ScoreInput]
+    queries: Union[ScoreInput, list][ScoreInput]
+    items: Union[ScoreInput, list][ScoreInput]
 
     @property
     def data_1(self):
@@ -115,8 +115,8 @@ class ScoreQueriesItemsRequest(ScoringRequestMixin):
 
 
 class ScoreTextRequest(ScoringRequestMixin):
-    text_1: ScoreInput | list[ScoreInput]
-    text_2: ScoreInput | list[ScoreInput]
+    text_1: Union[ScoreInput, list][ScoreInput]
+    text_2: Union[ScoreInput, list][ScoreInput]
 
     @property
     def data_1(self):
@@ -128,26 +128,24 @@ class ScoreTextRequest(ScoringRequestMixin):
 
 
 ScoreRequest: TypeAlias = (
-    ScoreQueriesDocumentsRequest
-    | ScoreQueriesItemsRequest
-    | ScoreDataRequest
-    | ScoreTextRequest
+    Union[ScoreQueriesDocumentsRequest, ScoreQueriesItemsRequest]
+    | Union[ScoreDataRequest, ScoreTextRequest]
 )
 
 
 class RerankRequest(ScoringRequestMixin):
     # --8<-- [start:rerank-request-params]
     query: ScoreInput
-    documents: ScoreInput | list[ScoreInput]
+    documents: Union[ScoreInput, list][ScoreInput]
     top_n: int = Field(default=0, ge=0)
     # --8<-- [end:rerank-request-params]
 
 
-ScoringRequest: TypeAlias = ScoreRequest | RerankRequest
+ScoringRequest: TypeAlias = Union[ScoreRequest, RerankRequest]
 
 
 class RerankDocument(BaseModel):
-    text: str | None = None
+    text: Optional[str] = None
     multi_modal: list[ScoreContentPartParam] | None = None
 
 
@@ -184,4 +182,4 @@ class ScoreResponse(OpenAIBaseModel):
     usage: UsageInfo
 
 
-ScoringResponse: TypeAlias = RerankResponse | ScoreResponse
+ScoringResponse: TypeAlias = Union[RerankResponse, ScoreResponse]

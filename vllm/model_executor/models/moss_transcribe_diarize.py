@@ -12,7 +12,7 @@ The checkpoint layout is:
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import regex as re
 import torch
@@ -100,15 +100,15 @@ class MossTranscribeDiarizeAudioInputs(TensorSchema):
     type: Literal["audio_features"] = "audio_features"
 
     input_features: Annotated[
-        torch.Tensor | None,
+        torch.Optional[Tensor],
         TensorShape("c", "m", "f"),
     ]
     audio_feature_lengths: Annotated[
-        torch.Tensor | None,
+        torch.Optional[Tensor],
         TensorShape("c"),
     ]
     audio_chunk_counts: Annotated[
-        torch.Tensor | None,
+        torch.Optional[Tensor],
         TensorShape("n"),
     ]
 
@@ -130,7 +130,7 @@ class MossTranscribeDiarizeEmbeddingInputs(TensorSchema):
 
 
 MossTranscribeDiarizeInputs: TypeAlias = (
-    MossTranscribeDiarizeAudioInputs | MossTranscribeDiarizeEmbeddingInputs
+    Union[MossTranscribeDiarizeAudioInputs, MossTranscribeDiarizeEmbeddingInputs]
 )
 
 
@@ -289,7 +289,7 @@ class MossTranscribeDiarizeWhisperEncoder(WhisperEncoder):
             prefix=prefix,
         )
         self.audio_merge_size = int(vllm_config.model_config.hf_config.audio_merge_size)
-        self.max_encoder_batch: int | None = None
+        self.max_encoder_batch: Optional[int] = None
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
         weights = _create_fake_bias_for_k_proj(weights, ".k_proj.weight")
@@ -299,7 +299,7 @@ class MossTranscribeDiarizeWhisperEncoder(WhisperEncoder):
     def forward(
         self,
         input_features: torch.Tensor,
-        audio_feature_lengths: torch.Tensor | None = None,
+        audio_feature_lengths: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert audio_feature_lengths is not None
         if input_features.numel() == 0:
@@ -366,7 +366,7 @@ def _mtd_field_config(
 class MossTranscribeDiarizeMultiModalDataParser(MultiModalDataParser):
     def _parse_audio_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[AudioItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[AudioItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             return DictEmbeddingItems(
@@ -380,7 +380,7 @@ class MossTranscribeDiarizeMultiModalDataParser(MultiModalDataParser):
 
 
 class MossTranscribeDiarizeProcessingInfo(BaseProcessingInfo):
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": 1}
 
     def get_hf_processor(self, **kwargs: object) -> Any:
@@ -591,7 +591,7 @@ class MossTranscribeDiarizeForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         return AUDIO_PLACEHOLDER if modality.startswith("audio") else None
 
     @classmethod
@@ -613,7 +613,7 @@ class MossTranscribeDiarizeForConditionalGeneration(
         audio_duration_s: float,
         stt_config: SpeechToTextConfig,
         model_config: ModelConfig,
-    ) -> int | None:
+    ) -> Optional[int]:
         processor = cached_processor_from_config(model_config)
         num_samples = math.ceil(audio_duration_s * stt_config.sample_rate)
         return _compute_total_audio_tokens(
@@ -724,7 +724,7 @@ class MossTranscribeDiarizeForConditionalGeneration(
     def _parse_and_validate_audio_input(
         self,
         **kwargs: object,
-    ) -> MossTranscribeDiarizeInputs | None:
+    ) -> Optional[MossTranscribeDiarizeInputs]:
         input_features = kwargs.pop("input_features", None)
         audio_embeds = kwargs.pop("audio_embeds", None)
         audio_feature_lengths = kwargs.pop("audio_feature_lengths", None)
@@ -811,9 +811,9 @@ class MossTranscribeDiarizeForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self.language_model.embed_input_ids(input_ids)
         if not multimodal_embeddings:
@@ -826,12 +826,12 @@ class MossTranscribeDiarizeForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
         return self.language_model(
@@ -841,7 +841,7 @@ class MossTranscribeDiarizeForConditionalGeneration(
             inputs_embeds=inputs_embeds,
         )
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

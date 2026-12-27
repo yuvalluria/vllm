@@ -83,7 +83,7 @@ class IpcBuffer:
         err, local_handle = cudart.cudaIpcGetMemHandle(self.local_ptr)
         _check(err)
 
-        all_handles: list[bytes | None] = [None] * world_size
+        all_handles: list[Optional[bytes]] = [None] * world_size
         torch.distributed.all_gather_object(
             all_handles, bytes(local_handle.reserved), group=process_group
         )
@@ -267,7 +267,7 @@ _workspace_cache: dict = {}
 def get_allreduce_workspace(
     rank: int,
     world_size: int,
-    comm_size: int | None = None,
+    comm_size: Optional[int] = None,
     max_tokens: int = 16384,
     process_group=None,
 ) -> torch.Tensor:

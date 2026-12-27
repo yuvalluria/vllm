@@ -197,7 +197,7 @@ class CompressedTensorsW8A8Fp8(CompressedTensorsScheme):
     def apply_weights(
         self,
         layer: torch.nn.Module,
-        x: torch.Tensor | QuantizedActivation,
-        bias: torch.Tensor | None = None,
+        x: torch.Union[Tensor, QuantizedActivation],
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.fp8_linear.apply_weights(layer, x, bias)

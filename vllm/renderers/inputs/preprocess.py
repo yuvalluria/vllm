@@ -5,7 +5,7 @@ Schemas and utilities for preprocessing inputs.
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, NamedTuple, TypeAlias, TypedDict, overload
+from typing import Optional, Union, TYPE_CHECKING, NamedTuple, TypeAlias, TypedDict, overload
 
 from vllm.inputs import (
     EmbedsPrompt,
@@ -28,25 +28,24 @@ if TYPE_CHECKING:
 
 @overload
 def prompt_to_seq(
-    prompt_or_prompts: SingletonPrompt | bytes | Sequence[SingletonPrompt | bytes],
+    prompt_or_prompts: Union[SingletonPrompt, bytes] | Sequence[Union[SingletonPrompt, bytes]],
 ) -> Sequence[SingletonPrompt]: ...
 
 
 @overload
 def prompt_to_seq(  # type: ignore[misc]
-    prompt_or_prompts: ExplicitEncoderDecoderPrompt
-    | Sequence[ExplicitEncoderDecoderPrompt],
+    prompt_or_prompts: Union[ExplicitEncoderDecoderPrompt, Sequence][ExplicitEncoderDecoderPrompt],
 ) -> Sequence[ExplicitEncoderDecoderPrompt]: ...
 
 
 @overload
 def prompt_to_seq(  # type: ignore[misc]
-    prompt_or_prompts: PromptType | Sequence[PromptType],
+    prompt_or_prompts: Union[PromptType, Sequence][PromptType],
 ) -> Sequence[PromptType]: ...
 
 
 def prompt_to_seq(
-    prompt_or_prompts: PromptType | bytes | Sequence[PromptType | bytes],
+    prompt_or_prompts: Union[PromptType, bytes] | Sequence[Union[PromptType, bytes]],
 ) -> Sequence[PromptType]:
     if isinstance(prompt_or_prompts, (dict, str, bytes)) or (
         len(prompt_or_prompts) > 0 and is_list_of(prompt_or_prompts, int)
@@ -57,8 +56,7 @@ def prompt_to_seq(
 
 
 def conversation_to_seq(
-    conversation_or_conversations: list["ChatCompletionMessageParam"]
-    | Sequence[list["ChatCompletionMessageParam"]],
+    conversation_or_conversations: Union[list["ChatCompletionMessageParam"], Sequence[list["ChatCompletionMessageParam"]]],
 ) -> Sequence[list["ChatCompletionMessageParam"]]:
     if len(conversation_or_conversations) > 0 and is_list_of(
         conversation_or_conversations, dict
@@ -68,21 +66,21 @@ def conversation_to_seq(
     return conversation_or_conversations  # type: ignore[return-value]
 
 
-DecoderOnlyDictPrompt: TypeAlias = TextPrompt | TokensPrompt | EmbedsPrompt
+DecoderOnlyDictPrompt: TypeAlias = Union[TextPrompt, TokensPrompt] | EmbedsPrompt
 """
 A [`DecoderOnlyPrompt`][vllm.inputs.llm.DecoderOnlyPrompt]
 that has been standardized into a dictionary.
 """
 
 
-EncoderDictPrompt: TypeAlias = TextPrompt | TokensPrompt
+EncoderDictPrompt: TypeAlias = Union[TextPrompt, TokensPrompt]
 """
 A [`EncoderPrompt`][vllm.inputs.llm.EncoderPrompt]
 that has been standardized into a dictionary.
 """
 
 
-DecoderDictPrompt: TypeAlias = TextPrompt | TokensPrompt
+DecoderDictPrompt: TypeAlias = Union[TextPrompt, TokensPrompt]
 """
 A [`DecoderPrompt`][vllm.inputs.llm.DecoderPrompt]
 that has been standardized into a dictionary.
@@ -97,11 +95,11 @@ class EncoderDecoderDictPrompt(TypedDict):
 
     encoder_prompt: EncoderDictPrompt
 
-    decoder_prompt: DecoderDictPrompt | None
+    decoder_prompt: Optional[DecoderDictPrompt]
 
 
 SingletonDictPrompt: TypeAlias = (
-    DecoderOnlyDictPrompt | EncoderDictPrompt | DecoderDictPrompt
+    Union[DecoderOnlyDictPrompt, EncoderDictPrompt] | DecoderDictPrompt
 )
 """
 A [`SingletonPrompt`][vllm.inputs.llm.SingletonPrompt]
@@ -109,7 +107,7 @@ that has been standardized into a dictionary.
 """
 
 
-DictPrompt: TypeAlias = DecoderOnlyDictPrompt | EncoderDecoderDictPrompt
+DictPrompt: TypeAlias = Union[DecoderOnlyDictPrompt, EncoderDecoderDictPrompt]
 """
 A [`PromptType`][vllm.inputs.llm.PromptType]
 that has been standardized into a dictionary.
@@ -129,7 +127,7 @@ def _validate_prompt_dict(prompt: Mapping[str, object]) -> None:
         raise TypeError("Prompt text should be a string")
 
 
-def parse_dec_only_prompt(prompt: PromptType | object) -> DecoderOnlyDictPrompt:
+def parse_dec_only_prompt(prompt: Union[PromptType, object]) -> DecoderOnlyDictPrompt:
     """
     Parse a prompt for a decoder-only model and normalize it to a dictionary.
     """
@@ -160,7 +158,7 @@ def parse_dec_only_prompt(prompt: PromptType | object) -> DecoderOnlyDictPrompt:
     raise TypeError("Prompt should be a string, list of tokens, or dictionary")
 
 
-def _parse_enc_prompt(prompt: PromptType | object) -> EncoderDictPrompt:
+def _parse_enc_prompt(prompt: Union[PromptType, object]) -> EncoderDictPrompt:
     if isinstance(prompt, str):
         return TextPrompt(prompt=prompt)
 
@@ -184,7 +182,7 @@ def _parse_enc_prompt(prompt: PromptType | object) -> EncoderDictPrompt:
     raise TypeError("Prompt should be a string, list of tokens, or dictionary")
 
 
-def _parse_dec_prompt(prompt: PromptType | object) -> DecoderDictPrompt:
+def _parse_dec_prompt(prompt: Union[PromptType, object]) -> DecoderDictPrompt:
     if isinstance(prompt, str):
         return TextPrompt(prompt=prompt)
 
@@ -215,7 +213,7 @@ def _parse_dec_prompt(prompt: PromptType | object) -> DecoderDictPrompt:
     raise TypeError("Prompt should be a string, list of tokens, or dictionary")
 
 
-def parse_enc_dec_prompt(prompt: PromptType | object) -> EncoderDecoderDictPrompt:
+def parse_enc_dec_prompt(prompt: Union[PromptType, object]) -> EncoderDecoderDictPrompt:
     """
     Parse a prompt for an encoder-decoder model and normalize it to a dictionary.
     """
@@ -240,9 +238,9 @@ def parse_model_prompt(model_config: "ModelConfig", prompt: object):
 
 
 class PromptComponents(NamedTuple):
-    text: str | None = None
+    text: Optional[str] = None
     token_ids: list[int] | None = None
-    embeds: "torch.Tensor | None" = None
+    embeds: "torch.Optional[Tensor]" = None
 
 
 def extract_target_prompt(model_config: "ModelConfig", prompt: object):
@@ -255,7 +253,7 @@ def extract_target_prompt(model_config: "ModelConfig", prompt: object):
 
 def extract_prompt_components(
     model_config: "ModelConfig",
-    prompt: PromptType | EngineInput,
+    prompt: Union[PromptType, EngineInput],
 ) -> PromptComponents:
     target_prompt = extract_target_prompt(model_config, prompt)
 
@@ -268,7 +266,7 @@ def extract_prompt_components(
 
 def extract_prompt_len(
     model_config: "ModelConfig",
-    prompt: PromptType | EngineInput,
+    prompt: Union[PromptType, EngineInput],
 ):
     target_prompt = extract_target_prompt(model_config, prompt)
 

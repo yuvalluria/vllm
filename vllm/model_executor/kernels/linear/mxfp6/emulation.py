@@ -58,12 +58,12 @@ class EmulationMxfp6LinearKernel(MxFp6LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         return True, None
 
     @classmethod
-    def can_implement(cls, config: MxFp6LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: MxFp6LinearLayerConfig) -> tuple[bool, Optional[str]]:
         if config.weight_quant_key not in (
             kMxfp6E2M3Static,
             kMxfp6E3M2Static,
@@ -86,7 +86,7 @@ class EmulationMxfp6LinearKernel(MxFp6LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         dq_w = self.dequant_func(layer.weight, layer.weight_scale, x.dtype)
         qdq_x = self.quant_dequant_func(x)

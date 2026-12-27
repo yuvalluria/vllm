@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -251,7 +251,7 @@ class FlexKVConnectorV1(KVConnectorBase_V1):
         """
         return self._flexkv_connector.take_events()
 
-    def get_kv_connector_stats(self) -> KVConnectorStats | None:
+    def get_kv_connector_stats(self) -> Optional[KVConnectorStats]:
         """Get the KV connector stats collected during the last interval."""
         return self._flexkv_connector.get_kv_connector_stats()
 

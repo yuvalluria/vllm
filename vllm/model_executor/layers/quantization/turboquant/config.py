@@ -7,7 +7,7 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Union, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from vllm.config import ModelConfig
@@ -159,7 +159,7 @@ class TurboQuantConfig:
     def slot_size(self) -> int:
         """Total packed bytes per head per position (key + value combined).
 
-        Layout: [key_packed | value_packed]
+        Layout: [Union[key_packed, value_packed]]
         """
         return self.key_packed_size + self.value_packed_size
 

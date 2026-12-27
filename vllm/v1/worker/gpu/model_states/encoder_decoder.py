@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 import numpy as np
 import torch
@@ -50,7 +50,7 @@ class EncoderDecoderModelState(ModelState):
         self,
         vllm_config: VllmConfig,
         model: nn.Module,
-        encoder_cache: EncoderCache | None,
+        encoder_cache: Optional[EncoderCache],
         device: torch.device,
     ) -> None:
         assert encoder_cache is not None

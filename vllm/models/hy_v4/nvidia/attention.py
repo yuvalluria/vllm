@@ -13,7 +13,7 @@ The per-head learnable sink is supported through `.flashmla_sparse`, which
 subclasses the platform's sparse MLA backend to forward ``attn_sink``.
 """
 
-from typing import cast
+from typing import Optional, Union, cast
 
 import regex as re
 import torch
@@ -128,12 +128,12 @@ class Indexer(nn.Module):
     def __init__(
         self,
         vllm_config: VllmConfig,
-        config: DeepseekV2Config | DeepseekV3Config,
+        config: Union[DeepseekV2Config, DeepseekV3Config],
         hidden_size: int,
         q_lora_rank: int,
-        quant_config: QuantizationConfig | None,
-        cache_config: CacheConfig | None,
-        topk_indices_buffer: torch.Tensor | None,
+        quant_config: Optional[QuantizationConfig],
+        cache_config: Optional[CacheConfig],
+        topk_indices_buffer: torch.Optional[Tensor],
         prefix: str = "",
     ):
         super().__init__()
@@ -284,13 +284,13 @@ class HYV4MLAAttention(nn.Module):
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
         v_head_dim: int,
-        q_lora_rank: int | None,
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         max_position_embeddings: int = 8192,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         layer_idx: int = 0,
     ) -> None:
         super().__init__()
@@ -419,8 +419,8 @@ class HYV4MLAAttention(nn.Module):
             rope_parameters=config.rope_parameters,
             is_neox_style=False,
         )
-        self.indexer_rope_emb: nn.Module | None
-        self.indexer: Indexer | None
+        self.indexer_rope_emb: nn.Optional[Module]
+        self.indexer: Optional[Indexer]
         if self.create_indexer:
             # The checkpoint stores indexer q_pe/k_pe in interleaved
             # (Megatron/PTM) layout, so the indexer must use interleaved RoPE
@@ -453,7 +453,7 @@ class HYV4MLAAttention(nn.Module):
             self.indexer = None
 
         self.gated_mla = bool(getattr(config, "gated_mla", False))
-        self.linear_gate: ColumnParallelLinear | None
+        self.linear_gate: Optional[ColumnParallelLinear]
         if self.gated_mla:
             if config.gating_type == "headwise":
                 self.gate_projection_size_per_head = 1
@@ -518,7 +518,7 @@ class HYV4MLAAttention(nn.Module):
         )
 
     @property
-    def topk_indices_buffer(self) -> torch.Tensor | None:
+    def topk_indices_buffer(self) -> torch.Optional[Tensor]:
         """The sparse top-k index buffer this layer reads from.
 
         The real consumer is ``mla_attn.impl``, an ``AttentionImpl`` rather than
@@ -659,7 +659,7 @@ class HYV4MLAAttention(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        llama_4_scaling: torch.Tensor | None = None,
+        llama_4_scaling: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         q_c = None
         if self.q_lora_rank is not None:
@@ -737,7 +737,7 @@ class HYV4MLAAttention(nn.Module):
     def _indexer_and_attn(
         self,
         hidden_states: torch.Tensor,
-        q_c: torch.Tensor | None,
+        q_c: torch.Optional[Tensor],
         positions: torch.Tensor,
         q: torch.Tensor,
         kv_c_normed: torch.Tensor,

@@ -27,7 +27,7 @@
 from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from functools import lru_cache, partial
 from itertools import islice
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import torch
@@ -405,7 +405,7 @@ class Qwen3_VisionMLP(nn.Module):
         hidden_features: int,
         bias: bool = False,
         act_fn: Callable[[torch.Tensor], torch.Tensor] = F.silu,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -454,7 +454,7 @@ class Qwen3_VisionBlock(nn.Module):
         mlp_hidden_dim: int,
         act_fn: Callable[[torch.Tensor], torch.Tensor] = F.silu,
         norm_layer: Callable[[int], nn.Module] | None = None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -508,7 +508,7 @@ class Qwen3_VisionPatchMerger(nn.Module):
         norm_layer: Callable[[int], nn.Module] | None = None,
         spatial_merge_size: int = 2,
         use_postshuffle_norm: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -565,7 +565,7 @@ class Qwen3_VisionTransformer(nn.Module):
         self,
         vision_config: Qwen3VLVisionConfig,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -754,11 +754,11 @@ class Qwen3_VisionTransformer(nn.Module):
         self,
         grid_thw_list: list[list[int]],
         *,
-        max_batch_size: int | None = None,
-        max_frames_per_batch: int | None = None,
-        max_seqlen_override: int | None = None,
-        device: torch.device | None = None,
-    ) -> dict[str, torch.Tensor | None]:
+        max_batch_size: Optional[int] = None,
+        max_frames_per_batch: Optional[int] = None,
+        max_seqlen_override: Optional[int] = None,
+        device: torch.Optional[device] = None,
+    ) -> dict[str, torch.Optional[Tensor]]:
         """Compute encoder metadata from grid_thw_list.
 
         Shared by the eager forward path, CUDA graph capture, and
@@ -780,7 +780,7 @@ class Qwen3_VisionTransformer(nn.Module):
         if device is None:
             device = self.device
 
-        metadata: dict[str, torch.Tensor | None] = {}
+        metadata: dict[str, torch.Optional[Tensor]] = {}
 
         # Positional embeddings
         metadata["pos_embeds"] = self.fast_pos_embed_interpolate(grid_thw_list)
@@ -849,7 +849,7 @@ class Qwen3_VisionTransformer(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        grid_thw: torch.Tensor | list[list[int]],
+        grid_thw: torch.Union[Tensor, list][list[int]],
         *,
         encoder_metadata: dict[str, torch.Tensor] | None = None,
     ) -> torch.Tensor:
@@ -939,9 +939,9 @@ class Qwen3VLProcessingInfo(Qwen2VLProcessingInfo):
         image_height: int,
         num_frames: int = 2,
         do_resize: bool = True,
-        image_processor: Qwen2VLImageProcessor | Qwen3VLVideoProcessor,
+        image_processor: Union[Qwen2VLImageProcessor, Qwen3VLVideoProcessor],
         mm_kwargs: Mapping[str, object],
-        modality: str | None = None,
+        modality: Optional[str] = None,
     ) -> tuple[ImageSize, int]:
         is_video = isinstance(image_processor, Qwen3VLVideoProcessor)
 
@@ -956,7 +956,7 @@ class Qwen3VLProcessingInfo(Qwen2VLProcessingInfo):
         mm_kwargs = self.ctx.get_merged_mm_kwargs(mm_kwargs, modality=modality)
         size = image_processor.size
         if override_size := mm_kwargs.get("size"):
-            size = size | override_size
+            size = Union[size, override_size]
         if (override_min_pixels := mm_kwargs.get("min_pixels")) is not None:
             size = size | {"shortest_edge": override_min_pixels}
         if (override_max_pixels := mm_kwargs.get("max_pixels")) is not None:
@@ -1056,9 +1056,9 @@ class Qwen3VLProcessingInfo(Qwen2VLProcessingInfo):
     def _get_video_second_idx(
         self,
         metadata: dict[str, Any],
-        do_sample_frames: bool | None = None,
-        sampled_fps: float | None = None,
-        sampled_num_frames: int | None = None,
+        do_sample_frames: Optional[bool] = None,
+        sampled_fps: Optional[float] = None,
+        sampled_num_frames: Optional[int] = None,
     ) -> list[int]:
         video_processor = self.get_video_processor()
         temporal_patch_size = video_processor.temporal_patch_size
@@ -1247,7 +1247,7 @@ class Qwen3VLDummyInputsBuilder(BaseDummyInputsBuilder[Qwen3VLProcessingInfo]):
         height: int,
         num_frames: int,
         num_videos: int,
-        overrides: VideoDummyOptions | None = None,
+        overrides: Optional[VideoDummyOptions] = None,
     ) -> list[VideoItem]:
         videos = super()._get_dummy_videos(
             width=width,
@@ -1375,7 +1375,7 @@ class Qwen3VLMultiModalProcessor(BaseMultiModalProcessor[Qwen3VLProcessingInfo])
                     video_size = dict(self.info.get_video_processor().size)
                     size_override = merged.get("size")
                     if size_override is not None:
-                        video_size = video_size | size_override
+                        video_size = Union[video_size, size_override]
                     min_pixels = merged.get("min_pixels")
                     if min_pixels is not None:
                         video_size["shortest_edge"] = min_pixels
@@ -1627,7 +1627,7 @@ class Qwen3VLMultiModalProcessor(BaseMultiModalProcessor[Qwen3VLProcessingInfo])
     def get_video_repl(
         *,
         tokens_per_frame: list[int],
-        timestamps: list[float | int] | torch.Tensor,
+        timestamps: list[Union[float, int]] | torch.Tensor,
         tokenizer: TokenizerLike,
         vision_start_token_id: int,
         vision_end_token_id: int,
@@ -1701,13 +1701,13 @@ class Qwen3VLMultiModalProcessor(BaseMultiModalProcessor[Qwen3VLProcessingInfo])
 class Qwen3LLMModel(Qwen3Model):
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         # args for deepstack
-        deepstack_input_embeds: IntermediateTensors | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        deepstack_input_embeds: Optional[IntermediateTensors] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -1827,7 +1827,7 @@ class Qwen3VLForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|vision_start|><|image_pad|><|vision_end|>"
         if modality.startswith("video"):
@@ -1838,7 +1838,7 @@ class Qwen3VLForConditionalGeneration(
     def _init_video_pruning(self, multimodal_config: MultiModalConfig) -> None:
         pruning_spec = multimodal_config.get_video_pruning_spec()
         if pruning_spec is None:
-            self.video_pruning_method: VideoPruningMethod | None = None
+            self.video_pruning_method: Optional[VideoPruningMethod] = None
             self.video_pruning_rate = multimodal_config.video_pruning_rate
         else:
             self.video_pruning_method, self.video_pruning_rate = pruning_spec
@@ -1916,7 +1916,7 @@ class Qwen3VLForConditionalGeneration(
     def _get_deepstack_input_embeds(
         self,
         num_tokens: int,
-    ) -> IntermediateTensors | None:
+    ) -> Optional[IntermediateTensors]:
         if not getattr(self, "deepstack_input_embeds", None):
             return None  # If vision tower is skipped
         if num_tokens > self.deepstack_input_embeds[0].size(0):
@@ -2247,7 +2247,7 @@ class Qwen3VLForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Qwen2_5_VLImageInputs | None:
+    ) -> Optional[Qwen2_5_VLImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -2271,7 +2271,7 @@ class Qwen3VLForConditionalGeneration(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> Qwen2_5_VLVideoInputs | None:
+    ) -> Optional[Qwen2_5_VLVideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_embeds = kwargs.pop("video_embeds", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)
@@ -2889,7 +2889,7 @@ class Qwen3VLForConditionalGeneration(
 
         return mm_embeddings_out, positions, mrope_positions_delta
 
-    def embed_multimodal(self, **kwargs: object) -> MultiModalEmbeddings | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[MultiModalEmbeddings]:
         mm_input_by_modality = self._parse_and_validate_multimodal_inputs(**kwargs)
         if not mm_input_by_modality:
             return None
@@ -2963,9 +2963,9 @@ class Qwen3VLForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self._embed_text_input_ids(
             input_ids,
@@ -3003,12 +3003,12 @@ class Qwen3VLForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for Qwen3VL.
 
         Args:
@@ -3060,7 +3060,7 @@ class Qwen3VLForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

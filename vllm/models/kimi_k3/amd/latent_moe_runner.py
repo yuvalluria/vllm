@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import cast
+from typing import Optional, cast
 
 import torch
 
@@ -59,7 +59,7 @@ class ROCmLatentMoERunner(MoERunner):
         self,
         fused_output: torch.Tensor,
         shared_output: torch.Tensor,
-        trunc_size: int | None,
+        trunc_size: Optional[int],
     ) -> torch.Tensor:
         """
         Tier 2: column-parallel up-projection folded into the final reduce.
@@ -96,8 +96,8 @@ class ROCmLatentMoERunner(MoERunner):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-        shared_experts_input: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
+        shared_experts_input: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if self._tail_shardable and not self._fused_output_is_reduced:
             return self._fused_forward(
@@ -111,8 +111,8 @@ class ROCmLatentMoERunner(MoERunner):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None,
-        shared_experts_input: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         # When the caller pre-applies the routed input transform outside the
         # runner (e.g. to overlap it on a separate stream), it passes the

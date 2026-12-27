@@ -13,7 +13,7 @@ def register_api_routers(
     args: Namespace,
     app: FastAPI,
     supported_tasks: tuple["SupportedTask", ...],
-    model_config: ModelConfig | None = None,
+    model_config: Optional[ModelConfig] = None,
 ):
     from vllm.entrypoints.serve import register_vllm_serve_api_routers
 

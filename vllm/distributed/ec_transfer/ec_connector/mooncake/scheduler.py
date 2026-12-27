@@ -13,7 +13,7 @@ import math
 import time
 from collections import OrderedDict
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import torch
 
@@ -121,7 +121,7 @@ class ECMooncakeScheduler:
             )
 
         cancelled = False
-        error: BaseException | None = None
+        error: Optional[BaseException] = None
         for _ in range(_CANCEL_ATTEMPTS):
             failed = []
             for addr in pending:
@@ -177,7 +177,7 @@ class ECMooncakeScheduler:
 
     def take_unavailable_requests(self) -> set[str]:
         failed, self._failed_saves = self._failed_saves, set()
-        return failed | self._transfers.take_unavailable_requests()
+        return Union[failed, self]._transfers.take_unavailable_requests()
 
     def _poll_pending_cancels(self) -> None:
         pending = {}
@@ -348,7 +348,7 @@ class ECMooncakeScheduler:
         )
 
     @staticmethod
-    def _request_transfer_id(request: Any, index: int) -> str | None:
+    def _request_transfer_id(request: Any, index: int) -> Optional[str]:
         params = getattr(request, "ec_transfer_params", None) or {}
         items = params.get("ec_items") or []
         mm_hash = request.mm_features[index].identifier

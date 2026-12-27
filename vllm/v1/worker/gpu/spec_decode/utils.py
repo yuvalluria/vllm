@@ -9,14 +9,14 @@ from vllm.v1.worker.gpu.input_batch import InputBatch
 
 
 class DraftTokensHandler:
-    def __init__(self, device: torch.device | None = None):
+    def __init__(self, device: torch.Optional[device] = None):
         self.device = device
         self.copy_stream = torch.cuda.Stream(device)
         # Blocking (sleep) event to avoid busy-polling the CUDA driver lock.
         self.copy_event = torch.cuda.Event(blocking=True)
 
         self.req_ids: list[str] = []
-        self.draft_tokens_np: np.ndarray | None = None
+        self.draft_tokens_np: np.Optional[ndarray] = None
         self.num_draft_tokens: int = 0
 
     def set_draft_tokens(
@@ -42,7 +42,7 @@ class DraftTokensHandler:
             draft_tokens.record_stream(self.copy_stream)
             self.copy_event.record()
 
-    def get_draft_tokens(self) -> DraftTokenIds | None:
+    def get_draft_tokens(self) -> Optional[DraftTokenIds]:
         if self.draft_tokens_np is not None:
             self.copy_event.synchronize()
             draft_token_ids = self.draft_tokens_np.tolist()

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -29,8 +29,8 @@ class FusedMoEMethodBase(QuantizeMethodBase):
     def __init__(self, moe: FusedMoEConfig):
         super().__init__()
         self.moe: FusedMoEConfig = moe
-        self.moe_quant_config: FusedMoEQuantConfig | None = None
-        self.moe_kernel: mk.FusedMoEKernel | None = None
+        self.moe_quant_config: Optional[FusedMoEQuantConfig] = None
+        self.moe_kernel: mk.Optional[FusedMoEKernel] = None
 
     @property
     def supports_internal_mk(self) -> bool:
@@ -103,11 +103,11 @@ class FusedMoEMethodBase(QuantizeMethodBase):
     @abstractmethod
     def get_fused_moe_quant_config(
         self, layer: "RoutedExperts"
-    ) -> FusedMoEQuantConfig | None:
+    ) -> Optional[FusedMoEQuantConfig]:
         raise NotImplementedError
 
     @property
-    def topk_indices_dtype(self) -> torch.dtype | None:
+    def topk_indices_dtype(self) -> torch.Optional[dtype]:
         if self.moe_kernel is not None:
             return self.moe_kernel.prepare_finalize.topk_indices_dtype()
         return None
@@ -148,8 +148,8 @@ class FusedMoEMethodBase(QuantizeMethodBase):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: "SharedExperts | None",
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: "Optional[SharedExperts]",
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         """
         Apply the MoE operation using modular kernels.
@@ -171,8 +171,8 @@ class FusedMoEMethodBase(QuantizeMethodBase):
         layer: "RoutedExperts",
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        input_ids: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         """
         Apply the MoE operation using monolithic kernels.
 

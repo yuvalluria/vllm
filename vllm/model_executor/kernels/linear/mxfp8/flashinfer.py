@@ -29,8 +29,8 @@ class FlashInferCutlassMxfp8LinearKernel(Mxfp8LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not (
             current_platform.is_cuda() and current_platform.has_device_capability(100)
         ):
@@ -40,7 +40,7 @@ class FlashInferCutlassMxfp8LinearKernel(Mxfp8LinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, c: Mxfp8LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: Mxfp8LinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def input_quant_key(self) -> QuantKey:
@@ -63,8 +63,8 @@ class FlashInferCutlassMxfp8LinearKernel(Mxfp8LinearKernel):
     def apply_weights(
         self,
         layer: torch.nn.Module,
-        x: torch.Tensor | QuantizedActivation,
-        bias: torch.Tensor | None = None,
+        x: torch.Union[Tensor, QuantizedActivation],
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         weight = layer.weight
         weight_scale = layer.weight_scale
@@ -119,8 +119,8 @@ class FlashInferCutedslMxfp8LinearKernel(Mxfp8LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not (
             current_platform.is_cuda()
             and current_platform.is_device_capability_family(100)
@@ -131,7 +131,7 @@ class FlashInferCutedslMxfp8LinearKernel(Mxfp8LinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, c: Mxfp8LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: Mxfp8LinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def input_quant_key(self) -> QuantKey:
@@ -155,8 +155,8 @@ class FlashInferCutedslMxfp8LinearKernel(Mxfp8LinearKernel):
     def apply_weights(
         self,
         layer: torch.nn.Module,
-        x: torch.Tensor | QuantizedActivation,
-        bias: torch.Tensor | None = None,
+        x: torch.Union[Tensor, QuantizedActivation],
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         weight = layer.weight  # [K, N], column-major
         weight_scale = layer.weight_scale
@@ -208,8 +208,8 @@ class FlashInferTrtllmMxfp8LinearKernel(Mxfp8LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not (
             current_platform.is_cuda()
             and current_platform.is_device_capability_family(100)
@@ -220,7 +220,7 @@ class FlashInferTrtllmMxfp8LinearKernel(Mxfp8LinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, c: Mxfp8LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: Mxfp8LinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -268,7 +268,7 @@ class FlashInferTrtllmMxfp8LinearKernel(Mxfp8LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert x.dtype == torch.bfloat16, (
             f"FlashInfer TRTLLM MXFP8 requires bfloat16 activations, got {x.dtype}."

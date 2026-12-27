@@ -8,7 +8,7 @@ happen during model execution.
 
 import sys
 import time
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -414,7 +414,7 @@ def flashinfer_autotune(runner: "GPUModelRunner") -> None:
     # MoE kernel entirely, and cause hang due to all-reduce collective
     # during synchronized autotuning.
     # Read cached autotune results and broadcast to all ranks.
-    cached_results: bytes | None = None
+    cached_results: Optional[bytes] = None
     if is_leader and cache_path.exists():
         with open(cache_path, "rb") as f:
             cached_results = f.read()

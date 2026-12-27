@@ -33,7 +33,7 @@ NVFP4_MAX = 6.0
 # QUTLASS supports transform block sizes (16, 32, 64, 128) for NVFP4
 # https://github.com/IST-DASLab/qutlass/blob/v0.2.0/qutlass/csrc/bindings.cpp#L413-L414
 def is_qutlass_fp4_scheme(
-    quant_scheme: CompressedTensorsScheme | None,
+    quant_scheme: Optional[CompressedTensorsScheme],
     input_tfms: dict[int, TransformTuple],
 ) -> bool:
     return (
@@ -124,7 +124,7 @@ class QutlassNvFP4LinearMethod(CompressedTensorsLinearTransformMethod):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert bias is None
         output_size = layer.output_size_per_partition

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Optional, Union, TYPE_CHECKING, Any, ClassVar
 
 import torch
 from flashinfer.decode import trtllm_batch_decode_with_kv_cache_mla
@@ -54,7 +54,7 @@ def _trtllm_gen_mla_decode_supports_num_heads(num_heads: int) -> bool:
     return num_heads % min(num_heads, tile) == 0
 
 
-def _select_mla_decode_backend(num_heads: int) -> str | None:
+def _select_mla_decode_backend(num_heads: int) -> Optional[str]:
     """cute-dsl for head counts trtllm-gen cannot tile, else None (=> auto)."""
     if not _trtllm_gen_mla_decode_supports_num_heads(num_heads):
         logger.warning_once(
@@ -69,7 +69,7 @@ def _select_mla_decode_backend(num_heads: int) -> str | None:
 FLASHINFER_MLA_WORKSPACE_BUFFER_SIZE = 128 * 1024 * 1024
 FLASHINFER_MLA_LSE_WORKSPACE_BUFFER_SIZE = 256 * 1024 * 1024
 
-_fi_workspace: torch.Tensor | None = None
+_fi_workspace: torch.Optional[Tensor] = None
 
 
 def _get_workspace_buffer(return_lse: bool) -> torch.Tensor:
@@ -87,7 +87,7 @@ def _get_workspace_buffer(return_lse: bool) -> torch.Tensor:
     return _fi_workspace
 
 
-_fi_multi_ctas_kv_counter: torch.Tensor | None = None
+_fi_multi_ctas_kv_counter: torch.Optional[Tensor] = None
 
 
 def _get_multi_ctas_kv_counter_buffer(
@@ -159,7 +159,7 @@ class FlashInferMLABackend(MLACommonBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [32, 64]
 
     @staticmethod
@@ -187,14 +187,14 @@ class FlashInferMLABackend(MLACommonBackend):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: CacheDType | None,
-        block_size: int | None,
+        kv_cache_dtype: Optional[CacheDType],
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
         use_mm_prefix: bool,
         device_capability: DeviceCapability,
-    ) -> str | None:
+    ) -> Optional[str]:
         # FlashInfer MLA kernel requires qk_nope_head_dim in [64, 128, 192]
         vllm_config = get_current_vllm_config()
         if vllm_config.model_config is not None:
@@ -222,11 +222,11 @@ class FlashInferMLAImpl(MLACommonImpl[MLACommonMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA Specific Arguments
         **mla_args,
     ) -> None:
@@ -259,8 +259,8 @@ class FlashInferMLAImpl(MLACommonImpl[MLACommonMetadata]):
                 "FlashInferMLAImpl"
             )
 
-        self.bmm1_scale: float | None = None
-        self.bmm2_scale: float | None = None
+        self.bmm1_scale: Optional[float] = None
+        self.bmm2_scale: Optional[float] = None
         # Worst-case decode batch for the persistent trtllm-gen multi-CTA-KV
         # counter buffer (see _get_multi_ctas_kv_counter_buffer). Captured here
         # (config is in scope during construction) so the byte size can be
@@ -270,15 +270,15 @@ class FlashInferMLAImpl(MLACommonImpl[MLACommonMetadata]):
         self._mla_counter_max_batch: int = (
             _sched.max_num_batched_tokens or _sched.max_num_seqs
         )
-        self._mla_counter_bytes: int | None = None
+        self._mla_counter_bytes: Optional[int] = None
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: MLACommonMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         assert kv_c_and_k_pe_cache.numel() > 0
         assert attn_metadata.decode is not None
 
@@ -323,7 +323,7 @@ class FlashInferMLAImpl(MLACommonImpl[MLACommonMetadata]):
         # Parallel gathers can change the runtime Q heads from TP-local num_heads.
         runtime_num_heads = q.shape[-2]
         extra_kwargs: dict[str, Any] = {}
-        decode_backend: str | None
+        decode_backend: Optional[str]
         if self.dcp_world_size > 1:
             causal_seqlens_kv_global = attn_metadata.decode.dcp_tot_seq_lens
             assert causal_seqlens_kv_global is not None

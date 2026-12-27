@@ -26,7 +26,7 @@ The class provides the following primitives:
 
 import enum
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -81,7 +81,7 @@ class ECConnectorWorkerMetadata(ABC):
 
 class ECConnectorBase(ABC):
     def __init__(self, vllm_config: "VllmConfig", role: ECConnectorRole):
-        self._connector_metadata: ECConnectorMetadata | None = None
+        self._connector_metadata: Optional[ECConnectorMetadata] = None
         self._vllm_config = vllm_config
         self._role = role
         if vllm_config.ec_transfer_config is not None:
@@ -213,7 +213,7 @@ class ECConnectorBase(ABC):
         """
         return None, None
 
-    def build_connector_worker_meta(self) -> ECConnectorWorkerMetadata | None:
+    def build_connector_worker_meta(self) -> Optional[ECConnectorWorkerMetadata]:
         """
         Build the ECConnector worker metadata for this engine step.
 

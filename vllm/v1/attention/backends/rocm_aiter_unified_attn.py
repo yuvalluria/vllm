@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """Attention layer with PagedAttention and Triton prefix prefill."""
 
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 
@@ -55,7 +55,7 @@ class RocmAiterUnifiedAttentionBackend(RocmAttentionBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(16)]
 
     @classmethod
@@ -63,7 +63,7 @@ class RocmAiterUnifiedAttentionBackend(RocmAttentionBackend):
         return 64
 
     @classmethod
-    def supports_block_size(cls, block_size: int | None) -> bool:
+    def supports_block_size(cls, block_size: Optional[int]) -> bool:
         if block_size is None:
             return True
         return block_size % 16 == 0
@@ -142,12 +142,12 @@ class RocmAiterUnifiedAttentionImpl(RocmAttentionImpl):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None = None,
+        logits_soft_cap: Optional[float] = None,
         attn_type: AttentionType = AttentionType.DECODER,
-        kv_sharing_target_layer_name: int | None = None,
-        sinks: torch.Tensor | None = None,
+        kv_sharing_target_layer_name: Optional[int] = None,
+        sinks: torch.Optional[Tensor] = None,
     ) -> None:
         super().__init__(
             num_heads,
@@ -185,8 +185,8 @@ class RocmAiterUnifiedAttentionImpl(RocmAttentionImpl):
         kv_cache: torch.Tensor,
         attn_metadata: RocmAttentionMetadata,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Forward pass with FlashAttention.
 

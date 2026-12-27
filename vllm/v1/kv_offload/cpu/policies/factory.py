@@ -37,7 +37,7 @@ class CachePolicyFactory:
 
     @classmethod
     def get_cache_policy_cls(
-        cls, name: str, module_path: str | None = None
+        cls, name: str, module_path: Optional[str] = None
     ) -> type[CachePolicy]:
         """Get a cache policy class by name.
 

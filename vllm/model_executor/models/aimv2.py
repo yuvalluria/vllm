@@ -168,7 +168,7 @@ class AIMv2Transformer(nn.Module):
         config: AIMv2Config,
         quant_config: QuantizationConfig,
         *,
-        require_post_norm: bool | None = None,
+        require_post_norm: Optional[bool] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -180,7 +180,7 @@ class AIMv2Transformer(nn.Module):
             ]
         )
         if require_post_norm:
-            self.post_trunk_norm: RMSNorm | None = RMSNorm(
+            self.post_trunk_norm: Optional[RMSNorm] = RMSNorm(
                 config.hidden_size, eps=config.rms_norm_eps
             )
         else:
@@ -208,7 +208,7 @@ class AIMv2Model(torch.nn.Module):
         config: AIMv2Config,
         quant_config: QuantizationConfig,
         *,
-        require_post_norm: bool | None = None,
+        require_post_norm: Optional[bool] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -221,7 +221,7 @@ class AIMv2Model(torch.nn.Module):
         )
         # post_trunk_norm is optional (absent for clip-skip backbones).
         if self.trunk.post_trunk_norm is None:
-            self.hf_to_vllm_mapper = self.hf_to_vllm_mapper | WeightsMapper(
+            self.hf_to_vllm_mapper = self.Union[hf_to_vllm_mapper, WeightsMapper](
                 orig_to_new_prefix={"trunk.post_trunk_norm.": None}
             )
 

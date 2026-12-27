@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.logger import init_logger
 from vllm.tokenizers import TokenizerLike
@@ -65,7 +65,7 @@ class RendererRegistry:
         self,
         renderer_mode: str,
         config: "VllmConfig",
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
     ) -> BaseRenderer:
         renderer_cls = self.load_renderer_cls(renderer_mode)
         return renderer_cls(config, tokenizer)

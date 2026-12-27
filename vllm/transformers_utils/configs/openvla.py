@@ -7,7 +7,7 @@ configuration under ``text_config``. This shim lets vLLM load the checkpoint
 configuration without executing Hugging Face remote code.
 """
 
-from typing import Any
+from typing import Optional, Any
 
 from transformers import LlamaConfig, PretrainedConfig
 
@@ -20,12 +20,12 @@ class OpenVLAConfig(PretrainedConfig):
     def __init__(
         self,
         timm_model_ids: list[str] | None = None,
-        timm_override_act_layers: list[str | None] | None = None,
+        timm_override_act_layers: list[Optional[str]] | None = None,
         image_sizes: list[int] | None = None,
         use_fused_vision_backbone: bool = True,
         image_token_index: int = 32000,
         n_action_bins: int = 256,
-        text_config: dict[str, Any] | LlamaConfig | None = None,
+        text_config: dict[str, Any] | Optional[LlamaConfig] = None,
         **kwargs: Any,
     ) -> None:
         kwargs.setdefault("architectures", ["OpenVLAForActionPrediction"])

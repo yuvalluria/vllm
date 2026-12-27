@@ -5,7 +5,7 @@
 # ruff: noqa: E402
 # mypy: disable-error-code="misc, assignment"
 
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 
@@ -75,9 +75,9 @@ import vllm.utils.torch_utils as torch_utils
 
 
 def async_tensor_h2d(
-    data: list | np.ndarray | torch.Tensor,
-    device: str | torch.device,
-    dtype: torch.dtype | None = None,
+    data: Union[list, np].Union[ndarray, torch].Tensor,
+    device: Union[str, torch].device,
+    dtype: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     if isinstance(data, np.ndarray):
         data = torch.from_numpy(data)

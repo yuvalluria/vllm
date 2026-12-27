@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast, overload
+from typing import Optional, Union, TYPE_CHECKING, Any, cast, overload
 
 from mistral_common.guidance.grammar_factory import GrammarFactory
 from mistral_common.guidance.tokenizer import from_mistral_tokenizer
@@ -161,7 +161,7 @@ def validate_request_params(request: "ChatCompletionRequest"):
         )
 
 
-def _tekken_token_to_id(tokenizer: "Tekkenizer", t: str | bytes) -> int:
+def _tekken_token_to_id(tokenizer: "Tekkenizer", t: Union[str, bytes]) -> int:
     assert isinstance(tokenizer, Tekkenizer), type(tokenizer)
 
     t_bytes = t.encode("utf-8") if not isinstance(t, bytes) else t
@@ -178,7 +178,7 @@ def _tekken_token_to_id(tokenizer: "Tekkenizer", t: str | bytes) -> int:
         return tokenizer.unk_id
 
 
-def mistral_common_tekkenizer(tokenizer: object) -> "Tekkenizer | None":
+def mistral_common_tekkenizer(tokenizer: object) -> "Optional[Tekkenizer]":
     """Return the underlying `Tekkenizer` for a `MistralCommonBackend`."""
     mistral = getattr(tokenizer, "tokenizer", None)
     instruct = getattr(mistral, "instruct_tokenizer", None)
@@ -188,9 +188,9 @@ def mistral_common_tekkenizer(tokenizer: object) -> "Tekkenizer | None":
 
 def tekken_convert_ids_to_tokens(
     tokenizer: "Tekkenizer", ids: Sequence[int]
-) -> list[str | bytes]:
+) -> list[Union[str, bytes]]:
     """Convert ids to pieces, using raw `bytes` for byte-fallback tokens."""
-    tokens: list[str | bytes] = [tokenizer.id_to_piece(i) for i in ids]
+    tokens: list[Union[str, bytes]] = [tokenizer.id_to_piece(i) for i in ids]
     if any("�" in t for t in tokens):
         tokens = [
             tokenizer.id_to_byte_piece(i, SpecialTokenPolicy.KEEP)
@@ -202,7 +202,7 @@ def tekken_convert_ids_to_tokens(
 
 
 def tekken_convert_tokens_to_string(
-    tokenizer: "Tekkenizer", tokens: Sequence[str | bytes]
+    tokenizer: "Tekkenizer", tokens: Sequence[Union[str, bytes]]
 ) -> str:
     """Reassemble pieces from `tekken_convert_ids_to_tokens` into text."""
     if any(isinstance(t, bytes) for t in tokens):
@@ -217,11 +217,11 @@ class MistralTokenizer(TokenizerLike):
     @classmethod
     def from_pretrained(
         cls,
-        path_or_repo_id: str | Path,
+        path_or_repo_id: Union[str, Path],
         *args,
         trust_remote_code: bool = False,
-        revision: str | None = None,
-        download_dir: str | None = None,
+        revision: Optional[str] = None,
+        download_dir: Optional[str] = None,
         **kwargs,
     ) -> "MistralTokenizer":
         tokenizer = MistralCommonBackend.from_pretrained(
@@ -343,11 +343,11 @@ class MistralTokenizer(TokenizerLike):
 
     def __call__(
         self,
-        text: str | list[str],
-        text_pair: str | None = None,
+        text: Union[str, list][str],
+        text_pair: Optional[str] = None,
         add_special_tokens: bool = True,
         truncation: bool = False,
-        max_length: int | None = None,
+        max_length: Optional[int] = None,
     ) -> "BatchEncoding":
         if text_pair is not None:
             raise ValueError(
@@ -385,8 +385,8 @@ class MistralTokenizer(TokenizerLike):
     def encode(
         self,
         text: str,
-        truncation: bool | None = None,
-        max_length: int | None = None,
+        truncation: Optional[bool] = None,
+        max_length: Optional[int] = None,
         add_special_tokens: bool = True,
     ) -> list[int]:
         # TODO(juliendenize): once https://github.com/huggingface/transformers/pull/41962
@@ -459,7 +459,7 @@ class MistralTokenizer(TokenizerLike):
     @overload
     def convert_tokens_to_ids(self, tokens: list[str]) -> list[int]: ...
 
-    def convert_tokens_to_ids(self, tokens: str | list[str]) -> int | list[int]:
+    def convert_tokens_to_ids(self, tokens: Union[str, list][str]) -> Union[int, list][int]:
         return self.transformers_tokenizer.convert_tokens_to_ids(tokens)
 
     def convert_tokens_to_string(self, tokens: list[str]) -> str:

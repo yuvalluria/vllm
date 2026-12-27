@@ -14,7 +14,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, NamedTuple
+from typing import Optional, TYPE_CHECKING, NamedTuple
 
 from vllm.logger import init_logger
 from vllm.v1.kv_offload.base import OffloadKey
@@ -44,7 +44,7 @@ class _InboundLoadState:
 
     job_id: int  # opaque ID assigned by the manager to this load request
     submitted_at: float
-    aborted_at: float | None = None
+    aborted_at: Optional[float] = None
 
 
 @dataclass
@@ -63,7 +63,7 @@ class _ClientRequestState:
     # timeout — finish (via finish_request) is guaranteed after
     # the request's lookup() calls and clears every probe, so an
     # unanswered probe simply stays None until then.
-    probes: dict[OffloadKey, bool | None] = field(default_factory=dict)
+    probes: dict[OffloadKey, Optional[bool]] = field(default_factory=dict)
     # OffloadKeys registered but not yet flushed onto the wire. Drained and
     # cleared by the next flush_pending_lookups.
     unsent: list[OffloadKey] = field(default_factory=list)
@@ -341,7 +341,7 @@ class ClientRole:
     # Symmetric-P2P lookup (do_p2p_fetch=true)
     # ------------------------------------------------------------------
 
-    def register_lookup(self, kv_request_id: str, key: bytes) -> bool | None:
+    def register_lookup(self, kv_request_id: str, key: bytes) -> Optional[bool]:
         """Register or resolve one (kv_request_id, key) probe.
 
         Idempotent across scheduler steps:

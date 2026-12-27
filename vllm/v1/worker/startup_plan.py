@@ -21,7 +21,7 @@ trusted.
 import hashlib
 import json
 import os
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -84,7 +84,7 @@ def _plan_path(fingerprint: str) -> str:
     )
 
 
-def _load_plan(fingerprint: str) -> dict | None:
+def _load_plan(fingerprint: str) -> Optional[dict]:
     """Load a plan for this fingerprint; None if absent or unreadable."""
     path = _plan_path(fingerprint)
     try:
@@ -105,7 +105,7 @@ def _load_plan(fingerprint: str) -> dict | None:
 
 def _applicable_kv_cache_memory_bytes(
     plan: dict, current_free_memory: int
-) -> int | None:
+) -> Optional[int]:
     """The apply-time OOM-safety gate.
 
     The recorded value is only valid if the device has at least as much

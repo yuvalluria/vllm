@@ -4,7 +4,7 @@
 # Adapted from
 # https://github.com/lm-sys/FastChat/blob/168ccc29d3f7edc50823016105c024fe2282732a/fastchat/protocol/openai_api_protocol.py
 import time
-from typing import Annotated, Any, ClassVar, Literal
+from typing import Optional, Union, Annotated, Any, ClassVar, Literal
 
 from openai.types.chat.chat_completion_audio import (
     ChatCompletionAudio as OpenAIChatCompletionAudio,
@@ -61,15 +61,15 @@ _INT64_MAX = 2**63 - 1
 
 class ChatMessage(OpenAIBaseModel):
     role: str
-    content: str | None = None
-    refusal: str | None = None
-    annotations: OpenAIAnnotation | None = None
-    audio: OpenAIChatCompletionAudio | None = None
-    function_call: FunctionCall | None = None
+    content: Optional[str] = None
+    refusal: Optional[str] = None
+    annotations: Optional[OpenAIAnnotation] = None
+    audio: Optional[OpenAIChatCompletionAudio] = None
+    function_call: Optional[FunctionCall] = None
     tool_calls: list[ToolCall] = Field(default_factory=list)
 
     # vLLM-specific fields that are not in OpenAI spec
-    reasoning: str | None = None
+    reasoning: Optional[str] = None
 
     @model_serializer(mode="wrap")
     def _serialize(self, handler):
@@ -104,11 +104,11 @@ class ChatCompletionResponseChoice(OpenAIBaseModel):
     # instead of being stripped down to the base schema. Plain
     # ``ChatMessage`` instances serialize identically to before.
     message: SerializeAsAny[ChatMessage]
-    logprobs: ChatCompletionLogProbs | None = None
+    logprobs: Optional[ChatCompletionLogProbs] = None
     # per OpenAI spec this is the default
-    finish_reason: str | None = "stop"
+    finish_reason: Optional[str] = "stop"
     # not part of the OpenAI spec but included in vLLM for legacy reasons
-    stop_reason: int | str | None = None
+    stop_reason: Union[int, Optional][str] = None
     # not part of the OpenAI spec but is useful for tracing the tokens
     # in agent scenarios
     token_ids: list[int] | None = None
@@ -121,7 +121,7 @@ class ChatCompletionResponseChoice(OpenAIBaseModel):
     #   np.load(io.BytesIO(base64.b64decode(s)))
     # ``None`` if (a) the request was aborted before any forward pass,
     # or (b) ``enable_return_routed_experts`` is off server-side.
-    routed_experts: str | None = None
+    routed_experts: Optional[str] = None
 
 
 class ChatCompletionResponse(OpenAIBaseModel):
@@ -131,7 +131,7 @@ class ChatCompletionResponse(OpenAIBaseModel):
     model: str
     choices: list[ChatCompletionResponseChoice]
     service_tier: Literal["auto", "default", "flex", "scale", "priority"] | None = None
-    system_fingerprint: str | None = None
+    system_fingerprint: Optional[str] = None
     usage: UsageInfo
 
     # vLLM-specific fields that are not in OpenAI spec
@@ -139,14 +139,14 @@ class ChatCompletionResponse(OpenAIBaseModel):
     prompt_token_ids: list[int] | None = None
     # Rendered prompt text from chat templating (only set when
     # ``return_prompt_text=True`` on the request).
-    prompt_text: str | None = None
+    prompt_text: Optional[str] = None
     kv_transfer_params: dict[str, Any] | None = Field(
         default=None, description="KVTransfer parameters."
     )
     ec_transfer_params: dict[str, Any] | None = Field(
         default=None, description="ECTransfer parameters."
     )
-    metrics: PerRequestMetrics | None = None
+    metrics: Optional[PerRequestMetrics] = None
 
 
 class ChatCompletionResponseStreamChoice(OpenAIBaseModel):
@@ -156,9 +156,9 @@ class ChatCompletionResponseStreamChoice(OpenAIBaseModel):
     # so streaming ``citations`` survive JSON serialization. Plain
     # ``DeltaMessage`` instances serialize identically to before.
     delta: SerializeAsAny[DeltaMessage]
-    logprobs: ChatCompletionLogProbs | None = None
-    finish_reason: str | None = None
-    stop_reason: int | str | None = None
+    logprobs: Optional[ChatCompletionLogProbs] = None
+    finish_reason: Optional[str] = None
+    stop_reason: Union[int, Optional][str] = None
     # not part of the OpenAI spec but for tracing the tokens
     token_ids: list[int] | None = None
 
@@ -169,22 +169,22 @@ class ChatCompletionStreamResponse(OpenAIBaseModel):
     created: int = Field(default_factory=lambda: int(time.time()))
     model: str
     choices: list[ChatCompletionResponseStreamChoice]
-    usage: UsageInfo | None = Field(default=None)
+    usage: Optional[UsageInfo] = Field(default=None)
     # Set only on the final chunk of a stream to mirror non-streaming responses
     # without the per-chunk serialization overhead.
-    system_fingerprint: str | None = None
+    system_fingerprint: Optional[str] = None
     # not part of the OpenAI spec but for tracing the tokens
     prompt_token_ids: list[int] | None = None
     # Rendered prompt text from chat templating (only set when
     # ``return_prompt_text=True`` on the request); only sent on the first chunk.
-    prompt_text: str | None = None
-    metrics: PerRequestMetrics | None = None
+    prompt_text: Optional[str] = None
+    metrics: Optional[PerRequestMetrics] = None
 
 
 class ChatCompletionToolsParam(OpenAIBaseModel):
     type: Literal["function"] = "function"
     function: FunctionDefinition
-    defer_loading: bool | None = None
+    defer_loading: Optional[bool] = None
 
     @model_validator(mode="after")
     def _propagate_defer_loading(self) -> "ChatCompletionToolsParam":
@@ -214,33 +214,31 @@ class ChatCompletionRequest(OpenAIBaseModel):
     # Ordered by official OpenAI API documentation
     # https://platform.openai.com/docs/api-reference/chat/create
     messages: list[ChatCompletionMessageParam]
-    model: str | None = None
-    frequency_penalty: float | None = 0.0
+    model: Optional[str] = None
+    frequency_penalty: Optional[float] = 0.0
     logit_bias: dict[str, float] | None = None
-    logprobs: bool | None = False
-    top_logprobs: int | None = 0
-    max_tokens: int | None = Field(
+    logprobs: Optional[bool] = False
+    top_logprobs: Optional[int] = 0
+    max_tokens: Optional[int] = Field(
         default=None,
         deprecated="max_tokens is deprecated in favor of "
         "the max_completion_tokens field",
     )
-    max_completion_tokens: int | None = None
-    n: int | None = 1
-    presence_penalty: float | None = 0.0
-    response_format: AnyResponseFormat | None = None
-    seed: int | None = Field(None, ge=_INT64_MIN, le=_INT64_MAX)
+    max_completion_tokens: Optional[int] = None
+    n: Optional[int] = 1
+    presence_penalty: Optional[float] = 0.0
+    response_format: Optional[AnyResponseFormat] = None
+    seed: Optional[int] = Field(None, ge=_INT64_MIN, le=_INT64_MAX)
     stop: StopParam = []
-    stream: bool | None = False
-    stream_options: StreamOptions | None = None
-    temperature: float | None = None
-    top_p: float | None = None
+    stream: Optional[bool] = False
+    stream_options: Optional[StreamOptions] = None
+    temperature: Optional[float] = None
+    top_p: Optional[float] = None
     tools: list[ChatCompletionToolsParam] | None = None
     tool_choice: (
-        Literal["none"]
-        | Literal["auto"]
+        Union[Literal["none"], Literal["auto"]]
         | Literal["required"]
-        | ChatCompletionNamedToolChoiceParam
-        | None
+        | Optional[ChatCompletionNamedToolChoiceParam]
     ) = "none"
     reasoning_effort: (
         Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None
@@ -257,16 +255,16 @@ class ChatCompletionRequest(OpenAIBaseModel):
     )
     thinking_token_budget: ThinkingTokenBudget = None
     include_reasoning: bool = True
-    parallel_tool_calls: bool | None = True
+    parallel_tool_calls: Optional[bool] = True
 
     # NOTE this will be ignored by vLLM
-    user: str | None = None
+    user: Optional[str] = None
 
     # --8<-- [start:chat-completion-sampling-params]
     use_beam_search: bool = False
-    top_k: int | None = None
-    min_p: float | None = None
-    repetition_penalty: float | None = None
+    top_k: Optional[int] = None
+    min_p: Optional[float] = None
+    repetition_penalty: Optional[float] = None
     watermarking: bool = True
     length_penalty: float = 1.0
     stop_token_ids: list[int] | None = []
@@ -284,7 +282,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
             "'left' keeps the last N tokens."
         ),
     )
-    prompt_logprobs: int | None = None
+    prompt_logprobs: Optional[int] = None
     logprob_token_ids: list[int] | None = Field(
         default=None,
         description=(
@@ -347,7 +345,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
             '"title" and "text" keys.'
         ),
     )
-    chat_template: str | None = Field(
+    chat_template: Optional[str] = Field(
         default=None,
         description=(
             "A Jinja template to use for this conversion. "
@@ -374,7 +372,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
         default=None,
         description=("Additional kwargs to pass to the HF processor."),
     )
-    structured_outputs: StructuredOutputsParams | None = Field(
+    structured_outputs: Optional[StructuredOutputsParams] = Field(
         default=None,
         description="Additional kwargs for structured outputs",
     )
@@ -396,7 +394,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
             "through out the inference process and return in response."
         ),
     )
-    session_id: str | None = Field(
+    session_id: Optional[str] = Field(
         default=None,
         description=(
             "Stable session identity shared by related requests. Unlike "
@@ -405,7 +403,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
         ),
     )
 
-    return_tokens_as_token_ids: bool | None = Field(
+    return_tokens_as_token_ids: Optional[bool] = Field(
         default=None,
         description=(
             "If specified with 'logprobs', tokens are represented "
@@ -413,7 +411,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
             "that are not JSON-encodable can be identified."
         ),
     )
-    return_token_ids: bool | None = Field(
+    return_token_ids: Optional[bool] = Field(
         default=None,
         description=(
             "If specified, the result will include token IDs alongside the "
@@ -428,7 +426,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
         ge=0,
         description="Skip the first N prompt tokens from returned routed-expert data.",
     )
-    return_token_offsets: bool | None = Field(
+    return_token_offsets: Optional[bool] = Field(
         default=False,
         description=(
             "If true, return char-level (start, end) offsets for each "
@@ -443,7 +441,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
             "inputs and pre-tokenized inputs always yield null."
         ),
     )
-    return_prompt_text: bool | None = Field(
+    return_prompt_text: Optional[bool] = Field(
         default=None,
         description=(
             "If true, the response will include ``prompt_text`` containing the "
@@ -465,7 +463,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
         ),
     )
 
-    cache_salt: str | None = Field(
+    cache_salt: Optional[str] = Field(
         default=None,
         min_length=1,
         max_length=1024,
@@ -491,7 +489,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
         ),
     )
 
-    vllm_xargs: dict[str, str | int | float | list[str | int | float]] | None = Field(
+    vllm_xargs: dict[str, Union[str, int] | Union[float, list][Union[str, int] | float]] | None = Field(
         default=None,
         description=(
             "Additional request parameters with (list of) string or "
@@ -499,7 +497,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
         ),
     )
 
-    repetition_detection: RepetitionDetectionParams | None = Field(
+    repetition_detection: Optional[RepetitionDetectionParams] = Field(
         default=None,
         description="Parameters for detecting repetitive N-gram patterns "
         "in output tokens. If such repetition is detected, generation will "
@@ -579,7 +577,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
 
     def build_chat_params(
         self,
-        default_template: str | None,
+        default_template: Optional[str],
         default_template_content_format: ChatTemplateContentFormatOption,
     ) -> ChatParams:
         extra_kwargs: dict[str, Any] = dict(
@@ -616,7 +614,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
 
     def build_tok_params(self, model_config: ModelConfig) -> TokenizeParams:
         if self.max_completion_tokens is not None:
-            max_output_tokens: int | None = self.max_completion_tokens
+            max_output_tokens: Optional[int] = self.max_completion_tokens
             max_output_tokens_param = "max_completion_tokens"
         else:
             max_output_tokens = self.max_tokens
@@ -661,7 +659,7 @@ class ChatCompletionRequest(OpenAIBaseModel):
             include_stop_str_in_output=self.include_stop_str_in_output,
         )
 
-    def extract_structured_outputs(self) -> StructuredOutputsParams | None:
+    def extract_structured_outputs(self) -> Optional[StructuredOutputsParams]:
         """Normalize request constraints into ``StructuredOutputsParams``."""
         return structured_outputs_from_response_format(
             self.structured_outputs,
@@ -1074,13 +1072,13 @@ class BatchChatCompletionRequest(OpenAIBaseModel):
     messages: list[Annotated[list[ChatCompletionMessageParam], Field(min_length=1)]] = (
         Field(..., min_length=1)
     )
-    model: str | None = None
+    model: Optional[str] = None
 
     # Shared sampling / generation fields — mirror ChatCompletionRequest.
-    frequency_penalty: float | None = 0.0
+    frequency_penalty: Optional[float] = 0.0
     logit_bias: dict[str, float] | None = None
-    logprobs: bool | None = False
-    top_logprobs: int | None = 0
+    logprobs: Optional[bool] = False
+    top_logprobs: Optional[int] = 0
     logprob_token_ids: list[int] | None = Field(
         default=None,
         description=(
@@ -1089,43 +1087,43 @@ class BatchChatCompletionRequest(OpenAIBaseModel):
             "`logprobs=True`."
         ),
     )
-    max_tokens: int | None = None
-    max_completion_tokens: int | None = None
-    n: int | None = 1
-    presence_penalty: float | None = 0.0
-    response_format: Any | None = None
-    seed: int | None = Field(None, ge=_INT64_MIN, le=_INT64_MAX)
+    max_tokens: Optional[int] = None
+    max_completion_tokens: Optional[int] = None
+    n: Optional[int] = 1
+    presence_penalty: Optional[float] = 0.0
+    response_format: Optional[Any] = None
+    seed: Optional[int] = Field(None, ge=_INT64_MIN, le=_INT64_MAX)
     stop: StopParam = Field(default_factory=list)
-    temperature: float | None = None
-    top_p: float | None = None
-    user: str | None = None
+    temperature: Optional[float] = None
+    top_p: Optional[float] = None
+    user: Optional[str] = None
     tool_choice: Literal["none"] | None = "none"
     include_reasoning: bool = True
 
     # vLLM extensions
-    best_of: int | None = None
+    best_of: Optional[int] = None
     use_beam_search: bool = False
-    top_k: int | None = None
-    min_p: float | None = None
-    repetition_penalty: float | None = None
-    length_penalty: float | None = 1.0
+    top_k: Optional[int] = None
+    min_p: Optional[float] = None
+    repetition_penalty: Optional[float] = None
+    length_penalty: Optional[float] = 1.0
     early_stopping: bool = False
-    structured_outputs: StructuredOutputsParams | None = None
-    request_id: str | None = None
+    structured_outputs: Optional[StructuredOutputsParams] = None
+    request_id: Optional[str] = None
     add_generation_prompt: bool = True
     continue_final_message: bool = False
-    chat_template: str | None = None
+    chat_template: Optional[str] = None
     chat_template_kwargs: dict[str, Any] | None = None
     media_io_kwargs: dict[str, dict[str, Any]] | None = None
     mm_processor_kwargs: dict[str, Any] | None = None
     priority: int = Field(default=0, ge=_INT64_MIN, le=_INT64_MAX)
-    cache_salt: str | None = None
+    cache_salt: Optional[str] = None
     include_stop_str_in_output: bool = False
-    guided_decoding_backend: str | None = None
+    guided_decoding_backend: Optional[str] = None
     echo: bool = False
     # None falls back to the server-level --return-tokens-as-token-ids default,
     # matching ChatCompletionRequest.return_tokens_as_token_ids.
-    return_tokens_as_token_ids: bool | None = None
+    return_tokens_as_token_ids: Optional[bool] = None
     return_token_ids: bool = False
 
     @model_validator(mode="before")

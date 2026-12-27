@@ -259,7 +259,7 @@ class FixFunctionalizationPass(VllmInductorPass):
         )
         self.nodes_to_remove.clear()
 
-    def _remove(self, node_or_nodes: torch.fx.Node | Iterable[torch.fx.Node]) -> None:
+    def _remove(self, node_or_nodes: torch.fx.Union[Node, Iterable][torch.fx.Node]) -> None:
         """
         Stage a node (or nodes) for removal at the end of the pass.
         """
@@ -272,8 +272,8 @@ class FixFunctionalizationPass(VllmInductorPass):
         self,
         graph: torch.fx.Graph,
         node: torch.fx.Node,
-        mutated_args: dict[int, torch.fx.Node | str],
-        args: tuple[torch.fx.Node | str, ...] | None = None,
+        mutated_args: dict[int, torch.fx.Union[Node, str]],
+        args: tuple[torch.fx.Union[Node, str], ...] | None = None,
     ) -> None:
         """
         De-functionalize a node by replacing it with a call to the original.
@@ -285,7 +285,7 @@ class FixFunctionalizationPass(VllmInductorPass):
         self._remove(node)
 
     def replace_users_with_mutated_args(
-        self, node: torch.fx.Node, mutated_args: dict[int, torch.fx.Node | str]
+        self, node: torch.fx.Node, mutated_args: dict[int, torch.fx.Union[Node, str]]
     ) -> None:
         """
         Replace mutated getitem users of the auto-functionalized node with the
@@ -325,7 +325,7 @@ class FixFunctionalizationPass(VllmInductorPass):
         self,
         graph: torch.fx.Graph,
         node: torch.fx.Node,
-        args: tuple[torch.fx.Node | str, ...] | None = None,
+        args: tuple[torch.fx.Union[Node, str], ...] | None = None,
     ) -> None:
         """
         Insert a new defunctionalized node into the graph before node.

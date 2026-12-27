@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from abc import ABC, abstractmethod
 from collections.abc import Set
-from typing import TypeAlias
+from typing import Optional, Union, TypeAlias
 
 import torch
 import torch.nn as nn
@@ -14,7 +14,7 @@ from vllm.v1.pool.metadata import PoolingMetadata
 
 from .methods import TokenPoolingMethodOutputItem
 
-TokenPoolerHeadOutputItem: TypeAlias = torch.Tensor | None
+TokenPoolerHeadOutputItem: TypeAlias = torch.Optional[Tensor]
 
 
 class TokenPoolerHead(nn.Module, ABC):
@@ -48,9 +48,9 @@ class TokenPoolerHead(nn.Module, ABC):
 class TokenEmbeddingPoolerHead(TokenPoolerHead):
     def __init__(
         self,
-        head_dtype: torch.dtype | str | None = None,
-        projector: ProjectorFn | None = None,
-        activation: ActivationFn | None = None,
+        head_dtype: torch.Union[dtype, Optional][str] = None,
+        projector: Optional[ProjectorFn] = None,
+        activation: Optional[ActivationFn] = None,
     ) -> None:
         super().__init__()
 
@@ -106,11 +106,11 @@ class TokenEmbeddingPoolerHead(TokenPoolerHead):
 class TokenClassifierPoolerHead(TokenPoolerHead):
     def __init__(
         self,
-        classifier: ClassifierFn | None = None,
-        logit_mean: float | None = None,
-        logit_sigma: float | None = None,
-        head_dtype: torch.dtype | str | None = None,
-        activation: ActivationFn | None = None,
+        classifier: Optional[ClassifierFn] = None,
+        logit_mean: Optional[float] = None,
+        logit_sigma: Optional[float] = None,
+        head_dtype: torch.Union[dtype, Optional][str] = None,
+        activation: Optional[ActivationFn] = None,
     ) -> None:
         super().__init__()
 

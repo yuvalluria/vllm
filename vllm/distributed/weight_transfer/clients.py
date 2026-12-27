@@ -11,7 +11,7 @@ Imports of `ray` / `requests` are deferred to call time so this module is
 importable without those packages installed.
 """
 
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 from vllm.distributed.weight_transfer.base import (
     WeightTransferInitRequest,
@@ -86,7 +86,7 @@ class HTTPVLLMWeightSyncClient:
             "update_weights", {"update_info": _json_safe_update_payload(update_info)}
         )
 
-    def finish_weight_update(self, weight_version: str | None = None) -> None:
+    def finish_weight_update(self, weight_version: Optional[str] = None) -> None:
         json = (
             {"weight_version": weight_version} if weight_version is not None else None
         )
@@ -100,7 +100,7 @@ class RayVLLMWeightSyncClient:
     multi-actor (e.g. multi-DP) deployment is driven as one unit.
     """
 
-    def __init__(self, handle: "ActorHandle | list[ActorHandle]") -> None:
+    def __init__(self, handle: "Union[ActorHandle, list][ActorHandle]") -> None:
         self.handles = handle if isinstance(handle, list) else [handle]
 
     def init_weight_transfer_engine(self, init_info: dict[str, Any]) -> None:
@@ -120,7 +120,7 @@ class RayVLLMWeightSyncClient:
         request = WeightTransferUpdateRequest(update_info=update_info)
         ray.get([h.update_weights.remote(request) for h in self.handles])
 
-    def finish_weight_update(self, weight_version: str | None = None) -> None:
+    def finish_weight_update(self, weight_version: Optional[str] = None) -> None:
         import ray
 
         ray.get([h.finish_weight_update.remote() for h in self.handles])

@@ -5,7 +5,7 @@
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, TYPE_CHECKING, ClassVar
 
 import torch
 from typing_extensions import Self
@@ -134,7 +134,7 @@ class NCCLWeightTransferEngine(
         model: torch.nn.Module,
     ) -> None:
         super().__init__(config, vllm_config, device, model)
-        self.model_update_group: PyNcclCommunicator | None = None
+        self.model_update_group: Optional[PyNcclCommunicator] = None
         # Set from the trainer-supplied init info at the handshake; defaults are
         # only for the (unreachable) receive-before-init case.
         self.packed = False
@@ -267,7 +267,7 @@ class NCCLTrainerWeightTransferEngine(TrainerWeightTransferEngine[NCCLTrainerIni
         self.packed = packed
         self.packed_buffer_size_bytes = packed_buffer_size_bytes
         self.packed_num_buffers = packed_num_buffers
-        self.model_update_group: PyNcclCommunicator | None = None
+        self.model_update_group: Optional[PyNcclCommunicator] = None
 
     @classmethod
     def trainer_init(
@@ -275,7 +275,7 @@ class NCCLTrainerWeightTransferEngine(TrainerWeightTransferEngine[NCCLTrainerIni
         init_info: NCCLTrainerInitInfo,
         *,
         client: VLLMWeightSyncClient,
-        source: WeightSource | None = None,
+        source: Optional[WeightSource] = None,
     ) -> Self:
         if source is None:
             raise ValueError("NCCL trainer weight transfer requires a WeightSource.")

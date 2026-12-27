@@ -162,7 +162,7 @@ class Mixer2RMSNormGated(CustomOp):
         self,
         x: torch.Tensor,
         gate: torch.Tensor,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         input_dtype = x.dtype
         if not self.use_rms_norm:
             # Keep gate in float32 for numerical stability during silu
@@ -271,9 +271,9 @@ class MambaMixer2(MambaBase, PluggableLayer):
         rms_norm_eps: float = 1e-5,
         activation: str = "silu",
         use_rms_norm: bool = True,
-        model_config: ModelConfig | None = None,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        model_config: Optional[ModelConfig] = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -560,7 +560,7 @@ class MambaMixer2(MambaBase, PluggableLayer):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        mup_vector: torch.Tensor | None = None,
+        mup_vector: torch.Optional[Tensor] = None,
     ):
         # 1. Gated MLP's linear projection
         projected_states, _ = self.in_proj(hidden_states)
@@ -719,7 +719,7 @@ class MambaMixer2(MambaBase, PluggableLayer):
         is_mamba_cache_all = self.cache_config.mamba_cache_mode == "all"
         ring_start = prev_num_accepted = None
 
-        attn_metadata: AttentionMetadata | None = None
+        attn_metadata: Optional[AttentionMetadata] = None
         if attn_metadata_raw is not None:
             assert isinstance(attn_metadata_raw, dict)
             attn_metadata = attn_metadata_raw.get(self.prefix)
@@ -1231,7 +1231,7 @@ def share_replayssm_ring_trackers(
             for layer_name in group.layer_names:
                 layer_to_group[layer_name] = group_idx
 
-    groups_by_namespace: dict[int | str, list[str]] = {}
+    groups_by_namespace: dict[Union[int, str], list[str]] = {}
     for layer_name in ordered_layer_names:
         if layer_name not in replayssm_mixers:
             continue

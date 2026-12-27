@@ -1788,20 +1788,13 @@ nvmlEventTypeGpuUnavailableError    = 0x0000000000004000
 nvmlEventTypeGpuRecoveryAction      = 0x0000000000008000
 nvmlEventTypeNone                   = 0x0000000000000000
 nvmlEventTypeAll                    = (
-                                        nvmlEventTypeNone
-                                        | nvmlEventTypeSingleBitEccError
-                                        | nvmlEventTypeDoubleBitEccError
-                                        | nvmlEventTypePState
-                                        | nvmlEventTypeClock
-                                        | nvmlEventTypePowerSourceChange
-                                        | nvmlEventTypeXidCriticalError
-                                        | nvmlEventMigConfigChange
-                                        | nvmlEventTypeSingleBitEccErrorStorm
-                                        | nvmlEventTypeDramRetirementEvent
-                                        | nvmlEventTypeDramRetirementFailure
-                                        | nvmlEventTypeNonFatalPoisonError
-                                        | nvmlEventTypeFatalPoisonError
-                                        | nvmlEventTypeGpuUnavailableError
+                                        Union[nvmlEventTypeNone, nvmlEventTypeSingleBitEccError]
+                                        | Union[nvmlEventTypeDoubleBitEccError, nvmlEventTypePState]
+                                        | Union[nvmlEventTypeClock, nvmlEventTypePowerSourceChange]
+                                        | Union[nvmlEventTypeXidCriticalError, nvmlEventMigConfigChange]
+                                        | Union[nvmlEventTypeSingleBitEccErrorStorm, nvmlEventTypeDramRetirementEvent]
+                                        | Union[nvmlEventTypeDramRetirementFailure, nvmlEventTypeNonFatalPoisonError]
+                                        | Union[nvmlEventTypeFatalPoisonError, nvmlEventTypeGpuUnavailableError]
                                         | nvmlEventTypeGpuRecoveryAction
                                         )
 
@@ -1818,16 +1811,11 @@ nvmlClocksEventReasonHwPowerBrakeSlowdown = 0x0000000000000080
 nvmlClocksEventReasonDisplayClockSetting  = 0x0000000000000100
 nvmlClocksEventReasonNone                 = 0x0000000000000000
 nvmlClocksEventReasonAll                  = (
-                                                  nvmlClocksEventReasonNone |
-                                                  nvmlClocksEventReasonGpuIdle |
-                                                  nvmlClocksEventReasonApplicationsClocksSetting |
-                                                  nvmlClocksEventReasonSwPowerCap |
-                                                  nvmlClocksEventReasonHwSlowdown |
-                                                  nvmlClocksEventReasonSyncBoost |
-                                                  nvmlClocksEventReasonSwThermalSlowdown |
-                                                  nvmlClocksEventReasonHwThermalSlowdown |
-                                                  nvmlClocksEventReasonHwPowerBrakeSlowdown |
-                                                  nvmlClocksEventReasonDisplayClockSetting
+                                                  Union[nvmlClocksEventReasonNone, nvmlClocksEventReasonGpuIdle] |
+                                                  Union[nvmlClocksEventReasonApplicationsClocksSetting, nvmlClocksEventReasonSwPowerCap] |
+                                                  Union[nvmlClocksEventReasonHwSlowdown, nvmlClocksEventReasonSyncBoost] |
+                                                  Union[nvmlClocksEventReasonSwThermalSlowdown, nvmlClocksEventReasonHwThermalSlowdown] |
+                                                  Union[nvmlClocksEventReasonHwPowerBrakeSlowdown, nvmlClocksEventReasonDisplayClockSetting]
                                                )
 
 ## Following have been deprecated
@@ -1843,16 +1831,11 @@ nvmlClocksThrottleReasonHwPowerBrakeSlowdown = 0x0000000000000080
 nvmlClocksThrottleReasonDisplayClockSetting  = 0x0000000000000100
 nvmlClocksThrottleReasonNone                 = 0x0000000000000000
 nvmlClocksThrottleReasonAll                  = (
-                                                  nvmlClocksThrottleReasonNone |
-                                                  nvmlClocksThrottleReasonGpuIdle |
-                                                  nvmlClocksThrottleReasonApplicationsClocksSetting |
-                                                  nvmlClocksThrottleReasonSwPowerCap |
-                                                  nvmlClocksThrottleReasonHwSlowdown |
-                                                  nvmlClocksThrottleReasonSyncBoost |
-                                                  nvmlClocksThrottleReasonSwThermalSlowdown |
-                                                  nvmlClocksThrottleReasonHwThermalSlowdown |
-                                                  nvmlClocksThrottleReasonHwPowerBrakeSlowdown |
-                                                  nvmlClocksThrottleReasonDisplayClockSetting
+                                                  Union[nvmlClocksThrottleReasonNone, nvmlClocksThrottleReasonGpuIdle] |
+                                                  Union[nvmlClocksThrottleReasonApplicationsClocksSetting, nvmlClocksThrottleReasonSwPowerCap] |
+                                                  Union[nvmlClocksThrottleReasonHwSlowdown, nvmlClocksThrottleReasonSyncBoost] |
+                                                  Union[nvmlClocksThrottleReasonSwThermalSlowdown, nvmlClocksThrottleReasonHwThermalSlowdown] |
+                                                  Union[nvmlClocksThrottleReasonHwPowerBrakeSlowdown, nvmlClocksThrottleReasonDisplayClockSetting]
                                                )
 
 class c_nvmlEventData_t(_PrintableStructure):
@@ -2221,7 +2204,7 @@ NVML_THERMAL_COOLER_TARGET_NONE          = (1 << 0)
 NVML_THERMAL_COOLER_TARGET_GPU           = (1 << 1)
 NVML_THERMAL_COOLER_TARGET_MEMORY        = (1 << 2)
 NVML_THERMAL_COOLER_TARGET_POWER_SUPPLY  = (1 << 3)
-NVML_THERMAL_COOLER_TARGET_GPU_RELATED   = (NVML_THERMAL_COOLER_TARGET_GPU | NVML_THERMAL_COOLER_TARGET_MEMORY | NVML_THERMAL_COOLER_TARGET_POWER_SUPPLY)
+NVML_THERMAL_COOLER_TARGET_GPU_RELATED   = (Union[NVML_THERMAL_COOLER_TARGET_GPU, NVML_THERMAL_COOLER_TARGET_MEMORY] | NVML_THERMAL_COOLER_TARGET_POWER_SUPPLY)
 
 class c_nvmlCoolerInfo_t(_PrintableStructure):
     _fields_ = [("version", c_uint),

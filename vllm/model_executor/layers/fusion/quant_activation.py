@@ -53,8 +53,8 @@ def expose_input_quant_key(layer: torch.nn.Module, kernel) -> None:
 
 
 def as_quantized_activation(
-    x: "torch.Tensor | QuantizedActivation", expected_key: QuantKey | None
-) -> "QuantizedActivation | None":
+    x: "torch.Union[Tensor, QuantizedActivation]", expected_key: Optional[QuantKey]
+) -> "Optional[QuantizedActivation]":
     """Validate and narrow a pre-quantized activation for a consumer kernel.
 
     Returns the QuantizedActivation when x is one whose key matches the

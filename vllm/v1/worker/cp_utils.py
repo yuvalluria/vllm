@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, cast
+from typing import Optional, TYPE_CHECKING, Any, cast
 
 import torch
 
@@ -125,7 +125,7 @@ def should_skip_dcp_context_attention(context_kv_lens_cpu: torch.Tensor) -> bool
 
 def split_dcp_context_queries(
     query_start_loc: torch.Tensor,
-    seq_lens_cpu_upper_bound: torch.Tensor | None,
+    seq_lens_cpu_upper_bound: torch.Optional[Tensor],
     max_query_len: int,
     num_actual_tokens: int,
 ) -> tuple[int, int, int, int]:
@@ -159,7 +159,7 @@ def split_dcp_context_queries(
 
 
 def should_split_fa2_dcp_context_attention(
-    fa_version: int | None,
+    fa_version: Optional[int],
     max_query_len: int,
     num_reqs: int,
     num_decode_reqs: int,
@@ -190,14 +190,14 @@ def run_split_fa2_dcp_context_attention(
     dcp_context_kv_lens: torch.Tensor,
     max_dcp_context_kv_len: int,
     softmax_scale: float,
-    alibi_slopes: torch.Tensor | None,
+    alibi_slopes: torch.Optional[Tensor],
     sliding_window_size: list[int] | None,
     block_table: torch.Tensor,
     softcap: float,
     fa_version: int,
-    q_descale: torch.Tensor | None,
-    k_descale: torch.Tensor | None,
-    v_descale: torch.Tensor | None,
+    q_descale: torch.Optional[Tensor],
+    k_descale: torch.Optional[Tensor],
+    v_descale: torch.Optional[Tensor],
     max_num_splits: int,
     num_heads: int,
     dcp_world_size: int,

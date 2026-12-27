@@ -3,7 +3,7 @@
 
 from collections.abc import Callable, Hashable
 from fractions import Fraction
-from typing import Any
+from typing import Optional, Union, Any
 from weakref import WeakValueDictionary
 
 import torch
@@ -36,7 +36,7 @@ class BasevLLMParameter(Parameter):
     into the parameter when the provided weight loader is called.
     """
 
-    def __new__(cls, data: torch.Tensor | None, **kwargs):
+    def __new__(cls, data: torch.Optional[Tensor], **kwargs):
         return super().__new__(cls, data=data, requires_grad=False)
 
     def __init__(self, data: torch.Tensor, weight_loader: Callable):
@@ -108,7 +108,7 @@ class BasevLLMParameter(Parameter):
     def load_qkv_weight(self, loaded_weight: torch.Tensor, **kwargs):
         self._assert_and_load(loaded_weight)
 
-    def _shard_id_as_int(self, shard_id: str | int) -> int:
+    def _shard_id_as_int(self, shard_id: Union[str, int]) -> int:
         if isinstance(shard_id, int):
             return shard_id
 
@@ -289,7 +289,7 @@ class PerTensorScaleParameter(BasevLLMParameter):
         super().load_row_parallel_weight(*args, **kwargs)
 
     def _load_into_shard_id(
-        self, loaded_weight: torch.Tensor, shard_id: str | int, **kwargs
+        self, loaded_weight: torch.Tensor, shard_id: Union[str, int], **kwargs
     ):
         """
         Slice the parameter data based on the shard id for
@@ -319,9 +319,9 @@ class PackedColumnParameter(_ColumnvLLMParameter):
 
     def __init__(
         self,
-        packed_factor: int | Fraction,
+        packed_factor: Union[int, Fraction],
         packed_dim: int,
-        marlin_tile_size: int | None = None,
+        marlin_tile_size: Optional[int] = None,
         **kwargs,
     ):
         self._packed_factor = packed_factor
@@ -363,9 +363,9 @@ class PackedvLLMParameter(ModelWeightParameter):
 
     def __init__(
         self,
-        packed_factor: int | Fraction,
+        packed_factor: Union[int, Fraction],
         packed_dim: int,
-        marlin_tile_size: int | None = None,
+        marlin_tile_size: Optional[int] = None,
         **kwargs,
     ):
         self._packed_factor = packed_factor
@@ -422,7 +422,7 @@ class SharedWeightParameter(BasevLLMParameter):
     local_tensors: set[torch.Tensor]
 
     # dictionary mapping partition indices to associated parameters
-    partitions: dict[int, ModelWeightParameter | Parameter]
+    partitions: dict[int, Union[ModelWeightParameter, Parameter]]
 
     def __new__(cls, **kwargs):
         return super().__new__(cls, data=None, **kwargs)
@@ -532,7 +532,7 @@ class SharedWeightParameter(BasevLLMParameter):
         self,
         param: BasevLLMParameter,
         loaded_weight: torch.Tensor,
-        loaded_weight_shard_id: str | int | None,
+        loaded_weight_shard_id: Union[str, Optional][int],
     ):
         raise ValueError(
             "When loading partition weights of "

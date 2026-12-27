@@ -82,8 +82,7 @@ class All2AllManagerBase:
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         # Subclasses should either:
         # - implement handling for extra_tensors, or
@@ -98,8 +97,7 @@ class All2AllManagerBase:
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         # Subclasses should either:
         # - implement handling for extra_tensors, or
@@ -136,7 +134,7 @@ class All2AllManagerBase:
     def set_num_sms(self, num_sms: int):
         pass
 
-    def max_sms_used(self) -> int | None:
+    def max_sms_used(self) -> Optional[int]:
         return None  # None means it could use the whole GPU
 
     def checkpoint_prepare(self) -> None:
@@ -169,11 +167,11 @@ class DeviceCommunicatorBase:
     def __init__(
         self,
         cpu_group: ProcessGroup,
-        device: torch.device | None = None,
-        device_group: ProcessGroup | None = None,
+        device: torch.Optional[device] = None,
+        device_group: Optional[ProcessGroup] = None,
         unique_name: str = "",
         global_ranks: list[int] | None = None,
-        global_world_size: int | None = None,
+        global_world_size: Optional[int] = None,
         use_all2all: bool = False,
     ):
         self.device = device or torch.device("cpu")
@@ -214,7 +212,7 @@ class DeviceCommunicatorBase:
         self.is_ep_communicator = unique_name.split(":")[0] == "ep"
         self.use_all2all = self.is_ep_communicator and use_all2all
         self.all2all_backend = all2all_backend
-        self.all2all_manager: All2AllManagerBase | None = None
+        self.all2all_manager: Optional[All2AllManagerBase] = None
 
     def all_reduce(self, input_: torch.Tensor) -> torch.Tensor:
         dist.all_reduce(input_, group=self.device_group)
@@ -259,10 +257,10 @@ class DeviceCommunicatorBase:
 
     def all_gatherv(
         self,
-        input_: torch.Tensor | list[torch.Tensor],
+        input_: torch.Union[Tensor, list][torch.Tensor],
         dim: int = 0,
         sizes: list[int] | None = None,
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         raise NotImplementedError
 
     def reduce_scatter(self, input_: torch.Tensor, dim: int = -1) -> torch.Tensor:
@@ -305,7 +303,7 @@ class DeviceCommunicatorBase:
 
     def gather(
         self, input_: torch.Tensor, dst: int = 0, dim: int = -1
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         NOTE: We assume that the input tensor is on the same device across
         all the ranks.
@@ -334,7 +332,7 @@ class DeviceCommunicatorBase:
             output_tensor = None
         return output_tensor
 
-    def send(self, tensor: torch.Tensor, dst: int | None = None) -> None:
+    def send(self, tensor: torch.Tensor, dst: Optional[int] = None) -> None:
         """Sends a tensor to the destination rank in a blocking way"""
         """NOTE: `dst` is the local rank of the destination rank."""
         if dst is None:
@@ -342,7 +340,7 @@ class DeviceCommunicatorBase:
         torch.distributed.send(tensor, self.ranks[dst], self.device_group)
 
     def recv(
-        self, size: torch.Size, dtype: torch.dtype, src: int | None = None
+        self, size: torch.Size, dtype: torch.dtype, src: Optional[int] = None
     ) -> torch.Tensor:
         """Receives a tensor from the source rank."""
         """NOTE: `src` is the local rank of the source rank."""
@@ -370,8 +368,7 @@ class DeviceCommunicatorBase:
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         """
         Dispatch the hidden states and router logits to the appropriate device.
@@ -389,8 +386,7 @@ class DeviceCommunicatorBase:
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         """
         Dispatch the hidden states and topk weights/ids to the appropriate device.

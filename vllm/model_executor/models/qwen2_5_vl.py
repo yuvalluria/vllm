@@ -28,7 +28,7 @@
 
 from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from functools import partial
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import einops
 import numpy as np
@@ -216,7 +216,7 @@ class Qwen2_5_VLImageEmbeddingInputs(TensorSchema):
 
 
 Qwen2_5_VLImageInputs: TypeAlias = (
-    Qwen2_5_VLImagePixelInputs | Qwen2_5_VLImageEmbeddingInputs
+    Union[Qwen2_5_VLImagePixelInputs, Qwen2_5_VLImageEmbeddingInputs]
 )
 
 
@@ -253,7 +253,7 @@ class Qwen2_5_VLVideoPixelInputs(TensorSchema):
     ]
 
     second_per_grid_ts: Annotated[
-        torch.Tensor | None,
+        torch.Optional[Tensor],
         TensorShape("nv"),
     ]
 
@@ -294,14 +294,14 @@ class Qwen2_5_VLVideoEmbeddingInputs(TensorSchema):
     ]
 
     second_per_grid_ts: Annotated[
-        torch.Tensor | None,
+        torch.Optional[Tensor],
         TensorShape("nv"),
     ] = None
     timestamps: list[list[float]] | None = None
 
 
 Qwen2_5_VLVideoInputs: TypeAlias = (
-    Qwen2_5_VLVideoPixelInputs | Qwen2_5_VLVideoEmbeddingInputs
+    Union[Qwen2_5_VLVideoPixelInputs, Qwen2_5_VLVideoEmbeddingInputs]
 )
 
 # === Vision Encoder === #
@@ -314,7 +314,7 @@ class Qwen2_5_VisionMLP(nn.Module):
         hidden_features: int,
         bias: bool = False,
         act_fn: Callable[[torch.Tensor], torch.Tensor] = F.silu,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -351,7 +351,7 @@ class Qwen2_5_VisionAttention(nn.Module):
         embed_dim: int,
         num_heads: int,
         projection_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -406,7 +406,7 @@ class Qwen2_5_VisionAttention(nn.Module):
         rotary_pos_emb_sin: torch.Tensor,
         max_seqlen: torch.Tensor,  # Only used for Flash Attention
         # Only used for FlashInfer CuDNN backend.
-        sequence_lengths: torch.Tensor | None,
+        sequence_lengths: torch.Optional[Tensor],
     ) -> torch.Tensor:
         # [s, b, c] --> [s, b, head * 3 * head_dim]
         x, _ = self.qkv(x)
@@ -478,7 +478,7 @@ class Qwen2_5_VisionBlock(nn.Module):
         mlp_hidden_dim: int,
         act_fn: Callable[[torch.Tensor], torch.Tensor] = F.silu,
         norm_layer: Callable[[int], nn.Module] | None = None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -510,7 +510,7 @@ class Qwen2_5_VisionBlock(nn.Module):
         rotary_pos_emb_sin: torch.Tensor,
         max_seqlen: torch.Tensor,  # Only used for Flash Attention
         # Only used for FlashInfer CuDNN backend.
-        sequence_lengths: torch.Tensor | None = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         x_attn = self.attn(
             self.norm1(x),
@@ -575,7 +575,7 @@ class Qwen2_5_VisionPatchMerger(nn.Module):
         context_dim: int,
         norm_layer: Callable[[int], nn.Module] | None = None,
         spatial_merge_size: int = 2,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -629,8 +629,8 @@ class Qwen2_5_VisionTransformer(nn.Module):
         self,
         vision_config: Qwen2_5_VLVisionConfig,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
-        input_norm: nn.Module | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        input_norm: nn.Optional[Module] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -884,12 +884,12 @@ class Qwen2_5_VisionTransformer(nn.Module):
         self,
         grid_thw: list[list[int]],
         *,
-        max_batch_size: int | None = None,
-        max_frames_per_batch: int | None = None,
-        max_window_seqs_per_batch: int | None = None,
-        max_seqlen_override: int | None = None,
-        max_seqlen_window_override: int | None = None,
-        device: torch.device | None = None,
+        max_batch_size: Optional[int] = None,
+        max_frames_per_batch: Optional[int] = None,
+        max_window_seqs_per_batch: Optional[int] = None,
+        max_seqlen_override: Optional[int] = None,
+        max_seqlen_window_override: Optional[int] = None,
+        device: torch.Optional[device] = None,
     ) -> dict[str, torch.Tensor]:
         """Compute encoder metadata from grid_thw.
 
@@ -1335,7 +1335,7 @@ class Qwen2_5_VLForConditionalGeneration(
         return torch.from_numpy(llm_positions), mrope_position_delta
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|vision_start|><|image_pad|><|vision_end|>"
         if modality.startswith("video"):
@@ -1380,7 +1380,7 @@ class Qwen2_5_VLForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Qwen2_5_VLImageInputs | None:
+    ) -> Optional[Qwen2_5_VLImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -1404,7 +1404,7 @@ class Qwen2_5_VLForConditionalGeneration(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> Qwen2_5_VLVideoInputs | None:
+    ) -> Optional[Qwen2_5_VLVideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_embeds = kwargs.pop("video_embeds", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)
@@ -2002,12 +2002,12 @@ class Qwen2_5_VLForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for Qwen2.5-VL.
 
         Args:
@@ -2033,7 +2033,7 @@ class Qwen2_5_VLForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

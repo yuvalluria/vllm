@@ -9,7 +9,7 @@ for the ECCPUConnector.
 
 import time
 from collections.abc import Collection
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -93,7 +93,7 @@ class ECCPUScheduler:
         )
         # NIXL fields default to None/empty so the gate-off path is untouched.
         self._data: Any = None
-        self._compat_hash: str | None = None
+        self._compat_hash: Optional[str] = None
         self._first_in_batch = True
         self._transport: Any = None
         self._producer_session: Any = None
@@ -106,11 +106,11 @@ class ECCPUScheduler:
         # Requests needing a remote encoding that will not arrive. Drained by
         # take_unavailable_requests(); the scheduler aborts them.
         self._unrecoverable: set[str] = set()
-        self._peer_host: str | None = None
-        self._peer_port: int | None = None
+        self._peer_host: Optional[str] = None
+        self._peer_port: Optional[int] = None
         # Model shape for size checks + compat hash; only set by
         # _setup_nixl (the gate-off path never touches model_config).
-        self._dtype: torch.dtype | None = None
+        self._dtype: torch.Optional[dtype] = None
         self._hidden_dim: int = 0
         self._element_size: int = 0
         self._ack_timeout_s: float = 0.0

@@ -84,7 +84,7 @@ def _merge_dcp_topk_global(
     dcp_rank: int,
     dcp_world_size: int,
     cp_interleave: int,
-    row_starts: torch.Tensor | None = None,
+    row_starts: torch.Optional[Tensor] = None,
 ) -> None:
     """Merge each DCP rank's local top-K into the global top-K.
 
@@ -304,11 +304,11 @@ def sparse_attn_indexer(
     k_cache_prefix: LayerNameType,
     kv_cache: torch.Tensor,
     q_quant: torch.Tensor,
-    q_scale: torch.Tensor | None,
-    k: torch.Tensor | None,
+    q_scale: torch.Optional[Tensor],
+    k: torch.Optional[Tensor],
     weights: torch.Tensor,
     quant_block_size: int,
-    scale_fmt: str | None,
+    scale_fmt: Optional[str],
     topk_tokens: int,
     head_dim: int,
     max_model_len: int,
@@ -322,7 +322,7 @@ def sparse_attn_indexer(
     dcp_world_size: int = 1,
     cp_kv_cache_interleave_size: int = 1,
     skip_topk_buffer_clear: bool = False,
-    candidate_blocks: torch.Tensor | None = None,
+    candidate_blocks: torch.Optional[Tensor] = None,
     candidate_block_size: int = 0,
     candidate_write: bool = False,
 ) -> torch.Tensor:
@@ -766,16 +766,16 @@ def sparse_attn_indexer_fake(
     k_cache_prefix: LayerNameType,
     kv_cache: torch.Tensor,
     q_quant: torch.Tensor,
-    q_scale: torch.Tensor | None,
-    k: torch.Tensor | None,
+    q_scale: torch.Optional[Tensor],
+    k: torch.Optional[Tensor],
     weights: torch.Tensor,
     quant_block_size: int,
-    scale_fmt: str | None,
+    scale_fmt: Optional[str],
     topk_tokens: int,
     head_dim: int,
     max_model_len: int,
     total_seq_lens: int,
-    topk_indices_buffer: torch.Tensor | None,
+    topk_indices_buffer: torch.Optional[Tensor],
     skip_k_cache_insert: bool,
     use_pcp: bool,
     dense_mha_metadata_layer_name: LayerNameType,
@@ -784,7 +784,7 @@ def sparse_attn_indexer_fake(
     dcp_world_size: int = 1,
     cp_kv_cache_interleave_size: int = 1,
     skip_topk_buffer_clear: bool = False,
-    candidate_blocks: torch.Tensor | None = None,
+    candidate_blocks: torch.Optional[Tensor] = None,
     candidate_block_size: int = 0,
     candidate_write: bool = False,
 ) -> torch.Tensor:
@@ -826,7 +826,7 @@ class SparseAttnIndexer(CustomOp):
         skip_k_cache_insert: bool = False,
         use_fp4_cache: bool = False,
         compress_ratio: int = 1,
-        candidate_blocks: torch.Tensor | None = None,
+        candidate_blocks: torch.Optional[Tensor] = None,
         candidate_block_size: int = 0,
         candidate_write: bool = False,
     ):
@@ -857,7 +857,7 @@ class SparseAttnIndexer(CustomOp):
         self.dcp_world_size = parallel_config.decode_context_parallel_size
         self.dcp_rank = get_dcp_group().rank_in_group if self.dcp_world_size > 1 else 0
         self.use_pcp = parallel_config.prefill_context_parallel_size > 1
-        self._cp_kv_cache_interleave_size: int | None = None
+        self._cp_kv_cache_interleave_size: Optional[int] = None
         if current_platform.is_cuda() and not has_deep_gemm():
             raise RuntimeError(
                 "Sparse Attention Indexer CUDA op requires DeepGEMM support in "
@@ -903,8 +903,8 @@ class SparseAttnIndexer(CustomOp):
     def forward_native(
         self,
         hidden_states: torch.Tensor,
-        q_quant: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
-        k: torch.Tensor | None,
+        q_quant: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
+        k: torch.Optional[Tensor],
         weights: torch.Tensor,
     ):
         if current_platform.is_cuda() or current_platform.is_xpu():
@@ -922,8 +922,8 @@ class SparseAttnIndexer(CustomOp):
     def forward_cuda(
         self,
         hidden_states: torch.Tensor,
-        q_quant: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
-        k: torch.Tensor | None,
+        q_quant: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
+        k: torch.Optional[Tensor],
         weights: torch.Tensor,
     ):
         # FP8 path: single tensor (per-token scale is folded into `weights`).
@@ -963,7 +963,7 @@ class SparseAttnIndexer(CustomOp):
         self,
         hidden_states: torch.Tensor,
         q_fp8: torch.Tensor,
-        k: torch.Tensor | None,
+        k: torch.Optional[Tensor],
         weights: torch.Tensor,
     ):
         return self.forward_cuda(hidden_states, q_fp8, k, weights)
@@ -971,8 +971,8 @@ class SparseAttnIndexer(CustomOp):
     def forward_hip(
         self,
         hidden_states: torch.Tensor,
-        q_quant: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
-        k: torch.Tensor | None,
+        q_quant: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
+        k: torch.Optional[Tensor],
         weights: torch.Tensor,
     ):
         assert not self.use_fp4_cache, "AMD platform doesn't support fp4 cache yet"
@@ -1018,8 +1018,8 @@ class SparseAttnIndexer(CustomOp):
     def forward_cpu(
         self,
         hidden_states: torch.Tensor,
-        q_quant: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
-        k: torch.Tensor | None,
+        q_quant: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
+        k: torch.Optional[Tensor],
         weights: torch.Tensor,
     ):
         """CPU sparse attention indexer: cache write stays eager Python glue
@@ -1048,7 +1048,7 @@ class SparseAttnIndexer(CustomOp):
 
         forward_context = get_forward_context()
         attn_metadata = forward_context.attn_metadata
-        attn_metadata_narrowed: DeepseekV32IndexerMetadata | None = None
+        attn_metadata_narrowed: Optional[DeepseekV32IndexerMetadata] = None
         if isinstance(attn_metadata, dict):
             metadata = attn_metadata[self.k_cache.prefix]
             assert isinstance(metadata, DeepseekV32IndexerMetadata)

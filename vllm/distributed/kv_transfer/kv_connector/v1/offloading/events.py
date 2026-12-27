@@ -17,7 +17,7 @@ KV cache events are enabled. See the PR description for the full design.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import Optional, TYPE_CHECKING, Any, NamedTuple
 
 from vllm.distributed.kv_events import (
     MEDIUM_CPU,
@@ -61,8 +61,8 @@ _MEDIUM_TO_EVENT_STR: dict[Medium, str] = {
 
 
 class OffloadingEventGroupSpec(NamedTuple):
-    kv_cache_spec_kind: str | None
-    kv_cache_spec_sliding_window: int | None
+    kv_cache_spec_kind: Optional[str]
+    kv_cache_spec_sliding_window: Optional[int]
 
 
 def get_offloading_event_group_spec(
@@ -83,16 +83,16 @@ class _OffloadEventMetadata:
 
     # The chunk's constituent block hashes; the last one is the OffloadKey.
     block_hashes: tuple[BlockHash, ...]
-    parent_block_hash: BlockHash | None
+    parent_block_hash: Optional[BlockHash]
     token_ids: tuple[int, ...]
     block_size: int
-    lora_id: int | None
-    lora_name: str | None
+    lora_id: Optional[int]
+    lora_name: Optional[str]
     # Deferred: needs the same incremental curr_mm_idx handling as GPU events.
     extra_keys: tuple[tuple[Any, ...] | None, ...] | None
     group_idx: int
     kv_cache_spec: OffloadingEventGroupSpec
-    active_residencies: set[tuple[Medium, str | None]]
+    active_residencies: set[tuple[Medium, Optional[str]]]
 
 
 class OffloadingEventsTracker:
@@ -291,7 +291,7 @@ class OffloadingEventsTracker:
             # The recording methods filter these out before calling this helper.
             raise AssertionError("self-describing events only support full attention")
 
-        parent_block_hash: BlockHash | None
+        parent_block_hash: Optional[BlockHash]
         if first_hash_idx == 0:
             parent_block_hash = None
         else:
@@ -303,8 +303,8 @@ class OffloadingEventsTracker:
         assert tok_end <= len(req.all_token_ids)
         token_ids = tuple(req.all_token_ids[tok_start:tok_end])
 
-        lora_id: int | None = None
-        lora_name: str | None = None
+        lora_id: Optional[int] = None
+        lora_name: Optional[str] = None
         if req.lora_request is not None:
             lora_id = req.lora_request.adapter_id
             lora_name = req.lora_request.name
@@ -326,8 +326,8 @@ class OffloadingEventsTracker:
         self,
         key: OffloadKey,
         medium: Medium,
-        locality: str | None,
-        ownership: str | None,
+        locality: Optional[str],
+        ownership: Optional[str],
     ) -> BlockStored:
         return BlockStored(
             block_hashes=[

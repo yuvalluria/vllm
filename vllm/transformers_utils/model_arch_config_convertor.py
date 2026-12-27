@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import final
+from typing import Optional, Union, final
 
 import torch
 from safetensors.torch import _TYPES as _SAFETENSORS_TO_TORCH_DTYPE
@@ -28,7 +28,7 @@ class ModelArchConfigConvertorBase:
         self,
         hf_config: PretrainedConfig,
         hf_text_config: PretrainedConfig,
-        revision: str | None = None,
+        revision: Optional[str] = None,
     ):
         self.hf_config = hf_config
         self.hf_text_config = hf_text_config
@@ -221,8 +221,8 @@ class ModelArchConfigConvertorBase:
         cls,
         hf_config: PretrainedConfig,
         model_id: str,
-        revision: str | None,
-        config_format: str | ConfigFormat,
+        revision: Optional[str],
+        config_format: Union[str, ConfigFormat],
     ):
         # NOTE: getattr(config, "dtype", torch.float32) is not correct
         # because config.dtype can be None.
@@ -383,13 +383,13 @@ class ModelArchConfigConvertorBase:
             return False
         return self.hf_config.model_type in MM_PREFIX_LM_MODELS
 
-    def rswa_window(self) -> int | None:
+    def rswa_window(self) -> Optional[int]:
         value = getattr(self.hf_config, "rswa_window", None)
         if value is None:
             return None
         return int(value)
 
-    def derive_max_model_len_and_key(self) -> tuple[float, str | None]:
+    def derive_max_model_len_and_key(self) -> tuple[float, Optional[str]]:
         derived_max_model_len = float("inf")
         possible_keys = [
             # OPT
@@ -587,7 +587,7 @@ class DeepseekV4ModelArchConfigConvertor(ModelArchConfigConvertorBase):
         self,
         hf_config: PretrainedConfig,
         hf_text_config: PretrainedConfig,
-        revision: str | None = None,
+        revision: Optional[str] = None,
     ):
         # DeepSeek-V4-Flash-Vision-Exp ships the same architectures/model_type
         # as the text-only DeepSeek-V4-Flash; route to the VL wrapper class
@@ -637,7 +637,7 @@ class MimoV2ModelArchConfigConvertor(ModelArchConfigConvertorBase):
         self,
         hf_config: PretrainedConfig,
         hf_text_config: PretrainedConfig,
-        revision: str | None = None,
+        revision: Optional[str] = None,
     ):
         if getattr(hf_config, "vision_config", None):
             hf_config.architectures = ["MiMoV2OmniForCausalLM"]
@@ -650,7 +650,7 @@ class MimoV2MTPModelArchConfigConvertor(ModelArchConfigConvertorBase):
         self,
         hf_config: PretrainedConfig,
         hf_text_config: PretrainedConfig,
-        revision: str | None = None,
+        revision: Optional[str] = None,
     ):
         super().__init__(hf_config, hf_text_config, revision)
         _strip_mimo_v2_attention_chunk_size(hf_config, hf_text_config)
@@ -794,7 +794,7 @@ class MossAudioModelArchConfigConvertor(ModelArchConfigConvertorBase):
             self.get_total_num_attention_heads(),
         )
 
-    def derive_max_model_len_and_key(self) -> tuple[float, str | None]:
+    def derive_max_model_len_and_key(self) -> tuple[float, Optional[str]]:
         language_config = self._language_config()
         max_position_embeddings = getattr(
             language_config,

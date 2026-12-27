@@ -6,7 +6,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import field, fields
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Literal
+from typing import Optional, Union, TYPE_CHECKING, Any, ClassVar, Literal
 
 from pydantic import Field, TypeAdapter, field_validator
 
@@ -158,7 +158,7 @@ class PassConfig:
     Also applies to the fused QK-Norm+RoPE+KVCache pass.
     """
 
-    fi_allreduce_fusion_max_size_mb: float | None = None
+    fi_allreduce_fusion_max_size_mb: Optional[float] = None
     """The threshold of the communicated tensor sizes under which
     vllm should use flashinfer fused allreduce. Specified as a
     float in MB.
@@ -176,7 +176,7 @@ class PassConfig:
                 8: 1,  # 1MB
             },
         }, where key is the device capability"""
-    sp_min_token_num: int | None = None
+    sp_min_token_num: Optional[int] = None
     """The minimum number of tokens above which vllm should use
     sequence parallelism. Specified as an integer token count.
     Unspecified will fallback to default values which are compute
@@ -184,7 +184,7 @@ class PassConfig:
 
     # TODO(luka) better pass enabling system.
 
-    def flashinfer_max_size(self, world_size: int) -> int | None:
+    def flashinfer_max_size(self, world_size: int) -> Optional[int]:
         """
         Returns the max communication size in bytes for flashinfer
         allreduce fusion for the given world size. Returns None if world size
@@ -458,7 +458,7 @@ class CompilationConfig:
          Requires no dynamic-shape-dependent control-flow.
     - 3: VLLM_COMPILE: Custom vLLM Inductor-based backend with caching,
          piecewise compilation, shape specialization, and custom passes."""
-    debug_dump_path: Path | None = None
+    debug_dump_path: Optional[Path] = None
     """The path to dump the debug information."""
     cache_dir: str = ""
     """The directory to store the compiled graph, to accelerate Inductor
@@ -561,7 +561,7 @@ class CompilationConfig:
     model's budget range. User-provided positive value overrides
     auto-inference."""
 
-    encoder_cudagraph_max_frames_per_batch: int | None = None
+    encoder_cudagraph_max_frames_per_batch: Optional[int] = None
     """Maximum total video frames per batch for encoder CUDA graph capture.
     Controls the cu_seqlens buffer size (one entry per attention sequence,
     i.e. one per video frame).
@@ -572,7 +572,7 @@ class CompilationConfig:
     (i.e., fall back to image-only mode)."""
 
     # Inductor capture
-    compile_sizes: list[int | str] | None = None
+    compile_sizes: list[Union[int, str]] | None = None
     """Sizes to compile for inductor. In addition
     to integers, it also supports "cudagraph_capture_sizes" to
     specify the sizes for cudagraph capture."""
@@ -715,7 +715,7 @@ class CompilationConfig:
     local_cache_dir: str = field(default=None, init=False)  # type: ignore
     """local cache dir for each rank"""
 
-    fast_moe_cold_start: bool | None = None
+    fast_moe_cold_start: Optional[bool] = None
     """Optimization for fast MOE cold start.
 
     This is a bit of a hack that assumes that:
@@ -818,7 +818,7 @@ class CompilationConfig:
         return hash_factors(factors)
 
     def __repr__(self) -> str:
-        exclude: dict[str, bool | dict[str, bool]] = {
+        exclude: dict[str, Union[bool, dict][str, bool]] = {
             "static_forward_context": True,
             "enabled_custom_ops": True,
             "disabled_custom_ops": True,
@@ -1071,7 +1071,7 @@ class CompilationConfig:
         vllm_config: "VllmConfig",
         prefix: str = "",
         is_encoder: bool = False,
-    ) -> str | Callable:
+    ) -> Union[str, Callable]:
         """
         Initialize the backend for the compilation config from a vllm config.
         Arguments:
@@ -1328,7 +1328,7 @@ class CompilationConfig:
         logger.debug("enabled custom ops: %s", self.enabled_custom_ops)
         logger.debug("disabled custom ops: %s", self.disabled_custom_ops)
 
-        all_ops_in_model = self.enabled_custom_ops | self.disabled_custom_ops
+        all_ops_in_model = self.Union[enabled_custom_ops, self].disabled_custom_ops
         for op in self.custom_ops:
             if op in {"all", "none"}:
                 continue
@@ -1375,12 +1375,12 @@ class CompilationConfig:
     def resolve_cudagraph_mode_and_sizes(
         self,
         min_cg_support: "AttentionCGSupport",
-        min_cg_attn_backend: str | None,
+        min_cg_attn_backend: Optional[str],
         uniform_decode_query_len: int = 1,
         use_v2_model_runner: bool = False,
         tensor_parallel_size: int = 1,
-        kv_cache_config: "KVCacheConfig | None" = None,
-        max_num_reqs: int | None = None,
+        kv_cache_config: "Optional[KVCacheConfig]" = None,
+        max_num_reqs: Optional[int] = None,
         is_profiling: bool = False,
     ) -> CUDAGraphMode:
         from vllm.v1.attention.backend import AttentionCGSupport

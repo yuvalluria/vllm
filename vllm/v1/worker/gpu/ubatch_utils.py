@@ -4,7 +4,7 @@
 
 import threading
 from dataclasses import replace
-from typing import Any, NamedTuple
+from typing import Optional, Any, NamedTuple
 
 import numpy as np
 import torch
@@ -78,7 +78,7 @@ def _slice_input_batch(
     ubatch_slice: UBatchSlice,
     query_start_loc_buf: torch.Tensor,
     seq_lens_buf: torch.Tensor,
-    dcp_local_seq_lens_buf: torch.Tensor | None = None,
+    dcp_local_seq_lens_buf: torch.Optional[Tensor] = None,
     *,
     dcp_size: int = 1,
     dcp_rank: int = 0,
@@ -379,7 +379,7 @@ class UBatchRunner:
         ubatch_slices: UBatchSlices,
         attn_metadata: list[dict[str, Any]],
         slot_mappings_by_layer: list[dict[str, torch.Tensor]],
-        is_padding: list[torch.Tensor | None],
+        is_padding: list[torch.Optional[Tensor]],
     ) -> list[ForwardContext]:
         """Build one forward context per microbatch.
 
@@ -480,7 +480,7 @@ def maybe_build_ubatch_runner(
     attn_groups: list[list[AttentionGroup]],
     kv_cache_config: KVCacheConfig,
     max_num_reqs: int,
-) -> UBatchRunner | None:
+) -> Optional[UBatchRunner]:
     """Build the microbatch runner, or None when DBO is not in use.
 
     Microbatching needs the DP handshake to agree on it, so it is only

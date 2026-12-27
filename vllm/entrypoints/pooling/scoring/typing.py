@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass
-from typing import TypeAlias
+from typing import Union, TypeAlias
 
 from typing_extensions import Required, TypedDict
 
@@ -13,10 +13,8 @@ from vllm.entrypoints.chat_utils import (
 )
 
 ScoreContentPartParam: TypeAlias = (
-    ChatCompletionContentPartImageParam
-    | ChatCompletionContentPartImageEmbedsParam
-    | ChatCompletionContentPartTextParam
-    | ChatCompletionContentPartVideoParam
+    Union[ChatCompletionContentPartImageParam, ChatCompletionContentPartImageEmbedsParam]
+    | Union[ChatCompletionContentPartTextParam, ChatCompletionContentPartVideoParam]
 )
 
 
@@ -35,9 +33,9 @@ class ScoreMultiModalParam(TypedDict, total=False):
 
 
 # Raw input data with content key in ScoreMultiModalParam.
-ScoreInput = str | ScoreMultiModalParam
+ScoreInput = Union[str, ScoreMultiModalParam]
 # Score data without content key.
-ScoreData = str | list[ScoreContentPartParam]
+ScoreData = Union[str, list][ScoreContentPartParam]
 
 
 @dataclass

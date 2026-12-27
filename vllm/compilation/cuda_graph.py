@@ -6,7 +6,7 @@ import weakref
 from collections import Counter
 from collections.abc import Callable
 from contextlib import ExitStack
-from typing import Any, ClassVar
+from typing import Optional, Any, ClassVar
 from unittest.mock import patch
 
 import torch
@@ -127,8 +127,8 @@ class CUDAGraphLogging:
 @dataclasses.dataclass
 class CUDAGraphEntry:
     batch_descriptor: BatchDescriptor
-    cudagraph: torch.cuda.CUDAGraph | None = None
-    output: Any | None = None
+    cudagraph: torch.cuda.Optional[CUDAGraph] = None
+    output: Optional[Any] = None
 
     # for cudagraph debugging, track the input addresses
     # during capture, and check if they are the same during replay
@@ -180,7 +180,7 @@ class CUDAGraphWrapper:
         runnable: Callable[..., Any],
         vllm_config: VllmConfig,
         runtime_mode: CUDAGraphMode,
-        cudagraph_options: CUDAGraphOptions | None = None,
+        cudagraph_options: Optional[CUDAGraphOptions] = None,
     ) -> None:
         self.runnable = runnable
         self.vllm_config = vllm_config
@@ -230,7 +230,7 @@ class CUDAGraphWrapper:
     def clear_graphs(self) -> None:
         self.concrete_cudagraph_entries.clear()
 
-    def __call__(self, *args: Any, **kwargs: Any) -> Any | None:
+    def __call__(self, *args: Any, **kwargs: Any) -> Optional[Any]:
         if not is_forward_context_available():
             # No forward context means we are outside the normal
             # inference path (e.g. a vision encoder forward pass).

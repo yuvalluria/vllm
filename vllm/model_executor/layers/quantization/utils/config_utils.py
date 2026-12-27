@@ -4,7 +4,7 @@
 from collections.abc import Iterable, Mapping
 from fnmatch import fnmatch
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import regex as re
 
@@ -13,9 +13,9 @@ if TYPE_CHECKING:
 
 
 def get_quark_ocp_mx_group_size(
-    quant_config: "QuantizationConfig | None",
+    quant_config: "Optional[QuantizationConfig]",
     layer_name: str,
-) -> int | None:
+) -> Optional[int]:
     """Return the OCP MX group size for a quantized Quark linear layer."""
     if quant_config is None:
         return None
@@ -48,11 +48,11 @@ def get_quark_ocp_mx_group_size(
 
 
 def is_shared_expert_quant_fse_compatible(
-    quant_config: "QuantizationConfig | None",
+    quant_config: "Optional[QuantizationConfig]",
     expert_prefix: str,
     shared_expert_prefix: str,
     projection_names: list[str] | None = None,
-) -> tuple[bool, str | None]:
+) -> tuple[bool, Optional[str]]:
     """Check whether quantization permits fused shared-expert execution.
 
     Args:

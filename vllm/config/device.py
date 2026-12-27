@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import field
-from typing import Any, Literal
+from typing import Optional, Union, Any, Literal
 
 import torch
 from pydantic import ConfigDict, SkipValidation
@@ -17,7 +17,7 @@ Device = Literal["auto", "cuda", "cpu", "tpu", "xpu"]
 class DeviceConfig:
     """Configuration for the device to use for vLLM execution."""
 
-    device: SkipValidation[Device | torch.device | None] = "auto"
+    device: SkipValidation[Union[Device, torch].Optional[device]] = "auto"
     """Device type for vLLM execution.
     This parameter is deprecated and will be
     removed in a future release.

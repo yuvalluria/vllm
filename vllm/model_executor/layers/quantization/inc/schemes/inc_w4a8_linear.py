@@ -86,7 +86,7 @@ class INCXPUW4A8LinearMethod(INCXPULinearMethod):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         reshaped_x = x.reshape(-1, x.shape[-1])
         if reshaped_x.shape[0] < self._MIN_TOKENS_FOR_INT8:

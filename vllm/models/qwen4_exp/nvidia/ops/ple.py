@@ -10,7 +10,7 @@ N-gram IDs hash each suffix with
 updates its persistent history.
 """
 
-from typing import Literal
+from typing import Optional, Literal
 
 import torch
 
@@ -159,7 +159,7 @@ def ple_ngram_ids(
     ngram_heads_offsets: torch.Tensor,
     eos_token_id: int,
     heads_per_ngram: int,
-    output: torch.Tensor | None = None,
+    output: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     if output is None:
         output = torch.empty(
@@ -567,11 +567,11 @@ def ple_conv(
     *,
     mode: Literal["decode", "spec", "prefill"],
     dilation: int,
-    query_start_loc: torch.Tensor | None = None,
-    num_accepted_tokens: torch.Tensor | None = None,
-    has_initial_states: torch.Tensor | None = None,
+    query_start_loc: torch.Optional[Tensor] = None,
+    num_accepted_tokens: torch.Optional[Tensor] = None,
+    has_initial_states: torch.Optional[Tensor] = None,
     spec_query_len: int = 1,
-    token_indices: torch.Tensor | None = None,
+    token_indices: torch.Optional[Tensor] = None,
 ) -> None:
     """Add short-convolution output to ``residual`` and update its state."""
     BLOCK_C = 512

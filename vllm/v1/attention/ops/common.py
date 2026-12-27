@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass
-from typing import Any
+from typing import Union, Any
 
 import torch
 
@@ -18,7 +18,7 @@ class PackSeqTritonKernel(VllmTritonJitKernel["PackSeqTritonKernel.CompileKey"])
     @dataclass(frozen=True)
     class CompileKey:
         dtype: torch.dtype
-        pad_value: float | int
+        pad_value: Union[float, int]
         pad_is_uint8: bool
         block_t: int
         block_d: int
@@ -84,7 +84,7 @@ class PackSeqTritonKernel(VllmTritonJitKernel["PackSeqTritonKernel.CompileKey"])
         self,
         *,
         dtype: torch.dtype,
-        pad_value: float | int,
+        pad_value: Union[float, int],
         **compile_key_fields: int,
     ) -> CompileKey:
         is_uint8 = dtype == torch.uint8
@@ -99,7 +99,7 @@ class PackSeqTritonKernel(VllmTritonJitKernel["PackSeqTritonKernel.CompileKey"])
         self,
         *,
         dtype: torch.dtype,
-        pad_value: float | int,
+        pad_value: Union[float, int],
     ) -> list[CompileKey]:
         return self._trace_dispatch(self.dispatch)(
             dtype=dtype,
@@ -132,7 +132,7 @@ class PackSeqTritonKernel(VllmTritonJitKernel["PackSeqTritonKernel.CompileKey"])
         N: int,
         D: int,
         Lmax: int,
-        pad_value: float | int,
+        pad_value: Union[float, int],
         pad_is_uint8: bool,
         block_t: int,
         block_d: int,
@@ -157,7 +157,7 @@ class PackSeqTritonKernel(VllmTritonJitKernel["PackSeqTritonKernel.CompileKey"])
 def pack_seq_triton(
     x: torch.Tensor,
     lengths: torch.Tensor,
-    pad_value: float | int = -float("inf"),
+    pad_value: Union[float, int] = -float("inf"),
     block_t: int = 64,
     block_d: int = 64,
 ) -> torch.Tensor:
@@ -184,7 +184,7 @@ def pack_seq_triton(
         assert isinstance(pad_value, int) and 0 <= pad_value <= 255, (
             f"uint8 pack requires an integer pad in [0, 255], got {pad_value!r}"
         )
-        pad_constexpr: int | float = int(pad_value)
+        pad_constexpr: Union[int, float] = int(pad_value)
     else:
         pad_constexpr = float(pad_value)
 

@@ -3,7 +3,7 @@
 """External-store cache-hit coordinator for MooncakeStoreConnector."""
 
 from collections.abc import Sequence
-from typing import cast
+from typing import Optional, cast
 
 from vllm.distributed.kv_transfer.kv_connector.v1.mooncake.store.data import (
     chunk_hashes_for_block_size,
@@ -72,7 +72,7 @@ class MooncakeStoreCoordinator:
         scheduler_block_size: int,
         hash_block_size: int,
         use_eagle: bool = False,
-        retention_interval: int | None = None,
+        retention_interval: Optional[int] = None,
         dcp_world_size: int = 1,
     ) -> None:
         # Mirrors core's resolve_kv_cache_block_sizes: the hash unit only has
@@ -212,7 +212,7 @@ class MooncakeStoreCoordinator:
         self,
         aligned_token_len: int,
         start_token: int = 0,
-        num_prompt_tokens: int | None = None,
+        num_prompt_tokens: Optional[int] = None,
     ) -> tuple[list[bool] | None, ...]:
         """Per-group store masks for the suffix starting at ``start_token``.
 
@@ -263,8 +263,8 @@ class MooncakeStoreCoordinator:
         aligned_token_len: int,
         start_token: int,
         *,
-        retention_interval: int | None,
-        num_prompt_tokens: int | None,
+        retention_interval: Optional[int],
+        num_prompt_tokens: Optional[int],
         exclude_mamba: bool = False,
     ) -> tuple[list[bool] | None, ...]:
         mask_alignment = (

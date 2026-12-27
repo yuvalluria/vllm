@@ -41,9 +41,9 @@ class ShortConv(MambaBase, PluggableLayer):
         config,
         dim: int,
         layer_idx: int,
-        model_config: ModelConfig | None = None,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        model_config: Optional[ModelConfig] = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -110,7 +110,7 @@ class ShortConv(MambaBase, PluggableLayer):
 
         forward_context = get_forward_context()
         attn_metadata_raw = forward_context.attn_metadata
-        attn_metadata: AttentionMetadata | None = None
+        attn_metadata: Optional[AttentionMetadata] = None
         if attn_metadata_raw is not None:
             assert isinstance(attn_metadata_raw, dict)
             attn_metadata = attn_metadata_raw.get(self.prefix)
@@ -224,7 +224,7 @@ class ShortConv(MambaBase, PluggableLayer):
         # since they stay the same and reused for all mamba layers in the same
         # iteration.
         attn_metadata_raw = forward_context.attn_metadata
-        attn_metadata: AttentionMetadata | None = None
+        attn_metadata: Optional[AttentionMetadata] = None
         if attn_metadata_raw is not None:
             assert isinstance(attn_metadata_raw, dict)
             attn_metadata = attn_metadata_raw.get(self.prefix)

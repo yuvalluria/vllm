@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Optional, Any
 
 import numpy as np
 import torch
@@ -71,7 +71,7 @@ class OpenVLAImageProcessor(ImageProcessingMixin):
 
     def __call__(
         self,
-        images: Any | None = None,
+        images: Optional[Any] = None,
         **kwargs: object,
     ) -> dict[str, object]:
         if images is None:

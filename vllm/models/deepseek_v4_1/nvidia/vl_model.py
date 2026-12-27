@@ -17,7 +17,7 @@ Thin multimodal wrapper around the text-only ``DeepseekV41LLMForCausalLM``:
 """
 
 from collections.abc import Iterable
-from typing import Annotated
+from typing import Optional, Annotated
 
 import torch
 from torch import nn
@@ -88,7 +88,7 @@ def _make_deepseek_v4_vl_weights_mapper(
 ) -> WeightsMapper:
     """Text-checkpoint mapping rules re-rooted under ``language_model.``."""
     base = _make_deepseek_v4_weights_mapper(expert_dtype, linear_scale_name)
-    orig_to_new_prefix: dict[str, str | None] = {
+    orig_to_new_prefix: dict[str, Optional[str]] = {
         "layers.": "language_model.model.layers.",
         "embed.": "language_model.model.embed.",
         "norm.": "language_model.model.norm.",
@@ -132,7 +132,7 @@ class DeepseekV41ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, Supports
     requires_raw_input_tokens = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality == "image":
             return IMAGE_PLACEHOLDER
         raise ValueError(f"Unsupported modality: {modality!r}")
@@ -186,7 +186,7 @@ class DeepseekV41ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, Supports
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> DeepseekV4VLImagePixelInputs | None:
+    ) -> Optional[DeepseekV4VLImagePixelInputs]:
         patches = kwargs.pop("patches", None)
         if patches is None:
             return None
@@ -271,9 +271,9 @@ class DeepseekV41ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, Supports
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         from vllm.model_executor.models.utils import _merge_multimodal_embeddings
 
@@ -310,8 +310,8 @@ class DeepseekV41ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, Supports
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         intermediate_tensors=None,
-        inputs_embeds: torch.Tensor | None = None,
-        lookback_token_ids: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        lookback_token_ids: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         return self.language_model(
@@ -322,7 +322,7 @@ class DeepseekV41ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, Supports
             lookback_token_ids=lookback_token_ids,
         )
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def compute_logits_local(self, hidden_states: torch.Tensor) -> torch.Tensor:
@@ -331,7 +331,7 @@ class DeepseekV41ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, Supports
     def get_expert_mapping(self) -> list[tuple[str, str, int, str]]:
         return self.language_model.get_expert_mapping()
 
-    def get_mtp_target_hidden_states(self) -> torch.Tensor | None:
+    def get_mtp_target_hidden_states(self) -> torch.Optional[Tensor]:
         """Pre-hc_head residual stream buffer for the MTP/DSpark draft model."""
         return self.language_model.get_mtp_target_hidden_states()
 

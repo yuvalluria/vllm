@@ -3,7 +3,7 @@
 
 from abc import abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Literal, Protocol, TypeAlias, TypeVar
+from typing import Optional, Union, Annotated, Literal, Protocol, TypeAlias, TypeVar
 
 import torch
 import torch.nn as nn
@@ -100,7 +100,7 @@ class PixtralHFImagePixelInputs(TensorSchema):
 
     type: Literal["pixel_values_pixtral"] = "pixel_values_pixtral"
     pixel_values: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", "c", "h", "w", dynamic_dims={"h", "w"}),
     ]
 
@@ -118,7 +118,7 @@ class LlavaImageEmbeddingInputs(TensorSchema):
 
 
 LlavaImageInputs: TypeAlias = (
-    LlavaImagePixelInputs | PixtralHFImagePixelInputs | LlavaImageEmbeddingInputs
+    Union[LlavaImagePixelInputs, PixtralHFImagePixelInputs] | LlavaImageEmbeddingInputs
 )
 """Alias for supported LLaVA image input types."""
 
@@ -130,7 +130,7 @@ class LlavaMultiModalProjector(nn.Module):
         text_hidden_size: int,
         projector_hidden_act: str,
         multimodal_projector_bias: bool,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -162,7 +162,7 @@ class LlavaLikeConfig(Protocol):
     vision_config: PretrainedConfig
     image_token_index: int
     vision_feature_select_strategy: str
-    vision_feature_layer: int | list[int]
+    vision_feature_layer: Union[int, list][int]
 
 
 class LlavaLikeProcessor(Protocol):
@@ -180,7 +180,7 @@ class BaseLlavaProcessingInfo(BaseProcessingInfo):
     def get_hf_processor(self, **kwargs: object) -> LlavaLikeProcessor:
         raise NotImplementedError
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_num_image_tokens(
@@ -414,7 +414,7 @@ def _build_llava_or_pixtral_hf_processor(
     info: _I,
     dummy_inputs: BaseDummyInputsBuilder[_I],
     *,
-    cache: BaseMultiModalProcessorCache | None = None,
+    cache: Optional[BaseMultiModalProcessorCache] = None,
 ) -> BaseMultiModalProcessor:
     if isinstance(info, PixtralHFProcessingInfo):
         return PixtralHFMultiModalProcessor(
@@ -455,11 +455,11 @@ def _get_num_hidden_layers(hf_config: LlavaLikeConfig) -> int:
 
 def init_vision_tower_for_llava(
     hf_config: LlavaLikeConfig,
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
     *,
-    require_post_norm: bool | None = None,
+    require_post_norm: Optional[bool] = None,
     prefix: str = "",
-) -> CLIPVisionModel | SiglipVisionModel | PixtralHFVisionModel:
+) -> Union[CLIPVisionModel, SiglipVisionModel] | PixtralHFVisionModel:
     vision_config = hf_config.vision_config
 
     # Initialize the vision tower only up to the deepest required feature layer
@@ -525,7 +525,7 @@ class LlavaForConditionalGeneration(
     supports_tower_connector_lora = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<image>"
 
@@ -588,7 +588,7 @@ class LlavaForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> LlavaImageInputs | None:
+    ) -> Optional[LlavaImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
 
@@ -622,9 +622,9 @@ class LlavaForConditionalGeneration(
 
     def _image_pixels_to_features(
         self,
-        vision_tower: CLIPVisionModel | SiglipVisionModel | PixtralHFVisionModel,
-        pixel_values: torch.Tensor | list[torch.Tensor],
-    ) -> torch.Tensor | tuple[torch.Tensor, ...]:
+        vision_tower: Union[CLIPVisionModel, SiglipVisionModel] | PixtralHFVisionModel,
+        pixel_values: torch.Union[Tensor, list][torch.Tensor],
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, ...]:
         # NOTE: we skip the step to select the vision feature layer since
         # this is already done inside the vision tower
         return vision_tower(
@@ -634,8 +634,8 @@ class LlavaForConditionalGeneration(
 
     def _process_image_pixels(
         self,
-        inputs: LlavaImagePixelInputs | PixtralHFImagePixelInputs,
-    ) -> torch.Tensor | tuple[torch.Tensor, ...]:
+        inputs: Union[LlavaImagePixelInputs, PixtralHFImagePixelInputs],
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, ...]:
         pixel_values = inputs["pixel_values"]
 
         return self._image_pixels_to_features(self.vision_tower, pixel_values)
@@ -643,7 +643,7 @@ class LlavaForConditionalGeneration(
     def _process_image_input(
         self,
         image_input: LlavaImageInputs,
-    ) -> torch.Tensor | tuple[torch.Tensor, ...]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, ...]:
         if isinstance(image_input, LlavaImageEmbeddingInputs):
             return image_input["data"]
 
@@ -667,12 +667,12 @@ class LlavaForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for LLaVA-1.5.
 
         One key thing to understand is the `input_ids` already accounts for the
@@ -722,7 +722,7 @@ class LlavaForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

@@ -85,13 +85,13 @@ def default_unquantized_gemm(
     layer: torch.nn.Module,
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
 ):
     return torch.nn.functional.linear(x, weight, bias)
 
 
 _FlashInferBf16RuntimeCheck = Callable[
-    [torch.Tensor, torch.Tensor, torch.Tensor | None], bool
+    [torch.Tensor, torch.Tensor, torch.Optional[Tensor]], bool
 ]
 
 
@@ -105,7 +105,7 @@ class _FlashInferBf16Backend:
 def _can_use_flashinfer_cutedsl_bf16(
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
 ) -> bool:
     if not (
         current_platform.is_cuda() and current_platform.is_device_capability_family(100)
@@ -172,7 +172,7 @@ def _get_flashinfer_bf16_backend(vllm_backend: str) -> _FlashInferBf16Backend:
 def cuda_flashinfer_bf16_gemm_impl(
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     pdl: bool,
     vllm_backend: str,
 ) -> torch.Tensor:
@@ -196,7 +196,7 @@ def cuda_flashinfer_bf16_gemm_impl(
 def cuda_flashinfer_bf16_gemm_fake(
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     pdl: bool,
     vllm_backend: str,
 ) -> torch.Tensor:
@@ -207,7 +207,7 @@ def cuda_flashinfer_bf16_gemm(
     layer: torch.nn.Module,
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
     *,
     vllm_backend: str,
     pdl: bool,
@@ -250,7 +250,7 @@ def use_aiter_triton_gemm(n, m, k, dtype):
 
 
 def rocm_unquantized_gemm_impl(
-    x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None
+    x: torch.Tensor, weight: torch.Tensor, bias: torch.Optional[Tensor] = None
 ) -> torch.Tensor:
     from vllm.platforms.rocm import on_gfx1x, on_gfx9, on_gfx950, on_gfx1250
 
@@ -339,7 +339,7 @@ def rocm_unquantized_gemm_impl(
 
 
 def rocm_unquantized_gemm_fake(
-    x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None
+    x: torch.Tensor, weight: torch.Tensor, bias: torch.Optional[Tensor] = None
 ) -> torch.Tensor:
     return x.new_empty((*x.shape[:-1], weight.shape[0]))
 
@@ -348,7 +348,7 @@ def rocm_unquantized_gemm(
     layer: torch.nn.Module,
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     return torch.ops.vllm.rocm_unquantized_gemm(x, weight, bias)
 
@@ -545,7 +545,7 @@ def cpu_unquantized_gemm(
     layer: torch.nn.Module,
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
 ):
     return layer.cpu_linear(x, weight, bias)
 

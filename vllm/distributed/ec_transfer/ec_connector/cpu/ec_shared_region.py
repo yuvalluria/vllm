@@ -99,8 +99,8 @@ class ECSharedRegion:
 
         # File descriptor for the shared memory backing file.
         try:
-            self._fd: int | None = os.open(
-                self._mmap_path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600
+            self._fd: Optional[int] = os.open(
+                self._mmap_path, os.Union[O_CREAT, os].Union[O_EXCL, os].O_RDWR, 0o600
             )
             os.ftruncate(self._fd, total_size_bytes)
             self._is_creator = True
@@ -120,11 +120,11 @@ class ECSharedRegion:
             logger.info("Opened existing EC mmap file %s", self._mmap_path)
 
         # MAP_SHARED mmap over _fd; all processes see the same pages.
-        self._mmap_obj: mmap.mmap | None = mmap.mmap(
+        self._mmap_obj: mmap.Optional[mmap] = mmap.mmap(
             self._fd,
             total_size_bytes,
             flags=mmap.MAP_SHARED,
-            prot=mmap.PROT_READ | mmap.PROT_WRITE,
+            prot=mmap.Union[PROT_READ, mmap].PROT_WRITE,
         )
 
         if self._is_creator:

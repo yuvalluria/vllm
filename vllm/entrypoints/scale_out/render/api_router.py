@@ -21,7 +21,7 @@ logger = init_logger(__name__)
 router = APIRouter()
 
 
-def render(request: Request) -> ServingRender | None:
+def render(request: Request) -> Optional[ServingRender]:
     return getattr(request.app.state, "serving_render", None)
 
 

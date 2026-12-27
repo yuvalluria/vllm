@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import regex as re
 import torch
@@ -174,7 +174,7 @@ class HummingConfig(QuantizationConfig):
     @classmethod
     def override_quantization_method(
         cls, hf_quant_cfg, user_quant, hf_config=None
-    ) -> QuantizationMethods | None:
+    ) -> Optional[QuantizationMethods]:
         if user_quant == "humming" and hf_config is not None:
             model_type = hf_config.model_type
             quant_method = hf_quant_cfg.get("quant_method", None)
@@ -258,9 +258,9 @@ class HummingConfig(QuantizationConfig):
 
     def get_quant_config_for_layer(
         self, prefix: str, layer_type: str
-    ) -> "HummingLayerQuantizationConfig | None":
-        weight_schema: BaseWeightSchema | None = None
-        force_weight_schema: HummingWeightSchema | None = None
+    ) -> "Optional[HummingLayerQuantizationConfig]":
+        weight_schema: Optional[BaseWeightSchema] = None
+        force_weight_schema: Optional[HummingWeightSchema] = None
 
         if self.full_config:
             weight_schema = self.get_layer_weight_schema(self.full_config, prefix)
@@ -304,7 +304,7 @@ class HummingConfig(QuantizationConfig):
 
     def get_quant_method(
         self, layer: torch.nn.Module, prefix: str
-    ) -> "QuantizeMethodBase | None":
+    ) -> "Optional[QuantizeMethodBase]":
         layer_type = "other"
         if isinstance(layer, RoutedExperts):
             layer_type = "moe"
@@ -328,9 +328,9 @@ class HummingLayerQuantizationConfig(HummingConfig):
     def __init__(
         self,
         weight_schema: "BaseWeightSchema",
-        input_schema: "BaseInputSchema | None" = None,
-        force_weight_schema: "HummingWeightSchema | None" = None,
-        force_input_schema: "HummingInputSchema | None" = None,
+        input_schema: "Optional[BaseInputSchema]" = None,
+        force_weight_schema: "Optional[HummingWeightSchema]" = None,
+        force_input_schema: "Optional[HummingInputSchema]" = None,
         is_online_quant: bool = False,
     ):
         self.weight_schema = weight_schema
@@ -348,7 +348,7 @@ class HummingLayerQuantizationConfig(HummingConfig):
 
     def get_quant_method(
         self, layer: torch.nn.Module, prefix: str
-    ) -> QuantizeMethodBase | None:
+    ) -> Optional[QuantizeMethodBase]:
         raise NotImplementedError
 
 
@@ -365,7 +365,7 @@ class HummingLinearMethod(LinearMethodBase):
         def new_weight_loader(
             param: torch.nn.Parameter,
             loaded_weight: torch.Tensor,
-            shard_id: str | int | None = None,
+            shard_id: Union[str, Optional][int] = None,
         ):
             name = param.param_name
             float_dtypes = [torch.float16, torch.bfloat16, torch.float32]
@@ -481,7 +481,7 @@ class HummingLinearMethod(LinearMethodBase):
             stack_size=len(layer.output_partition_sizes),
         )
 
-        tensors_attrs = weight_tensor_attrs | input_tensor_attrs
+        tensors_attrs = Union[weight_tensor_attrs, input_tensor_attrs]
 
         for name, attrs in tensors_attrs.items():
             tensor = torch.empty(attrs["shape"], dtype=attrs["dtype"])
@@ -574,7 +574,7 @@ class HummingLinearMethod(LinearMethodBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         flatten_inputs = x.reshape(-1, x.size(-1))
         output = _hm.humming_forward(
@@ -625,7 +625,7 @@ class HummingMoEMethod(FusedMoEMethodBase):
             loaded_weight: torch.Tensor,
             weight_name: str,
             shard_id: str,
-            expert_id: int | None = None,
+            expert_id: Optional[int] = None,
             return_success: bool = False,
         ):
             name = param.param_name
@@ -780,8 +780,8 @@ class HummingMoEMethod(FusedMoEMethodBase):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         """
         Apply Humming-quantized MoE computation using the standard kernel flow.

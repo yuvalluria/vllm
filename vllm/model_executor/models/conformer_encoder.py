@@ -155,7 +155,7 @@ class EncoderMultiHeadAttention(nn.Module):
         self,
         attn: torch.Tensor,
         v: torch.Tensor,
-        mask: torch.Tensor | None = None,
+        mask: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if mask is not None:
             mask = mask.unsqueeze(1)
@@ -192,7 +192,7 @@ class RelPosMultiHeadAttention(EncoderMultiHeadAttention):
         k: torch.Tensor,
         v: torch.Tensor,
         pos_emb: torch.Tensor,
-        mask: torch.Tensor | None = None,
+        mask: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         sz_b, len_q = q.size(0), q.size(1)
         residual = q
@@ -253,7 +253,7 @@ class ConformerConvolution(nn.Module):
         )
 
     def forward(
-        self, x: torch.Tensor, mask: torch.Tensor | None = None
+        self, x: torch.Tensor, mask: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         residual = x
         out = self.pre_layer_norm(x)
@@ -286,8 +286,8 @@ class RelPosEmbConformerBlock(nn.Module):
         self,
         x: torch.Tensor,
         pos_emb: torch.Tensor,
-        slf_attn_mask: torch.Tensor | None = None,
-        pad_mask: torch.Tensor | None = None,
+        slf_attn_mask: torch.Optional[Tensor] = None,
+        pad_mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         out = 0.5 * x + 0.5 * self.ffn1(x)
         out = self.mhsa(out, out, out, pos_emb, mask=slf_attn_mask)[0]

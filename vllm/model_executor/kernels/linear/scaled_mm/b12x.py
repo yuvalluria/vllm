@@ -52,8 +52,8 @@ class B12xFp8BlockScaledMMKernel(Fp8BlockScaledMMLinearKernel):
     @classmethod
     def is_supported(
         cls,
-        compute_capability: int | None = None,
-    ) -> tuple[bool, str | None]:
+        compute_capability: Optional[int] = None,
+    ) -> tuple[bool, Optional[str]]:
         del compute_capability
         if not current_platform.is_cuda():
             return False, "B12X FP8 kernels are only available on CUDA"
@@ -70,7 +70,7 @@ class B12xFp8BlockScaledMMKernel(Fp8BlockScaledMMLinearKernel):
     def can_implement(
         cls,
         config: FP8ScaledMMLinearLayerConfig,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         can_implement_base, reason = super().can_implement(config)
         if not can_implement_base:
             return can_implement_base, reason
@@ -176,7 +176,7 @@ class B12xFp8BlockScaledMMKernel(Fp8BlockScaledMMLinearKernel):
 def _apply_b12x_tensor_fp8_packed_linear(
     layer: torch.nn.Module,
     x_q: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     out_dtype: torch.dtype,
 ) -> torch.Tensor:
     packed_weight = layer.b12x_tensor_fp8_packed_weight
@@ -202,8 +202,8 @@ class B12xTensorFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
     @classmethod
     def is_supported(
         cls,
-        compute_capability: int | None = None,
-    ) -> tuple[bool, str | None]:
+        compute_capability: Optional[int] = None,
+    ) -> tuple[bool, Optional[str]]:
         del compute_capability
         if not current_platform.is_cuda():
             return False, "b12x tensor FP8 kernels are only available on CUDA"
@@ -220,7 +220,7 @@ class B12xTensorFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
     def can_implement(
         cls,
         config: FP8ScaledMMLinearLayerConfig,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         activation_scale = config.activation_quant_key.scale
         weight_scale = config.weight_quant_key.scale
         if (
@@ -303,7 +303,7 @@ class B12xTensorFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert isinstance(x, torch.Tensor)
         _, _, input_scale, input_scale_ub = self._get_layer_params(layer)
@@ -326,7 +326,7 @@ class B12xTensorFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
         out_dtype: torch.dtype,
         As: torch.Tensor,
         Bs: torch.Tensor,
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
         output_shape: list,
     ) -> torch.Tensor:
         del A, B, out_dtype, As, Bs, bias, output_shape

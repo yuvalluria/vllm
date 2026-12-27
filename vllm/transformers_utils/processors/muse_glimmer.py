@@ -362,7 +362,7 @@ class MuseGlimmerVideoProcessor(BaseVideoProcessor):
 
     def preprocess_one(
         self,
-        video: str | Path | list[Image.Image],
+        video: Union[str, Path] | list[Image.Image],
         timestamps: list[float] | None = None,
     ) -> tuple[list[torch.Tensor], int, int, list[float]]:
         """Decode (if a path) + group ONE video.
@@ -386,7 +386,7 @@ class MuseGlimmerVideoProcessor(BaseVideoProcessor):
         self,
         videos,
         video_timestamps: list[list[float]] | None = None,
-        return_tensors: str | None = "pt",
+        return_tensors: Optional[str] = "pt",
         **kwargs,
     ) -> BatchFeature:
         """Preprocess video file path(s) or pre-decoded frame list(s).
@@ -497,11 +497,11 @@ class MuseGlimmerProcessor(ProcessorMixin):
 
     def __call__(
         self,
-        text: str | list[str] | None = None,
+        text: Union[str, list][str] | None = None,
         images: list[Image.Image] | None = None,
         videos: list[list[Image.Image] | str] | None = None,
         video_timestamps: list[list[float]] | None = None,
-        return_tensors: str | None = "pt",
+        return_tensors: Optional[str] = "pt",
         **kwargs,
     ) -> BatchFeature:
         if text is None:

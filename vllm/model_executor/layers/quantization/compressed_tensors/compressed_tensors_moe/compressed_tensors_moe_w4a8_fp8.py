@@ -34,7 +34,7 @@ class CompressedTensorsW4A8Fp8MoEMethod(CompressedTensorsMoEMethod):
         weight_quant: QuantizationArgs,
         input_quant: QuantizationArgs,
         moe: FusedMoEConfig,
-        layer_name: str | None = None,
+        layer_name: Optional[str] = None,
     ):
         super().__init__(moe)
         self.weight_quant = weight_quant
@@ -217,8 +217,8 @@ class CompressedTensorsW4A8Fp8MoEMethod(CompressedTensorsMoEMethod):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert not self.is_monolithic
         assert self.moe_kernel is not None

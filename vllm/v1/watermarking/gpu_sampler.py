@@ -52,8 +52,8 @@ class GPUWatermarkSampler(Sampler):
         expanded_idx_mapping: torch.Tensor,
         idx_mapping_np: np.ndarray,
         pos: torch.Tensor,
-        top_k: torch.Tensor | None,
-        top_p: torch.Tensor | None,
+        top_k: torch.Optional[Tensor],
+        top_p: torch.Optional[Tensor],
         use_flashinfer: bool,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         enabled = self.watermarking.np[idx_mapping_np] & (

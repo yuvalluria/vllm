@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Optional, Union, Any, Final
 
 from fastapi import Request
 
@@ -32,14 +32,14 @@ logger = init_logger(__name__)
 class ServingTokenization(BaseServing):
     def __init__(
         self,
-        models: OpenAIServingModels | OpenAIModelRegistry,
+        models: Union[OpenAIServingModels, OpenAIModelRegistry],
         online_renderer: OnlineRenderer,
         *,
-        chat_template: str | None,
+        chat_template: Optional[str],
         chat_template_content_format: ChatTemplateContentFormatOption,
         default_chat_template_kwargs: dict[str, Any] | None = None,
         trust_request_chat_template: bool = False,
-        request_logger: RequestLogger | None = None,
+        request_logger: Optional[RequestLogger] = None,
     ) -> None:
         super().__init__(
             models=models,
@@ -58,7 +58,7 @@ class ServingTokenization(BaseServing):
         self,
         request: TokenizeRequest,
         raw_request: Request,
-    ) -> TokenizeResponse | ErrorResponse:
+    ) -> Union[TokenizeResponse, ErrorResponse]:
         error_check_ret = await self._check_model(request)
         if error_check_ret is not None:
             return error_check_ret
@@ -127,7 +127,7 @@ class ServingTokenization(BaseServing):
         self,
         request: DetokenizeRequest,
         raw_request: Request,
-    ) -> DetokenizeResponse | ErrorResponse:
+    ) -> Union[DetokenizeResponse, ErrorResponse]:
         error_check_ret = await self._check_model(request)
         if error_check_ret is not None:
             return error_check_ret
@@ -153,7 +153,7 @@ class ServingTokenization(BaseServing):
 
     async def get_tokenizer_info(
         self,
-    ) -> TokenizerInfoResponse | ErrorResponse:
+    ) -> Union[TokenizerInfoResponse, ErrorResponse]:
         """Get comprehensive tokenizer information."""
         tokenizer = self.renderer.get_tokenizer()
         info = TokenizerInfo(tokenizer, self.chat_template).to_dict()
@@ -163,7 +163,7 @@ class ServingTokenization(BaseServing):
 @dataclass
 class TokenizerInfo:
     tokenizer: TokenizerLike
-    chat_template: str | None
+    chat_template: Optional[str]
 
     def to_dict(self) -> dict[str, Any]:
         """Return the tokenizer configuration."""

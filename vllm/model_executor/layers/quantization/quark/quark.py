@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 import fnmatch
-from typing import TYPE_CHECKING, Any, NamedTuple, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, NamedTuple, cast
 
 import torch
 from transformers import PretrainedConfig
@@ -83,8 +83,8 @@ _DEEPSEEK_V3_FAMILY_MODEL_TYPES = frozenset({"deepseek_v3", "deepseek_v32"})
 
 class QuantKeyMatch(NamedTuple):
     matches: bool
-    activation_quant_key: QuantKey | None
-    weight_quant_key: QuantKey | None
+    activation_quant_key: Optional[QuantKey]
+    weight_quant_key: Optional[QuantKey]
 
     def __bool__(self) -> bool:
         return self.matches
@@ -122,8 +122,8 @@ class QuarkConfig(QuantizationConfig):
     def maybe_update_config(
         self,
         model_name: str,
-        hf_config: PretrainedConfig | None = None,
-        revision: str | None = None,
+        hf_config: Optional[PretrainedConfig] = None,
+        revision: Optional[str] = None,
     ):
         """Enable dynamic MXFP4 only for DeepSeek-V3-family fp4 checkpoints."""
 
@@ -189,7 +189,7 @@ class QuarkConfig(QuantizationConfig):
 
     def get_quant_method(
         self, layer: torch.nn.Module, prefix: str
-    ) -> "QuantizeMethodBase | None":
+    ) -> "Optional[QuantizeMethodBase]":
         weight_quant_key, activation_quant_key, method_cls = (
             self.get_quant_method_target(prefix, type(layer))
         )
@@ -234,11 +234,10 @@ class QuarkConfig(QuantizationConfig):
 
     def get_quant_method_target(
         self, prefix: str, layer_type: type[torch.nn.Module]
-    ) -> tuple[
-        QuantKey | None,
-        QuantKey | None,
-        type[QuantizeMethodBase]
-        | type[UnquantizedLinearMethod]
+    ) -> Union[tuple[
+        Optional[QuantKey],
+        Optional[QuantKey],
+        type[QuantizeMethodBase], type[UnquantizedLinearMethod]]
         | type[UnquantizedFusedMoEMethod]
         | None,
     ]:
@@ -790,7 +789,7 @@ class QuarkConfig(QuantizationConfig):
             return None
 
     def _find_matched_config(
-        self, layer_name: str, module: torch.nn.Module | type[torch.nn.Module]
+        self, layer_name: str, module: torch.nn.Union[Module, type][torch.nn.Module]
     ) -> dict[str, Any]:
         # Priority order:
         # 1. layer_quant_config,
@@ -837,7 +836,7 @@ class QuarkConfig(QuantizationConfig):
 
     def _get_scheme_cls_from_config(
         self, config: dict[str, Any]
-    ) -> tuple[QuantKey | None, QuantKey | None, type["QuarkScheme"]]:
+    ) -> tuple[Optional[QuantKey], Optional[QuantKey], type["QuarkScheme"]]:
         if config.get("output_tensors") or config.get("bias"):
             raise NotImplementedError(
                 "Currently, Quark models with output_tensors "
@@ -909,7 +908,7 @@ class QuarkConfig(QuantizationConfig):
 
     def get_scheme_cls(
         self, layer_type: type[torch.nn.Module], layer_name: str
-    ) -> tuple[QuantKey | None, QuantKey | None, type["QuarkScheme"]]:
+    ) -> tuple[Optional[QuantKey], Optional[QuantKey], type["QuarkScheme"]]:
         """Return quantization keys and scheme class without initializing it."""
         return self._get_scheme_cls_from_config(
             self._find_matched_config(layer_name, layer_type)
@@ -918,8 +917,8 @@ class QuarkConfig(QuantizationConfig):
     def init_scheme(
         self,
         scheme_cls: type["QuarkScheme"],
-        weight_quant_key: QuantKey | None,
-        activation_quant_key: QuantKey | None,
+        weight_quant_key: Optional[QuantKey],
+        activation_quant_key: Optional[QuantKey],
         dynamic_mxfp4_quant: bool = False,
     ) -> "QuarkScheme":
         """Construct a Quark scheme selected by get_scheme_cls."""
@@ -964,7 +963,7 @@ class QuarkConfig(QuantizationConfig):
             ".self_attn.prob_output_scale": ".self_attn.attn.prob_scale",
         }
         cache_scale_mapper = WeightsMapper(orig_to_new_suffix=orig_to_new_suffix)
-        return cache_scale_mapper | QuantizationConfig.get_cache_scale_mapper()
+        return Union[cache_scale_mapper, QuantizationConfig].get_cache_scale_mapper()
 
 
 class QuarkLinearMethod(LinearMethodBase):
@@ -1004,7 +1003,7 @@ class QuarkLinearMethod(LinearMethodBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ):
         """
         Use the output of create_weights and the CompressedTensorsScheme

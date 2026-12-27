@@ -5,7 +5,7 @@
 # copy from https://huggingface.co/deepseek-ai/DeepSeek-V3.2/blob/main/encoding/encoding_dsv32.py
 import copy
 import json
-from typing import Any
+from typing import Optional, Union, Any
 
 # flake8: noqa: E501
 TOOLS_SYSTEM_TEMPLATE = """## Tools
@@ -13,7 +13,7 @@ You have access to a set of tools you can use to answer the user's question.
 You can invoke functions by writing a "<{dsml_token}function_calls>" block like the following as part of your reply to the user:
 <{dsml_token}function_calls>
 <{dsml_token}invoke name="$FUNCTION_NAME">
-<{dsml_token}parameter name="$PARAMETER_NAME" string="true|false">$PARAMETER_VALUE</{dsml_token}parameter>
+<{dsml_token}parameter name="$PARAMETER_NAME" string="Union[true, false]">$PARAMETER_VALUE</{dsml_token}parameter>
 ...
 </{dsml_token}invoke>
 <{dsml_token}invoke name="$FUNCTION_NAME2">
@@ -98,7 +98,7 @@ def encode_arguments_to_dsml(tool_call: dict[str, str]) -> str:
     return "\n".join(P_dsml_strs)
 
 
-def render_tools(tools: list[dict[str, str | dict[str, Any]]]) -> str:
+def render_tools(tools: list[dict[str, Union[str, dict][str, Any]]]) -> str:
     tools_json = [to_json(t) for t in tools]
 
     return TOOLS_SYSTEM_TEMPLATE.format(
@@ -122,7 +122,7 @@ def render_message(
     index: int,
     messages: list[dict[str, Any]],
     thinking_mode: str,
-    last_user_idx: int | None = None,
+    last_user_idx: Optional[int] = None,
 ) -> str:
     if not (0 <= index < len(messages)):
         raise ValueError(
@@ -264,7 +264,7 @@ def render_message(
 
 
 def drop_thinking_messages(
-    messages: list[dict[str, Any]], last_user_idx: int | None = None
+    messages: list[dict[str, Any]], last_user_idx: Optional[int] = None
 ) -> list[dict[str, Any]]:
     messages_wo_thinking: list[dict[str, Any]] = []
     last_user_idx = (

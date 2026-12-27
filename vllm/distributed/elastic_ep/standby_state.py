@@ -11,26 +11,26 @@ from vllm.distributed.parallel_state import (
 )
 from vllm.distributed.stateless_coordinator import StatelessGroupCoordinator
 
-_STANDBY_WORLD: StatelessGroupCoordinator | None = None
-_STANDBY_WORLD_NODE_COUNT: int | None = None
-_STANDBY_DP: StatelessGroupCoordinator | None = None
-_STANDBY_EP: StatelessGroupCoordinator | None = None
-_STANDBY_EPLB: StatelessGroupCoordinator | None = None
+_STANDBY_WORLD: Optional[StatelessGroupCoordinator] = None
+_STANDBY_WORLD_NODE_COUNT: Optional[int] = None
+_STANDBY_DP: Optional[StatelessGroupCoordinator] = None
+_STANDBY_EP: Optional[StatelessGroupCoordinator] = None
+_STANDBY_EPLB: Optional[StatelessGroupCoordinator] = None
 
 
-def get_standby_dp_group() -> StatelessGroupCoordinator | None:
+def get_standby_dp_group() -> Optional[StatelessGroupCoordinator]:
     return _STANDBY_DP
 
 
-def get_standby_ep_group() -> StatelessGroupCoordinator | None:
+def get_standby_ep_group() -> Optional[StatelessGroupCoordinator]:
     return _STANDBY_EP
 
 
-def get_standby_eplb_group() -> StatelessGroupCoordinator | None:
+def get_standby_eplb_group() -> Optional[StatelessGroupCoordinator]:
     return _STANDBY_EPLB
 
 
-def get_standby_world_group() -> StatelessGroupCoordinator | None:
+def get_standby_world_group() -> Optional[StatelessGroupCoordinator]:
     return _STANDBY_WORLD
 
 
@@ -41,7 +41,7 @@ def create_standby_groups(
     coord_store_port: int,
     use_all2all: bool,
     enable_eplb: bool = True,
-    backend: str | None = None,
+    backend: Optional[str] = None,
 ) -> None:
     global \
         _STANDBY_WORLD, \

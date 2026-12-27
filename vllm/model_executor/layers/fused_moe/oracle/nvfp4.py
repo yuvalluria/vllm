@@ -181,8 +181,8 @@ def _use_a16(backend: NvFp4MoeBackend, checkpoint_uses_a16: bool) -> bool:
 
 def select_nvfp4_moe_backend(
     config: FusedMoEConfig,
-    weight_key: QuantKey | None,
-    activation_key: QuantKey | None,
+    weight_key: Optional[QuantKey],
+    activation_key: Optional[QuantKey],
 ) -> tuple[NvFp4MoeBackend, type[mk.FusedMoEExperts]]:
     """
     Select the primary NvFP4 MoE backend
@@ -234,7 +234,7 @@ def select_nvfp4_moe_backend(
             f"of potential backends: {available_backend_strs}."
         )
 
-    def _make_log_unsupported(backend: NvFp4MoeBackend, reason: str | None) -> str:
+    def _make_log_unsupported(backend: NvFp4MoeBackend, reason: Optional[str]) -> str:
         if reason:
             return (
                 f"NvFp4 MoE backend '{backend.value}' does not support the "
@@ -249,8 +249,8 @@ def select_nvfp4_moe_backend(
     def _return_or_raise(
         backend: NvFp4MoeBackend,
         config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
     ) -> tuple[NvFp4MoeBackend, type[mk.FusedMoEExperts]]:
         for k_cls in backend_to_kernel_cls(backend):
@@ -317,11 +317,11 @@ def convert_to_nvfp4_moe_kernel_format(
     w13: torch.Tensor,
     w13_scale: torch.Tensor,
     w13_scale_2: torch.Tensor,
-    a13_scale: torch.Tensor | None,
+    a13_scale: torch.Optional[Tensor],
     w2: torch.Tensor,
     w2_scale: torch.Tensor,
     w2_scale_2: torch.Tensor,
-    a2_scale: torch.Tensor | None,
+    a2_scale: torch.Optional[Tensor],
     is_act_and_mul: bool,
     use_a16: bool = False,
 ) -> tuple[
@@ -516,10 +516,10 @@ def make_nvfp4_moe_quant_config(
     w2_scale_2: torch.Tensor,
     a13_scale: torch.Tensor,
     a2_scale: torch.Tensor,
-    swiglu_limit: float | None = None,
-    swiglu_alpha: float | None = None,
-    swiglu_beta: float | None = None,
-    layer: torch.nn.Module | None = None,
+    swiglu_limit: Optional[float] = None,
+    swiglu_alpha: Optional[float] = None,
+    swiglu_beta: Optional[float] = None,
+    layer: torch.nn.Optional[Module] = None,
     use_a16: bool = False,
 ) -> FusedMoEQuantConfig:
     use_a16 = _use_a16(backend, use_a16)

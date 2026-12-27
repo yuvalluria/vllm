@@ -26,7 +26,7 @@
 
 import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import torch
 from torch import nn
@@ -143,7 +143,7 @@ class MiniCPMOAudioFeatureInputs(TensorSchema):
     type: Literal["audio_features"] = "audio_features"
 
     audio_features: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bns", "c", "l", dynamic_dims={"l"}),
     ]
     """
@@ -153,7 +153,7 @@ class MiniCPMOAudioFeatureInputs(TensorSchema):
     """
 
     audio_feature_lens: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", "s"),
     ]
     """
@@ -175,18 +175,18 @@ class MiniCPMOAudioEmbeddingInputs(TensorSchema):
     type: Literal["audio_embeds"] = "audio_embeds"
 
     audio_embeds: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", "s", "h", dynamic_dims={"s"}),
     ]
 
 
 MiniCPMOAudioInputs: TypeAlias = (
-    MiniCPMOAudioFeatureInputs | MiniCPMOAudioEmbeddingInputs
+    Union[MiniCPMOAudioFeatureInputs, MiniCPMOAudioEmbeddingInputs]
 )
 
 
 class MiniCPMOMultiModalInputs(MiniCPMVMultiModalInputs, total=False):
-    audios: MiniCPMOAudioInputs | None
+    audios: Optional[MiniCPMOAudioInputs]
 
 
 def _minicpmo_field_config(hf_inputs: Mapping[str, torch.Tensor]):
@@ -273,7 +273,7 @@ class MiniCPMOAudioEmbeddingItems(DictEmbeddingItems):
 class MiniCPMOMultiModalDataParser(MiniCPMVMultiModalDataParser):
     def _parse_audio_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[AudioItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[AudioItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             return MiniCPMOAudioEmbeddingItems(
@@ -325,7 +325,7 @@ class MiniCPMOProcessingInfo(MiniCPMVProcessingInfo):
             expected_hidden_size=self._get_expected_hidden_size(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {**super().get_supported_mm_limits(), "audio": None}
 
     def get_audio_placeholder(
@@ -644,7 +644,7 @@ class MiniCPMWhisperEncoder(WhisperEncoder):
     def forward(
         self,
         input_features: torch.Tensor,
-        attention_mask: torch.Tensor | None = None,
+        attention_mask: torch.Optional[Tensor] = None,
     ) -> BaseModelOutputWithPast:
         # Ignore copy
         input_features = input_features.to(
@@ -720,7 +720,7 @@ class MiniCPMOBaseModel(_MiniCPMOBaseModelBase):
     }
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "(<image>./</image>)"
         if modality.startswith("video"):
@@ -895,7 +895,7 @@ class MiniCPMOBaseModel(_MiniCPMOBaseModelBase):
 
     def _parse_and_validate_audio_input(
         self, **kwargs: object
-    ) -> MiniCPMOAudioInputs | None:
+    ) -> Optional[MiniCPMOAudioInputs]:
         audio_features = kwargs.pop("audio_features", None)
         audio_embeds = kwargs.pop("audio_embeds", None)
 
@@ -937,7 +937,7 @@ class MiniCPMOBaseModel(_MiniCPMOBaseModelBase):
     def _process_audio_input(
         self,
         audio_input: MiniCPMOAudioInputs,
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         if audio_input["type"] == "audio_embeds":
             return audio_input["audio_embeds"]
 

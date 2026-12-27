@@ -4,7 +4,7 @@ import ctypes
 import functools
 import os
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 from torch._ops import OpOverload
@@ -67,10 +67,10 @@ class _DlInfo(ctypes.Structure):
     ]
 
 
-_HIP_RUNTIME_HANDLE: ctypes.CDLL | None = None
+_HIP_RUNTIME_HANDLE: ctypes.Optional[CDLL] = None
 
 
-def _find_torch_hip_runtime_path() -> str | None:
+def _find_torch_hip_runtime_path() -> Optional[str]:
     """Find the HIP runtime already selected by PyTorch's extension graph."""
     try:
         torch_extension = ctypes.CDLL(torch._C.__file__)
@@ -220,10 +220,10 @@ def if_aiter_supported(func: Callable) -> Callable:
 
 
 def _validate_rocm_aiter_fused_moe_shared_expert_args(
-    shared_w1: torch.Tensor | None,
-    shared_w2: torch.Tensor | None,
-    shared_w1_scale: torch.Tensor | None,
-    shared_w2_scale: torch.Tensor | None,
+    shared_w1: torch.Optional[Tensor],
+    shared_w2: torch.Optional[Tensor],
+    shared_w1_scale: torch.Optional[Tensor],
+    shared_w2_scale: torch.Optional[Tensor],
     shared_expert_id: int,
 ) -> bool:
     shared_tensors = (shared_w1, shared_w2, shared_w1_scale, shared_w2_scale)
@@ -250,29 +250,29 @@ def _rocm_aiter_fused_moe_impl(
     w2: torch.Tensor,
     topk_weight: torch.Tensor,
     topk_ids: torch.Tensor,
-    expert_mask: torch.Tensor | None = None,
+    expert_mask: torch.Optional[Tensor] = None,
     activation_method: int = 0,
     quant_method: int = 0,
     doweight_stage1: bool = False,
-    w1_scale: torch.Tensor | None = None,
-    w2_scale: torch.Tensor | None = None,
-    a1_scale: torch.Tensor | None = None,
-    a2_scale: torch.Tensor | None = None,
-    num_local_tokens: torch.Tensor | None = None,
-    output_dtype: torch.dtype | None = None,
+    w1_scale: torch.Optional[Tensor] = None,
+    w2_scale: torch.Optional[Tensor] = None,
+    a1_scale: torch.Optional[Tensor] = None,
+    a2_scale: torch.Optional[Tensor] = None,
+    num_local_tokens: torch.Optional[Tensor] = None,
+    output_dtype: torch.Optional[dtype] = None,
     hidden_pad: int = 0,
     intermediate_pad: int = 0,
     gate_mode: str = "",
-    bias1: torch.Tensor | None = None,
-    bias2: torch.Tensor | None = None,
+    bias1: torch.Optional[Tensor] = None,
+    bias2: torch.Optional[Tensor] = None,
     moe_sorting_dispatch_policy: int = 0,
     swiglu_limit: float = 0.0,
-    beta: float | None = None,
-    linear_beta: float | None = None,
-    shared_w1: torch.Tensor | None = None,
-    shared_w2: torch.Tensor | None = None,
-    shared_w1_scale: torch.Tensor | None = None,
-    shared_w2_scale: torch.Tensor | None = None,
+    beta: Optional[float] = None,
+    linear_beta: Optional[float] = None,
+    shared_w1: torch.Optional[Tensor] = None,
+    shared_w2: torch.Optional[Tensor] = None,
+    shared_w1_scale: torch.Optional[Tensor] = None,
+    shared_w2_scale: torch.Optional[Tensor] = None,
     shared_expert_id: int = -1,
 ) -> torch.Tensor:
     has_shared_expert = _validate_rocm_aiter_fused_moe_shared_expert_args(
@@ -340,29 +340,29 @@ def _rocm_aiter_fused_moe_fake(
     w2: torch.Tensor,
     topk_weight: torch.Tensor,
     topk_ids: torch.Tensor,
-    expert_mask: torch.Tensor | None = None,
+    expert_mask: torch.Optional[Tensor] = None,
     activation_method: int = 0,
     quant_method: int = 0,
     doweight_stage1: bool = False,
-    w1_scale: torch.Tensor | None = None,
-    w2_scale: torch.Tensor | None = None,
-    a1_scale: torch.Tensor | None = None,
-    a2_scale: torch.Tensor | None = None,
-    num_local_tokens: torch.Tensor | None = None,
-    output_dtype: torch.dtype | None = None,
+    w1_scale: torch.Optional[Tensor] = None,
+    w2_scale: torch.Optional[Tensor] = None,
+    a1_scale: torch.Optional[Tensor] = None,
+    a2_scale: torch.Optional[Tensor] = None,
+    num_local_tokens: torch.Optional[Tensor] = None,
+    output_dtype: torch.Optional[dtype] = None,
     hidden_pad: int = 0,
     intermediate_pad: int = 0,
     gate_mode: str = "",
-    bias1: torch.Tensor | None = None,
-    bias2: torch.Tensor | None = None,
+    bias1: torch.Optional[Tensor] = None,
+    bias2: torch.Optional[Tensor] = None,
     moe_sorting_dispatch_policy: int = 0,
     swiglu_limit: float = 0.0,
-    beta: float | None = None,
-    linear_beta: float | None = None,
-    shared_w1: torch.Tensor | None = None,
-    shared_w2: torch.Tensor | None = None,
-    shared_w1_scale: torch.Tensor | None = None,
-    shared_w2_scale: torch.Tensor | None = None,
+    beta: Optional[float] = None,
+    linear_beta: Optional[float] = None,
+    shared_w1: torch.Optional[Tensor] = None,
+    shared_w2: torch.Optional[Tensor] = None,
+    shared_w1_scale: torch.Optional[Tensor] = None,
+    shared_w2_scale: torch.Optional[Tensor] = None,
     shared_expert_id: int = -1,
 ) -> torch.Tensor:
     if output_dtype is not None:
@@ -376,13 +376,13 @@ def _rocm_aiter_asm_moe_tkw1_impl(
     w2: torch.Tensor,
     topk_weights: torch.Tensor,
     topk_ids: torch.Tensor,
-    fc1_scale: torch.Tensor | None = None,
-    fc2_scale: torch.Tensor | None = None,
-    fc1_smooth_scale: torch.Tensor | None = None,
-    fc2_smooth_scale: torch.Tensor | None = None,
+    fc1_scale: torch.Optional[Tensor] = None,
+    fc2_scale: torch.Optional[Tensor] = None,
+    fc1_smooth_scale: torch.Optional[Tensor] = None,
+    fc2_smooth_scale: torch.Optional[Tensor] = None,
     a16: bool = False,
-    per_tensor_quant_scale: torch.Tensor | None = None,
-    expert_mask: torch.Tensor | None = None,
+    per_tensor_quant_scale: torch.Optional[Tensor] = None,
+    expert_mask: torch.Optional[Tensor] = None,
     activation_method: int = 0,
 ) -> torch.Tensor:
     from aiter import ActivationType
@@ -413,13 +413,13 @@ def _rocm_aiter_asm_moe_tkw1_fake(
     w2: torch.Tensor,
     topk_weights: torch.Tensor,
     topk_ids: torch.Tensor,
-    fc1_scale: torch.Tensor | None = None,
-    fc2_scale: torch.Tensor | None = None,
-    fc1_smooth_scale: torch.Tensor | None = None,
-    fc2_smooth_scale: torch.Tensor | None = None,
+    fc1_scale: torch.Optional[Tensor] = None,
+    fc2_scale: torch.Optional[Tensor] = None,
+    fc1_smooth_scale: torch.Optional[Tensor] = None,
+    fc2_smooth_scale: torch.Optional[Tensor] = None,
     a16: bool = False,
-    per_tensor_quant_scale: torch.Tensor | None = None,
-    expert_mask: torch.Tensor | None = None,
+    per_tensor_quant_scale: torch.Optional[Tensor] = None,
+    expert_mask: torch.Optional[Tensor] = None,
     activation_method: int = 0,
 ) -> torch.Tensor:
     return torch.empty_like(hidden_states)
@@ -533,7 +533,7 @@ def _rocm_aiter_fused_topk_fake(
 
 
 # Cache whether aiter supports FP8 MLA parameters
-_AITER_MLA_SUPPORTS_FP8: bool | None = None
+_AITER_MLA_SUPPORTS_FP8: Optional[bool] = None
 
 
 def _check_aiter_mla_fp8_support() -> bool:
@@ -570,23 +570,23 @@ def _rocm_aiter_mla_decode_fwd_impl(
     o: torch.Tensor,
     qo_indptr: torch.Tensor,
     max_seqlen_qo: int,
-    kv_indptr: torch.Tensor | None = None,
-    kv_indices: torch.Tensor | None = None,
-    kv_last_page_lens: torch.Tensor | None = None,
+    kv_indptr: torch.Optional[Tensor] = None,
+    kv_indices: torch.Optional[Tensor] = None,
+    kv_last_page_lens: torch.Optional[Tensor] = None,
     sm_scale: float = 1.0,
     logit_cap: float = 0.0,
-    q_scale: torch.Tensor | None = None,
-    kv_scale: torch.Tensor | None = None,
-    work_meta_data: torch.Tensor | None = None,
-    work_indptr: torch.Tensor | None = None,
-    work_info_set: torch.Tensor | None = None,
-    reduce_indptr: torch.Tensor | None = None,
-    reduce_final_map: torch.Tensor | None = None,
-    reduce_partial_map: torch.Tensor | None = None,
+    q_scale: torch.Optional[Tensor] = None,
+    kv_scale: torch.Optional[Tensor] = None,
+    work_meta_data: torch.Optional[Tensor] = None,
+    work_indptr: torch.Optional[Tensor] = None,
+    work_info_set: torch.Optional[Tensor] = None,
+    reduce_indptr: torch.Optional[Tensor] = None,
+    reduce_final_map: torch.Optional[Tensor] = None,
+    reduce_partial_map: torch.Optional[Tensor] = None,
 ) -> None:
     from aiter.mla import mla_decode_fwd
 
-    kwargs: dict[str, float | torch.Tensor | None] = {
+    kwargs: dict[str, Union[float, torch].Optional[Tensor]] = {
         "sm_scale": sm_scale,
         "logit_cap": logit_cap,
     }
@@ -638,13 +638,13 @@ def _rocm_aiter_mla_decode_fwd_lse_impl(
     o: torch.Tensor,
     qo_indptr: torch.Tensor,
     max_seqlen_qo: int,
-    kv_indptr: torch.Tensor | None = None,
-    kv_indices: torch.Tensor | None = None,
-    kv_last_page_lens: torch.Tensor | None = None,
+    kv_indptr: torch.Optional[Tensor] = None,
+    kv_indices: torch.Optional[Tensor] = None,
+    kv_last_page_lens: torch.Optional[Tensor] = None,
     sm_scale: float = 1.0,
     logit_cap: float = 0.0,
-    q_scale: torch.Tensor | None = None,
-    kv_scale: torch.Tensor | None = None,
+    q_scale: torch.Optional[Tensor] = None,
+    kv_scale: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Run non-persistent AITER MLA decode and return natural-log LSE.
 
@@ -654,7 +654,7 @@ def _rocm_aiter_mla_decode_fwd_lse_impl(
     """
     from aiter.mla import get_meta_param, mla_decode_fwd
 
-    kwargs: dict[str, float | int | torch.Tensor | None | bool] = {
+    kwargs: dict[str, Union[float, int] | torch.Optional[Tensor] | bool] = {
         "sm_scale": sm_scale,
         "logit_cap": logit_cap,
         "return_lse": True,
@@ -725,13 +725,13 @@ def _rocm_aiter_mla_decode_fwd_lse_fake(
     o: torch.Tensor,
     qo_indptr: torch.Tensor,
     max_seqlen_qo: int,
-    kv_indptr: torch.Tensor | None = None,
-    kv_indices: torch.Tensor | None = None,
-    kv_last_page_lens: torch.Tensor | None = None,
+    kv_indptr: torch.Optional[Tensor] = None,
+    kv_indices: torch.Optional[Tensor] = None,
+    kv_last_page_lens: torch.Optional[Tensor] = None,
     sm_scale: float = 1.0,
     logit_cap: float = 0.0,
-    q_scale: torch.Tensor | None = None,
-    kv_scale: torch.Tensor | None = None,
+    q_scale: torch.Optional[Tensor] = None,
+    kv_scale: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     return torch.empty(q.shape[:-1], dtype=torch.float32, device=q.device)
 
@@ -741,7 +741,7 @@ def _rocm_aiter_w8a8_gemm_impl(
     B: torch.Tensor,
     As: torch.Tensor,
     Bs: torch.Tensor,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
     output_dtype: torch.dtype = torch.float16,
 ) -> torch.Tensor:
     from aiter import gemm_a8w8_CK
@@ -758,7 +758,7 @@ def _rocm_aiter_w8a8_gemm_fake(
     B: torch.Tensor,
     As: torch.Tensor,
     Bs: torch.Tensor,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
     output_dtype: torch.dtype = torch.float16,
 ) -> torch.Tensor:
     m = A.shape[0]
@@ -772,7 +772,7 @@ def _rocm_aiter_preshuffled_per_token_w8a8_gemm_impl(
     B: torch.Tensor,
     As: torch.Tensor,
     Bs: torch.Tensor,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
     output_dtype: torch.dtype = torch.float16,
 ) -> torch.Tensor:
     from aiter import gemm_a8w8_bpreshuffle
@@ -788,7 +788,7 @@ def _rocm_aiter_preshuffled_per_token_w8a8_gemm_fake(
     B: torch.Tensor,
     As: torch.Tensor,
     Bs: torch.Tensor,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
     output_dtype: torch.dtype = torch.float16,
 ) -> torch.Tensor:
     m = A.shape[0]
@@ -801,7 +801,7 @@ def _rocm_aiter_hipb_mm_fp8_impl(
     B: torch.Tensor,
     As: torch.Tensor,
     Bs: torch.Tensor,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
     output_dtype: torch.dtype = torch.bfloat16,
 ) -> torch.Tensor:
     from aiter import hipb_mm
@@ -825,7 +825,7 @@ def _rocm_aiter_hipb_mm_fp8_fake(
     B: torch.Tensor,
     As: torch.Tensor,
     Bs: torch.Tensor,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
     output_dtype: torch.dtype = torch.bfloat16,
 ) -> torch.Tensor:
     m = A.shape[0]
@@ -1134,7 +1134,7 @@ def _rocm_aiter_per_tensor_quant_impl(
 
 
 def _rocm_aiter_per_token_quant_impl(
-    x: torch.Tensor, quant_dtype: torch.dtype, scale: torch.Tensor | None = None
+    x: torch.Tensor, quant_dtype: torch.dtype, scale: torch.Optional[Tensor] = None
 ) -> tuple[torch.Tensor, torch.Tensor]:
     from aiter.ops.quant import dynamic_per_token_scaled_quant
 
@@ -1157,7 +1157,7 @@ def _rocm_aiter_per_token_quant_impl(
 
 
 def _rocm_aiter_per_token_quant_fake(
-    x: torch.Tensor, quant_dtype: torch.dtype, scale: torch.Tensor | None = None
+    x: torch.Tensor, quant_dtype: torch.dtype, scale: torch.Optional[Tensor] = None
 ) -> tuple[torch.Tensor, torch.Tensor]:
     out_shape = x.shape
     return (
@@ -1248,7 +1248,7 @@ def _rocm_aiter_rmsnorm_fp8_group_quant_fake(
 def _rocm_aiter_fused_rms_gated_fp8_group_quant_impl(
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     z: torch.Tensor,
     eps: float,
     norm_before_gate: bool,
@@ -1274,7 +1274,7 @@ def _rocm_aiter_fused_rms_gated_fp8_group_quant_impl(
 def _rocm_aiter_fused_rms_gated_fp8_group_quant_fake(
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     z: torch.Tensor,
     eps: float,
     norm_before_gate: bool,
@@ -1583,7 +1583,7 @@ def _triton_rotary_embedding_impl(
     head_size: int,
     cos_sin_cache: torch.Tensor,
     is_neox: bool,
-    offsets: torch.Tensor | None = None,
+    offsets: torch.Optional[Tensor] = None,
 ) -> None:
     # Modifies query and key in-place
     from aiter.ops.triton.rope.rope import (
@@ -1626,9 +1626,9 @@ def _rocm_aiter_fp8_attn_impl(
     v_descale: torch.Tensor,
     batch_size: int,
     output_dtype: torch.dtype,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Run AITER FP8 attention for fixed or packed inputs."""
     from aiter import flash_attn_varlen_fp8_pertensor_func
@@ -1667,9 +1667,9 @@ def _rocm_aiter_fp8_attn_fake(
     v_descale: torch.Tensor,
     batch_size: int,
     output_dtype: torch.dtype,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     return torch.empty(
         (*q.shape[:-1], v.shape[-1]), device=q.device, dtype=output_dtype
@@ -1720,10 +1720,9 @@ class rocm_aiter_ops:
         (3) aiter library is installed. The check function then also verifies
         the corresponding environment variable is enabled.
         i.e.                                             ___
-        is_enabled() == current_platform.is_rocm() and      |     checked by
+        is_enabled() == current_platform.is_rocm() Union[and, checked] by
                         current_platform.is_on_gfx9() and   | @if_aiter_supported
-                        IS_AITER_FOUND and   _______________|
-                        cls._AITER_ENABLED   -----> Check by the logic in `is_enabled()`
+                        IS_AITER_FOUND and   Union[_______________, cls]._AITER_ENABLED   -----> Check by the logic in `is_enabled()`
 
     Example:
         from vllm._aiter_ops import rocm_aiter_ops
@@ -1741,7 +1740,7 @@ class rocm_aiter_ops:
         - Triton ops: triton_rotary_embed, triton_fp8_bmm, triton_gemm_a8w8_blockscale
     """
 
-    _MOE_DISPATCH_POLICY: int | None = None
+    _MOE_DISPATCH_POLICY: Optional[int] = None
 
     @classmethod
     @if_aiter_supported
@@ -1774,7 +1773,7 @@ class rocm_aiter_ops:
     _TRITON_UNQUANT_GEMM = envs.VLLM_ROCM_USE_AITER_TRITON_GEMM
     # Lazily probed: whether aiter.topk_softmax supports the
     # num_shared_experts / shared_expert_scoring_func args (7-arg form).
-    _TOPK_SOFTMAX_FUSED_SIGMOID: bool | None = None
+    _TOPK_SOFTMAX_FUSED_SIGMOID: Optional[bool] = None
 
     @classmethod
     def refresh_env_variables(cls):
@@ -1802,7 +1801,7 @@ class rocm_aiter_ops:
         cls._TRITON_UNQUANT_GEMM = envs.VLLM_ROCM_USE_AITER_TRITON_GEMM
 
     @staticmethod
-    def get_aiter_activation_type(activation_str: str) -> "ActivationType | None":
+    def get_aiter_activation_type(activation_str: str) -> "Optional[ActivationType]":
         """
         Given an activation type as a string, returns the corresponding aiter ActivationType enum.
         Supported activation types: "no", "none", "silu", "gelu", "swiglu".
@@ -1835,7 +1834,7 @@ class rocm_aiter_ops:
         return mapping.get(name)
 
     @staticmethod
-    def get_aiter_quant_type(quant_type_str: str) -> "QuantType | None":
+    def get_aiter_quant_type(quant_type_str: str) -> "Optional[QuantType]":
         """
         Given a quantization type as a string, returns the corresponding aiter QuantType enum.
         Supported quantization types: "no", "per_tensor", "per_token", "per_1x32", "per_1x128", "per_128x128".
@@ -2515,7 +2514,7 @@ class rocm_aiter_ops:
         B: torch.Tensor,
         As: torch.Tensor,
         Bs: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
         output_dtype: torch.dtype = torch.float16,
     ) -> torch.Tensor:
         return torch.ops.vllm.rocm_aiter_w8a8_gemm(A, B, As, Bs, bias, output_dtype)
@@ -2526,7 +2525,7 @@ class rocm_aiter_ops:
         B: torch.Tensor,
         As: torch.Tensor,
         Bs: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
         output_dtype: torch.dtype = torch.float16,
     ) -> torch.Tensor:
         return torch.ops.vllm._rocm_aiter_preshuffled_per_token_w8a8_gemm(
@@ -2539,7 +2538,7 @@ class rocm_aiter_ops:
         B: torch.Tensor,
         As: torch.Tensor,
         Bs: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
         output_dtype: torch.dtype = torch.bfloat16,
     ) -> torch.Tensor:
         return torch.ops.vllm.rocm_aiter_hipb_mm_fp8(A, B, As, Bs, bias, output_dtype)
@@ -2589,29 +2588,29 @@ class rocm_aiter_ops:
         w2: torch.Tensor,
         topk_weight: torch.Tensor,
         topk_ids: torch.Tensor,
-        expert_mask: torch.Tensor | None = None,
+        expert_mask: torch.Optional[Tensor] = None,
         activation_method: int = 0,
         quant_method: int = 0,
         doweight_stage1: bool = False,
-        w1_scale: torch.Tensor | None = None,
-        w2_scale: torch.Tensor | None = None,
-        a1_scale: torch.Tensor | None = None,
-        a2_scale: torch.Tensor | None = None,
-        num_local_tokens: torch.Tensor | None = None,
-        output_dtype: torch.dtype | None = None,
+        w1_scale: torch.Optional[Tensor] = None,
+        w2_scale: torch.Optional[Tensor] = None,
+        a1_scale: torch.Optional[Tensor] = None,
+        a2_scale: torch.Optional[Tensor] = None,
+        num_local_tokens: torch.Optional[Tensor] = None,
+        output_dtype: torch.Optional[dtype] = None,
         hidden_pad: int = 0,
         intermediate_pad: int = 0,
         gate_mode: str = "",
-        bias1: torch.Tensor | None = None,
-        bias2: torch.Tensor | None = None,
+        bias1: torch.Optional[Tensor] = None,
+        bias2: torch.Optional[Tensor] = None,
         moe_sorting_dispatch_policy: int = 0,
         swiglu_limit: float = 0.0,
-        beta: float | None = None,
-        linear_beta: float | None = None,
-        shared_w1: torch.Tensor | None = None,
-        shared_w2: torch.Tensor | None = None,
-        shared_w1_scale: torch.Tensor | None = None,
-        shared_w2_scale: torch.Tensor | None = None,
+        beta: Optional[float] = None,
+        linear_beta: Optional[float] = None,
+        shared_w1: torch.Optional[Tensor] = None,
+        shared_w2: torch.Optional[Tensor] = None,
+        shared_w1_scale: torch.Optional[Tensor] = None,
+        shared_w2_scale: torch.Optional[Tensor] = None,
         shared_expert_id: int = -1,
     ) -> torch.Tensor:
         return torch.ops.vllm.rocm_aiter_fused_moe(
@@ -2653,13 +2652,13 @@ class rocm_aiter_ops:
         w2: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        fc1_scale: torch.Tensor | None = None,
-        fc2_scale: torch.Tensor | None = None,
-        fc1_smooth_scale: torch.Tensor | None = None,
-        fc2_smooth_scale: torch.Tensor | None = None,
+        fc1_scale: torch.Optional[Tensor] = None,
+        fc2_scale: torch.Optional[Tensor] = None,
+        fc1_smooth_scale: torch.Optional[Tensor] = None,
+        fc2_smooth_scale: torch.Optional[Tensor] = None,
         a16: bool = False,
-        per_tensor_quant_scale: torch.Tensor | None = None,
-        expert_mask: torch.Tensor | None = None,
+        per_tensor_quant_scale: torch.Optional[Tensor] = None,
+        expert_mask: torch.Optional[Tensor] = None,
         activation_method: int = 0,
     ) -> torch.Tensor:
         return torch.ops.vllm.rocm_aiter_asm_moe_tkw1(
@@ -2775,18 +2774,18 @@ class rocm_aiter_ops:
         sm_scale: float,
         qo_indptr: torch.Tensor,
         max_seqlen_qo: int,
-        kv_indptr: torch.Tensor | None = None,
-        kv_indices: torch.Tensor | None = None,
-        kv_last_page_lens: torch.Tensor | None = None,
+        kv_indptr: torch.Optional[Tensor] = None,
+        kv_indices: torch.Optional[Tensor] = None,
+        kv_last_page_lens: torch.Optional[Tensor] = None,
         logit_cap: float = 0.0,
-        q_scale: torch.Tensor | None = None,
-        kv_scale: torch.Tensor | None = None,
-        work_meta_data: torch.Tensor | None = None,
-        work_indptr: torch.Tensor | None = None,
-        work_info_set: torch.Tensor | None = None,
-        reduce_indptr: torch.Tensor | None = None,
-        reduce_final_map: torch.Tensor | None = None,
-        reduce_partial_map: torch.Tensor | None = None,
+        q_scale: torch.Optional[Tensor] = None,
+        kv_scale: torch.Optional[Tensor] = None,
+        work_meta_data: torch.Optional[Tensor] = None,
+        work_indptr: torch.Optional[Tensor] = None,
+        work_info_set: torch.Optional[Tensor] = None,
+        reduce_indptr: torch.Optional[Tensor] = None,
+        reduce_final_map: torch.Optional[Tensor] = None,
+        reduce_partial_map: torch.Optional[Tensor] = None,
     ):
         torch.ops.vllm.rocm_aiter_mla_decode_fwd(
             q,
@@ -2817,12 +2816,12 @@ class rocm_aiter_ops:
         sm_scale: float,
         qo_indptr: torch.Tensor,
         max_seqlen_qo: int,
-        kv_indptr: torch.Tensor | None = None,
-        kv_indices: torch.Tensor | None = None,
-        kv_last_page_lens: torch.Tensor | None = None,
+        kv_indptr: torch.Optional[Tensor] = None,
+        kv_indices: torch.Optional[Tensor] = None,
+        kv_last_page_lens: torch.Optional[Tensor] = None,
         logit_cap: float = 0.0,
-        q_scale: torch.Tensor | None = None,
-        kv_scale: torch.Tensor | None = None,
+        q_scale: torch.Optional[Tensor] = None,
+        kv_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Run MLA decode without persistent metadata and return its LSE."""
         return torch.ops.vllm.rocm_aiter_mla_decode_fwd_lse(
@@ -2844,7 +2843,7 @@ class rocm_aiter_ops:
     def per_tensor_quant(
         x: torch.Tensor,
         quant_dtype: torch.dtype,
-        scale: torch.Tensor | None = None,
+        scale: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         out = torch.empty_like(x, dtype=quant_dtype)
         is_dynamic = scale is None
@@ -2857,7 +2856,7 @@ class rocm_aiter_ops:
     def per_token_quant(
         x: torch.Tensor,
         quant_dtype: torch.dtype,
-        scale: torch.Tensor | None = None,
+        scale: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         return torch.ops.vllm.rocm_aiter_per_token_quant(x, quant_dtype, scale)
 
@@ -2878,8 +2877,8 @@ class rocm_aiter_ops:
         x: torch.Tensor,
         weight: torch.Tensor,
         weight_scale: torch.Tensor,
-        out_dtype: torch.dtype | None = torch.bfloat16,
-        x_scales: torch.Tensor | None = None,
+        out_dtype: torch.Optional[dtype] = torch.bfloat16,
+        x_scales: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         from aiter.ops.triton.gemm_afp4wfp4 import gemm_afp4wfp4
         from aiter.ops.triton.quant import dynamic_mxfp4_quant
@@ -2916,8 +2915,8 @@ class rocm_aiter_ops:
         slot_mapping: torch.Tensor,
         k_scale: torch.Tensor,
         v_scale: torch.Tensor,
-        k_out: torch.Tensor | None,
-        v_out: torch.Tensor | None,
+        k_out: torch.Optional[Tensor],
+        v_out: torch.Optional[Tensor],
         return_kv: bool,
         use_shuffle_layout: bool,
         block_size: int,
@@ -3064,9 +3063,9 @@ class rocm_aiter_ops:
         W: torch.Tensor,
         w_scale: torch.Tensor,
         Y: torch.Tensor,
-        transpose_bm: bool | None = False,
-        prequant: bool | None = False,
-        y_scale: torch.Tensor | None = None,
+        transpose_bm: Optional[bool] = False,
+        prequant: Optional[bool] = False,
+        y_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # ruff: noqa: E501 # isort: skip
         from aiter.ops.triton.batched_gemm_a16wfp4 import batched_gemm_a16wfp4
@@ -3087,12 +3086,12 @@ class rocm_aiter_ops:
         WQ: torch.Tensor,
         w_scale: torch.Tensor,
         group_size: int = 128,
-        bias: torch.Tensor | None = None,
-        dtype: torch.dtype | None = torch.bfloat16,
-        splitK: int | None = None,
-        YQ: torch.Tensor | None = None,
-        transpose_bm: bool | None = False,
-        config: dict | None = None,
+        bias: torch.Optional[Tensor] = None,
+        dtype: torch.Optional[dtype] = torch.bfloat16,
+        splitK: Optional[int] = None,
+        YQ: torch.Optional[Tensor] = None,
+        transpose_bm: Optional[bool] = False,
+        config: Optional[dict] = None,
     ) -> torch.Tensor:
         # ruff: noqa: E501 # isort: skip
         from aiter.ops.triton.batched_gemm_a8w8_a_per_token_group_prequant_w_per_batched_tensor_quant import (
@@ -3336,15 +3335,15 @@ class rocm_aiter_ops:
         cu_seqlens_k: torch.Tensor,
         max_seqlen_q: int,
         max_seqlen_k: int,
-        min_seqlen_q: int | None = None,
+        min_seqlen_q: Optional[int] = None,
         dropout_p: float = 0.0,
-        softmax_scale: float | None = None,
+        softmax_scale: Optional[float] = None,
         causal: bool = False,
         window_size: tuple[int, int] | None = None,
-        alibi_slopes: torch.Tensor | None = None,
+        alibi_slopes: torch.Optional[Tensor] = None,
         return_lse: bool = False,
-        out: torch.Tensor | None = None,
-        sink_ptr: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
+        sink_ptr: torch.Optional[Tensor] = None,
     ):
         """
         Flash attention with variable length sequences.
@@ -3386,9 +3385,9 @@ class rocm_aiter_ops:
         v_descale: torch.Tensor,
         batch_size: int,
         output_dtype: torch.dtype,
-        scale: float | None = None,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,
+        scale: Optional[float] = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return torch.ops.vllm.aiter_fp8_attn_wrapper(
             q,
@@ -3501,7 +3500,7 @@ class rocm_aiter_ops:
         hc_sinkhorn_eps: float,
         hc_post_mult_value: float,
         sinkhorn_repeat: int,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """
@@ -3689,7 +3688,7 @@ class rocm_aiter_ops:
         hc_sinkhorn_eps: float,
         hc_post_mult_value: float,
         sinkhorn_repeat: int,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Fused mHC post + next mHC pre via AITER.

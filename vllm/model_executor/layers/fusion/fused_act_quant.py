@@ -158,7 +158,7 @@ def maybe_fused_act_quant(
     act_fn: torch.nn.Module,
     x: torch.Tensor,
     linear: LinearBase,
-) -> "torch.Tensor | QuantizedActivation":
+) -> "torch.Union[Tensor, QuantizedActivation]":
     """Apply act_fn, fusing the downstream linear's input quant when possible.
 
     Returns a QuantizedActivation when a fused kernel matches

@@ -22,7 +22,7 @@ AMD / non-SM100.
 """
 
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Optional, ClassVar
 
 import torch
 
@@ -87,12 +87,12 @@ class MiniMaxM3IndexerMSAMetadata(MiniMaxM3IndexerMetadata):
     metadata); ``prefill_msa`` carries the fmha score plan for the prefill side
     (the base ``prefill`` field is unused on this path)."""
 
-    prefill_msa: MiniMaxM3IndexerMSAPrefillMetadata | None = None
+    prefill_msa: Optional[MiniMaxM3IndexerMSAPrefillMetadata] = None
     # Per-forward view (``[:num_tokens]``) of the builder's persistent unified
     # score buffer ``[total_q, H, MAX_K_TILES]``, shared by decode and prefill
     # and reused across all layers. Pre-filled with the -inf sentinel in
     # ``build()``; each layer overwrites its valid tiles before its own top-k.
-    unified_scores: torch.Tensor | None = None
+    unified_scores: torch.Optional[Tensor] = None
     # Tile (KV-block) dim of the unified score buffer (== ``MAX_K_TILES``).
     # Forced as the fmha plan's ``max_k_tiles`` so prefill writes its max_score
     # straight into the shared buffer.
@@ -101,12 +101,12 @@ class MiniMaxM3IndexerMSAMetadata(MiniMaxM3IndexerMetadata):
     # prefill in one call). ``cu_seqlens_q`` is the per-request query-start
     # offsets (== query_start_loc, a stable view for cudagraph); ``prefix_lens``
     # is the per-request context length (== context_lens).
-    topk_cu_seqlens_q: torch.Tensor | None = None
-    topk_prefix_lens: torch.Tensor | None = None
+    topk_cu_seqlens_q: torch.Optional[Tensor] = None
+    topk_prefix_lens: torch.Optional[Tensor] = None
     topk_max_query_len: int = 0
     # Per-token causal page count cdiv(seq_pos+1, PAGE_SIZE), [total_q] int32:
     # drives sparse_topk_select force_end_blocks + -1 out-of-range clamp.
-    topk_num_valid_pages: torch.Tensor | None = None
+    topk_num_valid_pages: torch.Optional[Tensor] = None
 
 
 class MiniMaxM3IndexerMSAMetadataBuilder(MiniMaxM3IndexerMetadataBuilder):
@@ -178,7 +178,7 @@ class MiniMaxM3IndexerMSAMetadataBuilder(MiniMaxM3IndexerMetadataBuilder):
         unified_scores = self.unified_scores_buffer[:num_tokens]
         unified_scores.fill_(_SCORE_SENTINEL)
 
-        decode: MiniMaxM3IndexerDecodeMetadata | None = None
+        decode: Optional[MiniMaxM3IndexerDecodeMetadata] = None
         if num_decodes > 0:
             qsl_cpu = common_attn_metadata.query_start_loc_cpu
             query_lens_cpu = qsl_cpu[1 : num_decodes + 1] - qsl_cpu[:num_decodes]
@@ -195,7 +195,7 @@ class MiniMaxM3IndexerMSAMetadataBuilder(MiniMaxM3IndexerMetadataBuilder):
                 max_decode_query_len=self.max_decode_query_len,
             )
 
-        prefill: MiniMaxM3IndexerMSAPrefillMetadata | None = None
+        prefill: Optional[MiniMaxM3IndexerMSAPrefillMetadata] = None
         if num_prefills > 0:
             # Prefill is eager (not captured); the host lengths it needs (and the
             # _fmha_sm100_plan .tolist() inside) make the D->H sync acceptable.
@@ -264,7 +264,7 @@ class MiniMaxM3IndexerMSAImpl(MiniMaxM3IndexerImpl):
     def forward(
         self,
         index_query: torch.Tensor,
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor]]:
         attn_metadata = get_forward_context().attn_metadata
         if not isinstance(attn_metadata, dict):
             return None, None  # profiling run; caches unbound

@@ -4,7 +4,7 @@
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence
 from itertools import islice
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from vllm.entrypoints.generate.base.protocol import DeltaMessage
 from vllm.reasoning.abs_reasoning_parsers import ReasoningParser
@@ -103,7 +103,7 @@ class BaseThinkingReasoningParser(ReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """
         Extract reasoning content from a delta message.
         Handles streaming output where previous + delta = current.
@@ -155,8 +155,8 @@ class BaseThinkingReasoningParser(ReasoningParser):
             return DeltaMessage(content=delta_text)
 
     def extract_reasoning(
-        self, model_output: str, request: "ChatCompletionRequest | ResponsesRequest"
-    ) -> tuple[str | None, str | None]:
+        self, model_output: str, request: "Union[ChatCompletionRequest, ResponsesRequest]"
+    ) -> tuple[Optional[str], Optional[str]]:
         """
         Extract reasoning content from the model output.
 

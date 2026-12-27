@@ -49,7 +49,7 @@ except (ImportError, ModuleNotFoundError) as e:
 DEFAULT_FA_VERSION = 2
 
 
-def _is_fa2_supported() -> tuple[bool, str | None]:
+def _is_fa2_supported() -> tuple[bool, Optional[str]]:
     if not FA2_AVAILABLE:
         return False, f"FA2 is unavailable due to: {FA2_UNAVAILABLE_REASON}"
     from vllm.platforms import current_platform
@@ -59,7 +59,7 @@ def _is_fa2_supported() -> tuple[bool, str | None]:
     return True, None
 
 
-def _is_fa3_supported() -> tuple[bool, str | None]:
+def _is_fa3_supported() -> tuple[bool, Optional[str]]:
     if not FA3_AVAILABLE:
         return False, f"FA3 is unavailable due to: {FA3_UNAVAILABLE_REASON}"
     from vllm.platforms import current_platform
@@ -69,7 +69,7 @@ def _is_fa3_supported() -> tuple[bool, str | None]:
     return True, None
 
 
-def _is_fa4_supported() -> tuple[bool, str | None]:
+def _is_fa4_supported() -> tuple[bool, Optional[str]]:
     if not FA4_AVAILABLE:
         return False, f"FA4 is unavailable due to: {FA4_UNAVAILABLE_REASON}"
     from vllm.platforms import current_platform
@@ -97,7 +97,7 @@ def is_fa_version_supported(fa_version: int) -> bool:
         raise ValueError(f"Unsupported FA version: {fa_version}")
 
 
-def fa_version_unsupported_reason(fa_version: int) -> str | None:
+def fa_version_unsupported_reason(fa_version: int) -> Optional[str]:
     if fa_version == 2:
         return _is_fa2_supported()[1]
     elif fa_version == 3:
@@ -129,10 +129,10 @@ def get_scheduler_metadata(
     cache_seqlens: torch.Tensor,
     qkv_dtype=torch.bfloat16,
     headdim_v=None,
-    cu_seqlens_q: torch.Tensor | None = None,
-    cu_seqlens_k_new: torch.Tensor | None = None,
-    cache_leftpad: torch.Tensor | None = None,
-    page_size: int | None = None,
+    cu_seqlens_q: torch.Optional[Tensor] = None,
+    cu_seqlens_k_new: torch.Optional[Tensor] = None,
+    cache_leftpad: torch.Optional[Tensor] = None,
+    page_size: Optional[int] = None,
     max_seqlen_k_new=0,
     causal=False,
     window_size=(-1, -1),  # -1 means infinite context window
@@ -213,7 +213,7 @@ def flash_attn_varlen_func(
     block_sparse_tensors=None,
     aux_tensors=None,
     aux_tensor_leading_dims=None,
-    dynamic_causal: "torch.Tensor | None" = None,
+    dynamic_causal: "torch.Optional[Tensor]" = None,
 ):
     """dropout_p should be set to 0.0 during evaluation
     Supports multi-query and grouped-query attention (MQA/GQA) by passing in K, V with fewer heads
@@ -447,8 +447,8 @@ def compile_flash_attn_varlen_func_from_specs(
     v_stride: tuple[int, ...] | None = None,
     cu_seqlens_q_shape: tuple[int, ...] | None = None,
     cu_seqlens_k_shape: tuple[int, ...] | None = None,
-    max_seqlen_q: int | None = None,
-    max_seqlen_k: int | None = None,
+    max_seqlen_q: Optional[int] = None,
+    max_seqlen_k: Optional[int] = None,
     dropout_p: float = 0.0,
     softmax_scale=None,
     causal=False,

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Any
 
 import numpy as np
 
@@ -13,7 +13,7 @@ from vllm.v1.worker.gpu.mm.encoder_cache import EncoderCache
 def set_active_mm_loras(
     model: Any,
     lora_manager: WorkerLoRAManager,
-    encoder_cache: EncoderCache | None,
+    encoder_cache: Optional[EncoderCache],
     req_id_to_index: dict[str, int],
     lora_state: LoraState,
     scheduled_encoder_inputs: dict[str, list[int]],

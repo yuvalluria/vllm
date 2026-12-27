@@ -3,7 +3,7 @@
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import partial
-from typing import Any
+from typing import Optional, Union, Any
 
 import einops
 import numpy as np
@@ -77,14 +77,14 @@ from .utils import AutoWeightsLoader, IntermediateTensors, WeightsMapper, maybe_
 
 class MiMoV2OmniAudioInputs(TypedDict):
     type: str
-    audio_features: torch.Tensor | list[torch.Tensor]
-    audio_token_lens: torch.Tensor | list[int] | None
+    audio_features: torch.Union[Tensor, list][torch.Tensor]
+    audio_token_lens: torch.Union[Tensor, list][int] | None
 
 
 class MiMoV2OmniMultiModalInputs(TypedDict, total=False):
-    image: Qwen2_5_VLImageInputs | None
-    video: Qwen2_5_VLVideoInputs | None
-    audio: MiMoV2OmniAudioInputs | None
+    image: Optional[Qwen2_5_VLImageInputs]
+    video: Optional[Qwen2_5_VLVideoInputs]
+    audio: Optional[MiMoV2OmniAudioInputs]
 
 
 class MiMoVisionMLP(Qwen2_5_VisionMLP):
@@ -102,7 +102,7 @@ class MiMoVisionPatchMerger(nn.Module):
         context_dim: int,
         norm_layer: Callable[[int], nn.Module] | None = None,
         spatial_merge_size: int = 2,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -151,7 +151,7 @@ class MiMoVisionAttention(nn.Module):
         kv_channels: int,
         use_sink: bool = False,
         visual_token_window_size: int = 64,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -360,7 +360,7 @@ class MiMoVisionBlock(nn.Module):
         norm_eps: float = 1e-6,
         use_sink: bool = False,
         visual_token_window_size: int = 64,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -423,7 +423,7 @@ class MiMoVisionTransformer(nn.Module):
         vision_cfg: PretrainedConfig,
         *,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -672,7 +672,7 @@ class MiMoVisionTransformer(nn.Module):
 
 
 class MiMoV2OmniProcessingInfo(BaseProcessingInfo):
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": None, "image": None, "video": None}
 
     def get_hf_config(self):
@@ -724,7 +724,7 @@ class MiMoV2OmniProcessingInfo(BaseProcessingInfo):
         mm_kwargs = self.ctx.get_merged_mm_kwargs(mm_kwargs)
         size = image_processor.size
         if override_size := mm_kwargs.get("size"):
-            size = size | override_size
+            size = Union[size, override_size]
         if (override_min_pixels := mm_kwargs.get("min_pixels")) is not None:
             size = size | {"shortest_edge": override_min_pixels}
         if (override_max_pixels := mm_kwargs.get("max_pixels")) is not None:
@@ -793,7 +793,7 @@ class MiMoV2OmniProcessingInfo(BaseProcessingInfo):
         return num_video_tokens
 
     def get_image_size_with_most_features(
-        self, max_pixels: int | None = None
+        self, max_pixels: Optional[int] = None
     ) -> ImageSize:
         hf_config = self.get_hf_config()
         vision_config = hf_config.vision_config
@@ -805,7 +805,7 @@ class MiMoV2OmniProcessingInfo(BaseProcessingInfo):
             mm_kwargs = self.ctx.get_merged_mm_kwargs({})
             size = image_processor.size
             if override_size := mm_kwargs.get("size"):
-                size = size | override_size
+                size = Union[size, override_size]
             if (override_min_pixels := mm_kwargs.get("min_pixels")) is not None:
                 size = size | {"shortest_edge": override_min_pixels}
             if (override_max_pixels := mm_kwargs.get("max_pixels")) is not None:
@@ -1255,7 +1255,7 @@ class MiMoV2OmniForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, SupportsQ
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|vision_start|><|image_pad|><|vision_end|>"
         if modality.startswith("video"):
@@ -1284,7 +1284,7 @@ class MiMoV2OmniForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, SupportsQ
             )
         audio_config = getattr(config, "audio_config", None)
         model_path = vllm_config.model_config.model
-        self.audio_encoder: MimoAudioEncoder | None
+        self.audio_encoder: Optional[MimoAudioEncoder]
         if audio_config is not None:
             with self._mark_tower_model(vllm_config, "audio"):
                 self.audio_encoder = MimoAudioEncoder(
@@ -1304,7 +1304,7 @@ class MiMoV2OmniForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, SupportsQ
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Qwen2_5_VLImageInputs | None:
+    ) -> Optional[Qwen2_5_VLImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -1328,7 +1328,7 @@ class MiMoV2OmniForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, SupportsQ
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> Qwen2_5_VLVideoInputs | None:
+    ) -> Optional[Qwen2_5_VLVideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_embeds = kwargs.pop("video_embeds", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)
@@ -1391,7 +1391,7 @@ class MiMoV2OmniForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, SupportsQ
 
     def _parse_and_validate_audio_input(
         self, **kwargs: object
-    ) -> MiMoV2OmniAudioInputs | None:
+    ) -> Optional[MiMoV2OmniAudioInputs]:
         audio_features = kwargs.pop("audio_features", None)
         audio_token_lens = kwargs.pop("audio_token_lens", None)
         if audio_features is None:
@@ -1542,12 +1542,12 @@ class MiMoV2OmniForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, SupportsQ
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for Qwen2.5-VL.
 
         Args:
@@ -1573,7 +1573,7 @@ class MiMoV2OmniForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, SupportsQ
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
@@ -1581,4 +1581,4 @@ class MiMoV2OmniForCausalLM(nn.Module, SupportsMultiModal, SupportsPP, SupportsQ
 
         loader = AutoWeightsLoader(self)
         auto_loaded = loader.load_weights(weights, mapper=self.hf_to_vllm_mapper)
-        return audio_loaded | auto_loaded
+        return Union[audio_loaded, auto_loaded]

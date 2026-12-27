@@ -4,7 +4,7 @@ import os
 from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import islice
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import zmq
@@ -259,7 +259,7 @@ class LMCacheMPSchedulerAdapter:
         self.lookup_futures[request_id] = future
 
     @_lmcache_nvtx_annotate
-    def check_lookup_result(self, request_id: str) -> int | None:
+    def check_lookup_result(self, request_id: str) -> Optional[int]:
         """
         Check the result of a previously submitted lookup request.
 
@@ -317,7 +317,7 @@ class LMCacheMPSchedulerAdapter:
         token_ids: list[int],
         start: int = 0,
         end: int = 0,
-        request_id: str | None = None,
+        request_id: Optional[str] = None,
     ) -> IPCCacheEngineKey:
         """Convert token IDs to an IPC cache engine key"""
         return IPCCacheEngineKey(
@@ -332,7 +332,7 @@ class LMCacheMPSchedulerAdapter:
         )
 
     def _create_hash_key(
-        self, chunk_hash: bytes, request_id: str | None = None
+        self, chunk_hash: bytes, request_id: Optional[str] = None
     ) -> IPCCacheEngineKey:
         """Create a hash-mode IPC cache engine key"""
         return IPCCacheEngineKey(
@@ -710,7 +710,7 @@ class LMCacheMPWorkerAdapter:
         token_ids: list[int],
         start: int = 0,
         end: int = 0,
-        request_id: str | None = None,
+        request_id: Optional[str] = None,
     ) -> IPCCacheEngineKey:
         """Convert token IDs to an IPC cache engine key"""
         return IPCCacheEngineKey(
@@ -724,7 +724,7 @@ class LMCacheMPWorkerAdapter:
         )
 
     def _create_hash_key(
-        self, chunk_hash: bytes, request_id: str | None = None
+        self, chunk_hash: bytes, request_id: Optional[str] = None
     ) -> IPCCacheEngineKey:
         """Create a hash-mode IPC cache engine key"""
         return IPCCacheEngineKey(

@@ -52,7 +52,7 @@ class VoxtralRealtimeMultiModalProcessor(VoxtralMultiModalProcessor):
         info: _I,
         dummy_inputs: BaseDummyInputsBuilder[_I],
         *,
-        cache: BaseMultiModalProcessorCache | None = None,
+        cache: Optional[BaseMultiModalProcessorCache] = None,
     ) -> None:
         # realtime can't make use of a cache yet
         super().__init__(info, dummy_inputs, cache=None)
@@ -134,8 +134,8 @@ class VoxtralRealtimeBuffer:
         self._look_back_in_samples = self._ms_to_samples(_look_back_in_ms)
 
         # None signals the end
-        self._audio_queue: asyncio.Queue[np.ndarray | None] = asyncio.Queue()
-        self._leftover: np.ndarray | None = None
+        self._audio_queue: asyncio.Queue[np.Optional[ndarray]] = asyncio.Queue()
+        self._leftover: np.Optional[ndarray] = None
         self._token_queue: asyncio.Queue[int] = asyncio.Queue()
 
         self._initial_end = len(prompt_tokens) * self._config.raw_audio_length_per_tok
@@ -161,7 +161,7 @@ class VoxtralRealtimeBuffer:
         assert len_.is_integer(), len_
         return int(len_)
 
-    async def append_audio(self, audio_array: np.ndarray | None) -> None:
+    async def append_audio(self, audio_array: np.Optional[ndarray]) -> None:
         await self._audio_queue.put(audio_array)
 
     async def append_tokens(self, tokens: Iterable[int]) -> None:
@@ -287,9 +287,9 @@ class VoxtralRealtimeGeneration(VoxtralForConditionalGeneration, SupportsRealtim
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
         # Multi-modal token ID may exceed vocab size
     ) -> torch.Tensor:
         """Pass post-conv embeddings directly as input.
@@ -320,12 +320,12 @@ class VoxtralRealtimeGeneration(VoxtralForConditionalGeneration, SupportsRealtim
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         assert inputs_embeds is not None
         assert input_ids is not None
 
@@ -384,7 +384,7 @@ class VoxtralRealtimeGeneration(VoxtralForConditionalGeneration, SupportsRealtim
 
     def embed_multimodal(
         self, **kwargs
-    ) -> list[torch.Tensor] | torch.Tensor | tuple[torch.Tensor, ...] | None:
+    ) -> list[torch.Tensor] | torch.Union[Tensor, tuple][torch.Tensor, ...] | None:
         """Transform audio waveforms -> initial whisper post-conv embeddings"""
         audio_inputs = self._parse_and_validate_audio_arrays(**kwargs)
 

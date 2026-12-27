@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Union, Any
 
 import torch
 
@@ -541,7 +541,7 @@ def fused_indexer_q_rope_quant(
     index_weights_head_scale: float,
     use_fp4: bool = False,
 ) -> tuple[
-    torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+    torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
     torch.Tensor,
 ]:
     """Fused RoPE + quantize Q for the sparse indexer.

@@ -4,7 +4,7 @@
 """Custom exceptions for vLLM."""
 
 from http import HTTPStatus
-from typing import Any
+from typing import Optional, Any
 
 
 class VLLMError(Exception):
@@ -38,7 +38,7 @@ class VLLMValidationError(VLLMClientError):
         self,
         message: str,
         *,
-        parameter: str | None = None,
+        parameter: Optional[str] = None,
         value: Any = None,
     ) -> None:
         super().__init__(message)
@@ -102,7 +102,7 @@ class VLLMUnprocessableEntityError(VLLMClientError):
         self,
         message: str,
         *,
-        parameter: str | None = None,
+        parameter: Optional[str] = None,
         value: Any = None,
     ) -> None:
         super().__init__(message)

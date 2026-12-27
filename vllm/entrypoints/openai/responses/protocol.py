@@ -4,7 +4,7 @@
 # Adapted from
 # https://github.com/lm-sys/FastChat/blob/168ccc29d3f7edc50823016105c024fe2282732a/fastchat/protocol/openai_api_protocol.py
 import time
-from typing import Any, Literal, TypeAlias
+from typing import Optional, Union, Any, Literal, TypeAlias
 
 from openai.types.responses import (
     ResponseCodeInterpreterCallCodeDeltaEvent,
@@ -129,15 +129,15 @@ class ResponseRawMessageAndToken(OpenAIBaseModel):
 
 
 ResponseInputOutputMessage: TypeAlias = (
-    list[ChatCompletionMessageParam] | list[ResponseRawMessageAndToken]
+    Union[list[ChatCompletionMessageParam], list[ResponseRawMessageAndToken]]
 )
-ResponseInputOutputItem: TypeAlias = ResponseInputItemParam | ResponseOutputItem
+ResponseInputOutputItem: TypeAlias = Union[ResponseInputItemParam, ResponseOutputItem]
 
 
 class ResponsesRequest(OpenAIBaseModel):
     # Ordered by official OpenAI API documentation
     # https://platform.openai.com/docs/api-reference/responses/create
-    background: bool | None = False
+    background: Optional[bool] = False
     include: (
         list[
             Literal[
@@ -151,17 +151,17 @@ class ResponsesRequest(OpenAIBaseModel):
         ]
         | None
     ) = None
-    input: str | list[ResponseInputOutputItem]
-    instructions: str | None = None
-    max_output_tokens: int | None = None
-    max_tool_calls: int | None = None
-    metadata: Metadata | None = None
-    model: str | None = None
+    input: Union[str, list][ResponseInputOutputItem]
+    instructions: Optional[str] = None
+    max_output_tokens: Optional[int] = None
+    max_tool_calls: Optional[int] = None
+    metadata: Optional[Metadata] = None
+    model: Optional[str] = None
     logit_bias: dict[str, float] | None = None
-    parallel_tool_calls: bool | None = True
-    previous_response_id: str | None = None
-    prompt: ResponsePrompt | None = None
-    reasoning: Reasoning | None = None
+    parallel_tool_calls: Optional[bool] = True
+    previous_response_id: Optional[str] = None
+    prompt: Optional[ResponsePrompt] = None
+    reasoning: Optional[Reasoning] = None
     include_reasoning: bool = Field(
         default=True,
         description=(
@@ -172,20 +172,20 @@ class ResponsesRequest(OpenAIBaseModel):
         ),
     )
     service_tier: Literal["auto", "default", "flex", "scale", "priority"] = "auto"
-    store: bool | None = True
-    stream: bool | None = False
-    temperature: float | None = None
-    text: ResponseTextConfig | None = None
+    store: Optional[bool] = True
+    stream: Optional[bool] = False
+    temperature: Optional[float] = None
+    text: Optional[ResponseTextConfig] = None
     tool_choice: ToolChoice = "auto"
     tools: list[Tool] = Field(default_factory=list)
-    top_logprobs: int | None = 0
-    top_p: float | None = None
-    top_k: int | None = None
+    top_logprobs: Optional[int] = 0
+    top_p: Optional[float] = None
+    top_k: Optional[int] = None
     truncation: Literal["auto", "disabled"] | None = "disabled"
-    user: str | None = None
+    user: Optional[str] = None
     skip_special_tokens: bool = True
     include_stop_str_in_output: bool = False
-    presence_penalty: float | None = Field(
+    presence_penalty: Optional[float] = Field(
         default=None,
         ge=-2.0,
         le=2.0,
@@ -194,7 +194,7 @@ class ResponsesRequest(OpenAIBaseModel):
             "whether they appear in the text so far."
         ),
     )
-    frequency_penalty: float | None = Field(
+    frequency_penalty: Optional[float] = Field(
         default=None,
         ge=-2.0,
         le=2.0,
@@ -203,7 +203,7 @@ class ResponsesRequest(OpenAIBaseModel):
             "their frequency in the text so far."
         ),
     )
-    prompt_cache_key: str | None = Field(
+    prompt_cache_key: Optional[str] = Field(
         default=None,
         description=(
             "A key that was used to read from or write to the prompt cache."
@@ -222,7 +222,7 @@ class ResponsesRequest(OpenAIBaseModel):
             "through out the inference process and return in response."
         ),
     )
-    session_id: str | None = Field(
+    session_id: Optional[str] = Field(
         default=None,
         description=(
             "Stable session identity shared by related requests. Unlike "
@@ -251,7 +251,7 @@ class ResponsesRequest(OpenAIBaseModel):
             "if the served model does not use priority scheduling."
         ),
     )
-    cache_salt: str | None = Field(
+    cache_salt: Optional[str] = Field(
         default=None,
         min_length=1,
         max_length=1024,
@@ -276,17 +276,17 @@ class ResponsesRequest(OpenAIBaseModel):
     # we take in previous_input_messages (ie in harmony format)
     # this cannot be used in conjunction with previous_response_id
     # TODO: consider supporting non harmony messages as well
-    previous_input_messages: list[OpenAIHarmonyMessage | dict] | None = None
-    structured_outputs: StructuredOutputsParams | None = Field(
+    previous_input_messages: list[Union[OpenAIHarmonyMessage, dict]] | None = None
+    structured_outputs: Optional[StructuredOutputsParams] = Field(
         default=None,
         description="Additional kwargs for structured outputs",
     )
 
-    repetition_penalty: float | None = None
-    seed: int | None = Field(None, ge=_INT64_MIN, le=_INT64_MAX)
+    repetition_penalty: Optional[float] = None
+    seed: Optional[int] = Field(None, ge=_INT64_MIN, le=_INT64_MAX)
     stop: StopParam = []
     ignore_eos: bool = False
-    vllm_xargs: dict[str, str | int | float | list[str | int | float]] | None = Field(
+    vllm_xargs: dict[str, Union[str, int] | Union[float, list][Union[str, int] | float]] | None = Field(
         default=None,
         description=(
             "Additional request parameters with (list of) string or "
@@ -314,7 +314,7 @@ class ResponsesRequest(OpenAIBaseModel):
 
     def build_chat_params(
         self,
-        default_template: str | None,
+        default_template: Optional[str],
         default_template_content_format: ChatTemplateContentFormatOption,
     ) -> ChatParams:
         from .utils import should_continue_final_message
@@ -367,7 +367,7 @@ class ResponsesRequest(OpenAIBaseModel):
         "top_k": 0,
     }
 
-    def extract_structured_outputs(self) -> StructuredOutputsParams | None:
+    def extract_structured_outputs(self) -> Optional[StructuredOutputsParams]:
         """Normalize request constraints into ``StructuredOutputsParams``."""
         if self.text is None or self.text.format is None:
             return self.structured_outputs
@@ -395,7 +395,7 @@ class ResponsesRequest(OpenAIBaseModel):
     def to_sampling_params(
         self,
         default_max_tokens: int,
-        default_sampling_params: dict | None = None,
+        default_sampling_params: Optional[dict] = None,
     ) -> SamplingParams:
         if self.max_output_tokens is None:
             max_tokens = default_max_tokens
@@ -662,9 +662,9 @@ class ResponsesResponse(OpenAIBaseModel):
     id: str = Field(default_factory=lambda: f"resp_{random_uuid()}")
     created_at: int = Field(default_factory=lambda: int(time.time()))
     # error: Optional[ResponseError] = None
-    incomplete_details: IncompleteDetails | None = None
-    instructions: str | None = None
-    metadata: Metadata | None = None
+    incomplete_details: Optional[IncompleteDetails] = None
+    instructions: Optional[str] = None
+    metadata: Optional[Metadata] = None
     model: str
     object: Literal["response"] = "response"
     output: list[ResponseOutputItem]
@@ -675,19 +675,19 @@ class ResponsesResponse(OpenAIBaseModel):
     top_p: float
     background: bool
     max_output_tokens: int
-    max_tool_calls: int | None = None
-    previous_response_id: str | None = None
-    prompt: ResponsePrompt | None = None
-    reasoning: Reasoning | None = None
+    max_tool_calls: Optional[int] = None
+    previous_response_id: Optional[str] = None
+    prompt: Optional[ResponsePrompt] = None
+    reasoning: Optional[Reasoning] = None
     service_tier: Literal["auto", "default", "flex", "scale", "priority"]
     status: ResponseStatus
-    text: ResponseTextConfig | None = None
-    top_logprobs: int | None = None
+    text: Optional[ResponseTextConfig] = None
+    top_logprobs: Optional[int] = None
     truncation: Literal["auto", "disabled"]
-    usage: ResponseUsage | None = None
-    user: str | None = None
+    usage: Optional[ResponseUsage] = None
+    user: Optional[str] = None
 
-    presence_penalty: float | None = Field(
+    presence_penalty: Optional[float] = Field(
         default=None,
         ge=-2.0,
         le=2.0,
@@ -696,7 +696,7 @@ class ResponsesResponse(OpenAIBaseModel):
             "whether they appear in the text so far."
         ),
     )
-    frequency_penalty: float | None = Field(
+    frequency_penalty: Optional[float] = Field(
         default=None,
         ge=-2.0,
         le=2.0,
@@ -718,13 +718,13 @@ class ResponsesResponse(OpenAIBaseModel):
     # These are populated when enable_response_messages is set to True
     # NOTE: custom serialization is needed
     # see serialize_input_messages and serialize_output_messages
-    input_messages: ResponseInputOutputMessage | None = Field(
+    input_messages: Optional[ResponseInputOutputMessage] = Field(
         default=None,
         description=(
             "If enable_response_messages, we can show raw token input to model."
         ),
     )
-    output_messages: ResponseInputOutputMessage | None = Field(
+    output_messages: Optional[ResponseInputOutputMessage] = Field(
         default=None,
         description=(
             "If enable_response_messages, we can show raw token output of model."
@@ -754,13 +754,13 @@ class ResponsesResponse(OpenAIBaseModel):
         created_time: int,
         output: list[ResponseOutputItem],
         status: ResponseStatus,
-        usage: ResponseUsage | None = None,
-        input_messages: ResponseInputOutputMessage | None = None,
-        output_messages: ResponseInputOutputMessage | None = None,
+        usage: Optional[ResponseUsage] = None,
+        input_messages: Optional[ResponseInputOutputMessage] = None,
+        output_messages: Optional[ResponseInputOutputMessage] = None,
         kv_transfer_params: dict[str, Any] | None = None,
         ec_transfer_params: dict[str, Any] | None = None,
     ) -> "ResponsesResponse":
-        incomplete_details: IncompleteDetails | None = None
+        incomplete_details: Optional[IncompleteDetails] = None
         if status == "incomplete":
             incomplete_details = IncompleteDetails(reason="max_output_tokens")
         # TODO: implement the other reason for incomplete_details,
@@ -862,27 +862,16 @@ class ResponseInProgressEvent(OpenAIResponseInProgressEvent):
 
 
 StreamingResponsesResponse: TypeAlias = (
-    ResponseCreatedEvent
-    | ResponseInProgressEvent
-    | ResponseCompletedEvent
-    | ResponseOutputItemAddedEvent
-    | ResponseOutputItemDoneEvent
-    | ResponseContentPartAddedEvent
-    | ResponseContentPartDoneEvent
-    | ResponseReasoningTextDeltaEvent
-    | ResponseReasoningTextDoneEvent
-    | ResponseReasoningPartAddedEvent
-    | ResponseReasoningPartDoneEvent
-    | ResponseCodeInterpreterCallInProgressEvent
-    | ResponseCodeInterpreterCallCodeDeltaEvent
-    | ResponseWebSearchCallInProgressEvent
-    | ResponseWebSearchCallSearchingEvent
-    | ResponseWebSearchCallCompletedEvent
-    | ResponseCodeInterpreterCallCodeDoneEvent
-    | ResponseCodeInterpreterCallInterpretingEvent
-    | ResponseCodeInterpreterCallCompletedEvent
-    | ResponseMcpCallArgumentsDeltaEvent
-    | ResponseMcpCallArgumentsDoneEvent
-    | ResponseMcpCallInProgressEvent
+    Union[ResponseCreatedEvent, ResponseInProgressEvent]
+    | Union[ResponseCompletedEvent, ResponseOutputItemAddedEvent]
+    | Union[ResponseOutputItemDoneEvent, ResponseContentPartAddedEvent]
+    | Union[ResponseContentPartDoneEvent, ResponseReasoningTextDeltaEvent]
+    | Union[ResponseReasoningTextDoneEvent, ResponseReasoningPartAddedEvent]
+    | Union[ResponseReasoningPartDoneEvent, ResponseCodeInterpreterCallInProgressEvent]
+    | Union[ResponseCodeInterpreterCallCodeDeltaEvent, ResponseWebSearchCallInProgressEvent]
+    | Union[ResponseWebSearchCallSearchingEvent, ResponseWebSearchCallCompletedEvent]
+    | Union[ResponseCodeInterpreterCallCodeDoneEvent, ResponseCodeInterpreterCallInterpretingEvent]
+    | Union[ResponseCodeInterpreterCallCompletedEvent, ResponseMcpCallArgumentsDeltaEvent]
+    | Union[ResponseMcpCallArgumentsDoneEvent, ResponseMcpCallInProgressEvent]
     | ResponseMcpCallCompletedEvent
 )

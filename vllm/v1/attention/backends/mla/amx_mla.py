@@ -40,7 +40,7 @@ both explained in the CPU MLA design plan:
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 
@@ -92,11 +92,11 @@ class AMXMLABackend(MLACommonBackend):
         return [576]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(32)]
 
     @classmethod
-    def supports_block_size(cls, block_size: int | None) -> bool:
+    def supports_block_size(cls, block_size: Optional[int]) -> bool:
         if block_size is None:
             return True
         return block_size % 32 == 0
@@ -175,11 +175,11 @@ class AMXMLAImpl(MLACommonImpl[MLACommonMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         **mla_args,
     ) -> None:
         super().__init__(
@@ -206,8 +206,8 @@ class AMXMLAImpl(MLACommonImpl[MLACommonMetadata]):
                 "Encoder self-attention and encoder/decoder cross-attention "
                 "are not implemented for AMXMLAImpl"
             )
-        self._w_uk_packed: torch.Tensor | None = None
-        self._w_uv_packed: torch.Tensor | None = None
+        self._w_uk_packed: torch.Optional[Tensor] = None
+        self._w_uv_packed: torch.Optional[Tensor] = None
 
     def process_weights_after_loading(self, act_dtype: torch.dtype) -> None:
         # forward_mha (unlike forward_mqa) receives no `layer` argument, so it
@@ -256,11 +256,11 @@ class AMXMLAImpl(MLACommonImpl[MLACommonMetadata]):
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: MLACommonMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         # q arrives already absorbed (tensor or (ql_nope, q_pe) tuple) --
         # MLAAttention.forward_impl does the Q-absorption bmm generically
         # before calling forward_mqa, using layer.W_UK_T. De-absorption is
@@ -326,7 +326,7 @@ class AMXMLAImpl(MLACommonImpl[MLACommonMetadata]):
         attn_metadata: MLACommonMetadata,
         k_scale: torch.Tensor,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
     ) -> None:
         assert output_scale is None, (
             "AMXMLAImpl.forward_mha does not support fused output quantization"

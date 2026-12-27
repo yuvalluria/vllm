@@ -30,9 +30,9 @@ class BeamSearchOnlineMixin(ABC):
         prompt: EngineInput,
         request_id: str,
         params: BeamSearchParams,
-        lora_request: LoRARequest | None = None,
+        lora_request: Optional[LoRARequest] = None,
         trace_headers: Mapping[str, str] | None = None,
-        session_id: str | None = None,
+        session_id: Optional[str] = None,
     ) -> AsyncGenerator[RequestOutput, None]:
         beam_width = params.beam_width
         max_tokens = params.max_tokens

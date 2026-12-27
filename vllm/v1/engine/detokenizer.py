@@ -39,7 +39,7 @@ class IncrementalDetokenizer:
     def num_output_tokens(self) -> int:
         return len(self.token_ids)
 
-    def update(self, new_token_ids: list[int], stop_terminated: bool) -> str | None:
+    def update(self, new_token_ids: list[int], stop_terminated: bool) -> Optional[str]:
         self.token_ids.extend(new_token_ids)
         return None
 
@@ -49,7 +49,7 @@ class IncrementalDetokenizer:
     @classmethod
     def from_new_request(
         cls,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         request: EngineCoreRequest,
     ) -> "IncrementalDetokenizer":
         assert request.sampling_params is not None
@@ -93,7 +93,7 @@ class BaseIncrementalDetokenizer(IncrementalDetokenizer, ABC):
         # Generation data
         self.output_text = ""
 
-    def update(self, new_token_ids: list[int], stop_terminated: bool) -> str | None:
+    def update(self, new_token_ids: list[int], stop_terminated: bool) -> Optional[str]:
         """
         Update RequestState for the request_id by:
             1) Detokenize the new token ids incrementally.
@@ -221,7 +221,7 @@ class FastIncrementalDetokenizer(BaseIncrementalDetokenizer):
 
         return token or ""
 
-    def _protected_step(self, next_token_id: int) -> str | None:
+    def _protected_step(self, next_token_id: int) -> Optional[str]:
         try:
             token = self.stream.step(self.tokenizer, next_token_id)
         except (OverflowError, TypeError):
@@ -331,7 +331,7 @@ def check_stop_strings(
     if not new_char_count or not stop:
         return None
 
-    best_stop_str: str | None = None
+    best_stop_str: Optional[str] = None
     best_stop_index = 0
     best_end = sys.maxsize
     for stop_str in stop:

@@ -106,10 +106,10 @@ class BailingLinearAttentionBackend(LinearAttentionBackend):
 
 @dataclass
 class BailingLinearAttentionMetadata(LinearAttentionMetadata):
-    state_indices_tensor_d: torch.Tensor | None = None
-    state_indices_tensor_p: torch.Tensor | None = None
-    num_accepted_tokens: torch.Tensor | None = None
-    query_start_loc_d: torch.Tensor | None = None
+    state_indices_tensor_d: torch.Optional[Tensor] = None
+    state_indices_tensor_p: torch.Optional[Tensor] = None
+    num_accepted_tokens: torch.Optional[Tensor] = None
+    query_start_loc_d: torch.Optional[Tensor] = None
 
 
 class BailingLinearAttentionMetadataBuilder(LinearAttentionMetadataBuilder):
@@ -186,8 +186,8 @@ class BailingLinearAttentionMetadataBuilder(LinearAttentionMetadataBuilder):
         common_attn_metadata: CommonAttentionMetadata,
         fast_build: bool = False,
         *,
-        num_accepted_tokens: torch.Tensor | None = None,
-        num_decode_draft_tokens_cpu: torch.Tensor | None = None,
+        num_accepted_tokens: torch.Optional[Tensor] = None,
+        num_decode_draft_tokens_cpu: torch.Optional[Tensor] = None,
     ) -> BailingLinearAttentionMetadata:
         query_start_loc = common_attn_metadata.query_start_loc
         seq_lens = common_attn_metadata.seq_lens

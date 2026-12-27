@@ -5,7 +5,7 @@ import time
 from collections import defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -35,7 +35,7 @@ class BatchDescriptor:
     """
 
     num_tokens: int
-    num_reqs: int | None = None
+    num_reqs: Optional[int] = None
     """
     Number of requests in the batch. Can be None for PIECEWISE cudagraphs where
     the cudagraphs can handle any number of requests.
@@ -132,8 +132,8 @@ class DPMetadata:
 class ForwardContext:
     # copy from vllm_config.compilation_config.static_forward_context
     no_compile_layers: dict[str, Any]
-    attn_metadata: dict[str, AttentionMetadata] | list[dict[str, AttentionMetadata]]
-    slot_mapping: dict[str, torch.Tensor] | list[dict[str, torch.Tensor]]
+    attn_metadata: Union[dict[str, AttentionMetadata], list[dict[str, AttentionMetadata]]]
+    slot_mapping: Union[dict[str, torch.Tensor], list[dict[str, torch.Tensor]]]
     """
     Type Dict[str, AttentionMetadata] for v1, map from layer_name of each
     attention layer to its attention metadata
@@ -142,18 +142,18 @@ class ForwardContext:
     Set dynamically for each forward pass
     """
     # set dynamically for each forward pass
-    dp_metadata: DPMetadata | None = None
+    dp_metadata: Optional[DPMetadata] = None
     # determine the cudagraph style at runtime to be FULL, PIECEWISE, or NONE.
     # by default NONE, no cudagraph is used.
     cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE
-    batch_descriptor: BatchDescriptor | None = None
+    batch_descriptor: Optional[BatchDescriptor] = None
 
-    ubatch_slices: UBatchSlices | None = None
+    ubatch_slices: Optional[UBatchSlices] = None
 
     # Boolean mask over the token axis: True for padding rows that are not real
     # tokens. Consumers can use it to skip work for padded tokens. None when
     # the producer does not set it.
-    is_padding: torch.Tensor | None = None
+    is_padding: torch.Optional[Tensor] = None
 
     # If True, bypass the compiled model call, e.g. by using .forward() directly
     skip_compiled: bool = False
@@ -193,7 +193,7 @@ class ForwardContext:
         )
 
 
-_forward_context: ForwardContext | None = None
+_forward_context: Optional[ForwardContext] = None
 
 
 def get_forward_context() -> ForwardContext:
@@ -212,14 +212,14 @@ def is_forward_context_available() -> bool:
 def create_forward_context(
     attn_metadata: Any,
     vllm_config: VllmConfig,
-    dp_metadata: DPMetadata | None = None,
+    dp_metadata: Optional[DPMetadata] = None,
     cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
-    batch_descriptor: BatchDescriptor | None = None,
-    ubatch_slices: UBatchSlices | None = None,
-    slot_mapping: dict[str, torch.Tensor] | list[dict[str, torch.Tensor]] | None = None,
+    batch_descriptor: Optional[BatchDescriptor] = None,
+    ubatch_slices: Optional[UBatchSlices] = None,
+    slot_mapping: Union[dict[str, torch.Tensor], list[dict[str, torch.Tensor]]] | None = None,
     additional_kwargs: dict[str, Any] | None = None,
     skip_compiled: bool = False,
-    is_padding: torch.Tensor | None = None,
+    is_padding: torch.Optional[Tensor] = None,
 ):
     if vllm_config.compilation_config.fast_moe_cold_start:
         all_moe_layers = vllm_config.compilation_config.static_all_moe_layers
@@ -242,7 +242,7 @@ def create_forward_context(
 
 
 @contextmanager
-def override_forward_context(forward_context: ForwardContext | None):
+def override_forward_context(forward_context: Optional[ForwardContext]):
     """A context manager that overrides the current forward context.
     This is used to override the forward context for a specific
     forward pass.
@@ -260,14 +260,14 @@ def override_forward_context(forward_context: ForwardContext | None):
 def set_forward_context(
     attn_metadata: Any,
     vllm_config: VllmConfig,
-    num_tokens: int | None = None,
-    num_tokens_across_dp: torch.Tensor | None = None,
+    num_tokens: Optional[int] = None,
+    num_tokens_across_dp: torch.Optional[Tensor] = None,
     cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
-    batch_descriptor: BatchDescriptor | None = None,
-    ubatch_slices: UBatchSlices | None = None,
-    slot_mapping: dict[str, torch.Tensor] | list[dict[str, torch.Tensor]] | None = None,
+    batch_descriptor: Optional[BatchDescriptor] = None,
+    ubatch_slices: Optional[UBatchSlices] = None,
+    slot_mapping: Union[dict[str, torch.Tensor], list[dict[str, torch.Tensor]]] | None = None,
     skip_compiled: bool = False,
-    is_padding: torch.Tensor | None = None,
+    is_padding: torch.Optional[Tensor] = None,
 ):
     """A context manager that stores the current forward context,
     can be attention metadata, etc.
@@ -278,7 +278,7 @@ def set_forward_context(
     if need_to_track_batchsize:
         forward_start_time = time.perf_counter()
 
-    dp_metadata: DPMetadata | None = None
+    dp_metadata: Optional[DPMetadata] = None
     if (
         (
             vllm_config.parallel_config.data_parallel_size > 1

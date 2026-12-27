@@ -12,7 +12,7 @@ import platform
 from collections.abc import Callable
 from datetime import timedelta
 from functools import cache, lru_cache, wraps
-from typing import TYPE_CHECKING, NamedTuple, TypeVar
+from typing import Optional, TYPE_CHECKING, NamedTuple, TypeVar
 
 import torch
 from torch.distributed import PrefixStore, ProcessGroup
@@ -54,7 +54,7 @@ torch.backends.cuda.enable_cudnn_sdp(False)
 
 
 @lru_cache(maxsize=8)
-def _cuda_device_count_stateless(cuda_visible_devices: str | None = None) -> int:
+def _cuda_device_count_stateless(cuda_visible_devices: Optional[str] = None) -> int:
     """Get number of CUDA devices, caching based on the value of CUDA_VISIBLE_DEVICES
     at the time of call.
 
@@ -83,10 +83,10 @@ def _cuda_device_count_stateless(cuda_visible_devices: str | None = None) -> int
 def _get_backend_priorities(
     use_mla: bool,
     device_capability: DeviceCapability,
-    num_heads: int | None = None,
-    kv_cache_dtype: CacheDType | None = None,
+    num_heads: Optional[int] = None,
+    kv_cache_dtype: Optional[CacheDType] = None,
     use_non_causal: bool = False,
-    head_size: int | None = None,
+    head_size: Optional[int] = None,
 ) -> list[AttentionBackendEnum]:
     """Get backend priorities with lazy import to avoid circular dependency."""
     from vllm.utils.torch_utils import is_quantized_kv_cache
@@ -270,7 +270,7 @@ class CudaPlatformBase(Platform):
         torch.cuda.manual_seed_all(seed)
 
     @classmethod
-    def get_device_capability(cls, device_id: int = 0) -> DeviceCapability | None:
+    def get_device_capability(cls, device_id: int = 0) -> Optional[DeviceCapability]:
         raise NotImplementedError
 
     @classmethod
@@ -368,7 +368,7 @@ class CudaPlatformBase(Platform):
 
     @classmethod
     def get_current_memory_usage(
-        cls, device: torch.types.Device | None = None
+        cls, device: torch.types.Optional[Device] = None
     ) -> float:
         torch.cuda.empty_cache()
         torch.cuda.reset_peak_memory_stats(device)
@@ -379,7 +379,7 @@ class CudaPlatformBase(Platform):
         cls,
         device_capability: DeviceCapability,
         attn_selector_config: AttentionSelectorConfig,
-        num_heads: int | None = None,
+        num_heads: Optional[int] = None,
     ) -> tuple[
         list[_BackendCandidate],
         dict[AttentionBackendEnum, tuple[int, list[str]]],
@@ -417,7 +417,7 @@ class CudaPlatformBase(Platform):
         return valid_backends_priorities, invalid_reasons
 
     @classmethod
-    def _get_indexer_block_alignment(cls, vllm_config: VllmConfig) -> int | None:
+    def _get_indexer_block_alignment(cls, vllm_config: VllmConfig) -> Optional[int]:
         index_kpool = getattr(
             vllm_config.model_config.hf_text_config, "index_kpool", None
         )
@@ -439,9 +439,9 @@ class CudaPlatformBase(Platform):
     @classmethod
     def get_attn_backend_cls(
         cls,
-        selected_backend: AttentionBackendEnum | None,
+        selected_backend: Optional[AttentionBackendEnum],
         attn_selector_config: AttentionSelectorConfig,
-        num_heads: int | None = None,
+        num_heads: Optional[int] = None,
     ) -> str:
         device_capability = cls.get_device_capability()
         assert device_capability is not None
@@ -559,7 +559,7 @@ class CudaPlatformBase(Platform):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        backend: AttentionBackendEnum | None = None,
+        backend: Optional[AttentionBackendEnum] = None,
     ) -> AttentionBackendEnum:
         if backend is not None:
             assert backend in cls.get_supported_vit_attn_backends(), (
@@ -777,7 +777,7 @@ class NvmlCudaPlatform(CudaPlatformBase):
     @classmethod
     @cache
     @with_nvml_context
-    def get_device_capability(cls, device_id: int = 0) -> DeviceCapability | None:
+    def get_device_capability(cls, device_id: int = 0) -> Optional[DeviceCapability]:
         try:
             physical_device_id = cls.visible_device_id_to_physical_device_id(device_id)
             handle = pynvml.nvmlDeviceGetHandleByIndex(physical_device_id)
@@ -855,7 +855,7 @@ class NvmlCudaPlatform(CudaPlatformBase):
 
     @classmethod
     @with_nvml_context
-    def get_device_numa_node(cls, device_id: int = 0) -> int | None:
+    def get_device_numa_node(cls, device_id: int = 0) -> Optional[int]:
         """Get the NUMA node ID for a GPU device."""
         physical_device_id = cls.device_id_to_physical_device_id(device_id)
         handle = pynvml.nvmlDeviceGetHandleByIndex(physical_device_id)
@@ -924,7 +924,7 @@ class NvmlCudaPlatform(CudaPlatformBase):
         return cpu_ids
 
     @classmethod
-    def _get_numa_node_for_cpu(cls, cpu_id: int) -> int | None:
+    def _get_numa_node_for_cpu(cls, cpu_id: int) -> Optional[int]:
         """Determine which NUMA node a CPU belongs to."""
         from pathlib import Path
 
@@ -1039,7 +1039,7 @@ class NonNvmlCudaPlatform(CudaPlatformBase):
         return False
 
     @classmethod
-    def get_device_numa_node(cls, device_id: int = 0) -> int | None:
+    def get_device_numa_node(cls, device_id: int = 0) -> Optional[int]:
         return None
 
     @classmethod

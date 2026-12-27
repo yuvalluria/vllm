@@ -53,7 +53,7 @@ Example out-of-tree tier configuration:
 }
 """
 
-from typing import Any
+from typing import Optional, Any
 
 import torch
 from typing_extensions import override
@@ -254,7 +254,7 @@ class TieringOffloadingSpec(CPUOffloadingSpec):
     def __init__(self, config: OffloadingConfig):
         super().__init__(config)
         # Redeclare for mypy: parent sets this but `--follow-imports skip` hides it
-        self._manager: OffloadingManager | None = None
+        self._manager: Optional[OffloadingManager] = None
 
         # Parse secondary tier configurations
         self.secondary_tier_configs = self.extra_config.get("secondary_tiers", [])
@@ -262,12 +262,12 @@ class TieringOffloadingSpec(CPUOffloadingSpec):
             raise ValueError("secondary_tiers must be a list of tier configurations")
 
         # Scheduler-side mmap (rank=None); kept for cleanup
-        self._scheduler_mmap: SharedOffloadRegion | None = None
+        self._scheduler_mmap: Optional[SharedOffloadRegion] = None
 
         # Set by create_worker when canonical_layout is enabled: True when
         # every layer's canonical bytes are parallelism-agnostic (portable),
         # False when some layers use the opaque fallback (exact-topology only)
-        self.all_layers_portable: bool | None = None
+        self.all_layers_portable: Optional[bool] = None
 
         # engine_id is unique per DP replica (suffixed with _dp{rank} in both
         # the Ray and multiprocessing paths), so it names a per-replica offload
@@ -292,8 +292,8 @@ class TieringOffloadingSpec(CPUOffloadingSpec):
                     "store_threshold is not supported for TieringOffloadingSpec"
                 )
 
-            scheduler_mmap: SharedOffloadRegion | None = None
-            primary_tier: CPUPrimaryTierOffloadingManager | None = None
+            scheduler_mmap: Optional[SharedOffloadRegion] = None
+            primary_tier: Optional[CPUPrimaryTierOffloadingManager] = None
             secondary_tiers = []
             try:
                 # Create scheduler-side SharedOffloadRegion (rank=None) so the

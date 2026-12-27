@@ -236,10 +236,10 @@ class H2OVLImageProcessor(InternVLImageProcessor):
     def resolve_min_max_num(
         self,
         *,
-        min_dynamic_patch: int | None = None,
-        max_dynamic_patch: int | None = None,
-        dynamic_image_size: bool | None = None,
-        use_thumbnail: bool | None = None,
+        min_dynamic_patch: Optional[int] = None,
+        max_dynamic_patch: Optional[int] = None,
+        dynamic_image_size: Optional[bool] = None,
+        use_thumbnail: Optional[bool] = None,
     ) -> tuple[int, int]:
         if min_dynamic_patch is None:
             min_dynamic_patch = self.min_dynamic_patch
@@ -260,9 +260,9 @@ class H2OVLImageProcessor(InternVLImageProcessor):
     def _images_to_pixel_values_lst(
         self,
         images: list[Image.Image],
-        min_dynamic_patch: int | None = None,
-        max_dynamic_patch: int | None = None,
-        dynamic_image_size: bool | None = None,
+        min_dynamic_patch: Optional[int] = None,
+        max_dynamic_patch: Optional[int] = None,
+        dynamic_image_size: Optional[bool] = None,
     ) -> list[torch.Tensor]:
         use_msac = self.use_msac if len(images) == 1 else False
 
@@ -311,12 +311,12 @@ class H2OVLProcessor(InternVLProcessor):
     def resolve_target_ratios(
         self,
         *,
-        min_dynamic_patch: int | None = None,
-        max_dynamic_patch: int | None = None,
-        dynamic_image_size: bool | None = None,
-        use_thumbnail: bool | None = None,
+        min_dynamic_patch: Optional[int] = None,
+        max_dynamic_patch: Optional[int] = None,
+        dynamic_image_size: Optional[bool] = None,
+        use_thumbnail: Optional[bool] = None,
         prior_aspect_ratio: tuple[int, int] | None = None,
-        override_min_num: int | None = None,
+        override_min_num: Optional[int] = None,
     ) -> list[tuple[int, int]]:
         min_num, max_num = self.image_processor.resolve_min_max_num(
             min_dynamic_patch=min_dynamic_patch,
@@ -338,7 +338,7 @@ class H2OVLProcessor(InternVLProcessor):
         *,
         image_width: int,
         image_height: int,
-        use_msac: bool | None = None,
+        use_msac: Optional[bool] = None,
     ) -> int:
         image_processor = self.image_processor
         use_msac = image_processor.use_msac if use_msac is None else use_msac

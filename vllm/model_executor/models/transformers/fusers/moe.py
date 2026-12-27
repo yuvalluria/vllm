@@ -52,7 +52,7 @@ def _returns_tuple(cls: type[nn.Module]) -> bool:
         if isinstance(target, ast.Name)
     }
 
-    def yields_tuple(value: ast.expr | None) -> bool:
+    def yields_tuple(value: ast.Optional[expr]) -> bool:
         if isinstance(value, ast.Tuple):
             return True
         if isinstance(value, ast.Name):
@@ -75,7 +75,7 @@ def _is_scalar_gate(module: nn.Module) -> bool:
     )
 
 
-def _forced_dtype(nodes: Iterable[fx.Node]) -> torch.dtype | None:
+def _forced_dtype(nodes: Iterable[fx.Node]) -> torch.Optional[dtype]:
     """The floating dtype `nodes` cast to, if any.
 
     Computations that must run in higher precision say so in their forward (e.g.
@@ -110,7 +110,7 @@ def _reaches(node: fx.Node, key: str) -> set[fx.Node]:
 class SharedExpertMLP(nn.Module):
     """Wraps an HF shared expert, applying the output gating it is paired with."""
 
-    def __init__(self, shared_experts: nn.Module, gate: nn.Module | None = None):
+    def __init__(self, shared_experts: nn.Module, gate: nn.Optional[Module] = None):
         super().__init__()
         self.shared_experts = shared_experts
         self.gate = gate
@@ -144,12 +144,12 @@ class MoEBlockFuser:
 
     gate_name: str
     scoring_func: str
-    shared_name: str | None
-    shared_gate_name: str | None
-    router_dtype: torch.dtype | None = None
+    shared_name: Optional[str]
+    shared_gate_name: Optional[str]
+    router_dtype: torch.Optional[dtype] = None
 
     @staticmethod
-    def _match_router(gate: nn.Module) -> tuple[str, torch.dtype | None] | None:
+    def _match_router(gate: nn.Module) -> tuple[str, torch.Optional[dtype]] | None:
         """Matches `topk(score(linear(x)))`, `score` being `softmax`/`sigmoid`.
 
         Returns the scoring function and the dtype the router computes in."""
@@ -182,7 +182,7 @@ class MoEBlockFuser:
     @staticmethod
     def _match_shared_experts(
         graph: fx.Graph, experts: str
-    ) -> tuple[str | None, str | None]:
+    ) -> tuple[Optional[str], Optional[str]]:
         """Detects the shared expert and its optional gate by dataflow."""
         experts_predicate = lambda n: n.op == "call_module" and n.target == experts
         if (experts_node := find_node(graph, experts_predicate)) is None:
@@ -216,7 +216,7 @@ class MoEBlockFuser:
         return None, None
 
     @classmethod
-    def match(cls, moe_block: nn.Module, experts_name: str) -> "MoEBlockFuser | None":
+    def match(cls, moe_block: nn.Module, experts_name: str) -> "Optional[MoEBlockFuser]":
         # Standard MoE block returns a single tensor.
         if _returns_tuple(type(moe_block)):
             return None
@@ -259,7 +259,7 @@ class MoEBlockFuser:
         return cls(gate_name, scoring_func, shared_name, shared_gate_name, router_dtype)
 
     def gate(
-        self, moe_block: nn.Module, prefix: str, out_dtype: torch.dtype | None = None
+        self, moe_block: nn.Module, prefix: str, out_dtype: torch.Optional[dtype] = None
     ) -> GateLinear:
         """Rebuild the HF gate as a `GateLinear` for vLLM's fused MoE."""
         hf_gate = getattr(moe_block, self.gate_name)
@@ -278,7 +278,7 @@ class MoEBlockFuser:
 
     def shared_experts(
         self, moe_block: nn.Module, prefix: str
-    ) -> SharedExpertMLP | None:
+    ) -> Optional[SharedExpertMLP]:
         """Build the HF shared expert (and its optional gate)
         as a `SharedExpertMLP` for vLLM's fused MoE."""
         if self.shared_name is None:

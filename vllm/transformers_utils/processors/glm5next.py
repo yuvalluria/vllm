@@ -61,8 +61,8 @@ def glm_sample_frame_indices(
     fps: float,
     duration: float,
     *,
-    target_fps: float | None = None,
-    max_frame_count: int | None = None,
+    target_fps: Optional[float] = None,
+    max_frame_count: Optional[int] = None,
     temporal_patch_size: int = 2,
 ) -> list[int]:
     """GLM video frame sampling (training-reference parity).
@@ -256,7 +256,7 @@ def _resize_or_pad(
     target_height: int,
     target_width: int,
     resize_mode: str,
-    resample: "PILImageResampling | tvF.InterpolationMode | int | None",
+    resample: "Union[PILImageResampling, tvF].Union[InterpolationMode, Optional][int]",
     resize,
     allow_upscale: bool = False,
 ) -> torch.Tensor:
@@ -299,8 +299,8 @@ def _resize_or_pad(
 
 
 def _pixel_budget(
-    min_image_tokens: int | None,
-    max_image_tokens: int | None,
+    min_image_tokens: Optional[int],
+    max_image_tokens: Optional[int],
     patch_size: int,
     merge_size: int,
     temporal_patch_size: int,
@@ -318,13 +318,13 @@ def _pixel_budget(
 
 
 class Glm5NextImageProcessorKwargs(ImagesKwargs, total=False):  # type: ignore[call-arg]
-    patch_size: int | None
-    temporal_patch_size: int | None
-    merge_size: int | None
-    patch_expand_factor: int | None
-    resize_mode: str | None
-    min_image_tokens: int | None
-    max_image_tokens: int | None
+    patch_size: Optional[int]
+    temporal_patch_size: Optional[int]
+    merge_size: Optional[int]
+    patch_expand_factor: Optional[int]
+    resize_mode: Optional[str]
+    min_image_tokens: Optional[int]
+    max_image_tokens: Optional[int]
 
 
 class Glm5NextImageProcessor(BaseImageProcessorFast):
@@ -360,21 +360,21 @@ class Glm5NextImageProcessor(BaseImageProcessorFast):
         images: list[torch.Tensor],
         do_resize: bool,
         size: SizeDict,
-        resample: "PILImageResampling | tvF.InterpolationMode | int | None",
+        resample: "Union[PILImageResampling, tvF].Union[InterpolationMode, Optional][int]",
         do_rescale: bool,
         rescale_factor: float,
         do_normalize: bool,
-        image_mean: float | list[float] | None,
-        image_std: float | list[float] | None,
+        image_mean: Union[float, list][float] | None,
+        image_std: Union[float, list][float] | None,
         patch_size: int,
         temporal_patch_size: int,
         merge_size: int,
         patch_expand_factor: int,
-        resize_mode: str | None,
-        min_image_tokens: int | None,
-        max_image_tokens: int | None,
-        disable_grouping: bool | None,
-        return_tensors: str | TensorType | None,
+        resize_mode: Optional[str],
+        min_image_tokens: Optional[int],
+        max_image_tokens: Optional[int],
+        disable_grouping: Optional[bool],
+        return_tensors: Union[str, Optional][TensorType],
         **kwargs,
     ) -> BatchFeature:
         resize_mode = resize_mode if resize_mode is not None else self.resize_mode
@@ -492,7 +492,7 @@ class Glm5NextImageProcessor(BaseImageProcessorFast):
         return super().preprocess(images, **kwargs)
 
     def get_number_of_image_patches(
-        self, height: int, width: int, images_kwargs: dict | None = None
+        self, height: int, width: int, images_kwargs: Optional[dict] = None
     ) -> int:
         """Number of image patches (pre-merge) for a given (height, width)."""
         images_kwargs = images_kwargs or {}
@@ -528,13 +528,13 @@ class Glm5NextVideoProcessorKwargs(VideosKwargs, total=False):  # type: ignore[c
     temporal_patch_size: int
     merge_size: int
     patch_expand_factor: int
-    resize_mode: str | None
-    target_fps: float | None
-    max_frames: int | None
-    fps_interval: int | None
-    max_frame_count_dynamic: int | None
-    min_image_tokens: int | None
-    max_image_tokens: int | None
+    resize_mode: Optional[str]
+    target_fps: Optional[float]
+    max_frames: Optional[int]
+    fps_interval: Optional[int]
+    max_frame_count_dynamic: Optional[int]
+    min_image_tokens: Optional[int]
+    max_image_tokens: Optional[int]
 
 
 class Glm5NextVideoProcessor(BaseVideoProcessor):
@@ -573,7 +573,7 @@ class Glm5NextVideoProcessor(BaseVideoProcessor):
     def sample_frames(
         self,
         metadata: VideoMetadata,
-        fps: int | float | None = None,
+        fps: Union[int, Optional][float] = None,
         **kwargs,
     ) -> np.ndarray:
         """Sample frame indices with GLM's fps-interval policy.
@@ -607,21 +607,21 @@ class Glm5NextVideoProcessor(BaseVideoProcessor):
         videos: list[torch.Tensor],
         do_convert_rgb: bool = True,
         do_resize: bool = True,
-        size: SizeDict | None = None,
-        resample: "PILImageResampling | int | None" = PILImageResampling.BICUBIC,
+        size: Optional[SizeDict] = None,
+        resample: "Union[PILImageResampling, Optional][int]" = PILImageResampling.BICUBIC,
         do_rescale: bool = True,
         rescale_factor: float = 1 / 255.0,
         do_normalize: bool = True,
-        image_mean: float | list[float] | None = None,
-        image_std: float | list[float] | None = None,
-        patch_size: int | None = None,
-        temporal_patch_size: int | None = None,
-        patch_expand_factor: int | None = None,
-        merge_size: int | None = None,
-        resize_mode: str | None = None,
-        min_image_tokens: int | None = None,
-        max_image_tokens: int | None = None,
-        return_tensors: str | TensorType | None = None,
+        image_mean: Union[float, list][float] | None = None,
+        image_std: Union[float, list][float] | None = None,
+        patch_size: Optional[int] = None,
+        temporal_patch_size: Optional[int] = None,
+        patch_expand_factor: Optional[int] = None,
+        merge_size: Optional[int] = None,
+        resize_mode: Optional[str] = None,
+        min_image_tokens: Optional[int] = None,
+        max_image_tokens: Optional[int] = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs,
     ) -> BatchFeature:
         patch_expand_factor = self.patch_expand_factor
@@ -844,12 +844,10 @@ class Glm5NextProcessor(ProcessorMixin):
 
     def __call__(
         self,
-        images: ImageInput | None = None,
-        text: TextInput
-        | PreTokenizedInput
-        | list[TextInput]
-        | list[PreTokenizedInput] = None,
-        videos: VideoInput | None = None,
+        images: Optional[ImageInput] = None,
+        text: Union[TextInput, PreTokenizedInput]
+        | Union[list[TextInput], list[PreTokenizedInput]] = None,
+        videos: Optional[VideoInput] = None,
         **kwargs: Unpack[Glm5NextProcessorKwargs],
     ) -> BatchFeature:
         output_kwargs = self._merge_kwargs(

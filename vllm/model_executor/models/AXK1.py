@@ -102,7 +102,7 @@ class AXK1MoE(nn.Module):
         self,
         config: AXK1Config,
         parallel_config: ParallelConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -118,7 +118,7 @@ class AXK1MoE(nn.Module):
         assert config.scoring_func is not None
         assert config.hidden_act is not None
         self.n_routed_experts: int = config.n_routed_experts
-        self.n_shared_experts: int | None = config.n_shared_experts
+        self.n_shared_experts: Optional[int] = config.n_shared_experts
 
         self.is_sequence_parallel = parallel_config.use_sequence_parallel_moe
 
@@ -246,12 +246,12 @@ class AXK1Attention(nn.Module):
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
         v_head_dim: int,
-        q_lora_rank: int | None,
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         max_position_embeddings: int = 8192,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        topk_indices_buffer: torch.Tensor | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -356,7 +356,7 @@ class AXK1Attention(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        llama_4_scaling: torch.Tensor | None,
+        llama_4_scaling: torch.Optional[Tensor],
     ) -> torch.Tensor:
         if self.q_lora_rank is not None:
             q = self.q_a_proj(hidden_states)[0]
@@ -417,13 +417,13 @@ class AXK1MLAAttention(nn.Module):
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
         v_head_dim: int,
-        q_lora_rank: int | None,
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         max_position_embeddings: int = 8192,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
     ) -> None:
         super().__init__()
         self.hidden_size = hidden_size
@@ -554,7 +554,7 @@ class AXK1MLAAttention(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        llama_4_scaling: torch.Tensor | None,
+        llama_4_scaling: torch.Optional[Tensor],
     ) -> torch.Tensor:
         return self.mla_attn(positions, hidden_states, llama_4_scaling)
 
@@ -564,7 +564,7 @@ class AXK1DecoderLayer(nn.Module):
         self,
         vllm_config: VllmConfig,
         prefix: str,
-        config: AXK1Config | None = None,
+        config: Optional[AXK1Config] = None,
     ) -> None:
         super().__init__()
 
@@ -657,8 +657,8 @@ class AXK1DecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
-        llama_4_scaling: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor],
+        llama_4_scaling: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         # Self Attention
         if residual is None:
@@ -760,11 +760,11 @@ class AXK1Model(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -778,7 +778,7 @@ class AXK1Model(nn.Module):
 
         # Compute llama 4 scaling once per forward pass if enabled
         llama_4_scaling_config = getattr(self.config, "llama_4_scaling", None)
-        llama_4_scaling: torch.Tensor | None
+        llama_4_scaling: torch.Optional[Tensor]
         if llama_4_scaling_config is not None:
             llama_4_scaling = _get_llama_4_scaling(
                 original_max_position_embeddings=llama_4_scaling_config[
@@ -804,7 +804,7 @@ class AXK1Model(nn.Module):
         return hidden_states
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
-        stacked_params_mapping: list[tuple[str, str, int | str]] = [
+        stacked_params_mapping: list[tuple[str, str, Union[int, str]]] = [
             # (param_name, shard_name, shard_id)
             ("gate_up_proj", "gate_proj", 0),
             ("gate_up_proj", "up_proj", 1),
@@ -1015,7 +1015,7 @@ class AXK1MixtureOfExperts(MixtureOfExperts):
     List of MoE MLP layers in the model.
     """
 
-    def extract_moe_parameters(self, example_moe: AXK1MoE | None):
+    def extract_moe_parameters(self, example_moe: Optional[AXK1MoE]):
         if example_moe is None:
             self.num_moe_layers = 0
             self.num_expert_groups = 0
@@ -1129,11 +1129,11 @@ class AXK1ForCausalLM(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
@@ -1142,7 +1142,7 @@ class AXK1ForCausalLM(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 

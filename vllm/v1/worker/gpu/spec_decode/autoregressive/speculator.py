@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import torch.nn as nn
@@ -41,10 +41,10 @@ class AutoRegressiveSpeculator(DraftModelSpeculator):
             self.max_num_reqs, dtype=torch.int64, device=device
         )
 
-        self.inputs_embeds: torch.Tensor | None = None
+        self.inputs_embeds: torch.Optional[Tensor] = None
 
-        self.prefill_cudagraph_manager: SpeculatorCudaGraphManager | None = None
-        self.decode_cudagraph_manager: SpeculatorCudaGraphManager | None = None
+        self.prefill_cudagraph_manager: Optional[SpeculatorCudaGraphManager] = None
+        self.decode_cudagraph_manager: Optional[SpeculatorCudaGraphManager] = None
         self.use_fused_multi_step_decode = False
 
     def load_model(self, target_model: nn.Module) -> None:
@@ -222,7 +222,7 @@ class AutoRegressiveSpeculator(DraftModelSpeculator):
         temperature: torch.Tensor,
         # [max_num_reqs]
         seeds: torch.Tensor,
-        dp_sync: DPSyncState | None = None,
+        dp_sync: Optional[DPSyncState] = None,
         dummy_run: bool = False,
         skip_attn_for_dummy_run: bool = False,
         mm_inputs: tuple[list[torch.Tensor], torch.Tensor] | None = None,
@@ -383,7 +383,7 @@ class AutoRegressiveSpeculator(DraftModelSpeculator):
         num_tokens: int,
         attn_metadata: dict[str, Any] | None,
         slot_mappings: dict[str, torch.Tensor] | None,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
         mm_inputs: tuple[list[torch.Tensor], torch.Tensor] | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -443,7 +443,7 @@ class AutoRegressiveSpeculator(DraftModelSpeculator):
         num_tokens: int,
         attn_metadata: dict[str, Any] | None,
         slot_mappings: dict[str, torch.Tensor] | None,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
         mm_inputs: tuple[list[torch.Tensor], torch.Tensor] | None = None,
     ) -> None:
@@ -486,7 +486,7 @@ class AutoRegressiveSpeculator(DraftModelSpeculator):
         num_reqs: int,
         skip_attn: bool,
         batch_desc: BatchExecutionDescriptor,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         seq_lens_cpu_upper_bound: torch.Tensor,
     ) -> None:
         positions = self.input_buffers.positions[:num_reqs]
@@ -537,7 +537,7 @@ class AutoRegressiveSpeculator(DraftModelSpeculator):
         num_reqs: int,
         skip_attn: bool,
         batch_desc: BatchExecutionDescriptor,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         seq_lens_cpu_upper_bound: torch.Tensor,
     ) -> None:
         positions = self.input_buffers.positions[:num_reqs]
@@ -586,7 +586,7 @@ class AutoRegressiveSpeculator(DraftModelSpeculator):
         num_tokens_padded: int,
         attn_metadata: dict[str, Any] | None,
         slot_mappings: dict[str, torch.Tensor] | None,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
     ) -> None:
         idx_mapping = self.idx_mapping[:num_reqs]
@@ -628,7 +628,7 @@ class AutoRegressiveSpeculator(DraftModelSpeculator):
         num_tokens_padded: int,
         attn_metadata: dict[str, Any] | None,
         slot_mappings: dict[str, torch.Tensor] | None,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
     ) -> None:
         self._prepare_eplb_forward(num_reqs)

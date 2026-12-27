@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Sequence
-from typing import cast
+from typing import Optional, cast
 
 from vllm.entrypoints.scale_out.token_in_token_out.mm_serde import (
     decode_mm_kwargs_item,
@@ -28,9 +28,9 @@ from vllm.multimodal.inputs import (
 
 
 def merge_mm_kwargs_items(
-    kwargs_item: MultiModalKwargsItem | None,
-    metadata_item: MultiModalKwargsItem | None,
-) -> MultiModalKwargsItem | None:
+    kwargs_item: Optional[MultiModalKwargsItem],
+    metadata_item: Optional[MultiModalKwargsItem],
+) -> Optional[MultiModalKwargsItem]:
     """Merge full multimodal data with its metadata-only counterpart."""
     if kwargs_item is None:
         return metadata_item
@@ -40,12 +40,12 @@ def merge_mm_kwargs_items(
 
 
 def _encode_metadata_items(
-    items: Sequence[MultiModalKwargsItem | None],
+    items: Sequence[Optional[MultiModalKwargsItem]],
     *,
     declared: Collection[str],
-) -> list[str | None]:
+) -> list[Optional[str]]:
     """Serialize placeholder-metadata and ``keep_on_cpu`` fields per item."""
-    metadata_items: list[str | None] = []
+    metadata_items: list[Optional[str]] = []
     for item in items:
         if item is None:
             metadata_items.append(None)
@@ -68,10 +68,10 @@ def _encode_mm_kwargs_with_metadata(
     raw_mm_kwargs: MultiModalKwargsOptionalItems,
     *,
     metadata_fields_for: Callable[[str], Collection[str]] | None = None,
-) -> tuple[dict[str, list[str | None]], dict[str, list[str | None]] | None]:
+) -> tuple[dict[str, list[Optional[str]]], dict[str, list[Optional[str]]] | None]:
     """Serialize full kwargs and their metadata-only subsets per modality."""
-    kwargs_data: dict[str, list[str | None]] = {}
-    metadata_by_modality: dict[str, list[str | None]] = {}
+    kwargs_data: dict[str, list[Optional[str]]] = {}
+    metadata_by_modality: dict[str, list[Optional[str]]] = {}
 
     for modality, items in raw_mm_kwargs.items():
         kwargs_data[modality] = [
@@ -93,9 +93,9 @@ def _encode_mm_kwargs_with_metadata(
 
 def mm_kwargs_from_features(
     features: MultiModalFeatures,
-) -> dict[str, list[MultiModalKwargsItem | None]]:
+) -> dict[str, list[Optional[MultiModalKwargsItem]]]:
     """Deserialize ``features`` into per-modality kwargs for ``mm_input``."""
-    mm_kwargs: dict[str, list[MultiModalKwargsItem | None]] = {}
+    mm_kwargs: dict[str, list[Optional[MultiModalKwargsItem]]] = {}
     kwargs_data = features.kwargs_data or {}
     mm_metadata = features.mm_metadata or {}
     for modality, hashes in features.mm_hashes.items():
@@ -121,7 +121,7 @@ def extract_mm_features(
     engine_input: EngineInput,
     *,
     metadata_fields_for: Callable[[str], Collection[str]] | None = None,
-) -> MultiModalFeatures | None:
+) -> Optional[MultiModalFeatures]:
     """Extract multimodal features from a rendered engine prompt.
 
     Returns ``None`` for text-only prompts. ``mm_metadata`` keeps the
@@ -143,8 +143,8 @@ def extract_mm_features(
         for modality, ranges in raw_placeholders.items()
     }
 
-    kwargs_data: dict[str, list[str | None]] | None = None
-    mm_metadata: dict[str, list[str | None]] | None = None
+    kwargs_data: dict[str, list[Optional[str]]] | None = None
+    mm_metadata: dict[str, list[Optional[str]]] | None = None
     if raw_mm_kwargs := mm_engine_input.get("mm_kwargs"):
         kwargs_data, mm_metadata = _encode_mm_kwargs_with_metadata(
             raw_mm_kwargs,

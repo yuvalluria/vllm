@@ -26,7 +26,7 @@
 
 import functools
 from collections.abc import Iterable
-from typing import Any, ClassVar
+from typing import Optional, Union, Any, ClassVar
 
 import torch
 from torch import nn
@@ -96,7 +96,7 @@ class InternS1ProMoeMLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
     ) -> None:
@@ -264,11 +264,11 @@ class InternS1ProMoeAttention(nn.Module):
         num_kv_heads: int,
         rope_parameters: dict[str, Any],
         max_position_embeddings: int = 32768,
-        head_dim: int | None = None,
+        head_dim: Optional[int] = None,
         rms_norm_eps: float = 1e-06,
         qkv_bias: bool = False,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         dual_chunk_attention_config: dict[str, Any] | None = None,
     ) -> None:
@@ -435,7 +435,7 @@ class InternS1ProMoeDecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         # Self Attention
         if residual is None:
@@ -588,7 +588,7 @@ class InternS1ProForConditionalGeneration(
         # Whether to include the gate_up_proj mapping is determined by
         # the language model.
         self.packed_modules_mapping = (
-            self.packed_modules_mapping | self.language_model.packed_modules_mapping
+            self.Union[packed_modules_mapping, self].language_model.packed_modules_mapping
         )
 
         self.make_empty_intermediate_tensors = (
@@ -622,7 +622,7 @@ class InternS1ProForConditionalGeneration(
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]):
         """load weights"""
-        orig_to_new_prefix: dict[str, str | None] = {
+        orig_to_new_prefix: dict[str, Optional[str]] = {
             "model.visual.": "visual.",
             "lm_head.": "language_model.lm_head.",
             "model.language_model.": "language_model.model.",

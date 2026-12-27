@@ -5,7 +5,7 @@
 import math
 from collections.abc import Mapping, Sequence
 from functools import cached_property
-from typing import Any, cast
+from typing import Optional, Any, cast
 
 import numpy as np
 import torch
@@ -52,7 +52,7 @@ _DEFAULT_SAMPLE_RATE = 16000
 
 def load_note_config_section(
     model: str,
-    revision: str | None,
+    revision: Optional[str],
     section: str,
 ) -> dict[str, Any] | None:
     config = get_hf_file_to_dict("config.json", model, revision)
@@ -100,10 +100,10 @@ class Dots3NoteImageProcessor:
         height: int,
         *,
         detail: str = "auto",
-        min_pixels: int | None = None,
-        max_pixels: int | None = None,
-        target_height: int | None = None,
-        target_width: int | None = None,
+        min_pixels: Optional[int] = None,
+        max_pixels: Optional[int] = None,
+        target_height: Optional[int] = None,
+        target_width: Optional[int] = None,
     ) -> tuple[int, int]:
         detail_config = self.image_details.get(detail, {})
         min_pixels = int(
@@ -149,10 +149,10 @@ class Dots3NoteImageProcessor:
         image: Image.Image,
         *,
         detail: str = "auto",
-        min_pixels: int | None = None,
-        max_pixels: int | None = None,
-        target_height: int | None = None,
-        target_width: int | None = None,
+        min_pixels: Optional[int] = None,
+        max_pixels: Optional[int] = None,
+        target_height: Optional[int] = None,
+        target_width: Optional[int] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if not isinstance(image, Image.Image):
             raise TypeError(f"Expected a PIL image, got {type(image)}")
@@ -223,7 +223,7 @@ class Dots3NoteProcessor:
     def __init__(
         self,
         tokenizer,
-        image_processor: Dots3NoteImageProcessor | None,
+        image_processor: Optional[Dots3NoteImageProcessor],
         *,
         max_model_len: int,
         video_audio_enabled: bool,
@@ -248,9 +248,9 @@ class Dots3NoteProcessor:
         video,
         *,
         detail: str,
-        size_overrides: Mapping[str, int | None],
+        size_overrides: Mapping[str, Optional[int]],
         seq: int,
-        output_reserve: int | None,
+        output_reserve: Optional[int],
         audio_cap: float,
         audio_sample_rate: int,
         k_mode: str,
@@ -381,7 +381,7 @@ class Dots3NoteProcessor:
             raise ValueError("Dots3Note supports one video per request")
         detail = kwargs.pop("image_detail", "auto")
         details = list(detail) if isinstance(detail, (list, tuple)) else None
-        size_overrides: dict[str, int | None] = {}
+        size_overrides: dict[str, Optional[int]] = {}
         for key in ("min_pixels", "max_pixels", "target_height", "target_width"):
             if key in kwargs:
                 value = kwargs.pop(key)
@@ -477,7 +477,7 @@ class Dots3NoteProcessingInfo(BaseProcessingInfo):
         )
 
     @cached_property
-    def image_processor(self) -> Dots3NoteImageProcessor | None:
+    def image_processor(self) -> Optional[Dots3NoteImageProcessor]:
         if self.vision_config is None:
             return None
         model_config = self.ctx.model_config
@@ -524,8 +524,8 @@ class Dots3NoteProcessingInfo(BaseProcessingInfo):
         sample_rate = int((self.audio_config or {}).get("sampling_rate", 16000))
         return MultiModalDataParser(target_sr=float(sample_rate), target_channels=1)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
-        limits: dict[str, int | None] = {}
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
+        limits: dict[str, Optional[int]] = {}
         if self.vision_config is not None:
             limits["image"] = 512
             limits["video"] = 1
@@ -593,7 +593,7 @@ class Dots3NoteDummyInputsBuilder(BaseDummyInputsBuilder[Dots3NoteProcessingInfo
                 width=width,
                 height=height,
                 num_images=num_images,
-                overrides=cast(ImageDummyOptions | None, mm_options.get("image")),
+                overrides=cast(Optional[ImageDummyOptions], mm_options.get("image")),
             )
         num_audios = mm_counts.get("audio", 0)
         if num_audios:
@@ -610,7 +610,7 @@ class Dots3NoteDummyInputsBuilder(BaseDummyInputsBuilder[Dots3NoteProcessingInfo
             data["audio"] = self._get_dummy_audios(
                 length=min(chunk_samples, max(1, seq_len) * stride),
                 num_audios=num_audios,
-                overrides=cast(AudioDummyOptions | None, mm_options.get("audio")),
+                overrides=cast(Optional[AudioDummyOptions], mm_options.get("audio")),
             )
         num_videos = mm_counts.get("video", 0)
         if num_videos:
@@ -624,7 +624,7 @@ class Dots3NoteDummyInputsBuilder(BaseDummyInputsBuilder[Dots3NoteProcessingInfo
                 height=height,
                 num_frames=num_frames,
                 num_videos=num_videos,
-                overrides=cast(VideoDummyOptions | None, mm_options.get("video")),
+                overrides=cast(Optional[VideoDummyOptions], mm_options.get("video")),
             )
         return data
 

@@ -259,7 +259,7 @@ def _expand_qsa_indices_kernel(
         & (tail_offset < COMPRESS_RATIO - 1)
     )
     token = tl.where(is_expanded, expanded, tail_start + tail_offset)
-    valid = (columns < OUTPUT_WIDTH) & (is_expanded | is_tail) & (token >= 0)
+    valid = (columns < OUTPUT_WIDTH) & (Union[is_expanded, is_tail]) & (token >= 0)
     tl.store(
         output_ptr + row * stride_output_row + columns * stride_output_column,
         tl.where(valid, token, -1),

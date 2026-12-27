@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from enum import IntEnum
-from typing import cast
+from typing import Optional, Union, cast
 
 import torch
 
@@ -212,9 +212,9 @@ class LatentMoERunner(MoERunner):
 
     def _small_batch_tail(
         self,
-        fused_output: torch.Tensor | UnfinalizedMoEOutput,
+        fused_output: torch.Union[Tensor, UnfinalizedMoEOutput],
         shared_output: torch.Tensor,
-        trunc_size: int | None,
+        trunc_size: Optional[int],
     ) -> torch.Tensor:
         """Tier 0: the CuTeDSL operator fuses the whole tail."""
         transform = self.routed_output_transform
@@ -237,7 +237,7 @@ class LatentMoERunner(MoERunner):
         self,
         fused_output: torch.Tensor,
         shared_output: torch.Tensor,
-        trunc_size: int | None,
+        trunc_size: Optional[int],
     ) -> torch.Tensor:
         """Tier 1: reduce the latent, up-project the full hidden dim from the
         replicated weight, and add the separately reduced shared output.
@@ -273,7 +273,7 @@ class LatentMoERunner(MoERunner):
         self,
         fused_output: torch.Tensor,
         shared_output: torch.Tensor,
-        trunc_size: int | None,
+        trunc_size: Optional[int],
     ) -> torch.Tensor:
         """
         Tier 2: column-parallel up-projection folded into the final reduce.
@@ -306,8 +306,8 @@ class LatentMoERunner(MoERunner):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-        shared_experts_input: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
+        shared_experts_input: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if self._use_fused_path():
             return self._fused_forward(
@@ -321,8 +321,8 @@ class LatentMoERunner(MoERunner):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-        shared_experts_input: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
+        shared_experts_input: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # When the caller pre-applies the routed input transform outside the
         # runner (e.g. to overlap it on a separate stream), it passes the

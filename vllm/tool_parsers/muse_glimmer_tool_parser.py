@@ -112,7 +112,7 @@ def _decode_value(raw: str):
         return raw
 
 
-def _iter_messages(text: str) -> Iterator[tuple[str | None, str, bool]]:
+def _iter_messages(text: str) -> Iterator[tuple[Optional[str], str, bool]]:
     """Segment *text* into assistant messages.
 
     Yields ``(recipient, body, closed)`` per message, where ``recipient`` is
@@ -202,8 +202,8 @@ class MuseGlimmerToolParser(ToolParser):
         self._emitted_tool_calls: int = 0
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         """Force special tokens through, and keep JSON guided decoding off.
 
         ``skip_special_tokens`` defaults to True on both ChatCompletionRequest
@@ -295,7 +295,7 @@ class MuseGlimmerToolParser(ToolParser):
     # ---------------- tool name binding ----------------
 
     @staticmethod
-    def _registered_names(request: ChatCompletionRequest | None) -> set[str]:
+    def _registered_names(request: Optional[ChatCompletionRequest]) -> set[str]:
         """Names of the tools the client registered on this request."""
         names: set[str] = set()
         tools = getattr(request, "tools", None) if request is not None else None
@@ -361,7 +361,7 @@ class MuseGlimmerToolParser(ToolParser):
         return tool_calls
 
     @classmethod
-    def _extract_content(cls, text: str) -> str | None:
+    def _extract_content(cls, text: str) -> Optional[str]:
         """Return the user-facing body, or the raw text when unframed."""
         content, reasoning, _c_open, _r_open = cls._visible_channels(text)
         if content:
@@ -426,7 +426,7 @@ class MuseGlimmerToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """Incremental ATEM streaming for tool calls AND content.
 
         This parser owns every delta once reasoning has ended: in

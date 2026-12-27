@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Literal, cast
+from typing import Optional, Any, ClassVar, Literal, cast
 
 import torch
 from transformers.configuration_utils import PretrainedConfig
@@ -21,29 +21,29 @@ class InklingModelConfig(PretrainedConfig):
         vocab_size: int = 201024,
         hidden_size: int = 1536,
         intermediate_size: int = 768,
-        dense_intermediate_size: int | None = None,
-        moe_intermediate_size: int | None = None,
+        dense_intermediate_size: Optional[int] = None,
+        moe_intermediate_size: Optional[int] = None,
         num_hidden_layers: int = 16,
         num_attention_heads: int = 12,
         num_key_value_heads: int = 4,
-        head_dim: int | None = None,
-        v_head_dim: int | None = None,
+        head_dim: Optional[int] = None,
+        v_head_dim: Optional[int] = None,
         d_rel: int = 16,
         rel_extent: int = 1024,
         local_layer_ids: list[int] | None = None,
         sliding_window_size: int = 512,
-        swa_num_attention_heads: int | None = None,
-        swa_num_key_value_heads: int | None = None,
-        swa_head_dim: int | None = None,
-        swa_v_head_dim: int | None = None,
+        swa_num_attention_heads: Optional[int] = None,
+        swa_num_key_value_heads: Optional[int] = None,
+        swa_head_dim: Optional[int] = None,
+        swa_v_head_dim: Optional[int] = None,
         rms_norm_eps: float = 1e-6,
         hidden_act: str = "silu",
         q_bias: bool = False,
         o_bias: bool = False,
         use_embed_norm: bool = False,
         use_sconv: bool = False,
-        sconv_kernel_size: int | None = None,
-        conv_kernel_size: int | None = None,
+        sconv_kernel_size: Optional[int] = None,
+        conv_kernel_size: Optional[int] = None,
         dense_mlp_idx: int = 0,
         n_routed_experts: int = 0,
         n_shared_experts: int = 0,
@@ -56,12 +56,12 @@ class InklingModelConfig(PretrainedConfig):
         shared_expert_sink: bool = False,
         shared_experts_size: int = 1,
         inference_moe_w13_interleaved: bool = True,
-        log_scaling_n_floor: int | None = None,
+        log_scaling_n_floor: Optional[int] = None,
         log_scaling_alpha: float = 0.1,
-        unpadded_vocab_size: int | None = None,
-        padded_vocab_size: int | None = None,
-        logits_mup_width_multiplier: float | None = None,
-        final_logit_softcapping: float | None = None,
+        unpadded_vocab_size: Optional[int] = None,
+        padded_vocab_size: Optional[int] = None,
+        logits_mup_width_multiplier: Optional[float] = None,
+        final_logit_softcapping: Optional[float] = None,
         tie_word_embeddings: bool = False,
         num_nextn_predict_layers: int = 0,
         chain_hidden_post_norm: bool = False,
@@ -183,7 +183,7 @@ class InklingModelConfig(PretrainedConfig):
         return 64
 
     @property
-    def mamba2_cache_params(self) -> TMLConvCacheParams | None:
+    def mamba2_cache_params(self) -> Optional[TMLConvCacheParams]:
         try:
             from vllm.distributed import get_tensor_model_parallel_world_size
 
@@ -221,12 +221,12 @@ class InklingAudioConfig(PretrainedConfig):
     def __init__(
         self,
         *,
-        decoder_dmodel: int | None = None,
-        n_mel_bins: int | None = None,
-        mel_vocab_size: int | None = None,
-        dmel_min_value: float | None = None,
-        dmel_max_value: float | None = None,
-        use_audio_norm: bool | None = None,
+        decoder_dmodel: Optional[int] = None,
+        n_mel_bins: Optional[int] = None,
+        mel_vocab_size: Optional[int] = None,
+        dmel_min_value: Optional[float] = None,
+        dmel_max_value: Optional[float] = None,
+        use_audio_norm: Optional[bool] = None,
         audio_mode: Literal["dmel", "flow"] | None = None,
         **kwargs: Any,
     ) -> None:
@@ -262,12 +262,12 @@ class InklingVisionConfig(PretrainedConfig):
         self,
         *,
         vision_encoder_type: Literal["linear", "hmlp"] | None = None,
-        decoder_dmodel: int | None = None,
-        patch_size: int | None = None,
-        temporal_patch_size: int | None = None,
-        n_channels: int | None = None,
-        n_layers: int | None = None,
-        use_vision_norm: bool | None = None,
+        decoder_dmodel: Optional[int] = None,
+        patch_size: Optional[int] = None,
+        temporal_patch_size: Optional[int] = None,
+        n_channels: Optional[int] = None,
+        n_layers: Optional[int] = None,
+        use_vision_norm: Optional[bool] = None,
         **kwargs: Any,
     ) -> None:
         values = {
@@ -307,9 +307,9 @@ class InklingMMConfig(PretrainedConfig):
     def __init__(
         self,
         *,
-        text_config: dict[str, Any] | InklingModelConfig | None = None,
-        audio_config: dict[str, Any] | InklingAudioConfig | None = None,
-        vision_config: dict[str, Any] | InklingVisionConfig | None = None,
+        text_config: dict[str, Any] | Optional[InklingModelConfig] = None,
+        audio_config: dict[str, Any] | Optional[InklingAudioConfig] = None,
+        vision_config: dict[str, Any] | Optional[InklingVisionConfig] = None,
         tie_word_embeddings: bool = False,
         **kwargs: Any,
     ) -> None:
@@ -374,7 +374,7 @@ class InklingMMConfig(PretrainedConfig):
         return self.text_config.mamba_chunk_size
 
     @property
-    def mamba2_cache_params(self) -> TMLConvCacheParams | None:
+    def mamba2_cache_params(self) -> Optional[TMLConvCacheParams]:
         return self.text_config.mamba2_cache_params
 
 

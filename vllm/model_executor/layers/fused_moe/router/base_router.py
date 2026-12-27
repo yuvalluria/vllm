@@ -98,7 +98,7 @@ if current_platform.is_cuda_alike():
         logical_replica_count: torch.Tensor,
         expert_load_view: torch.Tensor,
         record_enabled: torch.Tensor,
-        num_unpadded_tokens: torch.Tensor | None,
+        num_unpadded_tokens: torch.Optional[Tensor],
     ) -> torch.Tensor:
         topk_ids_in = topk_ids.contiguous().to(dtype=torch.int32)
         numel = topk_ids_in.numel()
@@ -132,7 +132,7 @@ if current_platform.is_cuda_alike():
         logical_to_physical_map: torch.Tensor,
         logical_replica_count: torch.Tensor,
         record_enabled: torch.Tensor,
-        num_unpadded_tokens: torch.Tensor | None = None,
+        num_unpadded_tokens: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # Fused triton implementation: mapping + optional recording in one kernel.
         return _eplb_map_and_record_triton(
@@ -151,7 +151,7 @@ else:
         logical_to_physical_map: torch.Tensor,
         logical_replica_count: torch.Tensor,
         record_enabled: torch.Tensor,
-        num_unpadded_tokens: torch.Tensor | None = None,
+        num_unpadded_tokens: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return topk_ids
 
@@ -169,7 +169,7 @@ class BaseRouter(FusedMoERouter):
         self,
         top_k: int,
         global_num_experts: int,
-        eplb_state: EplbLayerState | None = None,
+        eplb_state: Optional[EplbLayerState] = None,
     ):
         """
         Args:
@@ -223,7 +223,7 @@ class BaseRouter(FusedMoERouter):
         return topk_ids
 
     def _convert_indices_dtype(
-        self, topk_ids: torch.Tensor, indices_type: torch.dtype | None
+        self, topk_ids: torch.Tensor, indices_type: torch.Optional[dtype]
     ) -> torch.Tensor:
         """Convert topk_ids to the desired dtype if needed."""
         if (indices_type is not None) and topk_ids.dtype != indices_type:
@@ -237,9 +237,9 @@ class BaseRouter(FusedMoERouter):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        indices_type: torch.dtype | None,
+        indices_type: torch.Optional[dtype],
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """
         Compute the actual routing logic.
@@ -261,9 +261,9 @@ class BaseRouter(FusedMoERouter):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        topk_indices_dtype: torch.dtype | None = None,
+        topk_indices_dtype: torch.Optional[dtype] = None,
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """
         Route the input hidden states to the top-k experts based on the

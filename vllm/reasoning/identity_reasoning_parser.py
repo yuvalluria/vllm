@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Iterable, Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from transformers import PreTrainedTokenizerBase
 
@@ -31,11 +31,11 @@ class IdentityReasoningParser(ReasoningParser):
             )
 
     @property
-    def reasoning_start_str(self) -> str | None:
+    def reasoning_start_str(self) -> Optional[str]:
         return None
 
     @property
-    def reasoning_end_str(self) -> str | None:
+    def reasoning_end_str(self) -> Optional[str]:
         return None
 
     def is_reasoning_end(self, input_ids: Sequence[int]) -> bool:
@@ -59,15 +59,15 @@ class IdentityReasoningParser(ReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         # Just wrap delta_text as content, ignore reasoning
         if delta_text:
             return DeltaMessage(content=delta_text)
         return None
 
     def extract_reasoning(
-        self, model_output: str, request: "ChatCompletionRequest | ResponsesRequest"
-    ) -> tuple[str | None, str | None]:
+        self, model_output: str, request: "Union[ChatCompletionRequest, ResponsesRequest]"
+    ) -> tuple[Optional[str], Optional[str]]:
         # No reasoning separation: return None for reasoning,
         # and full model_output as content
         return None, model_output

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Iterable, Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from transformers import PreTrainedTokenizerBase
 
@@ -46,7 +46,7 @@ class GptOssReasoningParser(ReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         raise NotImplementedError(
             "GptOssReasoningParser only provides boundary detection. "
             "Use HarmonyParser for output parsing."
@@ -55,8 +55,8 @@ class GptOssReasoningParser(ReasoningParser):
     def extract_reasoning(
         self,
         model_output: str,
-        request: "ChatCompletionRequest | ResponsesRequest",
-    ) -> tuple[str | None, str | None]:
+        request: "Union[ChatCompletionRequest, ResponsesRequest]",
+    ) -> tuple[Optional[str], Optional[str]]:
         raise NotImplementedError(
             "GptOssReasoningParser only provides boundary detection. "
             "Use HarmonyParser for output parsing."

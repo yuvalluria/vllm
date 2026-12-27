@@ -122,9 +122,9 @@ class DeepseekScalingRotaryEmbedding(RotaryEmbeddingBase):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """PyTorch-native implementation equivalent to forward()."""
         assert key is not None
         return self.forward_static(
@@ -142,13 +142,13 @@ class DeepseekScalingRotaryEmbedding(RotaryEmbeddingBase):
     def forward_static(
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None,
+        key: torch.Optional[Tensor],
         head_size: int,
         rotary_dim: int,
         cos_sin_cache: torch.Tensor,
         is_neox_style: bool,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """A static implementation of forward()."""
         assert key is not None
         query_rot = query[..., :rotary_dim]
@@ -184,9 +184,9 @@ class DeepseekScalingRotaryEmbedding(RotaryEmbeddingBase):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         return torch.ops.vllm.xpu_ops_deepseek_scaling_rope(
             positions,
             query,
@@ -201,18 +201,18 @@ class DeepseekScalingRotaryEmbedding(RotaryEmbeddingBase):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         return self.forward_native(positions, query, key, offsets)
 
     def forward_cuda(
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if self.use_flashinfer:
             torch.ops.vllm.flashinfer_rotary_embedding(
                 torch.add(positions, offsets) if offsets is not None else positions,
@@ -264,10 +264,10 @@ class DeepseekV4ScalingRotaryEmbedding(DeepseekScalingRotaryEmbedding):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
         inverse: bool = False,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """PyTorch-native implementation equivalent to forward()."""
 
         head_size = query.size(-1)
@@ -309,20 +309,20 @@ class DeepseekV4ScalingRotaryEmbedding(DeepseekScalingRotaryEmbedding):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
         inverse: bool = False,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         return self.forward_native(positions, query, key, offsets)
 
     def forward_cuda(
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
         inverse: bool = False,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         from vllm import _custom_ops as ops
 
         # The indexer and attention have different head_dim,

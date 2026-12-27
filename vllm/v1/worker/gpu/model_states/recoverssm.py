@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -37,10 +37,10 @@ class RecoverSSMState:
 
     def commit_step(
         self,
-        num_sampled: torch.Tensor | int,
+        num_sampled: torch.Union[Tensor, int],
         idx_mapping: torch.Tensor,
         *,
-        state_indices: torch.Tensor | None,
+        state_indices: torch.Optional[Tensor],
         num_accepted_tokens: torch.Tensor,
     ) -> None:
         step = self._step

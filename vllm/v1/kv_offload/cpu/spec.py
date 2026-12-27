@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Any
 
 import torch
 from typing_extensions import override
@@ -127,13 +127,13 @@ class CPUOffloadingSpec(OffloadingSpec):
             self.kv_bytes_per_chunk = aligned_kv_bytes_per_chunk
 
         # scheduler-side
-        self._manager: OffloadingManager | None = None
+        self._manager: Optional[OffloadingManager] = None
 
         # worker-side
-        self._worker: CPUOffloadingWorker | None = None
+        self._worker: Optional[CPUOffloadingWorker] = None
 
         self.eviction_policy: str = self.extra_config.get("eviction_policy", "lru")
-        self.cache_policy_module_path: str | None = self.extra_config.get(
+        self.cache_policy_module_path: Optional[str] = self.extra_config.get(
             "cache_policy_module_path"
         )
 
@@ -165,7 +165,7 @@ class CPUOffloadingSpec(OffloadingSpec):
         return current_platform.is_cuda_alike()
 
     def create_worker(self, kv_caches: CanonicalKVCaches) -> CPUOffloadingWorker:
-        mmap_region: SharedOffloadRegion | None = None
+        mmap_region: Optional[SharedOffloadRegion] = None
         # num_chunks == 0 would size the region to zero bytes, which cannot be
         # mmap'd; fall back to the tensor path (empty tensors) as before.
         if self._uses_shared_region() and self.num_chunks > 0:

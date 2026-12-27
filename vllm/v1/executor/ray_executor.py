@@ -6,7 +6,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import cloudpickle
 
@@ -46,7 +46,7 @@ if TYPE_CHECKING:
 
 logger = init_logger(__name__)
 
-COMPLETED_NONE_FUTURE: Future[ModelRunnerOutput | None] = Future()
+COMPLETED_NONE_FUTURE: Future[Optional[ModelRunnerOutput]] = Future()
 COMPLETED_NONE_FUTURE.set_result(None)
 
 
@@ -71,7 +71,7 @@ class RayDistributedExecutor(Executor):
     supports_pp: bool = True
 
     def _init_executor(self) -> None:
-        self.forward_dag: ray.dag.CompiledDAG | None = None
+        self.forward_dag: ray.dag.Optional[CompiledDAG] = None
 
         # For TPU or XPU, avoid compiling NVIDIA's NCCL
         if current_platform.is_tpu() or current_platform.is_xpu():
@@ -110,7 +110,7 @@ class RayDistributedExecutor(Executor):
             or self.vllm_config.ec_transfer_config.is_ec_consumer
         )
 
-        self.scheduler_output: SchedulerOutput | None = None
+        self.scheduler_output: Optional[SchedulerOutput] = None
 
     def shutdown(self) -> None:
         if logger:
@@ -162,7 +162,7 @@ class RayDistributedExecutor(Executor):
 
         # The driver dummy worker does not actually use any resources.
         # It holds the resource for the driver worker.
-        self.driver_dummy_worker: RayWorkerWrapper | None = None
+        self.driver_dummy_worker: Optional[RayWorkerWrapper] = None
         # The remaining workers are the actual ray actors.
         self.workers: list[RayWorkerWrapper] = []
 
@@ -408,7 +408,7 @@ class RayDistributedExecutor(Executor):
         self,
         scheduler_output: SchedulerOutput,
         non_block: bool = False,
-    ) -> ModelRunnerOutput | None | Future[ModelRunnerOutput | None]:
+    ) -> Optional[ModelRunnerOutput] | Future[Optional[ModelRunnerOutput]]:
         if self.scheduler_output is not None:
             raise RuntimeError(
                 "State error: sample_tokens() must be called "
@@ -425,9 +425,9 @@ class RayDistributedExecutor(Executor):
 
     def sample_tokens(  # type: ignore[override]
         self,
-        grammar_output: "GrammarOutput | None",
+        grammar_output: "Optional[GrammarOutput]",
         non_block: bool = False,
-    ) -> ModelRunnerOutput | None | Future[ModelRunnerOutput | None]:
+    ) -> Optional[ModelRunnerOutput] | Future[Optional[ModelRunnerOutput]]:
         """Execute the model on the Ray workers.
 
         The scheduler output to use should have been provided in
@@ -451,9 +451,9 @@ class RayDistributedExecutor(Executor):
     def _execute_dag(
         self,
         scheduler_output: SchedulerOutput,
-        grammar_output: "GrammarOutput | None",
+        grammar_output: "Optional[GrammarOutput]",
         non_block: bool = False,
-    ) -> ModelRunnerOutput | None | Future[ModelRunnerOutput | None]:
+    ) -> Optional[ModelRunnerOutput] | Future[Optional[ModelRunnerOutput]]:
         # Build the compiled DAG for the first time.
         if self.forward_dag is None:  # type: ignore
             self.forward_dag = self._compiled_ray_dag(enable_asyncio=False)
@@ -486,12 +486,12 @@ class RayDistributedExecutor(Executor):
 
     def collective_rpc(  # type: ignore[override]
         self,
-        method: str | Callable,
-        timeout: float | None = None,
+        method: Union[str, Callable],
+        timeout: Optional[float] = None,
         args: tuple = (),
         kwargs: dict[str, Any] | None = None,
         non_block: bool = False,
-    ) -> list[Any] | Future[list[Any]]:
+    ) -> Union[list[Any], Future[list[Any]]]:
         """Runs the given method on all workers."""
         sent_method = method if isinstance(method, str) else cloudpickle.dumps(method)
         del method

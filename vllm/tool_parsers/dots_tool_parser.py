@@ -3,7 +3,7 @@
 
 import json
 from collections.abc import Sequence
-from typing import Any
+from typing import Optional, Any
 
 import regex as re
 
@@ -115,7 +115,7 @@ class DotsToolParser(ToolParser):
         schema: Any,
         defs: dict[str, Any],
         depth: int = 0,
-    ) -> Any | None:
+    ) -> Optional[Any]:
         if not isinstance(schema, dict) or depth > 10:
             return None
         if "type" in schema:
@@ -335,7 +335,7 @@ class DotsToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         del current_text, previous_token_ids, current_token_ids, delta_token_ids
         if not previous_text:
             self._buffer = ""

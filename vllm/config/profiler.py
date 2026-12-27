@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 import os
-from typing import Any, Literal
+from typing import Optional, Any, Literal
 
 from pydantic import Field, model_validator
 from typing_extensions import Self
@@ -39,7 +39,7 @@ def _is_uri_path(path: str) -> bool:
 class ProfilerConfig:
     """Dataclass which contains profiler config for the engine."""
 
-    profiler: ProfilerKind | None = None
+    profiler: Optional[ProfilerKind] = None
     """Which profiler to use. Defaults to None. Options are:
 
     - 'torch': Use PyTorch profiler.
@@ -63,16 +63,16 @@ class ProfilerConfig:
     """Proton output type. ``tree`` produces Hatchet data and ``trace``
     produces a Chrome trace."""
 
-    proton_backend: ProtonBackend | None = None
+    proton_backend: Optional[ProtonBackend] = None
     """Proton GPU backend. ``None`` lets Proton select CUPTI automatically."""
 
-    proton_mode: str | None = None
+    proton_mode: Optional[str] = None
     """Optional backend-specific Proton mode string, such as ``pcsampling``."""
 
-    proton_hook: ProtonHook | None = None
+    proton_hook: Optional[ProtonHook] = None
     """Optional Proton hook. Use ``triton`` to add Triton launch metadata."""
 
-    proton_output_format: ProtonOutputFormat | None = None
+    proton_output_format: Optional[ProtonOutputFormat] = None
     """Optional format passed to Proton when finalizing a profile. ``None``
     uses the default format for ``proton_data``."""
 

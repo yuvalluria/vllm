@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -130,7 +130,7 @@ class InklingFA4RelAttentionKernel(
         window_size: tuple[int, int]
         max_seqlen_q: int
         num_splits: int
-        num_warps_bucket: int | None
+        num_warps_bucket: Optional[int]
         large_num_reqs: bool
 
     @staticmethod
@@ -149,7 +149,7 @@ class InklingFA4RelAttentionKernel(
         rel_extent: int,
         rel_logits: torch.Tensor,
         num_splits: int = 32,
-        out: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Paged varlen FA4 over the bound K/V cache with the Inkling relative bias.
 
@@ -413,7 +413,7 @@ class InklingFA4RelAttentionKernel(
         rel_extent: int,
         rel_logits: torch.Tensor,
         num_splits: int = 32,
-        out: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.kernel(
             q,

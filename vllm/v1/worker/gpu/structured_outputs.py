@@ -14,7 +14,7 @@ def _build_grammar_mapping(
     req_ids: list[str],
     grammar_req_ids: list[str],
     cu_num_logits_np: np.ndarray,
-    num_draft_tokens_per_req: np.ndarray | None,
+    num_draft_tokens_per_req: np.Optional[ndarray],
     num_bonus_tokens: int,
     mask_stride: int,
 ) -> list[int]:

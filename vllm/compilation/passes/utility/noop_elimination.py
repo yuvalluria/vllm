@@ -105,7 +105,7 @@ class NoOpEliminationPass(VllmInductorPass):
         logger.debug("Removed %s no-op reshapes and slices", count)
 
     # ---------------------- Shape comparison helpers ----------------------
-    def dims_equivalent(self, dim: int | SymInt, i_dim: int | SymInt) -> bool:
+    def dims_equivalent(self, dim: Union[int, SymInt], i_dim: Union[int, SymInt]) -> bool:
         """
         This function checks if two dimensions are equivalent.
 
@@ -124,7 +124,7 @@ class NoOpEliminationPass(VllmInductorPass):
         return statically_known_true(dim == i_dim)  # type: ignore[no-any-return]
 
     def all_dims_equivalent(
-        self, dims: Iterable[int | SymInt], i_dims: Iterable[int | SymInt]
+        self, dims: Iterable[Union[int, SymInt]], i_dims: Iterable[Union[int, SymInt]]
     ) -> bool:
         dims_ = list(dims)
         i_dims_ = list(i_dims)

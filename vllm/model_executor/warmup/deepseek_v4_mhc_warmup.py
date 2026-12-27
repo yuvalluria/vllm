@@ -61,7 +61,7 @@ def _select_mhc_warmup_token_sizes(
     return _normalize_token_sizes(candidates, max_tokens=max_auto_tokens)
 
 
-def _find_first_mhc_layer(model: torch.nn.Module) -> torch.nn.Module | None:
+def _find_first_mhc_layer(model: torch.nn.Module) -> torch.nn.Optional[Module]:
     for module in model.modules():
         if module.__class__.__name__ != "DeepseekV4DecoderLayer":
             continue
@@ -82,7 +82,7 @@ def _find_first_mhc_layer(model: torch.nn.Module) -> torch.nn.Module | None:
     return None
 
 
-def _find_deepseek_v4_model(model: torch.nn.Module) -> torch.nn.Module | None:
+def _find_deepseek_v4_model(model: torch.nn.Module) -> torch.nn.Optional[Module]:
     for module in model.modules():
         if module.__class__.__name__ != "DeepseekV4Model":
             continue

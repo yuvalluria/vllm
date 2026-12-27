@@ -30,7 +30,7 @@ else:
     _flashmla_extension_C_AVAILABLE = False
 
 
-def _is_flashmla_available() -> tuple[bool, str | None]:
+def _is_flashmla_available() -> tuple[bool, Optional[str]]:
     if not _flashmla_C_AVAILABLE:
         return (
             False,
@@ -48,7 +48,7 @@ def _is_flashmla_available() -> tuple[bool, str | None]:
     return True, None
 
 
-def is_flashmla_dense_supported() -> tuple[bool, str | None]:
+def is_flashmla_dense_supported() -> tuple[bool, Optional[str]]:
     """
     Return: is_supported_flag, unsupported_reason (optional).
     """
@@ -60,7 +60,7 @@ def is_flashmla_dense_supported() -> tuple[bool, str | None]:
     return True, None
 
 
-def is_flashmla_sparse_supported() -> tuple[bool, str | None]:
+def is_flashmla_sparse_supported() -> tuple[bool, Optional[str]]:
     """
     Return: is_supported_flag, unsupported_reason (optional).
     """
@@ -128,10 +128,10 @@ def flash_mla_with_kvcache_fp8(
     head_dim_v: int,
     tile_scheduler_metadata: torch.Tensor,
     num_splits: torch.Tensor,
-    softmax_scale: float | None = None,
+    softmax_scale: Optional[float] = None,
     causal: bool = False,
-    descale_q: torch.Tensor | None = None,
-    descale_k: torch.Tensor | None = None,
+    descale_q: torch.Optional[Tensor] = None,
+    descale_k: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     if not _is_flashmla_available()[0]:
         _raise_flashmla_unavailable()

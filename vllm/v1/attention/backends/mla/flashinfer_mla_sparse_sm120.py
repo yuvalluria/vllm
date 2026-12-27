@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """SM120 implementation variant for ``FLASHINFER_MLA_SPARSE_SM120``."""
 
-from typing import TYPE_CHECKING, cast
+from typing import Optional, Union, TYPE_CHECKING, cast
 
 import torch
 
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from vllm.model_executor.models.deepseek_v2 import Indexer
 
 
-def _kv_scale_format_for_model(model_type: str | None) -> str:
+def _kv_scale_format_for_model(model_type: Optional[str]) -> str:
     if model_type is not None and model_type.startswith("glm"):
         return "arbitrary_fp32"
     return "pow2_fp32"
@@ -42,12 +42,12 @@ class FlashInferMLASparseSM120Impl(MLAAttentionImpl[FlashInferMLASparseMetadata]
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
-        indexer: "Indexer | None" = None,
+        kv_sharing_target_layer_name: Optional[str],
+        indexer: "Optional[Indexer]" = None,
         **mla_args,
     ) -> None:
         if any([alibi_slopes, sliding_window, logits_soft_cap]):
@@ -86,7 +86,7 @@ class FlashInferMLASparseSM120Impl(MLAAttentionImpl[FlashInferMLASparseMetadata]
 
         # Skip-topk layers are built with indexer=None and get the shared
         # buffer via mla_args instead (cf. FLASHMLA_SPARSE).
-        self.topk_indices_buffer: torch.Tensor | None = (
+        self.topk_indices_buffer: torch.Optional[Tensor] = (
             indexer.topk_indices_buffer
             if indexer is not None
             else mla_args.get("topk_indices_buffer")
@@ -101,15 +101,15 @@ class FlashInferMLASparseSM120Impl(MLAAttentionImpl[FlashInferMLASparseMetadata]
         assert self.topk_indices_buffer is not None
 
         self.supports_quant_query_input = False
-        self._workspace_buffer: torch.Tensor | None = None
+        self._workspace_buffer: torch.Optional[Tensor] = None
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: FlashInferMLASparseMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if isinstance(q, tuple):
             q = torch.cat(q, dim=-1)
 

@@ -143,11 +143,11 @@ def dequant_gather_slots(
 
 def xpu_sparse_decode_fp8(
     q: torch.Tensor,  # [num_tokens, num_heads, head_dim]
-    kv_cache: torch.Tensor | None,  # [num_blocks, block_size, head_bytes] uint8
+    kv_cache: torch.Optional[Tensor],  # [num_blocks, block_size, head_bytes] uint8
     swa_kv_cache: torch.Tensor,  # [num_blocks, swa_block_size, head_bytes] uint8
     swa_only: bool,
-    topk_indices: torch.Tensor | None,  # [num_tokens, 1, topk] global slot IDs
-    topk_lens: torch.Tensor | None,
+    topk_indices: torch.Optional[Tensor],  # [num_tokens, 1, topk] global slot IDs
+    topk_lens: torch.Optional[Tensor],
     swa_indices: torch.Tensor,  # [num_tokens, 1, swa_k] global slot IDs
     swa_lens: torch.Tensor,
     attn_sink: torch.Tensor,

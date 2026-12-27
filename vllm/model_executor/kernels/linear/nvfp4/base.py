@@ -35,7 +35,7 @@ class NvFp4LinearKernel(ABC):
         assert self.is_supported()[0]
         self.config = config
 
-    def input_quant_key(self) -> QuantKey | None:
+    def input_quant_key(self) -> Optional[QuantKey]:
         """Return the input quantization key supported by this kernel. If the kernel
         does not support input quantization outside of the kernel, return None.
         """
@@ -44,14 +44,14 @@ class NvFp4LinearKernel(ABC):
     @classmethod
     @abstractmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         """Return whether this kernel can run on the current platform."""
         raise NotImplementedError
 
     @classmethod
     @abstractmethod
-    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         """Return whether this kernel can handle *config*."""
         raise NotImplementedError
 
@@ -70,7 +70,7 @@ class NvFp4LinearKernel(ABC):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Run the quantized GEMM."""
         raise NotImplementedError

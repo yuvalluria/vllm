@@ -27,12 +27,12 @@ class ColQwen3Config(Qwen3VLConfig):
 
     def __init__(
         self,
-        embed_dim: int | None = None,
-        dims: int | None = None,
-        dim: int | None = None,
-        projection_dim: int | None = None,
-        colbert_dim: int | None = None,
-        pooling: str | None = None,
+        embed_dim: Optional[int] = None,
+        dims: Optional[int] = None,
+        dim: Optional[int] = None,
+        projection_dim: Optional[int] = None,
+        colbert_dim: Optional[int] = None,
+        pooling: Optional[str] = None,
         **kwargs,
     ):
         # Store embedding projection config fields

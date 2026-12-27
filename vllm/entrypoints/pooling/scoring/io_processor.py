@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import time
 from collections.abc import Sequence
-from typing import Any, TypeAlias, cast
+from typing import Optional, Union, Any, TypeAlias, cast
 
 import torch.nn.functional as F
 
@@ -115,8 +115,8 @@ class ScoringIOProcessor(PoolingIOProcessor):
 
     def _get_token_limits(
         self,
-        request: ScoringRequest | None = None,
-        pooling_params: PoolingParams | None = None,
+        request: Optional[ScoringRequest] = None,
+        pooling_params: Optional[PoolingParams] = None,
     ) -> tuple[int, int]:
         """Extract and validate token limits from request or pooling_params."""
         if request is not None:
@@ -164,8 +164,8 @@ class ScoringIOProcessor(PoolingIOProcessor):
 
     def valid_inputs(
         self,
-        data_1: ScoreInput | list[ScoreInput],
-        data_2: ScoreInput | list[ScoreInput],
+        data_1: Union[ScoreInput, list][ScoreInput],
+        data_2: Union[ScoreInput, list][ScoreInput],
     ) -> ScoringData:
         scoring_data = validate_score_input(
             data_1,
@@ -516,8 +516,7 @@ class CrossEncoderIOProcessor(ScoringIOProcessor):
 
     def render(
         self,
-        render_params: EncodeCMPLRenderParams
-        | EncodeChatRenderParams
+        render_params: Union[EncodeCMPLRenderParams, EncodeChatRenderParams]
         | ScoringRenderParams,
     ) -> PoolingEngineInput:
         if "data_1" not in render_params:
@@ -586,7 +585,7 @@ class CrossEncoderIOProcessor(ScoringIOProcessor):
         data_1: ScoreData,
         data_2: ScoreData,
         encode_kwargs: dict[str, Any],
-        chat_template: str | None = None,
+        chat_template: Optional[str] = None,
         max_tokens_per_query: int = 0,
         max_tokens_per_doc: int = 0,
         chat_template_kwargs: dict[str, Any] | None = None,
@@ -715,7 +714,7 @@ class JinaRankingIOProcessorMixin:
         query: str,
         docs: list[str],
         special_tokens: dict[str, str] | None = None,
-        instruction: str | None = None,
+        instruction: Optional[str] = None,
         no_thinking: bool = True,
     ) -> str:
         # TODO: Try converting the code below into a chat template.

@@ -22,7 +22,7 @@ import gc
 import time
 from contextlib import AbstractContextManager
 from copy import deepcopy
-from typing import Any, NamedTuple
+from typing import Optional, Union, Any, NamedTuple
 
 import numpy as np
 import torch
@@ -209,7 +209,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
 
         # Lazily initialized in _init_kv_zero_meta() when the KV cache needs
         # zeroing (e.g. hybrid models with fp8 KV cache).
-        self.kv_block_zeroer: KVBlockZeroer | None = None
+        self.kv_block_zeroer: Optional[KVBlockZeroer] = None
 
         self.vocab_size = self.model_config.get_vocab_size()
         self.max_model_len = self.model_config.max_model_len
@@ -229,10 +229,10 @@ class GPUModelRunner(LoRAModelRunnerMixin):
         set_default_max_concurrency(vllm_config.max_concurrent_batches)
 
         # PP broadcast/recv helper. Runs the collective on a side stream.
-        self.pp_handler: PPHandler | None = None
+        self.pp_handler: Optional[PPHandler] = None
 
         # Persistent buffer for intermediate tensors (non-first PP ranks).
-        self.intermediate_tensors: IntermediateTensors | None = None
+        self.intermediate_tensors: Optional[IntermediateTensors] = None
 
         # Data parallelism.
         self.dp_size = self.parallel_config.data_parallel_size
@@ -240,7 +240,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
 
         # Dual batch overlap. Created in initialize_kv_cache(), once everything
         # it runs the microbatched forward with exists.
-        self.ubatch_runner: UBatchRunner | None = None
+        self.ubatch_runner: Optional[UBatchRunner] = None
 
         # Detect EP all2all peer faults to prevent emitting corrupted output.
         # Only meaningful for MoE + DP with an FT-capable all2all backend.
@@ -287,11 +287,11 @@ class GPUModelRunner(LoRAModelRunnerMixin):
         # Draft tokens propagation - for spec-dec + struct outputs.
         self.draft_tokens_handler = DraftTokensHandler(self.device)
 
-        self.pcp_manager: pcp.PCPManager | None = None
+        self.pcp_manager: pcp.Optional[PCPManager] = None
 
         # Pooling models.
         self.is_pooling_model = self.model_config.runner_type == "pooling"
-        self.pooling_runner: PoolingRunner | None = None
+        self.pooling_runner: Optional[PoolingRunner] = None
 
         # Multi-module MTP feeds its modules the next num_speculative_steps prefill
         # tokens during chunked prefill. Other speculators only read the immediate
@@ -315,7 +315,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
             device=self.device,
             num_prefill_lookahead=num_prefill_lookahead,
         )
-        self.adaptive_verification: AdaptiveVerificationManager | None = None
+        self.adaptive_verification: Optional[AdaptiveVerificationManager] = None
         self.input_buffers = InputBuffers(
             max_num_reqs=self.max_num_reqs,
             max_num_tokens=self.max_num_tokens,
@@ -330,12 +330,12 @@ class GPUModelRunner(LoRAModelRunnerMixin):
 
         # Samplers and decode_query_len created in load_model() after
         # model_state exists (num_new_sampled_tokens_per_step from ModelState).
-        self.sampler: Sampler | None = None
-        self.rejection_sampler: RejectionSampler | None = None
-        self.batch_sharder: BatchSharder | None = None
-        self.prompt_logprobs_worker: PromptLogprobsWorker | None = None
-        self.structured_outputs_worker: StructuredOutputsWorker | None = None
-        self.cudagraph_manager: ModelCudaGraphManager | None = None
+        self.sampler: Optional[Sampler] = None
+        self.rejection_sampler: Optional[RejectionSampler] = None
+        self.batch_sharder: Optional[BatchSharder] = None
+        self.prompt_logprobs_worker: Optional[PromptLogprobsWorker] = None
+        self.structured_outputs_worker: Optional[StructuredOutputsWorker] = None
+        self.cudagraph_manager: Optional[ModelCudaGraphManager] = None
 
         # LoRA-related workers.
         self.lora_state = LoraState(max_num_reqs=self.max_num_reqs)
@@ -349,11 +349,11 @@ class GPUModelRunner(LoRAModelRunnerMixin):
         self.kv_connector: KVConnector = NO_OP_KV_CONNECTOR
 
         # For transferring state from execute_model to subsequent sample_tokens call.
-        self.execute_model_state: ExecuteModelState | None = None
+        self.execute_model_state: Optional[ExecuteModelState] = None
 
         # Expert parallelism load balancer.
         self.eplb = EPLBController(self.parallel_config, self.device)
-        self.routed_experts_capturer: RoutedExpertsCapturer | None = None
+        self.routed_experts_capturer: Optional[RoutedExpertsCapturer] = None
 
         set_offloader(create_offloader(self.vllm_config.offload_config))
 
@@ -519,7 +519,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
     def get_model(self) -> nn.Module:
         return self.model
 
-    def get_draft_model(self) -> nn.Module | None:
+    def get_draft_model(self) -> nn.Optional[Module]:
         speculator = self.speculator
         if not isinstance(speculator, DraftModelSpeculator):
             return None
@@ -547,7 +547,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
         # Cache the default CUDA stream to avoid lookup overhead.
         return torch.cuda.current_stream(self.device)
 
-    def get_encoder_timing_stats(self) -> dict[str, dict[str, float | int]]:
+    def get_encoder_timing_stats(self) -> dict[str, dict[str, Union[float, int]]]:
         encoder_runner = getattr(self.model_state, "encoder_runner", None)
         if encoder_runner is None:
             return {}
@@ -560,7 +560,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
         self,
         kv_cache_config: KVCacheConfig,
         is_profiling: bool = False,
-        kv_cache_allocation_context: AbstractContextManager | None = None,
+        kv_cache_allocation_context: Optional[AbstractContextManager] = None,
     ) -> None:
         # GPUWorker finalizes the PD interleave before KV cache initialization.
         self.cp_interleave = self.parallel_config.cp_kv_cache_interleave_size
@@ -742,7 +742,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
         is_profile: bool = False,
         valid_dummy_state_slots: bool = False,
         **kwargs,
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor]]:
         if skip_attn and not is_profile:
             raise ValueError(
                 "skip_attn must only be True for initial memory profiling."
@@ -1156,7 +1156,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
 
     def gather_batch_req_state(
         self, scheduler_output: SchedulerOutput, dummy_run: bool
-    ) -> tuple["BatchReqState | None", int | None]:
+    ) -> tuple["Optional[BatchReqState]", Optional[int]]:
         """Gather CPU request state for the scheduled batch, in batch order.
         Returns (batch_state, uniform_decode_token_count)
         """
@@ -1441,7 +1441,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
         self,
         hidden_states: torch.Tensor,
         input_batch: InputBatch,
-        grammar_output: GrammarOutput | None,
+        grammar_output: Optional[GrammarOutput],
     ) -> tuple[SamplerOutput, torch.Tensor, torch.Tensor]:
         shard_metadata = None
         global_input_batch = input_batch
@@ -1472,7 +1472,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
                 grammar_output.grammar_bitmask,
             )
 
-        sampler_output: SamplerOutput | None
+        sampler_output: Optional[SamplerOutput]
         if input_batch.num_reqs == 0:
             # This rank owns no requests this step. It contributes an
             # all-padding block to the gather below.
@@ -1521,7 +1521,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
         sampled_tokens: torch.Tensor,
         num_sampled: torch.Tensor,
         num_rejected: torch.Tensor,
-        query_start_loc: torch.Tensor | None = None,
+        query_start_loc: torch.Optional[Tensor] = None,
     ) -> None:
         # Update the number of computed tokens.
         if self.is_last_pp_rank:
@@ -1559,13 +1559,13 @@ class GPUModelRunner(LoRAModelRunnerMixin):
     def execute_model(
         self,
         scheduler_output: SchedulerOutput,
-        intermediate_tensors: IntermediateTensors | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
         dummy_run: bool = False,
         skip_attn_for_dummy_run: bool = False,
         is_profile: bool = False,
         context_len: int = 0,
         valid_dummy_state_slots: bool = False,
-    ) -> ModelRunnerOutput | IntermediateTensors | None:
+    ) -> Union[ModelRunnerOutput, Optional][IntermediateTensors]:
         if not dummy_run:
             # Update the request states.
             self.update_pp_decode_requests()
@@ -1707,7 +1707,7 @@ class GPUModelRunner(LoRAModelRunnerMixin):
                 self.cp_interleave,
                 num_reqs_padded=input_batch.num_reqs_after_padding,
             )
-        ubatch_state: UBatchState | None = None
+        ubatch_state: Optional[UBatchState] = None
         if batch_desc.num_ubatches > 1:
             assert self.ubatch_runner is not None
             assert block_tables is not None and slot_mappings is not None
@@ -1904,8 +1904,8 @@ class GPUModelRunner(LoRAModelRunnerMixin):
     @torch.inference_mode()
     @step_eplb_after()
     def sample_tokens(
-        self, grammar_output: GrammarOutput | None
-    ) -> AsyncOutput | ModelRunnerOutput | None:
+        self, grammar_output: Optional[GrammarOutput]
+    ) -> Union[AsyncOutput, Optional][ModelRunnerOutput]:
         if self.execute_model_state is None:
             # The prior execute_model call must have failed.
             return None
@@ -2067,12 +2067,12 @@ class GPUModelRunner(LoRAModelRunnerMixin):
 
         return async_output
 
-    def take_draft_token_ids(self) -> DraftTokenIds | None:
+    def take_draft_token_ids(self) -> Optional[DraftTokenIds]:
         return self.draft_tokens_handler.get_draft_tokens()
 
     @torch.inference_mode()
     @step_eplb_after()
-    def pool(self) -> AsyncPoolingOutput | ModelRunnerOutput | None:
+    def pool(self) -> Union[AsyncPoolingOutput, Optional][ModelRunnerOutput]:
         if self.execute_model_state is None:
             # The prior execute_model call must have failed.
             return None
@@ -2192,13 +2192,13 @@ class ExecuteModelState(NamedTuple):
     input_batch: InputBatch
     attn_metadata: dict[str, Any] | None
     slot_mappings_by_layer: dict[str, torch.Tensor] | None
-    hidden_states: torch.Tensor | None
+    hidden_states: torch.Optional[Tensor]
     aux_hidden_states: list[torch.Tensor] | None
-    dp_sync: DPSyncState | None
+    dp_sync: Optional[DPSyncState]
     finished_req_ids: set[str]
-    ec_connector_output: ECConnectorOutput | None
-    routed_experts: RoutedExpertsTensors | None
-    cudagraph_stats: CUDAGraphStat | None
+    ec_connector_output: Optional[ECConnectorOutput]
+    routed_experts: Optional[RoutedExpertsTensors]
+    cudagraph_stats: Optional[CUDAGraphStat]
 
 
 class BatchReqState(NamedTuple):

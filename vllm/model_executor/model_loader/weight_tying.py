@@ -34,7 +34,7 @@ class _UntiedLMHead:
         setattr(parent, attr, self.lm_head.tie_weights(self.embed_tokens))
 
 
-def _get_untied_lm_head(model: nn.Module) -> _UntiedLMHead | None:
+def _get_untied_lm_head(model: nn.Module) -> Optional[_UntiedLMHead]:
     """Locate an `lm_head` that could be tied to the input embeddings.
 
     Returns `None` unless the model has exactly one of each, so that models with

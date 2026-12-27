@@ -27,7 +27,7 @@ class InklingDenseMLP(nn.Module):
         intermediate_size: int,
         *,
         use_global_scale: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()

@@ -45,7 +45,7 @@ class QuarkW4A8_MXFP4_FP8(QuarkScheme):
 
     def __init__(
         self,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         super().__init__(kMxfp4Static, activation_quant_key)
         self.out_dtype = None
@@ -151,7 +151,7 @@ class QuarkW4A8_MXFP4_FP8(QuarkScheme):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if self.use_aiter_kernel:
             return self._apply_aiter_kernel(layer, x, bias)
@@ -162,7 +162,7 @@ class QuarkW4A8_MXFP4_FP8(QuarkScheme):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         M = x.shape[0]
         out_dtype = x.dtype if self.out_dtype is None else self.out_dtype
@@ -186,7 +186,7 @@ class QuarkW4A8_MXFP4_FP8(QuarkScheme):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         from vllm.model_executor.layers.quantization.utils.mxfp4_utils import (
             dequant_mxfp4,

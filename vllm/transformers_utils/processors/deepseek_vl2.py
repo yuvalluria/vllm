@@ -24,7 +24,7 @@
 # CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 import math
-from typing import Any
+from typing import Union, Any
 
 import torch
 import torchvision.transforms as T
@@ -234,7 +234,7 @@ class DeepseekVLV2Processor(ProcessorMixin):
         target_ids = torch.LongTensor(masked_tokenized_str)
         images_seq_mask = torch.tensor(images_seq_mask, dtype=torch.bool)
 
-        # set input_ids < 0 | input_ids == self.image_token_id as ignore_id
+        # set input_ids < Union[0, input_ids] == self.image_token_id as ignore_id
         target_ids[(input_ids < 0) | (input_ids == self.image_token_id)] = (
             self.ignore_id
         )

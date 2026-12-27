@@ -9,7 +9,7 @@ embeddings. It runs no language model: no KV cache, no sampler, no CUDA graphs.
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -91,7 +91,7 @@ class MMEncoderModelRunner(GPUModelRunner):
     def execute_model(
         self,
         scheduler_output: "SchedulerOutput",
-        intermediate_tensors: IntermediateTensors | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
         dummy_run: bool = False,
         skip_attn_for_dummy_run: bool = False,
         is_profile: bool = False,

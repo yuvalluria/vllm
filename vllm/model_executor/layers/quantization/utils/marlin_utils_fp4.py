@@ -37,7 +37,7 @@ def is_fp4_marlin_supported():
 
 def _nvfp4_compute_scale_factor(
     marlin_scales: torch.Tensor,
-    a_dtype: torch.dtype | None = None,
+    a_dtype: torch.Optional[dtype] = None,
 ) -> float:
     """Compute the power-of-2 scale_factor needed so that all non-zero
     values in marlin_scales * 2^7 are >= 2 after rescaling.
@@ -60,8 +60,8 @@ def _nvfp4_compute_scale_factor(
 
 def nvfp4_marlin_process_scales(
     marlin_scales: torch.Tensor,
-    scale_factor: float | None = None,
-    a_dtype: torch.dtype | None = None,
+    scale_factor: Optional[float] = None,
+    a_dtype: torch.Optional[dtype] = None,
 ) -> tuple[torch.Tensor, float]:
     """Process NVFP4 weight scales into the special S0E5M3 format for Marlin.
 
@@ -139,7 +139,7 @@ def mxfp4_marlin_process_scales(marlin_scales, input_dtype=None):
     return marlin_scales
 
 
-def nvfp4_marlin_process_global_scale(global_scale, a_dtype: torch.dtype | None = None):
+def nvfp4_marlin_process_global_scale(global_scale, a_dtype: torch.Optional[dtype] = None):
     if a_dtype is None:
         a_dtype = global_scale.dtype
     assert a_dtype in [torch.half, torch.bfloat16]
@@ -158,12 +158,12 @@ def apply_fp4_marlin_linear(
     input: torch.Tensor,
     weight: torch.Tensor,
     weight_scale: torch.Tensor,
-    weight_global_scale: torch.Tensor | None,
+    weight_global_scale: torch.Optional[Tensor],
     workspace: torch.Tensor,
     size_n: int,
     size_k: int,
-    bias: torch.Tensor | None = None,
-    input_dtype: torch.dtype | None = None,
+    bias: torch.Optional[Tensor] = None,
+    input_dtype: torch.Optional[dtype] = None,
     use_fp32_reduce: bool = USE_FP32_REDUCE_DEFAULT,
 ) -> torch.Tensor:
     # For GPUs that lack FP4 hardware support, we can leverage the
@@ -217,7 +217,7 @@ def apply_fp4_marlin_linear(
 
 
 def prepare_fp4_layer_for_marlin(
-    layer: torch.nn.Module, input_dtype: torch.dtype | None = None
+    layer: torch.nn.Module, input_dtype: torch.Optional[dtype] = None
 ) -> None:
     is_nvfp4 = hasattr(layer, "weight_global_scale")
     if input_dtype is not None and input_dtype.itemsize == 1:
@@ -312,7 +312,7 @@ def _repack_marlin_experts(
 ) -> torch.Tensor:
     """Repack each expert to marlin format into a preallocated output."""
     num_experts = weight.shape[0]
-    out: torch.Tensor | None = None
+    out: torch.Optional[Tensor] = None
     for i in range(num_experts):
         qweight = weight[i].view(torch.int32).T.contiguous()
         marlin_qweight = ops.gptq_marlin_repack(
@@ -460,7 +460,7 @@ def prepare_nvfp4_moe_layer_for_marlin(
 
 
 def prepare_moe_fp4_layer_for_marlin(
-    layer: torch.nn.Module, input_dtype: torch.dtype | None = None
+    layer: torch.nn.Module, input_dtype: torch.Optional[dtype] = None
 ) -> None:
     is_nvfp4 = hasattr(layer, "w13_weight_scale_2")
     if input_dtype is not None and input_dtype.itemsize == 1:
@@ -581,15 +581,15 @@ def prepare_moe_mxfp4_layer_for_marlin(
     w2: torch.Tensor,
     w13_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    w13_bias: torch.Tensor | None,
-    w2_bias: torch.Tensor | None,
+    w13_bias: torch.Optional[Tensor],
+    w2_bias: torch.Optional[Tensor],
 ) -> tuple[
     torch.Tensor,
     torch.Tensor,
     torch.Tensor,
     torch.Tensor,
-    torch.Tensor | None,
-    torch.Tensor | None,
+    torch.Optional[Tensor],
+    torch.Optional[Tensor],
 ]:
     """Pure-function version of prepare_moe_fp4_layer_for_marlin for MXFP4.
 
@@ -660,7 +660,7 @@ def prepare_moe_mxfp4_layer_for_marlin(
     w2_scale = permute_scales(w2_scale, "w2")
 
     # BIAS: Permute bias
-    def permute_bias(bias: torch.Tensor | None) -> torch.Tensor | None:
+    def permute_bias(bias: torch.Optional[Tensor]) -> torch.Optional[Tensor]:
         if bias is None:
             return None
         bias = bias.to(param_dtype)

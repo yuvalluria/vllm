@@ -243,7 +243,7 @@ def kpool_compress_and_write_cache(
     loc: torch.Tensor,
     pool_size: int,
     head_dim: int = INDEX_HEAD_DIM,
-    write_mask: torch.Tensor | None = None,
+    write_mask: torch.Optional[Tensor] = None,
     round_scale: bool = True,
     return_compressed: bool = False,
     write_cache: bool = True,
@@ -716,8 +716,8 @@ def expand_pools_to_tokens(
     group_valid: torch.Tensor,
     topk: int,
     pool_size: int,
-    page_table: torch.Tensor | None = None,
-    topk_offsets: torch.Tensor | None = None,
+    page_table: torch.Optional[Tensor] = None,
+    topk_offsets: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Expand selected full-pool ids to a strict-width token topk tensor."""
     assert group_ids.ndim == 2
@@ -756,8 +756,8 @@ def append_tail_to_topk(
     seq_lens: torch.Tensor,
     pool_lens: torch.Tensor,
     pool_size: int,
-    page_table: torch.Tensor | None = None,
-    topk_offsets: torch.Tensor | None = None,
+    page_table: torch.Optional[Tensor] = None,
+    topk_offsets: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Append non-pooled tail tokens after expanded history tokens.
 

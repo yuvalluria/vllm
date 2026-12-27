@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 import torch.nn as nn
@@ -46,7 +46,7 @@ class LlamaDecoderLayer(BaseLlamaDecoderLayer):
         vllm_config: VllmConfig,
         disable_input_layernorm: bool,
         prefix: str = "",
-        config: LlamaConfig | None = None,
+        config: Optional[LlamaConfig] = None,
     ) -> None:
         super().__init__(vllm_config, prefix=prefix, config=config)
 
@@ -56,7 +56,7 @@ class LlamaDecoderLayer(BaseLlamaDecoderLayer):
             del self.input_layernorm
             self.input_layernorm = nn.Identity()
 
-    def get_quant_config(self, vllm_config: VllmConfig) -> QuantizationConfig | None:
+    def get_quant_config(self, vllm_config: VllmConfig) -> Optional[QuantizationConfig]:
         """Use drafter's quantization config instead of verifier's."""
         return get_draft_quant_config(vllm_config)
 
@@ -176,7 +176,7 @@ class EagleLlamaForCausalLM(_EagleLlamaForCausalLMBase):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if inputs_embeds is not None:
             raise NotImplementedError(

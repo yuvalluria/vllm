@@ -491,7 +491,7 @@ class CohereASRFeatureExtractor(SequenceFeatureExtractor):
             stft_conv=stft_conv,
             device=device,
         )
-        self._filterbank: FilterbankFeatures | None = None
+        self._filterbank: Optional[FilterbankFeatures] = None
 
     @property
     def filterbank(self) -> FilterbankFeatures:

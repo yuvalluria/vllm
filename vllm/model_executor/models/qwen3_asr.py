@@ -23,7 +23,7 @@
 """Inference-only Qwen3-ASR model."""
 
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 import regex as re
 import torch
@@ -116,7 +116,7 @@ class Qwen3ASRStreamingPostProcessor(StreamingTranscriptionPostProcessor):
     def __init__(self) -> None:
         self.raw_text = ""
         self.emitted_text = ""
-        self.is_structured_output: bool | None = None
+        self.is_structured_output: Optional[bool] = None
 
     def process_delta(self, text_delta: str, finished: bool) -> str:
         self.raw_text += text_delta
@@ -201,7 +201,7 @@ class Qwen3ASRProcessingInfo(BaseProcessingInfo):
         assert isinstance(feature_extractor, WhisperFeatureExtractor)
         return feature_extractor
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": None}
 
     def get_data_parser(self) -> MultiModalDataParser:
@@ -264,7 +264,7 @@ def _qwen3asr_field_config(hf_inputs: Mapping[str, torch.Tensor]):
 class Qwen3ASRMultiModalDataParser(MultiModalDataParser):
     def _parse_audio_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[AudioItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[AudioItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             return DictEmbeddingItems(
@@ -381,7 +381,7 @@ class Qwen3ASRForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("audio"):
             return "<|audio_start|><|audio_pad|><|audio_end|>"
 
@@ -419,7 +419,7 @@ class Qwen3ASRForConditionalGeneration(
 
     def _parse_and_validate_audio_input(
         self, **kwargs: object
-    ) -> Qwen2_5OmniAudioFeatureInputs | None:
+    ) -> Optional[Qwen2_5OmniAudioFeatureInputs]:
         input_audio_features = kwargs.pop("input_audio_features", None)
         audio_feature_lengths = kwargs.pop("audio_feature_lengths", None)
         feature_attention_mask = kwargs.pop("feature_attention_mask", None)
@@ -481,7 +481,7 @@ class Qwen3ASRForConditionalGeneration(
             split_sizes = audio_output_lengths.tolist()
         return audio_features.split(split_sizes)
 
-    def embed_multimodal(self, **kwargs: object) -> MultiModalEmbeddings | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[MultiModalEmbeddings]:
         mm_input_by_modality = self._parse_and_validate_multimodal_inputs(**kwargs)
         if not mm_input_by_modality:
             return []
@@ -502,9 +502,9 @@ class Qwen3ASRForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self._embed_text_input_ids(
             input_ids,
@@ -527,10 +527,10 @@ class Qwen3ASRForConditionalGeneration(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -546,7 +546,7 @@ class Qwen3ASRForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

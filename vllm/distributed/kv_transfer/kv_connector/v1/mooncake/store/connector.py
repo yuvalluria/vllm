@@ -13,7 +13,7 @@ enabling prefix caching via hash-based deduplication.
 
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -156,7 +156,7 @@ class MooncakeStoreConnector(KVConnectorBase_V1, SupportsHMA):
         self,
         vllm_config: VllmConfig,
         role: KVConnectorRole,
-        kv_cache_config: KVCacheConfig | None = None,
+        kv_cache_config: Optional[KVCacheConfig] = None,
     ):
         super().__init__(
             vllm_config=vllm_config,
@@ -178,10 +178,10 @@ class MooncakeStoreConnector(KVConnectorBase_V1, SupportsHMA):
         if not self._capacity_only:
             self._validate_kv_cache_config(vllm_config, kv_cache_config)
         self._kv_cache_config = kv_cache_config
-        self._kv_cache_events: MooncakeStoreKVEvents | None = None
+        self._kv_cache_events: Optional[MooncakeStoreKVEvents] = None
 
-        self.connector_scheduler: MooncakeStoreScheduler | None = None
-        self.connector_worker: MooncakeStoreWorker | None = None
+        self.connector_scheduler: Optional[MooncakeStoreScheduler] = None
+        self.connector_worker: Optional[MooncakeStoreWorker] = None
 
         if role == KVConnectorRole.SCHEDULER:
             self.connector_scheduler = MooncakeStoreScheduler(
@@ -213,7 +213,7 @@ class MooncakeStoreConnector(KVConnectorBase_V1, SupportsHMA):
         self,
         request: Request,
         num_computed_tokens: int,
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         assert self.connector_scheduler is not None
         return self.connector_scheduler.get_num_new_matched_tokens(
             request, num_computed_tokens
@@ -245,7 +245,7 @@ class MooncakeStoreConnector(KVConnectorBase_V1, SupportsHMA):
         assert self.connector_scheduler is not None
         return self.connector_scheduler.build_connector_meta(scheduler_output)
 
-    def build_connector_worker_meta(self) -> KVConnectorWorkerMetadata | None:
+    def build_connector_worker_meta(self) -> Optional[KVConnectorWorkerMetadata]:
         assert self.connector_worker is not None
         return self.connector_worker.build_connector_worker_meta()
 
@@ -276,7 +276,7 @@ class MooncakeStoreConnector(KVConnectorBase_V1, SupportsHMA):
             request, block_ids, partial_tail_offloads
         )
 
-    def reset_cache(self) -> bool | None:
+    def reset_cache(self) -> Optional[bool]:
         """Reset the external Mooncake store on prefix-cache reset.
 
         Drains the worker send queue, then runs ``remove_all`` on the
@@ -363,7 +363,7 @@ class MooncakeStoreConnector(KVConnectorBase_V1, SupportsHMA):
 
     def get_kv_connector_kv_cache_events(
         self,
-    ) -> MooncakeStoreKVEvents | None:
+    ) -> Optional[MooncakeStoreKVEvents]:
         assert self.connector_worker is not None
         if (
             not self.connector_worker.enable_kv_events
@@ -381,7 +381,7 @@ class MooncakeStoreConnector(KVConnectorBase_V1, SupportsHMA):
         kv_events.add_events(events)
         return kv_events
 
-    def get_kv_connector_stats(self) -> KVConnectorStats | None:
+    def get_kv_connector_stats(self) -> Optional[KVConnectorStats]:
         if self.connector_worker is None:
             return None
         return self.connector_worker.get_kv_connector_stats()
@@ -389,7 +389,7 @@ class MooncakeStoreConnector(KVConnectorBase_V1, SupportsHMA):
     @classmethod
     def build_kv_connector_stats(
         cls, data: dict[str, Any] | None = None
-    ) -> KVConnectorStats | None:
+    ) -> Optional[KVConnectorStats]:
         return (
             MooncakeStoreConnectorStats(data=data)
             if data is not None

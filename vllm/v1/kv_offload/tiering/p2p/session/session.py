@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, NamedTuple
+from typing import Optional, TYPE_CHECKING, NamedTuple
 
 from vllm.logger import init_logger
 from vllm.v1.kv_offload.base import OffloadKey
@@ -113,14 +113,14 @@ class P2PSession:
         transport: DataTransport,
         local_block_len: int,
         local_hash_seed: str,
-        conn: ControlConnection | None = None,
+        conn: Optional[ControlConnection] = None,
     ) -> None:
         self.peer_id = peer_id
         self._local_id = local_id
         self._transport = transport
         self._local_block_len = local_block_len
         self._local_hash_seed = local_hash_seed
-        self._conn: ControlConnection | None = None
+        self._conn: Optional[ControlConnection] = None
 
         self._send_ready = False  # True after the peer acked our ConnectMsg
         # Msgs waiting to be sent on connection establishment
@@ -221,7 +221,7 @@ class P2PSession:
         self._client.finish(kv_request_id)
         self._server.finish(kv_request_id)
 
-    def register_lookup(self, kv_request_id: str, key: bytes) -> bool | None:
+    def register_lookup(self, kv_request_id: str, key: bytes) -> Optional[bool]:
         """Register or resolve one (kv_request_id, key) probe.
 
         Called from the manager's lookup() for symmetric-P2P consumers

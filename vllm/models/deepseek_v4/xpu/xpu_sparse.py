@@ -7,7 +7,7 @@ Triton kernels for decode (FP8 dequant + BF16 attention) and prefill
 (BF16 gathered KV + sparse attention).
 """
 
-from typing import TYPE_CHECKING, cast
+from typing import Optional, TYPE_CHECKING, cast
 
 import torch
 
@@ -56,14 +56,14 @@ class DeepseekV4XPUAttention(DeepseekV4Attention):
             torch.cuda.Event = _orig_event  # type: ignore[misc]
 
     def _fused_qnorm_rope_kv_insert(self, q, kv, positions, attn_metadata):
-        from typing import cast
+        from typing import Optional, cast
 
         if not isinstance(attn_metadata, dict):
             # Profile run: no-op, just return q (no padding needed on XPU).
             return q
 
         swa_metadata = cast(
-            "DeepseekSparseSWAMetadata | None",
+            "Optional[DeepseekSparseSWAMetadata]",
             attn_metadata.get(self.swa_cache_layer.prefix),
         )
         assert swa_metadata is not None
@@ -156,10 +156,10 @@ class DeepseekV4XPUAttention(DeepseekV4Attention):
 
         assert isinstance(attn_metadata, dict)
         flashmla_metadata = cast(
-            DeepseekV4FlashMLAMetadata | None, attn_metadata.get(self.prefix)
+            Optional[DeepseekV4FlashMLAMetadata], attn_metadata.get(self.prefix)
         )
         swa_metadata = cast(
-            "DeepseekSparseSWAMetadata | None",
+            "Optional[DeepseekSparseSWAMetadata]",
             attn_metadata.get(self.swa_cache_layer.prefix),
         )
         assert swa_metadata is not None
@@ -196,9 +196,9 @@ class DeepseekV4XPUAttention(DeepseekV4Attention):
     def _forward_decode(
         self,
         q: torch.Tensor,
-        kv_cache: torch.Tensor | None,
+        kv_cache: torch.Optional[Tensor],
         swa_metadata: "DeepseekSparseSWAMetadata",
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_only: bool,
         output: torch.Tensor,
     ) -> None:
@@ -253,10 +253,10 @@ class DeepseekV4XPUAttention(DeepseekV4Attention):
         self,
         q: torch.Tensor,
         positions: torch.Tensor,
-        compressed_k_cache: torch.Tensor | None,
+        compressed_k_cache: torch.Optional[Tensor],
         swa_k_cache: torch.Tensor,
         output: torch.Tensor,
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_metadata: "DeepseekSparseSWAMetadata",
     ) -> None:
         swa_only = attn_metadata is None

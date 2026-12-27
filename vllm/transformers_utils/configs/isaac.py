@@ -43,11 +43,11 @@ class IsaacConfig(Qwen3Config):
         vision_config=None,
         vision_patch_size: int = 16,
         vision_max_num_patches: int = 256,
-        vision_min_num_patches: int | None = None,
+        vision_min_num_patches: Optional[int] = None,
         pixel_shuffle_scale: int = 1,
         max_sequence_length: int = 16384,
         vision_token: str = "<image>",
-        vision_attn_implementation: str | None = None,
+        vision_attn_implementation: Optional[str] = None,
         **kwargs,
     ):
         if isinstance(text_config, dict):

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Literal
+from typing import Optional, Literal
 
 from torch import nn
 
@@ -130,9 +130,9 @@ def get_model_loader(load_config: LoadConfig) -> BaseModelLoader:
 def get_model(
     *,
     vllm_config: VllmConfig,
-    model_config: ModelConfig | None = None,
+    model_config: Optional[ModelConfig] = None,
     prefix: str = "",
-    load_config: LoadConfig | None = None,
+    load_config: Optional[LoadConfig] = None,
 ) -> nn.Module:
     loader = get_model_loader(load_config or vllm_config.load_config)
     if model_config is None:

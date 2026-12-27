@@ -3,7 +3,7 @@
 """FlashInfer sparse MLA attention backend."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, Union, TYPE_CHECKING, ClassVar
 
 import torch
 
@@ -81,7 +81,7 @@ class FlashInferMLASparseTRTLLMBackend(_FlashInferMLASparseBackendBase):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [32, 64]
 
     @staticmethod
@@ -101,14 +101,14 @@ class FlashInferMLASparseTRTLLMBackend(_FlashInferMLASparseBackendBase):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: CacheDType | None,
-        block_size: int | None,
+        kv_cache_dtype: Optional[CacheDType],
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
         use_mm_prefix: bool,
         device_capability: DeviceCapability,
-    ) -> str | None:
+    ) -> Optional[str]:
         from vllm.config import get_current_vllm_config
 
         vllm_config = get_current_vllm_config()
@@ -160,7 +160,7 @@ class FlashInferMLASparseSM120Backend(_FlashInferMLASparseBackendBase):
         return "FLASHINFER_MLA_SPARSE_SM120"
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [64, 256]
 
     @staticmethod
@@ -180,14 +180,14 @@ class FlashInferMLASparseSM120Backend(_FlashInferMLASparseBackendBase):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: CacheDType | None,
-        block_size: int | None,
+        kv_cache_dtype: Optional[CacheDType],
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
         use_mm_prefix: bool,
         device_capability: DeviceCapability,
-    ) -> str | None:
+    ) -> Optional[str]:
         from vllm.config import get_current_vllm_config
         from vllm.utils.flashinfer import has_flashinfer_sparse_mla_sm120
 
@@ -244,7 +244,7 @@ class FlashInferMLASparseMetadata(AttentionMetadata):
     num_prefills: int
     num_decode_tokens: int
     prefill_max_seq_len: int = 0
-    prefill: MLACommonPrefillMetadata | None = None
+    prefill: Optional[MLACommonPrefillMetadata] = None
 
     # Sparse-specific
     block_size: int = 64
@@ -295,7 +295,7 @@ class FlashInferMLASparseTRTLLMMetadataBuilder(FlashInferMLASparseMetadataBuilde
 
 
 # Global workspace buffer (lazily initialized)
-_fi_sparse_workspace: torch.Tensor | None = None
+_fi_sparse_workspace: torch.Optional[Tensor] = None
 
 
 def _get_workspace_buffer(device: torch.device) -> torch.Tensor:
@@ -329,14 +329,14 @@ class FlashInferMLASparseImpl(SparseMLACommonImpl[FlashInferMLASparseMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA Specific Arguments
-        topk_indices_buffer: torch.Tensor | None = None,
-        indexer: "Indexer | None" = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
+        indexer: "Optional[Indexer]" = None,
         **mla_args,
     ) -> None:
         unsupported_features = [alibi_slopes, sliding_window, logits_soft_cap]
@@ -370,9 +370,9 @@ class FlashInferMLASparseImpl(SparseMLACommonImpl[FlashInferMLASparseMetadata]):
             **mla_args,
         )
 
-        self._workspace_buffer: torch.Tensor | None = None
-        self.bmm1_scale: float | None = None
-        self.bmm2_scale: float | None = None
+        self._workspace_buffer: torch.Optional[Tensor] = None
+        self.bmm1_scale: Optional[float] = None
+        self.bmm2_scale: Optional[float] = None
 
         # Native no-rope MLA additionally requires a per-query-token active
         # top-k length tensor.
@@ -385,11 +385,11 @@ class FlashInferMLASparseImpl(SparseMLACommonImpl[FlashInferMLASparseMetadata]):
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: FlashInferMLASparseMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if isinstance(q, tuple):
             ql_nope, q_pe = q
             if q_pe.shape[-1] == 0 and ql_nope.is_contiguous():
@@ -463,7 +463,7 @@ class FlashInferMLASparseImpl(SparseMLACommonImpl[FlashInferMLASparseMetadata]):
         sparse_topk_capacity = topk_indices_physical.shape[1]
 
         extra_kwargs: dict[str, torch.Tensor] = {}
-        empty_rows: torch.Tensor | None = None
+        empty_rows: torch.Optional[Tensor] = None
         if self.is_nope_mla:
             # The native no-rope kernel takes the active top-k length per query
             # token (``seq_lens`` here is already the compacted per-token valid

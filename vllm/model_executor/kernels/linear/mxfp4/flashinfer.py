@@ -23,14 +23,14 @@ class FlashInferMxFp4LinearKernel(MxFp4LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if current_platform.has_device_capability(100) and has_flashinfer_cutedsl():
             return True, None
         return False, "FlashInfer + >=sm_100 (Blackwell) required"
 
     @classmethod
-    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         if config.activation_quant_key != kMxfp4Dynamic:
             return False, "only supports MXFP4 dynamic activation"
         return True, None
@@ -50,7 +50,7 @@ class FlashInferMxFp4LinearKernel(MxFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         from vllm.utils.flashinfer import (
             flashinfer_mxfp4_quantize,

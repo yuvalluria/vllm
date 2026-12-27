@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
-from typing import NamedTuple
+from typing import Optional, Union, NamedTuple
 
 import torch
 
@@ -42,7 +42,7 @@ class CheckpointWeightPatch(NamedTuple):
     shape: tuple[int, ...]
     dtype: torch.dtype
     values: torch.Tensor
-    indices: torch.Tensor | None = None
+    indices: torch.Optional[Tensor] = None
 
 
 def _load_nan_masked_weights(

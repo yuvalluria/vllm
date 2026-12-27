@@ -3,7 +3,7 @@
 
 from abc import abstractmethod
 from collections.abc import Iterable, Mapping
-from typing import Annotated, Literal, Protocol, TypeAlias, TypeVar
+from typing import Optional, Union, Annotated, Literal, Protocol, TypeAlias, TypeVar
 
 import torch
 import torch.nn as nn
@@ -61,11 +61,11 @@ class LlavaNextImagePixelInputs(TensorSchema):
 
     type: Literal["pixel_values"] = "pixel_values"
     pixel_values: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", "np", 3, "h", "w", dynamic_dims={"np"}),
     ]
 
-    image_sizes: Annotated[torch.Tensor | None, TensorShape("bn", 2)]
+    image_sizes: Annotated[torch.Optional[Tensor], TensorShape("bn", 2)]
     # This should be in `(height, width)` format.
 
 
@@ -82,7 +82,7 @@ class LlavaNextImageEmbeddingInputs(TensorSchema):
 
 
 LlavaNextImageInputs: TypeAlias = (
-    LlavaNextImagePixelInputs | LlavaNextImageEmbeddingInputs
+    Union[LlavaNextImagePixelInputs, LlavaNextImageEmbeddingInputs]
 )
 """Alias for supported LLaVA-NeXT image input types."""
 
@@ -252,7 +252,7 @@ class LlavaNextForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<image>"
 
@@ -322,7 +322,7 @@ class LlavaNextForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> LlavaNextImageInputs | None:
+    ) -> Optional[LlavaNextImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_sizes = kwargs.pop("image_sizes", None)
         image_embeds = kwargs.pop("image_embeds", None)
@@ -352,7 +352,7 @@ class LlavaNextForConditionalGeneration(
 
     def _image_pixels_to_features(
         self,
-        vision_tower: CLIPVisionModel | SiglipVisionModel,
+        vision_tower: Union[CLIPVisionModel, SiglipVisionModel],
         pixel_values: torch.Tensor,
     ) -> torch.Tensor:
         # NOTE: we skip the step to select the vision feature layer since
@@ -452,7 +452,7 @@ class LlavaNextForConditionalGeneration(
     def _process_image_pixels(
         self,
         inputs: LlavaNextImagePixelInputs,
-    ) -> torch.Tensor | tuple[torch.Tensor, ...]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, ...]:
         pixel_values = inputs["pixel_values"]
 
         if isinstance(pixel_values, torch.Tensor):
@@ -482,7 +482,7 @@ class LlavaNextForConditionalGeneration(
     def _process_image_input(
         self,
         image_input: LlavaNextImageInputs,
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         if isinstance(image_input, LlavaNextImageEmbeddingInputs):
             return image_input["data"]
 
@@ -514,9 +514,9 @@ class LlavaNextForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # This is to satisfy the type checker for each overload
         if multimodal_embeddings is None or is_multimodal is None:
@@ -530,12 +530,12 @@ class LlavaNextForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for LlaVA-NeXT.
 
         One key thing to understand is the `input_ids` already accounts for the
@@ -593,7 +593,7 @@ model_executor.models.llava_next.LlavaNextProcessingInfo.get_num_image_tokens].
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
@@ -614,9 +614,9 @@ model_executor.models.llava_next.LlavaNextProcessingInfo.get_num_image_tokens].
         self,
         *,
         modality: str,
-        mm_kwargs: MultiModalKwargsItem | None,
+        mm_kwargs: Optional[MultiModalKwargsItem],
         num_mm_embeds: int,
-    ) -> tuple[int, int | None]:
+    ) -> tuple[int, Optional[int]]:
         del modality
 
         pixel_values = mm_kwargs.get("pixel_values") if mm_kwargs else None

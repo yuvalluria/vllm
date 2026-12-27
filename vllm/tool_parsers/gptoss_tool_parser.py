@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.entrypoints.generate.base.protocol import (
     DeltaMessage,
@@ -43,7 +43,7 @@ class GptOssToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         raise NotImplementedError(
             "GptOssToolParser is a stub. Use HarmonyParser for tool parsing."
         )

@@ -13,7 +13,7 @@ from collections import defaultdict
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from functools import cached_property
-from typing import TYPE_CHECKING, Any, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, cast
 
 import msgspec
 import numpy as np
@@ -96,7 +96,7 @@ logger = init_logger(__name__)
 _SHARED_REGION_GROUP_ID = -1
 
 
-def _region_sort_key(layer_name: str) -> tuple[tuple[int, int | str], ...]:
+def _region_sort_key(layer_name: str) -> tuple[tuple[int, Union[int, str]], ...]:
     """Sort transfer regions in model-layer order, then by cache name."""
     return tuple(
         (0, int(part)) if part.isdigit() else (1, part)
@@ -163,11 +163,11 @@ class NixlBaseConnectorWorker:
         self,
         block_ids: BlockIds,
         dst_num_blocks: int,
-        block_size_ratio: float | None,
+        block_size_ratio: Optional[float],
         physical_blocks_per_logical: int,
         region_num_blocks: list[int] | None = None,
         region_group_ids: list[int] | None = None,
-        uses_region_group_mapping: bool | None = None,
+        uses_region_group_mapping: Optional[bool] = None,
     ) -> np.ndarray:
         """Compute NIXL descriptor IDs for given block IDs."""
         num_ssm_regions = 0
@@ -441,7 +441,7 @@ class NixlBaseConnectorWorker:
         # Conv state sub-projection decomposition (None when no Mamba).
         # The transfer requires DS (dim, state_len) conv layout so that
         # conv sub-projections are contiguous in memory.
-        self._conv_decomp: MambaConvSplitInfo | None = None
+        self._conv_decomp: Optional[MambaConvSplitInfo] = None
         self._has_mamba = any(
             isinstance(spec, MambaSpec) for spec in self._layer_specs.values()
         )
@@ -449,7 +449,7 @@ class NixlBaseConnectorWorker:
             get_representative_spec_type(group.kv_cache_spec) is CircularBufferSpec
             for group in kv_cache_config.kv_cache_groups
         )
-        self._ple_group_index: int | None = None
+        self._ple_group_index: Optional[int] = None
         if self._is_csa_linear:
             ple_groups = [
                 (index, group)
@@ -589,7 +589,7 @@ class NixlBaseConnectorWorker:
         self.nixl_memory_type = nixl_memory_type
 
         # Note: host xfer buffer ops when use_host_buffer is True
-        self.copy_blocks: CopyBlocksOp | None = None
+        self.copy_blocks: Optional[CopyBlocksOp] = None
 
         # Map of engine_id -> kv_caches_base_addr. For TP case, each local
         self.device_id: int = 0
@@ -671,7 +671,7 @@ class NixlBaseConnectorWorker:
         self._pending_recv_notifs: dict[ReqId, list[tuple[str, bytes]]] = {}
 
         # Handshake metadata of this worker for NIXL transfers.
-        self.xfer_handshake_metadata: NixlHandshakePayload | None = None
+        self.xfer_handshake_metadata: Optional[NixlHandshakePayload] = None
         # Background thread for initializing new NIXL handshakes.
         self._handshake_initiation_executor = ThreadPoolExecutor(
             # NIXL is not guaranteed to be thread-safe, limit 1 worker.
@@ -712,8 +712,8 @@ class NixlBaseConnectorWorker:
         logger.info("Detected kv cache layout %s", self.kv_cache_layout)
 
         # lazy initialized in register_kv_caches
-        self.compat_hash: str | None = None
-        self.transfer_topo: TransferTopology | None = None
+        self.compat_hash: Optional[str] = None
+        self.transfer_topo: Optional[TransferTopology] = None
 
         # With heterogeneous TP (or DCP), P must wait for all assigned D
         # workers to finish reading before safely freeing the blocks.
@@ -738,7 +738,7 @@ class NixlBaseConnectorWorker:
         # Tracked explicitly because a scratch page shares its address with the
         # page it overlays, so its regions cannot be recovered from spec type.
         self._scratch_region_indices = list[int]()
-        self._ple_region_index: int | None = None
+        self._ple_region_index: Optional[int] = None
 
         # Enable different block lengths for different layers *only* when MLA is used.
         # This is not used for SSM layers, which use the counterpart `mamba_ssm_size`.
@@ -851,7 +851,7 @@ class NixlBaseConnectorWorker:
         # Keep the lowest-RTT sample: hop cost is ~uniform across ranks, so a
         # higher RTT is just noise that skews the midpoint estimate.
         best_rtt = float("inf")
-        best_offset: float | None = None
+        best_offset: Optional[float] = None
 
         with zmq_ctx(zmq.REQ, path) as sock:
             for remote_pp_rank, remote_rank in itertools.product(
@@ -1047,10 +1047,10 @@ class NixlBaseConnectorWorker:
     def _log_failure(
         self,
         failure_type: str,
-        req_id: str | None,
+        req_id: Optional[str],
         msg: str = "",
-        error: BaseException | None = None,
-        meta: ReqMeta | None = None,
+        error: Optional[BaseException] = None,
+        meta: Optional[ReqMeta] = None,
         **extra_context,
     ):
         """Log transfer failure with structured context for easier debugging."""
@@ -1087,7 +1087,7 @@ class NixlBaseConnectorWorker:
             failure_type = f"{failure_type}. {msg}"
 
         logger.error(
-            "NIXL transfer failure: %s | Context: %s",
+            "NIXL transfer failure: %Union[s, Context]: %s",
             failure_type,
             context,
             exc_info=error is not None,
@@ -1616,15 +1616,13 @@ class NixlBaseConnectorWorker:
            |                   |         |                    |
            |<----- page ------>|         |<----- page ------->|
            |       size        |         |       size         |
-           |  Key 0  |  Val 0  |         |Conv 0  |   SSM 0   |
-           |  Key 1  |  Val 1  |         |Conv 1  |   SSM 1   |
+           |  Key Union[0, Val] 0  |         |Conv Union[0, SSM] 0   |
+           |  Key Union[1, Val] 1  |         |Conv Union[1, SSM] 1   |
            |   ...   |   ...   |         |  ...   |    ...    |
-           | Key N-2 | Val N-2 |         |Conv N-2|   SSM N-2 |
-           | Key N-1 | Val N-1 |         |Conv N-1|   SSM N-1 |
+           | Key N-Union[2, Val] N-2 |         |Conv N-Union[2, SSM] N-2 |
+           | Key N-Union[1, Val] N-1 |         |Conv N-Union[1, SSM] N-1 |
            +-------------------+         +--------------------+
-           |1st_split-2nd_split|         |1st_split-2nd_split |
-
-        Mamba state blocks are indivisible (not token-extent data), so the
+           |1st_split-2nd_split|         |1st_split-Union[2nd_split, Mamba] state blocks are indivisible (not token-extent data), so the
         descriptors always use the local page geometry regardless of any
         attention block-size ratio; their desc ids are likewise never
         ratio-expanded (see _compute_desc_ids).
@@ -2015,9 +2013,9 @@ class NixlBaseConnectorWorker:
         # so we only register once per engine_id.
         # Example:
         # block_size_ratio > 1:
-        # remote:               | 0| 1| 2| 3| 4| 5| 6| 7| 8| 9|10|11|12|
-        # local origin:|          0|          1|          8|         12|
-        # local mapped:| 0| 1| 2| 3| 4| 5| 6| 7| 8| 9|10|11|12|13|14|15|
+        # remote:               | Union[0, 1]| Union[2, 3]| Union[4, 5]| Union[6, 7]| Union[8, 9]|Union[10, 11]|12|
+        # local origin:|          Union[0, 1]|          Union[8, 12]|
+        # local mapped:| Union[0, 1]| Union[2, 3]| Union[4, 5]| Union[6, 7]| Union[8, 9]|Union[10, 11]|Union[12, 13]|Union[14, 15]|
         block_size_ratio = transfer_topo.block_size_ratio(nixl_agent_meta.block_size)
 
         if engine_id not in self.dst_num_blocks:
@@ -2115,7 +2113,7 @@ class NixlBaseConnectorWorker:
         # With homogeneous TP, D pulls the whole kv cache from corresponding rank. With
         # heterogeneous TP, prepare the descriptors by splitting the P KV cache along
         # kv_head dim, of D worker's kv_head size (D>P).
-        # Eg. PTP1 DTP2 => P0 KV:[block0-KV_0 | block0-KV_1..].
+        # Eg. PTP1 DTP2 => P0 KV:[block0-Union[KV_0, block0]-KV_1..].
 
         # Register all remote blocks, but only the corresponding kv heads.
         blocks_data = self._build_fa_remote(
@@ -2758,7 +2756,7 @@ class NixlBaseConnectorWorker:
                 transfers[req_id] = in_progress
         return done_req_ids
 
-    def _handle_failed_transfer(self, req_id: str, handle: int | None):
+    def _handle_failed_transfer(self, req_id: str, handle: Optional[int]):
         """
         Handle a failed transfer by marking all (logical) blocks as invalid and
         recording the failure.
@@ -2838,8 +2836,8 @@ class NixlBaseConnectorWorker:
           in the (potentially sparse) input array.
           Example: block_ids=[0, 2], block_size_ratio=2
         get_mapped_blocks    0     1     [2     3]     4     5
-              # remote is |h0-b0|h1-b0||h0-b1|h1-b1||h0-b1|h1-b1||
-              # local is  |h0-b0......||h1-b0......||h2-b0........
+              # remote Union[is, h0]-Union[b0, h1]-b0||h0-Union[b1, h1]-b1||h0-Union[b1, h1]-b1||
+              # local Union[is, h0]-b0......||h1-b0......||h2-b0........
         local_block_ids         0           [1]           2
         """
         if block_ids.size == 0:
@@ -3104,7 +3102,7 @@ class NixlBaseConnectorWorker:
                     prefill_block_ids[i] = prefill_group[:num_blocks]
         return decode_block_ids, prefill_block_ids
 
-    def get_kv_connector_stats(self) -> KVConnectorStats | None:
+    def get_kv_connector_stats(self) -> Optional[KVConnectorStats]:
         """
         Get the KV transfer stats for the connector.
         """

@@ -22,13 +22,13 @@ DSML_PARAM_START = "<｜DSML｜ parameter"
 DSML_PARAM_CLOSE = "</｜DSML｜ parameter>"
 
 _PARAM_RE = re.compile(
-    r'<｜DSML｜ parameter\s+name="([^"]+)"\s+string="(true|false)">'
+    r'<｜DSML｜ parameter\s+name="([^"]+)"\s+string="(Union[true, false])">'
     r"(.*?)"
     r"(?:</｜DSML｜ parameter>|(?=<｜DSML｜ parameter\s+name=))",
     re.DOTALL,
 )
 _PARTIAL_PARAM_RE = re.compile(
-    r'<｜DSML｜ parameter\s+name="([^"]+)"\s+string="(true|false)">'
+    r'<｜DSML｜ parameter\s+name="([^"]+)"\s+string="(Union[true, false])">'
     r"(.*)$",
     re.DOTALL,
 )

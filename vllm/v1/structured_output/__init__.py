@@ -4,7 +4,7 @@ import itertools
 import multiprocessing
 from collections.abc import Iterable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.config import VllmConfig
 from vllm.logger import init_logger
@@ -38,7 +38,7 @@ class StructuredOutputManager:
     """Engine-level manager for structured output requests."""
 
     def __init__(self, vllm_config: VllmConfig):
-        self.backend: StructuredOutputBackend | None = None
+        self.backend: Optional[StructuredOutputBackend] = None
         # We only store the class of the reasoner in the manager.
         # The parser instance is request-scoped because some reasoning parsers
         # depend on per-request chat-template kwargs.
@@ -56,7 +56,7 @@ class StructuredOutputManager:
             != "external_launcher"
         )
 
-        self._grammar_bitmask: torch.Tensor | None = None
+        self._grammar_bitmask: torch.Optional[Tensor] = None
         self._full_mask = torch.tensor(-1, dtype=torch.int32)
 
         max_batch_size = self.vllm_config.scheduler_config.max_num_seqs
@@ -98,7 +98,7 @@ class StructuredOutputManager:
             self.vllm_config.structured_outputs_config.enable_in_reasoning
         )
 
-    def _get_reasoner(self, request: "Request") -> "ReasoningParser | None":
+    def _get_reasoner(self, request: "Request") -> "Optional[ReasoningParser]":
         structured_req = request.structured_output_request
         if structured_req is None or self.reasoner_cls is None:
             return None
@@ -300,7 +300,7 @@ class StructuredOutputManager:
                 # Rejected-draft padding (-1) is trailing, so the window is
                 # cut there and the reasoner never sees a placeholder.
                 window_start = len(request.all_token_ids)
-                reasoning_end_index: int | None = None
+                reasoning_end_index: Optional[int] = None
                 if reasoner is not None and req_tokens:
                     window = req_tokens
                     if -1 in window:
@@ -466,7 +466,7 @@ class StructuredOutputManager:
         delta_ids: Sequence[int],
         *,
         delta_appended: bool,
-    ) -> int | None:
+    ) -> Optional[int]:
         """Locates the token that ends reasoning within ``delta_ids``.
 
         ``delta_ids`` occupy positions ``start..``; ``delta_appended`` says

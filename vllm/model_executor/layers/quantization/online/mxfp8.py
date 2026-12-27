@@ -3,7 +3,7 @@
 
 """Online MXFP8 (microscaling FP8, block-32) quantization methods."""
 
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 from torch.nn import Module
@@ -91,7 +91,7 @@ class Mxfp8OnlineLinearMethod(OnlineLinearBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.kernel.apply_weights(layer, x, bias)
 
@@ -168,8 +168,8 @@ class Mxfp8OnlineMoEMethod(OnlineMoEMethodBase):
         w2: torch.Tensor,
         w13_scale: torch.Tensor,
         w2_scale: torch.Tensor,
-        w13_input_scale: torch.Tensor | None,
-        w2_input_scale: torch.Tensor | None,
+        w13_input_scale: torch.Optional[Tensor],
+        w2_input_scale: torch.Optional[Tensor],
     ) -> None:
         from vllm.model_executor.layers.fused_moe.oracle.fp8 import (
             convert_to_fp8_moe_kernel_format,

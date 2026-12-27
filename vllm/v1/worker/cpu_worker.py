@@ -7,7 +7,7 @@ import vllm.v1.worker.cpu.shm  # noqa # isort: skip
 import math
 import os
 import sys
-from typing import Any
+from typing import Optional, Any
 
 import psutil
 import torch
@@ -107,7 +107,7 @@ class CPUWorker(Worker):
         self.parallel_config.disable_custom_all_reduce = True
 
         # Torch profiler. Enabled and configured through profiler_config.
-        self.profiler: Any | None = None
+        self.profiler: Optional[Any] = None
         profiler_config = vllm_config.profiler_config
         if profiler_config.profiler == "torch":
             worker_name = f"{vllm_config.instance_id}-rank-{self.rank}"
@@ -285,7 +285,7 @@ class CPUWorker(Worker):
             encoder=self.compilation_config.encoder_compilation_time,
         )
 
-    def profile(self, is_start: bool = True, profile_prefix: str | None = None):
+    def profile(self, is_start: bool = True, profile_prefix: Optional[str] = None):
         if self.profiler is None:
             raise RuntimeError("Profiler is not enabled.")
         if is_start:

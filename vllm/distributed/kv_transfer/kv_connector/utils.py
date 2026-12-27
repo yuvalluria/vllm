@@ -6,7 +6,7 @@ KV cache helper for store.
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal, cast
 
 import torch
 
@@ -35,7 +35,7 @@ EngineId = str
 BlockIds = tuple[list[int], ...] | list[list[int]]
 
 
-def get_kv_connector_cache_layout(vllm_config: VllmConfig | None = None):
+def get_kv_connector_cache_layout(vllm_config: Optional[VllmConfig] = None):
     # NOTE (NickLucche) When running disaggregated PD with NIXL, LBHNC layout is
     # used for faster transfer.
     if vllm_config is None:
@@ -67,8 +67,8 @@ class KVOutputAggregator:
         return cls(connector.get_finished_count() or world_size)
 
     def aggregate(
-        self, outputs: list[ModelRunnerOutput | None], output_rank: int = 0
-    ) -> ModelRunnerOutput | None:
+        self, outputs: list[Optional[ModelRunnerOutput]], output_rank: int = 0
+    ) -> Optional[ModelRunnerOutput]:
         if not outputs[output_rank]:
             return None
 
@@ -177,10 +177,10 @@ class KVOutputAggregator:
 def _make_src_and_dst_indices(
     src_block_ids: list[int],
     dst_block_ids: list[int],
-    src_device: torch.device | str,
-    dst_device: torch.device | str,
+    src_device: torch.Union[device, str],
+    dst_device: torch.Union[device, str],
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    def _to(block_ids: list[int], device: torch.device | str) -> torch.Tensor:
+    def _to(block_ids: list[int], device: torch.Union[device, str]) -> torch.Tensor:
         device = torch.device(device) if isinstance(device, str) else device
         if device.type == "cpu":
             return torch.tensor(block_ids, dtype=torch.int64, device=device)
@@ -234,8 +234,8 @@ def kv_postprocess_blksize_on_receive(cache, indices, block_size_ratio):
     example:
     local blocksize = 16 tokens, remote blocksize = 4 tokens
     local block[0] = remote block[0, 1, 2, 3]
-    remote is |h0-b0|h1-b0|h2-b0|h3-b0|h0-b1|h1-b1|h2-b1|h3-b1|...
-    local is  |h0-b0..................|h1-b0..................|...
+    remote Union[is, h0]-Union[b0, h1]-Union[b0, h2]-Union[b0, h3]-Union[b0, h0]-Union[b1, h1]-Union[b1, h2]-Union[b1, h3]-b1|...
+    local Union[is, h0]-b0..................|h1-b0..................|...
     permute is to:
     1. view => view remote as n_blocks * remote_shape(H,remoteN,D)
     2. permute => (H, nblocks, remoteN, D)
@@ -424,7 +424,7 @@ class TransferTopology:
     total_num_kv_heads: int
     attn_backends: list[type[AttentionBackend]]
     dcp_size: int = 1
-    tensor_shape: torch.Size | None = None
+    tensor_shape: torch.Optional[Size] = None
 
     def __post_init__(self):
         self.local_physical_heads = max(1, self.total_num_kv_heads // self.tp_size)
@@ -602,7 +602,7 @@ class TransferTopology:
         tp_ratio = self.tp_ratio(info.remote_tp_size)
         if tp_ratio > 0:
             return [self.tp_rank // tp_ratio]
-        # remote TP > local TP: read from |tp_ratio| remote workers
+        # remote TP > local TP: read Union[from, tp_ratio]| remote workers
         abs_ratio = -tp_ratio
         return [self.tp_rank * abs_ratio + i for i in range(abs_ratio)]
 

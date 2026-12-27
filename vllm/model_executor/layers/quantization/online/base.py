@@ -4,7 +4,7 @@
 from collections.abc import Mapping
 from enum import Enum
 from types import MappingProxyType
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -154,11 +154,11 @@ class OnlineQuantizationConfig(QuantizationConfig):
             )
         self.args = args
         self.ignored_layers: list[str] = args.ignore
-        self.quantized_layers: dict[str, tuple[str, str, str | None]] = {}
+        self.quantized_layers: dict[str, tuple[str, str, Optional[str]]] = {}
 
     @property
     def quantized_layer_summaries(self) -> list[str]:
-        counts: dict[tuple[str, str, str | None, str], int] = {}
+        counts: dict[tuple[str, str, Optional[str], str], int] = {}
         for layer_name, (
             source,
             quant_key_str,
@@ -213,10 +213,10 @@ class OnlineQuantizationConfig(QuantizationConfig):
 
     def _get_method_cls(
         self,
-        spec: QuantSpec | None,
+        spec: Optional[QuantSpec],
         table: dict[QuantKey, type],
         layer: torch.nn.Module,
-    ) -> type | None:
+    ) -> Optional[type]:
         """Resolve the online method class for a layer's quantization spec.
 
         Args:
@@ -249,7 +249,7 @@ class OnlineQuantizationConfig(QuantizationConfig):
 
     def resolve_quant_method_cls(
         self, layer: torch.nn.Module, prefix: str
-    ) -> tuple[OnlineQuantizationSource, str, str | None, QuantSpec, type] | None:
+    ) -> tuple[OnlineQuantizationSource, str, Optional[str], QuantSpec, type] | None:
         """Resolve quantization metadata and method class without instantiating it.
 
         Args:
@@ -261,7 +261,7 @@ class OnlineQuantizationConfig(QuantizationConfig):
             and method class. Returns None when online quantization does not
             apply to the layer.
         """
-        quant_spec: QuantSpec | None
+        quant_spec: Optional[QuantSpec]
         if self.args.targets is not None:
             resolved_pattern = self._resolve_targets_quant_method_metadata(
                 prefix, layer
@@ -369,7 +369,7 @@ class OnlineQuantizationConfig(QuantizationConfig):
 
     def get_quant_method(
         self, layer: torch.nn.Module, prefix: str
-    ) -> "QuantizeMethodBase | None":
+    ) -> "Optional[QuantizeMethodBase]":
         # `targets` takes precedence over `moe` and `linear` and is exclusive.
         resolved = self.resolve_quant_method_cls(layer, prefix)
         if resolved is not None:

@@ -39,7 +39,7 @@ class FileMapper:
         inference_engine: str = "vllm",
         parallel_agnostic: bool = False,
         replicated_layout: bool = False,
-        canonical_format: str | None = None,
+        canonical_format: Optional[str] = None,
     ):
         """
         Initialize the file mapper. Each worker constructs its own, but

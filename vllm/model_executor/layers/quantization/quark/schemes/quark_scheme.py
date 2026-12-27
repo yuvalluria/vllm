@@ -16,13 +16,13 @@ class QuarkScheme(ABC):
     of different quantization schemes supported by Quark.
     """
 
-    supported_activation_quant_keys: list[QuantKey | None] = []
+    supported_activation_quant_keys: list[Optional[QuantKey]] = []
     supported_weight_quant_keys: list[QuantKey] = []
 
     def __init__(
         self,
         weight_quant_key: QuantKey,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         if activation_quant_key not in self.supported_activation_quant_keys:
             raise ValueError(
@@ -51,7 +51,7 @@ class QuarkScheme(ABC):
 
     @abstractmethod
     def apply_weights(
-        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Tensor | None
+        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Optional[Tensor]
     ):
         """
         Run the forward pass for the particular scheme. This is where

@@ -712,7 +712,7 @@ def minimax_m3_index_topk(
     topk: int,
     init_blocks: int,
     local_blocks: int,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Select index top-k from a precomputed score tensor.
 
@@ -768,7 +768,7 @@ def minimax_m3_index_decode_score(
     num_kv_heads: int,
     decode_query_len: int,
     max_decode_query_len: int,
-    score_out: torch.Tensor | None = None,
+    score_out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Decode index block-score (split-K, cudagraph-safe); no top-k.
 
@@ -790,7 +790,7 @@ def minimax_m3_index_decode_score(
     # SM9+); this ROCm Triton rejects it even when False ("Keyword argument
     # launch_pdl was specified but unrecognised"). Only pass it when PDL is
     # actually supported -- on ROCm use_pdl is always False, so it's omitted.
-    pdl_kwargs: dict[str, bool | int] = {}
+    pdl_kwargs: dict[str, Union[bool, int]] = {}
     if use_pdl:
         pdl_kwargs.update({"launch_pdl": True})
     # TP=1 spec decode scores a wide 4-head x 4-position query tile per K block;
@@ -867,8 +867,8 @@ def minimax_m3_index_decode(
     num_kv_heads: int,
     decode_query_len: int,
     max_decode_query_len: int,
-    out: torch.Tensor | None = None,
-    score_out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
+    score_out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Decode index block-score + top-k, both split-K (cudagraph-safe).
 
@@ -884,7 +884,7 @@ def minimax_m3_index_decode(
     batch = total_q
     max_block = triton.cdiv(max_seq_len, SPARSE_BLOCK_SIZE)
     use_pdl = current_platform.is_arch_support_pdl()
-    pdl_kwargs: dict[str, bool | int] = {}
+    pdl_kwargs: dict[str, Union[bool, int]] = {}
     if use_pdl:
         pdl_kwargs.update({"launch_pdl": True})
     score = minimax_m3_index_decode_score(

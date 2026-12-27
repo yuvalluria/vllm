@@ -5,7 +5,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from multiprocessing.synchronize import Lock as LockType
-from typing import TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, cast
+from typing import Optional, TYPE_CHECKING, Generic, Literal, Protocol, TypeVar, cast
 
 from vllm.inputs import MultiModalInput
 from vllm.logger import init_logger
@@ -79,7 +79,7 @@ class MultiModalProcessorFactory(Protocol[_I]):  # type: ignore[misc]
         info: _I,
         dummy_inputs: BaseDummyInputsBuilder[_I],
         *,
-        cache: BaseMultiModalProcessorCache | None = None,
+        cache: Optional[BaseMultiModalProcessorCache] = None,
     ) -> BaseMultiModalProcessor[_I]: ...
 
 
@@ -93,7 +93,7 @@ class _ProcessorFactories(Generic[_I]):
         self,
         ctx: InputProcessingContext,
         *,
-        cache: BaseMultiModalProcessorCache | None = None,
+        cache: Optional[BaseMultiModalProcessorCache] = None,
     ):
         info = self.info(ctx)
         dummy_inputs_builder = self.dummy_inputs(info)
@@ -200,7 +200,7 @@ class MultiModalRegistry:
     def _create_processing_ctx(
         self,
         model_config: "ModelConfig",
-        tokenizer: TokenizerLike | None = None,
+        tokenizer: Optional[TokenizerLike] = None,
     ) -> InputProcessingContext:
         if tokenizer is None:
             tokenizer = cached_tokenizer_from_config(model_config)
@@ -210,7 +210,7 @@ class MultiModalRegistry:
     def _create_processing_info(
         self,
         model_config: "ModelConfig",
-        tokenizer: TokenizerLike | None = None,
+        tokenizer: Optional[TokenizerLike] = None,
     ) -> BaseProcessingInfo:
         model_cls = self._get_model_cls(model_config)
         factories = model_cls._processor_factory
@@ -224,8 +224,8 @@ class MultiModalRegistry:
         self,
         model_config: "ModelConfig",
         *,
-        tokenizer: TokenizerLike | None = None,
-        cache: BaseMultiModalProcessorCache | None = None,
+        tokenizer: Optional[TokenizerLike] = None,
+        cache: Optional[BaseMultiModalProcessorCache] = None,
     ) -> BaseMultiModalProcessor[BaseProcessingInfo]:
         """
         Create a multi-modal processor for a specific model and tokenizer.
@@ -246,9 +246,9 @@ class MultiModalRegistry:
         model_config: "ModelConfig",
         mm_counts: Mapping[str, int],
         *,
-        cache: BaseMultiModalProcessorCache | None = None,
-        processor: BaseMultiModalProcessor | None = None,
-        scheduler_config: "SchedulerConfig | None" = None,
+        cache: Optional[BaseMultiModalProcessorCache] = None,
+        processor: Optional[BaseMultiModalProcessor] = None,
+        scheduler_config: "Optional[SchedulerConfig]" = None,
     ) -> MultiModalInput:
         """
         Create dummy data for profiling the memory usage of a model.
@@ -309,7 +309,7 @@ class MultiModalRegistry:
     def processor_cache_from_config(
         self,
         vllm_config: "VllmConfig",
-    ) -> BaseMultiModalProcessorCache | None:
+    ) -> Optional[BaseMultiModalProcessorCache]:
         """Return a `BaseMultiModalProcessorCache`, if enabled."""
         cache_type = self._get_cache_type(vllm_config)
         if cache_type is None:
@@ -326,7 +326,7 @@ class MultiModalRegistry:
     def processor_only_cache_from_config(
         self,
         vllm_config: "VllmConfig",
-    ) -> MultiModalProcessorOnlyCache | None:
+    ) -> Optional[MultiModalProcessorOnlyCache]:
         """Return a `MultiModalProcessorOnlyCache`, if enabled."""
         cache_type = self._get_cache_type(vllm_config)
         if cache_type is None:
@@ -337,7 +337,7 @@ class MultiModalRegistry:
     def engine_receiver_cache_from_config(
         self,
         vllm_config: "VllmConfig",
-    ) -> BaseMultiModalReceiverCache | None:
+    ) -> Optional[BaseMultiModalReceiverCache]:
         """Return a `BaseMultiModalReceiverCache` for the engine process."""
         cache_type = self._get_cache_type(vllm_config)
         if cache_type in (None, "processor_only", "shm"):
@@ -351,7 +351,7 @@ class MultiModalRegistry:
         self,
         vllm_config: "VllmConfig",
         shared_worker_lock: LockType,
-    ) -> BaseMultiModalReceiverCache | None:
+    ) -> Optional[BaseMultiModalReceiverCache]:
         """Return a `BaseMultiModalReceiverCache` for the worker process."""
         cache_type = self._get_cache_type(vllm_config)
         if cache_type in (None, "processor_only", "lru"):
@@ -363,7 +363,7 @@ class MultiModalRegistry:
 
 
 class MultiModalTimingRegistry:
-    def __init__(self, observability_config: "ObservabilityConfig | None") -> None:
+    def __init__(self, observability_config: "Optional[ObservabilityConfig]") -> None:
         super().__init__()
 
         if observability_config and observability_config.enable_mm_processor_stats:

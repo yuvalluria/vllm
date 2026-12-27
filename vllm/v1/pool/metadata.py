@@ -59,11 +59,11 @@ class PoolingMetadata:
     """Tensors for pooling."""
 
     prompt_lens: torch.Tensor  # CPU Tensor
-    prompt_token_ids: torch.Tensor | None  # Model-device tensor
-    prompt_token_ids_cpu: torch.Tensor | None  # CPU tensor
+    prompt_token_ids: torch.Optional[Tensor]  # Model-device tensor
+    prompt_token_ids_cpu: torch.Optional[Tensor]  # CPU tensor
     pooling_params: list[PoolingParams]
     pooling_states: list[PoolingStates]
-    pooling_cursor: PoolingCursor | None = None
+    pooling_cursor: Optional[PoolingCursor] = None
 
     def __post_init__(self) -> None:
         pooling_params = self.pooling_params
@@ -99,7 +99,7 @@ class PoolingMetadata:
 
     def _get_prompt_token_ids(
         self,
-        prompt_token_ids: torch.Tensor | None,
+        prompt_token_ids: torch.Optional[Tensor],
     ) -> list[torch.Tensor]:
         if prompt_token_ids is None:
             raise ValueError(
@@ -129,7 +129,7 @@ class PoolingMetadata:
         num_scheduled_tokens_np: np.ndarray,
         seq_lens_cpu: torch.Tensor,
         device: torch.device,
-        query_start_loc_gpu: torch.Tensor | None = None,
+        query_start_loc_gpu: torch.Optional[Tensor] = None,
     ) -> None:
         n_seq = len(num_scheduled_tokens_np)
         prompt_lens = self.prompt_lens

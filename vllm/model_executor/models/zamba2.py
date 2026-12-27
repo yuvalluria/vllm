@@ -10,7 +10,7 @@ model alternates between state space model layers and attention-based layers.
 
 from collections.abc import Iterable
 from itertools import cycle
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 from torch import nn
@@ -60,8 +60,8 @@ class Zamba2LoRA(nn.Module):
         self,
         input_dim: int,
         rank: int,
-        output_dim: int | list[int],
-        quant_config: QuantizationConfig | None = None,
+        output_dim: Union[int, list][int],
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         """Initialize the attention layer.
@@ -117,8 +117,8 @@ class Zamba2Attention(nn.Module):
         config: Zamba2Config,
         bare_block_idx: int,
         num_hybrid_layers: int,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         """Initialize the attention layer.
@@ -301,7 +301,7 @@ class Zamba2MLP(nn.Module):
         config: Zamba2Config,
         bare_block_idx: int,
         num_hybrid_layers: dict[int, int],
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         """Initialize the MLP layer.
@@ -402,8 +402,8 @@ class Zamba2AttentionDecoderLayer(nn.Module):
         config: Zamba2Config,
         bare_block_idx: int,
         num_hybrid_layers: int,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         """Initialize the decoder layer.
@@ -501,9 +501,9 @@ class Zamba2MambaDecoderLayer(nn.Module):
     def __init__(
         self,
         config: Zamba2Config,
-        model_config: ModelConfig | None = None,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        model_config: Optional[ModelConfig] = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         """Initialize the Mamba decoder layer.
@@ -540,9 +540,9 @@ class Zamba2MambaDecoderLayer(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        transformer_hidden_states: torch.Tensor | None = None,
-        positions: torch.Tensor | None = None,
-        original_hidden_states: torch.Tensor | None = None,
+        transformer_hidden_states: torch.Optional[Tensor] = None,
+        positions: torch.Optional[Tensor] = None,
+        original_hidden_states: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Forward pass through the Mamba decoder layer.
 
@@ -594,9 +594,9 @@ class Zamba2HybridLayer(nn.Module):
         shared_transformer: Zamba2AttentionDecoderLayer,
         config: Zamba2Config,
         block_idx: int,
-        model_config: ModelConfig | None = None,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        model_config: Optional[ModelConfig] = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         """Initialize the hybrid layer.
@@ -770,10 +770,10 @@ class Zamba2Model(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Forward pass through the model.
 
         Args:
@@ -923,9 +923,9 @@ class Zamba2ForCausalLM(nn.Module, HasInnerState, IsHybrid, SupportsMambaPrefixC
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: Any,
     ) -> torch.Tensor:
         """Forward pass through the model.
@@ -951,7 +951,7 @@ class Zamba2ForCausalLM(nn.Module, HasInnerState, IsHybrid, SupportsMambaPrefixC
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """Compute logits for next token prediction.
 
         Args:

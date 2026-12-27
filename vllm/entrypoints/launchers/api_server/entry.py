@@ -10,7 +10,7 @@ import tempfile
 from argparse import Namespace
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Optional, Any
 
 import vllm.envs as envs
 from vllm.engine.arg_utils import AsyncEngineArgs
@@ -83,7 +83,7 @@ async def build_async_engine_client_from_engine_args(
 
     from vllm.v1.engine.async_llm import AsyncLLM
 
-    async_llm: AsyncLLM | None = None
+    async_llm: Optional[AsyncLLM] = None
 
     # Don't mutate the input client_config
     client_config = dict(client_config) if client_config else {}

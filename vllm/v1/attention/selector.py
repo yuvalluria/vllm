@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from functools import cache
-from typing import TYPE_CHECKING, NamedTuple, cast, get_args
+from typing import Optional, TYPE_CHECKING, NamedTuple, cast, get_args
 
 import torch
 
@@ -21,8 +21,8 @@ if TYPE_CHECKING:
 class AttentionSelectorConfig(NamedTuple):
     head_size: int
     dtype: torch.dtype
-    kv_cache_dtype: CacheDType | None
-    block_size: int | None
+    kv_cache_dtype: Optional[CacheDType]
+    block_size: Optional[int]
     use_mla: bool = False
     has_sink: bool = False
     use_sparse: bool = False
@@ -102,14 +102,14 @@ def get_attn_spec_kind(
 def get_attn_backend(
     head_size: int,
     dtype: torch.dtype,
-    kv_cache_dtype: str | None,
+    kv_cache_dtype: Optional[str],
     use_mla: bool = False,
     has_sink: bool = False,
     use_sparse: bool = False,
     use_mm_prefix: bool = False,
     use_per_head_quant_scales: bool = False,
-    attn_type: str | None = None,
-    num_heads: int | None = None,
+    attn_type: Optional[str] = None,
+    num_heads: Optional[int] = None,
     has_sliding_window: bool = False,
 ) -> type[AttentionBackend]:
     """Selects which attention backend to use and lazily imports it."""
@@ -126,7 +126,7 @@ def get_attn_backend(
     vllm_config = get_current_vllm_config()
 
     cache_config = vllm_config.cache_config
-    block_size: int | None
+    block_size: Optional[int]
     if cache_config is not None and cache_config.user_specified_block_size:
         block_size = cache_config.block_size
     else:
@@ -153,7 +153,7 @@ def get_attn_backend(
     attn_selector_config = AttentionSelectorConfig(
         head_size=head_size,
         dtype=dtype,
-        kv_cache_dtype=cast(CacheDType | None, kv_cache_dtype),
+        kv_cache_dtype=cast(Optional[CacheDType], kv_cache_dtype),
         block_size=block_size,
         use_mla=use_mla,
         has_sink=has_sink,
@@ -195,7 +195,7 @@ def get_attn_backend(
 def _cached_get_attn_backend(
     backend,
     attn_selector_config: AttentionSelectorConfig,
-    num_heads: int | None = None,
+    num_heads: Optional[int] = None,
 ) -> type[AttentionBackend]:
     from vllm.platforms import current_platform
 

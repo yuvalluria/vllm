@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Union, Any
 
 from transformers.configuration_utils import PretrainedConfig
 
@@ -24,13 +24,13 @@ class Step3p5Config(PretrainedConfig):
         moe_num_experts: int = 16,
         moe_top_k: int = 4,
         moe_layer_offset: int = 0,
-        rope_theta: float | list[float] | None = 500000,
+        rope_theta: Union[float, list][float] | None = 500000,
         rope_scaling: dict[str, Any] | None = None,
-        head_dim: int | None = None,
-        share_expert_dim: int | None = None,
+        head_dim: Optional[int] = None,
+        share_expert_dim: Optional[int] = None,
         norm_expert_weight: bool = True,
-        bos_token_id: list[int] | int | None = None,
-        eos_token_id: list[int] | int | None = None,
+        bos_token_id: list[int] | Optional[int] = None,
+        eos_token_id: list[int] | Optional[int] = None,
         moe_router_activation: str = "softmax",
         moe_router_scaling_factor: float = 1.0,
         att_impl_type: str = "GQA",
@@ -44,7 +44,7 @@ class Step3p5Config(PretrainedConfig):
         num_nextn_predict_layers: int = 0,
         swiglu_limits: list[float] | None = None,
         swiglu_limits_shared: list[float] | None = None,
-        max_position_embeddings: int | None = None,
+        max_position_embeddings: Optional[int] = None,
         **kwargs,
     ):
         self.hidden_size = hidden_size

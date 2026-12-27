@@ -7,7 +7,7 @@ import os
 import platform
 import sys
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import Optional, Union, TYPE_CHECKING, Any, NamedTuple
 
 import torch
 
@@ -171,7 +171,7 @@ class Platform:
 
     additional_env_vars: list[str] = []
 
-    _global_graph_pool: Any | None = None
+    _global_graph_pool: Optional[Any] = None
 
     @property
     def pass_key(self) -> str:
@@ -374,7 +374,7 @@ class Platform:
         cls,
         selected_backend: "AttentionBackendEnum",
         attn_selector_config: "AttentionSelectorConfig",
-        num_heads: int | None = None,
+        num_heads: Optional[int] = None,
     ) -> str:
         """Get the attention backend class of a device."""
         return ""
@@ -390,7 +390,7 @@ class Platform:
         cls,
         head_size: int,
         dtype: torch.dtype,
-        backend: "AttentionBackendEnum | None" = None,
+        backend: "Optional[AttentionBackendEnum]" = None,
     ) -> "AttentionBackendEnum":
         """
         Get the vision attention backend class of a device.
@@ -420,7 +420,7 @@ class Platform:
     def get_device_capability(
         cls,
         device_id: int = 0,
-    ) -> DeviceCapability | None:
+    ) -> Optional[DeviceCapability]:
         """Stateless version of [torch.cuda.get_device_capability][].
 
         Args:
@@ -544,7 +544,7 @@ class Platform:
 
     @classmethod
     def pre_register_and_update(
-        cls, parser: FlexibleArgumentParser | None = None
+        cls, parser: Optional[FlexibleArgumentParser] = None
     ) -> None:
         """
         Do some pre-registration or update action for the current platform.
@@ -764,7 +764,7 @@ class Platform:
             cache_config.mamba_page_size_padded = shared_page
 
     @classmethod
-    def _get_indexer_block_alignment(cls, vllm_config: "VllmConfig") -> int | None:
+    def _get_indexer_block_alignment(cls, vllm_config: "VllmConfig") -> Optional[int]:
         """Extra ``block_size`` multiple a sparse indexer needs, else ``None``.
 
         The CUDA kpool paged-MQA indexer virtually splits each storage block
@@ -820,7 +820,7 @@ class Platform:
                 kv_quant_mode=kv_quant_mode,
             ).page_size_bytes
         elif cache_config.cache_dtype.startswith("turboquant_"):
-            # TQ has a packed K|V layout; the standard FullAttentionSpec
+            # TQ has a packed Union[K, V] layout; the standard FullAttentionSpec
             # formula over-sizes it and trips unify_kv_cache_spec_page_size
             # when all attention layers are TQ. With mixed skip+TQ the skip
             # layers still use the standard layout — take max so mamba
@@ -1029,7 +1029,7 @@ class Platform:
 
     @classmethod
     def get_current_memory_usage(
-        cls, device: torch.types.Device | None = None
+        cls, device: torch.types.Optional[Device] = None
     ) -> float:
         """
         Return the memory usage in bytes.
@@ -1146,7 +1146,7 @@ class Platform:
     def validate_request(
         cls,
         processed_inputs: "EngineInput",
-        params: "SamplingParams | PoolingParams",
+        params: "Union[SamplingParams, PoolingParams]",
     ) -> None:
         """Raises if this request is unsupported on this platform"""
 
@@ -1287,7 +1287,7 @@ class Platform:
         return {}
 
     @classmethod
-    def get_nixl_memory_type(cls) -> str | None:
+    def get_nixl_memory_type(cls) -> Optional[str]:
         """
         Returns the nixl memory type for the current platform.
         """

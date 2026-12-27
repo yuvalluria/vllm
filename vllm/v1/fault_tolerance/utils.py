@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Any
 
 import msgspec
 
@@ -8,7 +8,7 @@ import msgspec
 class FaultToleranceResult(msgspec.Struct):
     request_id: str
     success: bool
-    reason: str | None = None
+    reason: Optional[str] = None
 
 
 class FaultToleranceRequest(msgspec.Struct):

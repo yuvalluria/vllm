@@ -138,7 +138,7 @@ class Olmo3PythonicToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         # All function calls start with the <function_calls> tag.
         # But since this is streaming, we may have seen only part of the tag.
         if not current_text.startswith("<"):

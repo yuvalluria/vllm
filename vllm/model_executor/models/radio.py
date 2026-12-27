@@ -12,7 +12,7 @@ import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import accumulate, repeat
-from typing import TypeAlias
+from typing import Optional, Union, TypeAlias
 
 import torch
 import torch.nn as nn
@@ -28,7 +28,7 @@ from vllm.model_executor.models.intern_vit import (
     InternVisionEncoderLayer,
 )
 
-input_dim_t: TypeAlias = int | tuple[int, int]
+input_dim_t: TypeAlias = Union[int, tuple][int, int]
 norm_t: TypeAlias = tuple[float, float, float] | torch.Tensor
 
 
@@ -63,8 +63,8 @@ class ClsToken(nn.Module):
         ndim: int,
         num_tokens: int = 1,
         enabled: bool = True,
-        register_multiple: int | None = None,
-        num_registers: int | None = None,
+        register_multiple: Optional[int] = None,
+        num_registers: Optional[int] = None,
     ):
         super().__init__()
 
@@ -116,12 +116,12 @@ class ViTPatchGenerator(nn.Module):
         abs_pos: bool = True,
         normalize_patches: bool = False,
         cls_token: bool = False,
-        max_input_dims: input_dim_t | None = None,
+        max_input_dims: Optional[input_dim_t] = None,
         pos_dropout: float = 0.0,
         return_pos_enc: bool = False,
         num_cls_tokens: int = 1,
-        register_multiple: int | None = None,
-        num_registers: int | None = None,
+        register_multiple: Optional[int] = None,
+        num_registers: Optional[int] = None,
         patch_bias: bool = False,
         temporal_patch_size: int = 1,
         separate_video_embedder: bool = True,
@@ -268,7 +268,7 @@ class ViTPatchGenerator(nn.Module):
 
     def apply_pos_enc_dynamic(
         self, patches: torch.Tensor, imgs_sizes: list[tuple[int, int]]
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if not self.abs_pos:
             return patches, None
 
@@ -343,7 +343,7 @@ class ViTPatchGenerator(nn.Module):
     def apply_pos_enc(
         self,
         patches: torch.Tensor,
-        patch_idxs: torch.Tensor | None = None,
+        patch_idxs: torch.Optional[Tensor] = None,
         input_size: tuple[int, int] | None = None,
     ) -> torch.Tensor:
         if not self.abs_pos:
@@ -367,7 +367,7 @@ class ViTPatchGenerator(nn.Module):
     def get_pos_enc(
         self,
         batch_size: int,
-        patch_idxs: torch.Tensor | None = None,
+        patch_idxs: torch.Optional[Tensor] = None,
         input_size: tuple[int, int] | None = None,
     ) -> torch.Tensor:
         if input_size is None:
@@ -476,7 +476,7 @@ class MaskMetadata:
 
 class RadioParallelAttention(InternParallelAttention):
     def forward(
-        self, x: torch.Tensor, mask_meta: MaskMetadata | None = None
+        self, x: torch.Tensor, mask_meta: Optional[MaskMetadata] = None
     ) -> torch.Tensor:
         qkv, _ = self.qkv(x)
         q, k, v = qkv.chunk(3, dim=-1)
@@ -500,7 +500,7 @@ class RadioVisionEncoderLayer(InternVisionEncoderLayer):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        mask_meta: MaskMetadata | None = None,
+        mask_meta: Optional[MaskMetadata] = None,
     ):
         hidden_states = (
             hidden_states
@@ -519,7 +519,7 @@ class RadioVisionEncoder(InternVisionEncoder):
     def forward(
         self,
         inputs_embeds: torch.Tensor,
-        mask_meta: MaskMetadata | None = None,
+        mask_meta: Optional[MaskMetadata] = None,
     ):
         hidden_states = inputs_embeds
         for encoder_layer in self.layers:
@@ -535,9 +535,9 @@ class RadioInternVisionModel(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig = None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
-        num_hidden_layers_override: int | None = None,
+        num_hidden_layers_override: Optional[int] = None,
         num_dummy_heads: int = 0,
         prefix: str = "",
     ) -> None:
@@ -576,8 +576,8 @@ class RadioInternVisionModel(nn.Module):
     def _init_img_size(
         self,
         patch_size: input_dim_t,
-        img_size: input_dim_t | None,
-    ) -> tuple[tuple[int, int] | None, tuple[int, int] | None, int | None]:
+        img_size: Optional[input_dim_t],
+    ) -> tuple[tuple[int, int] | None, tuple[int, int] | None, Optional[int]]:
         if img_size is None:
             return None, None, None
         if isinstance(img_size, int):
@@ -625,7 +625,7 @@ class RadioInternVisionModel(nn.Module):
         self,
         x: torch.Tensor,
         imgs_sizes: list[tuple[int, int]] | None = None,
-        num_frames: int | None = None,
+        num_frames: Optional[int] = None,
     ) -> torch.FloatTensor:
         T = self.temporal_patch_size
 
@@ -670,9 +670,9 @@ class RadioModel(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
-        num_hidden_layers_override: int | None = None,
+        num_hidden_layers_override: Optional[int] = None,
         num_dummy_heads: int = 0,
         prefix: str = "",
     ) -> None:
@@ -698,11 +698,11 @@ class RadioModel(nn.Module):
 
     def forward(
         self,
-        pixel_values: torch.Tensor | None = None,
-        pixel_embeds: torch.Tensor | None = None,
+        pixel_values: torch.Optional[Tensor] = None,
+        pixel_embeds: torch.Optional[Tensor] = None,
         *,
         imgs_sizes: list[tuple[int, int]] | None = None,
-        num_frames: int | None = None,
+        num_frames: Optional[int] = None,
     ) -> tuple[torch.FloatTensor, torch.FloatTensor]:
         y = self.model(
             pixel_values,

@@ -51,7 +51,7 @@ class MemoryNodeInfo:
     available_memory: int = -1
 
 
-def _read_int_file(path: str) -> int | None:
+def _read_int_file(path: str) -> Optional[int]:
     try:
         with open(path) as f:
             value = f.read().strip()
@@ -63,7 +63,7 @@ def _read_int_file(path: str) -> int | None:
 
 
 @cache
-def get_cgroup_memory_limit() -> tuple[int | None, int | None]:
+def get_cgroup_memory_limit() -> tuple[Optional[int], Optional[int]]:
     """Return (limit, usage) in bytes from cgroup, or (None, None).
 
     Supports both cgroup v2 (unified) and v1. Returns (None, None) when
@@ -234,7 +234,7 @@ def _get_cpu_list() -> list[LogicalCPUInfo]:
     # for cpu/core.  Quote them so the JSON parses; they will decode to
     # -1 and be filtered out below, triggering the synthesized fallback.
     lscpu_output = re.sub(
-        r'("(?:cpu|core)":\s*)-\s*(,|\n|\})',
+        r'("(?:Union[cpu, core])":\s*)-\s*(,|\n|\})',
         r'\1"-"\2',
         lscpu_output,
     )

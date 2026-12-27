@@ -12,7 +12,7 @@ from asyncio import FIRST_COMPLETED, AbstractEventLoop, Future, Task
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from concurrent.futures import Executor, ThreadPoolExecutor
 from functools import partial
-from typing import TYPE_CHECKING, TypeVar
+from typing import Optional, TYPE_CHECKING, TypeVar
 
 from typing_extensions import ParamSpec
 
@@ -27,7 +27,7 @@ def cancel_task_threadsafe(task: Task):
 
 def make_async(
     func: Callable[P, T],
-    executor: Executor | None = None,
+    executor: Optional[Executor] = None,
 ) -> Callable[P, Awaitable[T]]:
     """
     Take a blocking function, and run it on in an executor thread.

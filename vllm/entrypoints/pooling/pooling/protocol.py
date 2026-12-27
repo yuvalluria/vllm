@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import time
-from typing import Annotated, Generic, TypeAlias, TypeVar
+from typing import Optional, Union, Annotated, Generic, TypeAlias, TypeVar
 
 from pydantic import BeforeValidator, Field
 
@@ -31,7 +31,7 @@ class PoolingCompletionRequest(
     ClassifyRequestMixin,
     FixedMaxLenTokenizeParamsMixin,
 ):
-    task: PoolingTask | None = None
+    task: Optional[PoolingTask] = None
 
     def to_pooling_params(self):
         return PoolingParams(
@@ -48,7 +48,7 @@ class PoolingChatRequest(
     ClassifyRequestMixin,
     FixedMaxLenTokenizeParamsMixin,
 ):
-    task: PoolingTask | None = None
+    task: Optional[PoolingTask] = None
 
     def to_pooling_params(self):
         return PoolingParams(
@@ -80,7 +80,7 @@ class IOProcessorRequest(PoolingBasicRequestMixin, EncodingRequestMixin, Generic
 
 
 class IOProcessorResponse(OpenAIBaseModel, Generic[T]):
-    request_id: str | None = None
+    request_id: Optional[str] = None
     """
     The request_id associated with this response
     """
@@ -94,7 +94,7 @@ class IOProcessorResponse(OpenAIBaseModel, Generic[T]):
 
 
 PoolingRequest: TypeAlias = Annotated[
-    PoolingCompletionRequest | PoolingChatRequest | IOProcessorRequest,
+    Union[PoolingCompletionRequest, PoolingChatRequest] | IOProcessorRequest,
     BeforeValidator(reject_removed_pooling_parameters),
 ]
 

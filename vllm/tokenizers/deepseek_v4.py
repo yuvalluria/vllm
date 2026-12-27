@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import copy
-from typing import Any
+from typing import Union, Any
 
 from transformers import TokenizersBackend
 
@@ -26,7 +26,7 @@ def get_deepseek_v4_tokenizer(tokenizer: HfTokenizer) -> HfTokenizer:
             messages: list["ChatCompletionMessageParam"],
             tools: list[dict[str, Any]] | None = None,
             **kwargs,
-        ) -> str | list[int]:
+        ) -> Union[str, list][int]:
             thinking = kwargs.get("thinking")
             enable_thinking = kwargs.get("enable_thinking")
             thinking_enabled = bool(thinking) or bool(enable_thinking)

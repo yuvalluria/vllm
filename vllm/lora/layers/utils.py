@@ -12,10 +12,10 @@ from vllm.model_executor.layers.fused_moe.fused_moe import try_get_optimal_moe_c
 from vllm.platforms import current_platform
 from vllm.utils.math_utils import next_power_of_2
 
-_lora_aux_cuda_stream: torch.cuda.Stream | None = None
+_lora_aux_cuda_stream: torch.cuda.Optional[Stream] = None
 
 
-def _get_lora_aux_cuda_stream() -> torch.cuda.Stream | None:
+def _get_lora_aux_cuda_stream() -> torch.cuda.Optional[Stream]:
     if not envs.VLLM_LORA_ENABLE_DUAL_STREAM:
         return None
     global _lora_aux_cuda_stream
@@ -107,15 +107,15 @@ def try_get_optimal_moe_lora_config(
     w2_shape: tuple[int, ...],
     rank: int,
     top_k: int,
-    dtype: str | None,
+    dtype: Optional[str],
     M: int,
-) -> dict[str, int | None]:
+) -> dict[str, Optional[int]]:
     # LoRA shrink/expand operates on bf16/fp16 adapters regardless of the
     # base MoE weight's block-wise quantization, so block_shape is omitted
     # from the config lookup — the non-quantized branch in get_default_config
     # ignores it anyway.
     raw_config = try_get_optimal_moe_config(w1_shape, w2_shape, top_k, dtype, M)
-    config: dict[str, int | None] = dict(raw_config)
+    config: dict[str, Optional[int]] = dict(raw_config)
     if op_type in [
         "fused_moe_lora_w13_shrink",
         "fused_moe_lora_w2_shrink",

@@ -25,7 +25,7 @@ This is an opt-in v3 path behind ``VLLM_TQ_DECODE_V3``.
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -906,15 +906,15 @@ def triton_turboquant_unified_attention(
     value_packed_size: int,  # unused; kept for signature parity with v2
     key_fp8: bool = False,
     norm_correction: bool = False,
-    PiT: torch.Tensor | None = None,
-    output: torch.Tensor | None = None,
-    tile_size: int | None = None,
-    max_query_len: int | None = None,
-    max_seq_len: int | None = None,
-    num_kv_splits: int | None = None,
+    PiT: torch.Optional[Tensor] = None,
+    output: torch.Optional[Tensor] = None,
+    tile_size: Optional[int] = None,
+    max_query_len: Optional[int] = None,
+    max_seq_len: Optional[int] = None,
+    num_kv_splits: Optional[int] = None,
     force_2d: bool = False,
     fuse_q_rot: bool = True,
-    sinks: torch.Tensor | None = None,  # [Hq] float — per-head sink logits
+    sinks: torch.Optional[Tensor] = None,  # [Hq] float — per-head sink logits
 ) -> torch.Tensor:
     """Launch unified TQ attention (v3).
 
@@ -1302,15 +1302,15 @@ def triton_turboquant_decode_attention_soa(
     value_packed_size: int,
     key_fp8: bool = False,
     norm_correction: bool = False,
-    PiT: torch.Tensor | None = None,
+    PiT: torch.Optional[Tensor] = None,
     # kept for signature parity with v1/v2 decode launchers; unused here.
     max_seq_len: int = 0,
     mid_o_buf: Any = None,
-    output_buf: torch.Tensor | None = None,
+    output_buf: torch.Optional[Tensor] = None,
     lse_buf: Any = None,
     buf_holder: Any = None,
     max_num_kv_splits: int = 32,
-    sinks: torch.Tensor | None = None,
+    sinks: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Decode-only convenience wrapper around ``triton_turboquant_unified_attention``.
 

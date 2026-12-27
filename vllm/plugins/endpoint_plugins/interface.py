@@ -29,7 +29,7 @@ either exclude `"render"` from `required_tasks` or check for `None` in
 """
 
 from argparse import Namespace
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import Optional, TYPE_CHECKING, Protocol, runtime_checkable
 
 from fastapi import FastAPI
 from starlette.datastructures import State
@@ -70,7 +70,7 @@ class EndpointPlugin(Protocol):
         ...
 
     async def init_state(
-        self, engine_client: "EngineClient | None", state: State, args: Namespace
+        self, engine_client: "Optional[EngineClient]", state: State, args: Namespace
     ) -> None:
         """Initialize per app state consumed by this plugin's routes.
 
@@ -106,7 +106,7 @@ def attach_endpoint_plugins(
 
 
 async def init_endpoint_plugins_state(
-    engine_client: EngineClient | None, state: State, args: Namespace
+    engine_client: Optional[EngineClient], state: State, args: Namespace
 ) -> None:
     """Phase B of endpoint plugin wiring: initialize per app plugin state.
 

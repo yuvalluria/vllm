@@ -29,7 +29,7 @@ class KimiK3VisionConfig(PretrainedConfig):
         merge_type: str = "sd2_tpool",
         _attn_implementation: str = "flash_attention_2",
         mm_projector_type: str = "patchmergerv2",
-        mm_hidden_size: int | None = None,
+        mm_hidden_size: Optional[int] = None,
         projector_hidden_act: str = "gelu",
         projector_ln_eps: float = 1e-5,
         qkv_hidden_size: int = 1536,
@@ -88,8 +88,8 @@ class KimiK3Config(PretrainedConfig):
 
     def __init__(
         self,
-        text_config: dict | KimiLinearConfig | None = None,
-        vision_config: dict | KimiK3VisionConfig | None = None,
+        text_config: Union[dict, Optional][KimiLinearConfig] = None,
+        vision_config: Union[dict, Optional][KimiK3VisionConfig] = None,
         ignore_index: int = -100,
         media_placeholder_token_id: int = 163605,
         pad_token_id: int = 0,

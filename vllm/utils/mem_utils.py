@@ -79,7 +79,7 @@ def release_device_memory_under_pressure(device: torch.device) -> bool:
 
 
 class DeviceMemoryProfiler:
-    def __init__(self, device: torch.types.Device | None = None):
+    def __init__(self, device: torch.types.Optional[Device] = None):
         self.device = device
 
     def current_memory_usage(self) -> float:

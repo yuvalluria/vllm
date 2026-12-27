@@ -4,7 +4,7 @@
 
 import pickle
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Optional, TYPE_CHECKING, Any, ClassVar
 
 import pybase64 as base64
 import torch
@@ -71,7 +71,7 @@ class IPCWeightTransferUpdateInfo(WeightTransferUpdateInfo):
     """IPC handles mapping physical GPU UUID to rebuild_cuda_tensor args.
     For non-packed mode: list of per-parameter handle dicts.
     For packed mode: single handle dict for the packed buffer."""
-    ipc_handles_pickled: str | None = None
+    ipc_handles_pickled: Optional[str] = None
     """Base64-encoded pickled IPC handles, used for HTTP transport."""
     tensor_sizes: list[int] | None = None
     """Per-parameter sizes in bytes within the packed buffer.
@@ -287,7 +287,7 @@ class IPCTrainerWeightTransferEngine(TrainerWeightTransferEngine[IPCTrainerInitI
         init_info: IPCTrainerInitInfo,
         *,
         client: VLLMWeightSyncClient,
-        source: WeightSource | None = None,
+        source: Optional[WeightSource] = None,
     ) -> Self:
         if source is None:
             raise ValueError("IPC trainer weight transfer requires a WeightSource.")

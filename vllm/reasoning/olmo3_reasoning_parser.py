@@ -4,7 +4,7 @@
 import dataclasses as dt
 import enum
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import regex as re
 
@@ -31,7 +31,7 @@ class Indices:
         return self.end - self.start
 
 
-def string_overlap(a: str, b: str) -> tuple[Indices | None, Indices | None]:
+def string_overlap(a: str, b: str) -> tuple[Optional[Indices], Optional[Indices]]:
     """
     Find the longest overlap where the end of string a matches the start
     of string b.
@@ -85,7 +85,7 @@ class Olmo3ReasoningBuffer:
     # is when we switch to content state.
     state: Olmo3ReasoningState = Olmo3ReasoningState.REASONING
 
-    def process_buffer(self) -> DeltaMessage | None:
+    def process_buffer(self) -> Optional[DeltaMessage]:
         start_think_idx = self.buffer.find(self.think_start)
 
         if start_think_idx >= 0:
@@ -137,12 +137,12 @@ class Olmo3ReasoningBuffer:
         # is the length of the text buffer
         return len(self.buffer)
 
-    def add_text(self, delta_text: str) -> DeltaMessage | None:
+    def add_text(self, delta_text: str) -> Optional[DeltaMessage]:
         # we start by adding the delta text to the buffer
         self.buffer += delta_text
 
         # setting this to empty before starting
-        delta_message: DeltaMessage | None = None
+        delta_message: Optional[DeltaMessage] = None
 
         # we start by computing the overlap between the delta_text
         # and start/end of think tokens.
@@ -271,8 +271,8 @@ class Olmo3ReasoningParser(ReasoningParser):
     def extract_reasoning(
         self,
         model_output: str,
-        request: "ChatCompletionRequest | ResponsesRequest",
-    ) -> tuple[str | None, str | None]:
+        request: "Union[ChatCompletionRequest, ResponsesRequest]",
+    ) -> tuple[Optional[str], Optional[str]]:
         """Extract the reasoning content & content sections, respectively.
         If the sequence doesn't match what we expect, i.e., the model generates
         something else, all content is considered non-reasoning content.
@@ -304,7 +304,7 @@ class Olmo3ReasoningParser(ReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """Extract content using token ID sequence state machine"""
 
         delta_message = self.buffer.add_text(delta_text)

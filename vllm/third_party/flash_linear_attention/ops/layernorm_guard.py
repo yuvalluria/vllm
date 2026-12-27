@@ -191,9 +191,9 @@ class LayerNormFwdKernel(VllmJitKernel["LayerNormFwdKernel.CompileKey"]):
         x_dtype: torch.dtype
         y_dtype: torch.dtype
         weight_dtype: torch.dtype
-        bias_dtype: torch.dtype | None
-        z_dtype: torch.dtype | None
-        mean_dtype: torch.dtype | None
+        bias_dtype: torch.Optional[dtype]
+        z_dtype: torch.Optional[dtype]
+        mean_dtype: torch.Optional[dtype]
         rstd_dtype: torch.dtype
         input_variant: TritonPointerInputVariant
         stride_x_row: int
@@ -215,9 +215,9 @@ class LayerNormFwdKernel(VllmJitKernel["LayerNormFwdKernel.CompileKey"]):
         x_dtype: torch.dtype,
         y_dtype: torch.dtype,
         weight_dtype: torch.dtype,
-        bias_dtype: torch.dtype | None,
-        z_dtype: torch.dtype | None,
-        mean_dtype: torch.dtype | None,
+        bias_dtype: torch.Optional[dtype],
+        z_dtype: torch.Optional[dtype],
+        mean_dtype: torch.Optional[dtype],
         rstd_dtype: torch.dtype,
         x_aligned: bool,
         y_aligned: bool,
@@ -336,8 +336,8 @@ class LayerNormFwdKernel(VllmJitKernel["LayerNormFwdKernel.CompileKey"]):
         variant = compile_key.input_variant
 
         def pointer(
-            name: str, dtype: torch.dtype | None
-        ) -> TritonWarmupTensor | None:
+            name: str, dtype: torch.Optional[dtype]
+        ) -> Optional[TritonWarmupTensor]:
             return None if dtype is None else variant.pointer(name, dtype)
 
         warmup(
@@ -370,9 +370,9 @@ class LayerNormFwdKernel(VllmJitKernel["LayerNormFwdKernel.CompileKey"]):
         x: torch.Tensor,
         out: torch.Tensor,
         weight: torch.Tensor,
-        bias: torch.Tensor | None,
-        z: torch.Tensor | None,
-        mean: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
+        z: torch.Optional[Tensor],
+        mean: torch.Optional[Tensor],
         rstd: torch.Tensor,
         eps: float,
         group_size: int,
@@ -581,10 +581,10 @@ class RMSNormGated(nn.Module):
         self,
         hidden_size,
         eps: float = 1e-5,
-        group_size: int | None = None,
+        group_size: Optional[int] = None,
         norm_before_gate: bool = False,
-        device: torch.device | None = None,
-        dtype: torch.dtype | None = None,
+        device: torch.Optional[device] = None,
+        dtype: torch.Optional[dtype] = None,
         activation: str = "swish",
     ):
         """If group_size is not None, we do GroupNorm with each group having group_size elements.

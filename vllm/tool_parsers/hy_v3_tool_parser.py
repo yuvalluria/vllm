@@ -3,7 +3,7 @@
 
 import json
 from collections.abc import Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 import regex as re
 
@@ -141,7 +141,7 @@ class HYV3ToolParser(ToolParser):
         """Return True if the parameter's type set is exactly {"string"}.
 
         Only pure string types get partial value streaming; compound types
-        like anyOf(string | array) do not, since the partial value might
+        like anyOf(Union[string, array]) do not, since the partial value might
         end up being a JSON array or object.
         """
         arg_schema = HYV3ToolParser._get_arg_schema(function_name, arg_key, tools)
@@ -149,7 +149,7 @@ class HYV3ToolParser(ToolParser):
         return types == {"string"}
 
     @staticmethod
-    def _try_parse_bool(value: str) -> bool | None:
+    def _try_parse_bool(value: str) -> Optional[bool]:
         """Try to parse a string as bool; return None on failure."""
         lower = value.lower()
         if lower == "true":
@@ -159,7 +159,7 @@ class HYV3ToolParser(ToolParser):
         return None
 
     @staticmethod
-    def _try_parse_int(value: str) -> int | None:
+    def _try_parse_int(value: str) -> Optional[int]:
         """Try to parse a string as int; return None on failure."""
         try:
             return int(value)
@@ -167,7 +167,7 @@ class HYV3ToolParser(ToolParser):
             return None
 
     @staticmethod
-    def _try_parse_wildcard_number(value: str) -> int | float | None:
+    def _try_parse_wildcard_number(value: str) -> Union[int, Optional][float]:
         """Try to parse a string as a number (int or float).
 
         Decision rule: if the string contains '.' or 'e'/'E' (scientific
@@ -261,11 +261,11 @@ class HYV3ToolParser(ToolParser):
         ] = []  # map what has been streamed for each tool so far to a list
 
         # Streaming state: send tool name first, then return arguments at once
-        self._streaming_tool_name: str | None = None  # tool name being streamed
+        self._streaming_tool_name: Optional[str] = None  # tool name being streamed
 
         # State fields for incremental argument streaming
         self._completed_args: dict = {}  # closed {key: parsed_value}
-        self._current_arg_key: str | None = None  # key being collected
+        self._current_arg_key: Optional[str] = None  # key being collected
         self._current_arg_is_string: bool = False  # is current arg pure string?
         self._streamed_json_len: int = 0  # bytes of JSON already sent
 
@@ -413,13 +413,13 @@ class HYV3ToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         # Check whether current tokens contain the tool_calls start token
         if self.tool_calls_start_token_id not in current_token_ids:
             return DeltaMessage(content=delta_text)
 
         # Encountered tool_calls start tag; extract preceding content and buffer
-        content_delta: str | None = None
+        content_delta: Optional[str] = None
         if self.tool_calls_start_token in delta_text:
             text_parts = delta_text.split(self.tool_calls_start_token)
             self._buffer += text_parts[-1]
@@ -446,7 +446,7 @@ class HYV3ToolParser(ToolParser):
             return None
 
         # === Phase 1: Detect tool name (send when tool_sep_token is seen) ===
-        name_delta: DeltaMessage | None = None
+        name_delta: Optional[DeltaMessage] = None
         if self._streaming_tool_name is None:
             sep_idx = cur_text.find(self.tool_sep_token)
             if sep_idx == -1:
@@ -530,9 +530,9 @@ class HYV3ToolParser(ToolParser):
 
     def _extract_streaming_incremental(
         self,
-        name_delta: DeltaMessage | None,
+        name_delta: Optional[DeltaMessage],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """Incremental phase-2: scan tags in buffer, emit JSON diffs.
 
         Strategy:
@@ -571,8 +571,8 @@ class HYV3ToolParser(ToolParser):
             last_closed_end = m.end()
         tail = args_text[last_closed_end:]
 
-        partial_key: str | None = None
-        partial_value: str | None = None
+        partial_key: Optional[str] = None
+        partial_value: Optional[str] = None
 
         ak_start = tail.find(self.arg_key_start_token)
         if ak_start != -1:
@@ -629,7 +629,7 @@ class HYV3ToolParser(ToolParser):
         snapshot = "{" + ", ".join(snapshot_parts) + "}"
 
         # --- compute diff ---
-        argument_diff: str | None = None
+        argument_diff: Optional[str] = None
 
         if is_complete:
             # Tool call finished – send everything remaining.
@@ -664,7 +664,7 @@ class HYV3ToolParser(ToolParser):
                 self._streamed_json_len = end
 
         # --- construct return DeltaMessage ---
-        delta: DeltaMessage | None
+        delta: Optional[DeltaMessage]
         if name_delta is not None and argument_diff:
             nd_func = name_delta.tool_calls[0].function
             delta = DeltaMessage(

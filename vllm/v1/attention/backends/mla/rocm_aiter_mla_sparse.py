@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, Union, TYPE_CHECKING, ClassVar
 
 import numpy as np
 import torch
@@ -323,7 +323,7 @@ class ROCMAiterMLASparseBackend(AttentionBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [1, MultipleOf(16)]
 
     @staticmethod
@@ -394,12 +394,12 @@ class ROCMAiterMLASparseMetadata(AttentionMetadata):
 
     # Persistent MLA metadata (only populated when persistent mode is enabled,
     # i.e. when the aiter sparse decode kernel supports work-stealing splits).
-    work_meta_data: torch.Tensor | None = None
-    work_indptr: torch.Tensor | None = None
-    work_info_set: torch.Tensor | None = None
-    reduce_indptr: torch.Tensor | None = None
-    reduce_final_map: torch.Tensor | None = None
-    reduce_partial_map: torch.Tensor | None = None
+    work_meta_data: torch.Optional[Tensor] = None
+    work_indptr: torch.Optional[Tensor] = None
+    work_info_set: torch.Optional[Tensor] = None
+    reduce_indptr: torch.Optional[Tensor] = None
+    reduce_final_map: torch.Optional[Tensor] = None
+    reduce_partial_map: torch.Optional[Tensor] = None
 
 
 @dataclass
@@ -534,7 +534,7 @@ class ROCMAiterMLASparseMetadataBuilder(
 
         self._prev_req_extent: int = 0
         self._prev_indices_extent: int = 0
-        self._prev_metadata_key: tuple | None = None
+        self._prev_metadata_key: Optional[tuple] = None
 
     def _sparse_decode_max_split(self, max_seq_len: int) -> int:
         """Cap ``max_split_per_batch`` for the aiter sparse-MLA decode reduce.
@@ -756,14 +756,14 @@ class ROCMAiterMLASparseImpl(MLAAttentionImpl[ROCMAiterMLASparseMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA Specific Arguments
-        topk_indices_buffer: torch.Tensor | None = None,
-        indexer: "Indexer | None" = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
+        indexer: "Optional[Indexer]" = None,
         **mla_args,
     ) -> None:
         AiterMLAHelper.check_num_heads_validity(num_heads)
@@ -785,14 +785,14 @@ class ROCMAiterMLASparseImpl(MLAAttentionImpl[ROCMAiterMLASparseMetadata]):
                 )
             if not sinks.is_contiguous():
                 raise ValueError("ROCm AITER MLA sinks must be contiguous")
-        self.sinks: torch.Tensor | None = sinks
+        self.sinks: torch.Optional[Tensor] = sinks
         self.kv_cache_dtype = kv_cache_dtype
         self.kv_lora_rank: int = mla_args["kv_lora_rank"]
         self.softmax_scale = scale
         # The indexer carries the shared buffer for normal layers and tests;
         # the explicitly-passed buffer covers backbone skip layers, whose
         # indexer is not constructed (see deepseek_v2.py).
-        self.topk_indices_buffer: torch.Tensor | None = (
+        self.topk_indices_buffer: torch.Optional[Tensor] = (
             indexer.topk_indices_buffer if indexer is not None else topk_indices_buffer
         )
 
@@ -809,7 +809,7 @@ class ROCMAiterMLASparseImpl(MLAAttentionImpl[ROCMAiterMLASparseMetadata]):
         q: torch.Tensor,  # [sq, heads, d_qk]
         kv_c_and_k_pe_cache: torch.Tensor,  # [blocks, heads, d_qk]
         attn_metadata: ROCMAiterMLASparseMetadata,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         num_tokens = q.shape[0]
         base_mla_num_heads = AiterMLAHelper.get_actual_mla_num_heads(self.num_heads)
         mla_num_heads = base_mla_num_heads
@@ -1009,11 +1009,11 @@ class ROCMAiterMLASparseImpl(MLAAttentionImpl[ROCMAiterMLASparseMetadata]):
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: ROCMAiterMLASparseMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         # NOTE(lucas): for the sparse FlashMLA kernels the kernels want to use
         # MQA 576/512 approach for both prefill and decode
 

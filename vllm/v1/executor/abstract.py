@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from concurrent.futures import Future
 from functools import cached_property
-from typing import TYPE_CHECKING, Literal, TypeVar, overload
+from typing import Optional, Union, TYPE_CHECKING, Literal, TypeVar, overload
 
 import vllm.envs as envs
 from vllm.config import VllmConfig
@@ -110,8 +110,8 @@ class Executor(ABC):
         self._init_executor()
         self.is_sleeping = False
         self.sleeping_tags: set[str] = set()
-        self.kv_output_aggregator: KVOutputAggregator | None = None
-        self.ec_output_aggregator: ECOutputAggregator | None = None
+        self.kv_output_aggregator: Optional[KVOutputAggregator] = None
+        self.ec_output_aggregator: Optional[ECOutputAggregator] = None
 
     @abstractmethod
     def _init_executor(self) -> None:
@@ -162,10 +162,10 @@ class Executor(ABC):
     @overload
     def collective_rpc(
         self,
-        method: str | Callable[[WorkerBase], _R],
-        timeout: float | None = None,
+        method: Union[str, Callable][[WorkerBase], _R],
+        timeout: Optional[float] = None,
         args: tuple = (),
-        kwargs: dict | None = None,
+        kwargs: Optional[dict] = None,
         non_block: Literal[False] = False,
     ) -> list[_R]:
         """
@@ -197,10 +197,10 @@ class Executor(ABC):
     @overload
     def collective_rpc(
         self,
-        method: str | Callable[[WorkerBase], _R],
-        timeout: float | None = None,
+        method: Union[str, Callable][[WorkerBase], _R],
+        timeout: Optional[float] = None,
         args: tuple = (),
-        kwargs: dict | None = None,
+        kwargs: Optional[dict] = None,
         non_block: Literal[True] = True,
     ) -> Future[list[_R]]:
         pass
@@ -219,18 +219,18 @@ class Executor(ABC):
     @overload
     def execute_model(
         self, scheduler_output: SchedulerOutput, non_block: Literal[False] = False
-    ) -> ModelRunnerOutput | None:
+    ) -> Optional[ModelRunnerOutput]:
         pass
 
     @overload
     def execute_model(
         self, scheduler_output: SchedulerOutput, non_block: Literal[True] = True
-    ) -> Future[ModelRunnerOutput | None]:
+    ) -> Future[Optional[ModelRunnerOutput]]:
         pass
 
     def execute_model(
         self, scheduler_output: SchedulerOutput, non_block: bool = False
-    ) -> ModelRunnerOutput | None | Future[ModelRunnerOutput | None]:
+    ) -> Optional[ModelRunnerOutput] | Future[Optional[ModelRunnerOutput]]:
         output = self.collective_rpc(  # type: ignore[call-overload]
             "execute_model", args=(scheduler_output,), non_block=non_block
         )
@@ -238,19 +238,19 @@ class Executor(ABC):
 
     @overload
     def sample_tokens(
-        self, grammar_output: GrammarOutput | None, non_block: Literal[False] = False
+        self, grammar_output: Optional[GrammarOutput], non_block: Literal[False] = False
     ) -> ModelRunnerOutput:
         pass
 
     @overload
     def sample_tokens(
-        self, grammar_output: GrammarOutput | None, non_block: Literal[True] = True
+        self, grammar_output: Optional[GrammarOutput], non_block: Literal[True] = True
     ) -> Future[ModelRunnerOutput]:
         pass
 
     def sample_tokens(
-        self, grammar_output: GrammarOutput | None, non_block: bool = False
-    ) -> ModelRunnerOutput | Future[ModelRunnerOutput]:
+        self, grammar_output: Optional[GrammarOutput], non_block: bool = False
+    ) -> Union[ModelRunnerOutput, Future][ModelRunnerOutput]:
         output = self.collective_rpc(  # type: ignore[call-overload]
             "sample_tokens", args=(grammar_output,), non_block=non_block
         )
@@ -259,18 +259,18 @@ class Executor(ABC):
     def execute_dummy_batch(self) -> None:
         self.collective_rpc("execute_dummy_batch")
 
-    def take_draft_token_ids(self) -> DraftTokenIds | None:
+    def take_draft_token_ids(self) -> Optional[DraftTokenIds]:
         output: list[DraftTokenIds] = self.collective_rpc("take_draft_token_ids")
         return output[0]
 
-    def profile(self, is_start: bool = True, profile_prefix: str | None = None):
+    def profile(self, is_start: bool = True, profile_prefix: Optional[str] = None):
         self.collective_rpc("profile", args=(is_start, profile_prefix))
 
     def save_sharded_state(
         self,
         path: str,
-        pattern: str | None = None,
-        max_size: int | None = None,
+        pattern: Optional[str] = None,
+        max_size: Optional[int] = None,
     ) -> None:
         self.collective_rpc(
             "save_sharded_state",

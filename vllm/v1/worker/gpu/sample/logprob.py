@@ -110,9 +110,9 @@ def compute_topk_scores(
     logits: torch.Tensor,
     num_logprobs: int,
     sampled_token_ids: torch.Tensor,
-    cu_num_logits: list[int] | torch.Tensor | None = None,
-    logprob_token_ids_state: "LogprobTokenIdsState | None" = None,
-    expanded_idx_mapping: torch.Tensor | None = None,
+    cu_num_logits: list[int] | torch.Optional[Tensor] = None,
+    logprob_token_ids_state: "Optional[LogprobTokenIdsState]" = None,
+    expanded_idx_mapping: torch.Optional[Tensor] = None,
     max_per_req_token_ids: int = 0,
     logits_mode: bool = False,
 ) -> LogprobsTensors:

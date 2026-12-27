@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import dataclasses
 from importlib.util import find_spec
-from typing import TYPE_CHECKING, Any, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, cast
 
 import numpy as np
 import torch
@@ -88,7 +88,7 @@ class SpecDecodeBaseProposer:
         self.dtype = vllm_config.model_config.dtype
         self.max_model_len = vllm_config.model_config.max_model_len
         self.dp_rank = vllm_config.parallel_config.data_parallel_rank
-        self.eplb_state: EplbState | None = None
+        self.eplb_state: Optional[EplbState] = None
         self.num_speculative_tokens = self.speculative_config.num_speculative_tokens
 
         # We need to get the hidden size from the draft model config because
@@ -125,7 +125,7 @@ class SpecDecodeBaseProposer:
         self.constant_draft_positions: bool = False
 
         self.parallel_drafting_token_id: int = 0
-        self.parallel_drafting_hidden_state_tensor: torch.Tensor | None = None
+        self.parallel_drafting_hidden_state_tensor: torch.Optional[Tensor] = None
         if self.parallel_drafting:
             self._init_parallel_drafting_params()
         self.use_local_argmax_reduction: bool = (
@@ -136,7 +136,7 @@ class SpecDecodeBaseProposer:
         self.use_heterogeneous_vocab: bool = (
             self.speculative_config.use_heterogeneous_vocab
         )
-        self.vocab_mapping: VocabMapping | None = None
+        self.vocab_mapping: Optional[VocabMapping] = None
 
         self.max_batch_size = vllm_config.scheduler_config.max_num_seqs
         self.max_num_tokens = vllm_config.scheduler_config.max_num_batched_tokens
@@ -213,8 +213,8 @@ class SpecDecodeBaseProposer:
             self._warn_if_multimodal()
             self._raise_if_mrope()
 
-        self.is_rejected_token_mask: torch.Tensor | None = None
-        self.is_masked_token_mask: torch.Tensor | None = None
+        self.is_rejected_token_mask: torch.Optional[Tensor] = None
+        self.is_masked_token_mask: torch.Optional[Tensor] = None
         if self.needs_extra_input_slots:
             # For draft models and parallel drafting, we need to keep track of
             # which tokens are rejected to update the slot mapping with padding slots.
@@ -245,14 +245,14 @@ class SpecDecodeBaseProposer:
             self.speculative_config.rejection_sample_method == "standard"
             and self.speculative_config.draft_sample_method == "probabilistic"
         )
-        self._last_draft_probs: torch.Tensor | None = None
+        self._last_draft_probs: torch.Optional[Tensor] = None
 
         self._slot_mapping_buffer = torch.zeros(
             self.max_positions, dtype=torch.int64, device=device
         )
 
         # Determine allowed attention backends once during initialization.
-        self.allowed_attn_types: tuple | None = None
+        self.allowed_attn_types: Optional[tuple] = None
         if current_platform.is_rocm():
             from vllm.models.deepseek_v4.amd.rocm import (
                 DeepseekV4ROCMAiterMLASparseMetadata,
@@ -389,7 +389,7 @@ class SpecDecodeBaseProposer:
     def _get_slot_mapping(
         self,
         num_tokens: int,
-        slot_mapping: torch.Tensor | None = None,
+        slot_mapping: torch.Optional[Tensor] = None,
     ) -> dict[str, torch.Tensor]:
         """Return slot_mapping dict for EAGLE layers.
 
@@ -437,7 +437,7 @@ class SpecDecodeBaseProposer:
         self,
         logits: torch.Tensor,
         sampling_metadata: SamplingMetadata,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if not self._enable_probabilistic_draft_probs:
             return logits.argmax(dim=-1), None
         if sampling_metadata.all_greedy:
@@ -465,7 +465,7 @@ class SpecDecodeBaseProposer:
         self,
         hidden_states: torch.Tensor,
         sampling_metadata: SamplingMetadata,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if not self._enable_probabilistic_draft_probs or sampling_metadata.all_greedy:
             return self._greedy_sample(hidden_states), None
         logits = self.model.compute_logits(hidden_states)
@@ -492,7 +492,7 @@ class SpecDecodeBaseProposer:
             )
         return draft_token_ids, draft_probs
 
-    def take_last_draft_probs(self) -> torch.Tensor | None:
+    def take_last_draft_probs(self) -> torch.Optional[Tensor]:
         return self._last_draft_probs
 
     def propose(
@@ -506,13 +506,12 @@ class SpecDecodeBaseProposer:
         target_hidden_states: torch.Tensor,
         # [batch_size]
         next_token_ids: torch.Tensor,
-        token_indices_to_sample: torch.Tensor | None,
+        token_indices_to_sample: torch.Optional[Tensor],
         common_attn_metadata: CommonAttentionMetadata,
         sampling_metadata: SamplingMetadata,
         mm_embed_inputs: tuple[list[torch.Tensor], torch.Tensor] | None = None,
-        num_rejected_tokens_gpu: torch.Tensor | None = None,
-        slot_mappings: dict[str, torch.Tensor]
-        | list[dict[str, torch.Tensor]]
+        num_rejected_tokens_gpu: torch.Optional[Tensor] = None,
+        slot_mappings: Union[dict[str, torch.Tensor], list[dict[str, torch.Tensor]]]
         | None = None,
     ) -> torch.Tensor:
         self.num_speculative_tokens = num_speculative_tokens
@@ -813,9 +812,9 @@ class SpecDecodeBaseProposer:
         next_token_ids: torch.Tensor,
         target_positions: torch.Tensor,
         target_hidden_states: torch.Tensor,
-        token_indices_to_sample: torch.Tensor | None,
+        token_indices_to_sample: torch.Optional[Tensor],
         cad: CommonAttentionMetadata,
-        num_rejected_tokens_gpu: torch.Tensor | None,
+        num_rejected_tokens_gpu: torch.Optional[Tensor],
     ) -> tuple[int, torch.Tensor, CommonAttentionMetadata]:
         # Map target token IDs to draft vocab space (TLI algorithm)
         if self.use_heterogeneous_vocab:
@@ -1793,7 +1792,7 @@ class SpecDecodeBaseProposer:
         self,
         num_tokens: int,
         use_cudagraphs: bool = True,
-    ) -> tuple[CUDAGraphMode, int, torch.Tensor | None]:
+    ) -> tuple[CUDAGraphMode, int, torch.Optional[Tensor]]:
         cudagraph_mode, batch_desc = self.cudagraph_dispatcher.dispatch(
             num_tokens,
             valid_modes=({CUDAGraphMode.NONE} if not use_cudagraphs else None),

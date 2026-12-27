@@ -94,9 +94,9 @@ class HYV4Config(PreTrainedConfig):
     initializer_range: float = 0.006
     rms_norm_eps: float = 1e-5
     use_cache: bool = True
-    pad_token_id: int | None = 120002
-    bos_token_id: int | None = 120000
-    eos_token_id: int | list[int] | None = 120025
+    pad_token_id: Optional[int] = 120002
+    bos_token_id: Optional[int] = 120000
+    eos_token_id: Union[int, list][int] | None = 120025
     tie_word_embeddings: bool = False
     attention_bias: bool = False
     attention_dropout: float = 0.0
@@ -126,7 +126,7 @@ class HYV4Config(PreTrainedConfig):
     learnable_sink: bool = True
     learnable_sink_init: float = 0.0
     swiglu_limit: float = 10.0
-    rope_parameters: RopeParameters | dict | None = None
+    rope_parameters: Union[RopeParameters, Optional][dict] = None
     num_nextn_predict_layers: int = 1
     mtp_loss_factor: float = 0.1
 

@@ -6,7 +6,7 @@ Define LoRA functionality mixin for model runners.
 
 from collections.abc import Callable
 from contextlib import contextmanager
-from typing import TypeAlias
+from typing import Optional, Union, TypeAlias
 
 import numpy as np
 import torch
@@ -22,14 +22,14 @@ from vllm.model_executor.models import supports_lora
 from vllm.v1.worker.gpu_input_batch import InputBatch as GPUInputBatch
 from vllm.v1.worker.tpu_input_batch import InputBatch as TPUInputBatch
 
-InputBatch: TypeAlias = TPUInputBatch | GPUInputBatch
+InputBatch: TypeAlias = Union[TPUInputBatch, GPUInputBatch]
 
 logger = init_logger(__name__)
 
 
 # Defined as a mixin for GPUModelRunner
 class LoRAModelRunnerMixin:
-    lora_config: LoRAConfig | None
+    lora_config: Optional[LoRAConfig]
     get_model: Callable[[], nn.Module]
 
     def reset_lora_state(self) -> None:
@@ -90,7 +90,7 @@ class LoRAModelRunnerMixin:
         self,
         input_batch: InputBatch,
         num_scheduled_tokens: np.ndarray,
-        num_sampled_tokens: np.ndarray | None = None,
+        num_sampled_tokens: np.Optional[ndarray] = None,
         mapping_type: LoRAMappingType = LoRAMappingType.LANGUAGE,
     ) -> None:
         if num_sampled_tokens is None:
@@ -108,7 +108,7 @@ class LoRAModelRunnerMixin:
 
     @contextmanager
     def maybe_setup_dummy_loras(
-        self, lora_config: LoRAConfig | None, remove_lora: bool = True
+        self, lora_config: Optional[LoRAConfig], remove_lora: bool = True
     ):
         if lora_config is None:
             yield
@@ -148,10 +148,10 @@ class LoRAModelRunnerMixin:
     @contextmanager
     def maybe_select_dummy_loras(
         self,
-        lora_config: LoRAConfig | None,
+        lora_config: Optional[LoRAConfig],
         num_scheduled_tokens: np.ndarray,
         mapping_type: LoRAMappingType = LoRAMappingType.LANGUAGE,
-        num_sampled_tokens: np.ndarray | None = None,
+        num_sampled_tokens: np.Optional[ndarray] = None,
         num_active_loras: int = 0,
     ):
         """
@@ -252,7 +252,7 @@ class LoRAModelRunnerMixin:
     @contextmanager
     def maybe_dummy_run_with_lora(
         self,
-        lora_config: LoRAConfig | None,
+        lora_config: Optional[LoRAConfig],
         num_scheduled_tokens: np.ndarray,
         num_sampled_tokens: np.ndarray,
         remove_lora: bool = True,
@@ -282,7 +282,7 @@ class LoRAModelRunnerMixin:
         ):
             yield
 
-    def maybe_remove_all_loras(self, lora_config: LoRAConfig | None):
+    def maybe_remove_all_loras(self, lora_config: Optional[LoRAConfig]):
         if lora_config is None:
             return
         self.lora_manager.remove_all_adapters()

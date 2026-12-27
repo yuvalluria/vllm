@@ -43,7 +43,7 @@ class GumbelWatermarker(Watermarker):
         self,
         key: int,
         context_width: int = 4,
-        prf: WatermarkPRF | WatermarkPRFName = "philox",
+        prf: Union[WatermarkPRF, WatermarkPRFName] = "philox",
     ) -> None:
         prf = create_prf(prf, key) if isinstance(prf, str) else prf
         _validate_context_width(context_width)
@@ -79,7 +79,7 @@ class GumbelWatermarkDetector(WatermarkDetector):
         key: int,
         context_width: int = 4,
         p_value_threshold: float = 0.01,
-        prf: WatermarkPRF | WatermarkPRFName = "philox",
+        prf: Union[WatermarkPRF, WatermarkPRFName] = "philox",
         deduplicate_contexts: bool = True,
     ) -> None:
         prf = create_prf(prf, key) if isinstance(prf, str) else prf

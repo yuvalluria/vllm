@@ -389,8 +389,7 @@ def triton_turboquant_store(
     key_packed_size: int,
     value_quant_bits: int,
     key_fp8: bool = False,
-    centroids: torch.Tensor
-    | None = None,  # [n_centroids] float32 — required when norm_correction=True
+    centroids: torch.Optional[Tensor] = None,  # [n_centroids] float32 — required when norm_correction=True
     norm_correction: bool = False,
 ):
     """Launch TQ store kernel (FP8 or MSE path).

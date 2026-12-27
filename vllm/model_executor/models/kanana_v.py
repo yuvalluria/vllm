@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Iterable, Mapping, Sequence
 from functools import partial
-from typing import Annotated, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Literal, TypeAlias
 
 import numpy as np
 import regex as re
@@ -75,7 +75,7 @@ def build_pos_embeds(
     config: Qwen2VLVisionConfig,
     num_input_tokens: int,
     vision_hidden_size: int,
-) -> nn.Parameter | None:
+) -> nn.Optional[Parameter]:
     """Build positional embeddings for the visual encoder output."""
     if config.pos_emb:
         pos_emb = nn.Parameter(torch.zeros(1, num_input_tokens, vision_hidden_size))
@@ -293,9 +293,9 @@ class CustomQwen2VLVE(Qwen2VisionTransformer):
         self,
         pixel_values: torch.Tensor,
         grid_thw: torch.Tensor,
-        output_hidden_states: bool | None = None,
-        return_dict: bool | None = None,
-    ) -> tuple | BaseModelOutput:
+        output_hidden_states: Optional[bool] = None,
+        return_dict: Optional[bool] = None,
+    ) -> Union[tuple, BaseModelOutput]:
         """Run the vision transformer and optionally return intermediate states.
 
         Unlike the base `Qwen2VisionTransformer`, this wrapper exposes the
@@ -365,7 +365,7 @@ class CustomQwen2VLVE(Qwen2VisionTransformer):
 
 
 class KananaVProcessingInfo(BaseProcessingInfo):
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_image_size_with_most_features(self) -> ImageSize:
@@ -580,7 +580,7 @@ class KananaVMultiModalProcessor(BaseMultiModalProcessor[KananaVProcessingInfo])
 )
 class KananaVForConditionalGeneration(nn.Module, SupportsMultiModal, SupportsPP):
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<image>"
         else:
@@ -613,7 +613,7 @@ class KananaVForConditionalGeneration(nn.Module, SupportsMultiModal, SupportsPP)
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> KananaVImageInputs | None:
+    ) -> Optional[KananaVImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         vision_grid_thw = kwargs.pop("vision_grid_thw", None)
 
@@ -680,7 +680,7 @@ class KananaVForConditionalGeneration(nn.Module, SupportsMultiModal, SupportsPP)
     def _get_visual_feature_at(
         self,
         v_output: Sequence[torch.Tensor],
-        layer_index: int | Sequence[int],
+        layer_index: Union[int, Sequence][int],
     ) -> torch.Tensor:
         if isinstance(layer_index, (list, tuple)):
             visual_features = torch.stack(v_output, dim=1)[
@@ -693,7 +693,7 @@ class KananaVForConditionalGeneration(nn.Module, SupportsMultiModal, SupportsPP)
     def forward_vision(
         self,
         pixel_values: torch.Tensor,
-        image_metas: dict | None = None,
+        image_metas: Optional[dict] = None,
     ) -> torch.Tensor:
         vision_model_args = {
             "pixel_values": pixel_values,
@@ -711,7 +711,7 @@ class KananaVForConditionalGeneration(nn.Module, SupportsMultiModal, SupportsPP)
     def forward_projector(
         self,
         visual_features: torch.Tensor,
-        image_metas: dict | None = None,
+        image_metas: Optional[dict] = None,
     ) -> torch.Tensor:
         visual_embeds = self.abstractor(
             visual_features,
@@ -722,7 +722,7 @@ class KananaVForConditionalGeneration(nn.Module, SupportsMultiModal, SupportsPP)
     def forward_and_project_vision(
         self,
         pixel_values: torch.Tensor,
-        image_metas: dict | None = None,
+        image_metas: Optional[dict] = None,
     ) -> torch.Tensor:
         assert pixel_values is not None
         visual_features = self.forward_vision(pixel_values, image_metas=image_metas)
@@ -738,10 +738,10 @@ class KananaVForConditionalGeneration(nn.Module, SupportsMultiModal, SupportsPP)
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
     ):
         if intermediate_tensors is not None:

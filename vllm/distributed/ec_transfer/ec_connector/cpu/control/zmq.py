@@ -39,7 +39,7 @@ class ZmqClientConnection(ControlConnection):
     """
 
     dealer: zmq.Socket
-    monitor: zmq.Socket | None
+    monitor: zmq.Optional[Socket]
     _alive: bool = field(default=True, init=False)
 
     @property
@@ -145,7 +145,7 @@ class ZmqClientTransport:
                 logger.warning("ec: monitor poll failed for %s", addr, exc_info=True)
         return dead
 
-    def remove(self, addr: PeerAddr) -> ZmqClientConnection | None:
+    def remove(self, addr: PeerAddr) -> Optional[ZmqClientConnection]:
         """Remove and close the connection for addr, returning it (or None)."""
         conn = self._connections.pop(addr, None)
         if conn is not None:

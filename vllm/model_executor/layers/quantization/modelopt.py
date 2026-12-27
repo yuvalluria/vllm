@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from fnmatch import fnmatch
-from typing import TYPE_CHECKING, Any, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, cast
 
 import torch
 from torch.nn.parameter import Parameter
@@ -217,7 +217,7 @@ class ModelOptQuantConfigBase(QuantizationConfig):
 
     def get_quant_method(
         self, layer: torch.nn.Module, prefix: str
-    ) -> "QuantizeMethodBase | None":
+    ) -> "Optional[QuantizeMethodBase]":
         # handle kv-cache first so we can focus only on weight quantization thereafter
         if isinstance(layer, (Attention, MLAAttention)):
             return self.KVCacheMethodCls(self)
@@ -277,7 +277,7 @@ class ModelOptQuantConfigBase(QuantizationConfig):
     @staticmethod
     def _extract_modelopt_quant_algo(
         hf_quant_cfg: dict[str, Any] | None,
-    ) -> str | None:
+    ) -> Optional[str]:
         """Extract upper-cased quant_algo from a modelopt config.
 
         Returns the quant_algo string (upper-cased), or None if the config
@@ -303,10 +303,10 @@ class ModelOptQuantConfigBase(QuantizationConfig):
         cls,
         *,
         quant_method: str,
-        kv_cache_quant_method: str | None,
+        kv_cache_quant_method: Optional[str],
         exclude_modules: list[str],
         original_config: dict[str, Any],
-        group_size: int | None,
+        group_size: Optional[int],
     ) -> "ModelOptQuantConfigBase":
         raise NotImplementedError("Please implement this function in sub classes")
 
@@ -406,7 +406,7 @@ class ModelOptFp8Config(ModelOptQuantConfigBase):
         self,
         quant_method: str,
         is_checkpoint_fp8_serialized: bool,
-        kv_cache_quant_method: str | None,
+        kv_cache_quant_method: Optional[str],
         exclude_modules: list[str],
     ) -> None:
         super().__init__(exclude_modules)
@@ -442,7 +442,7 @@ class ModelOptFp8Config(ModelOptQuantConfigBase):
     @classmethod
     def override_quantization_method(
         cls, hf_quant_cfg, user_quant, hf_config=None
-    ) -> QuantizationMethods | None:
+    ) -> Optional[QuantizationMethods]:
         algo = cls._extract_modelopt_quant_algo(hf_quant_cfg)
         if algo is not None and algo == "FP8":
             return "modelopt"
@@ -453,7 +453,7 @@ class ModelOptFp8Config(ModelOptQuantConfigBase):
         cls,
         *,
         quant_method: str,
-        kv_cache_quant_method: str | None,
+        kv_cache_quant_method: Optional[str],
         exclude_modules: list[str],
         original_config: dict[str, Any],
         **kwargs: Any,
@@ -664,7 +664,7 @@ class ModelOptFp8MoEMethod(FusedMoEMethodBase):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert self.is_monolithic
         assert self.moe_kernel is not None
@@ -689,8 +689,8 @@ class ModelOptFp8MoEMethod(FusedMoEMethodBase):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert not self.is_monolithic
         assert self.moe_kernel is not None
@@ -720,7 +720,7 @@ class ModelOptNvFp4Config(ModelOptQuantConfigBase):
         self,
         quant_method: str = "NVFP4",
         is_checkpoint_nvfp4_serialized: bool = False,
-        kv_cache_quant_algo: str | None = None,
+        kv_cache_quant_algo: Optional[str] = None,
         exclude_modules: list[str] | None = None,
         group_size: int = 16,
     ) -> None:
@@ -756,7 +756,7 @@ class ModelOptNvFp4Config(ModelOptQuantConfigBase):
     @classmethod
     def override_quantization_method(
         cls, hf_quant_cfg, user_quant, hf_config=None
-    ) -> QuantizationMethods | None:
+    ) -> Optional[QuantizationMethods]:
         algo = cls._extract_modelopt_quant_algo(hf_quant_cfg)
         if algo is not None and ("NVFP4" in algo or "FP4" in algo):
             return "modelopt_fp4"
@@ -767,10 +767,10 @@ class ModelOptNvFp4Config(ModelOptQuantConfigBase):
         cls,
         *,
         quant_method: str,
-        kv_cache_quant_method: str | None,
+        kv_cache_quant_method: Optional[str],
         exclude_modules: list[str],
         original_config: dict[str, Any],
-        group_size: int | None,
+        group_size: Optional[int],
         **kwargs: Any,
     ) -> "ModelOptNvFp4Config":
         is_checkpoint_nvfp4_serialized = "NVFP4" in quant_method
@@ -1079,8 +1079,8 @@ class ModelOptNvFp4FusedMoE(FusedMoEMethodBase):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        input_ids: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         assert self.is_monolithic
         assert self.moe_kernel is not None
         return self.moe_kernel.apply_monolithic(
@@ -1104,8 +1104,8 @@ class ModelOptNvFp4FusedMoE(FusedMoEMethodBase):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert not self.is_monolithic
         assert self.moe_kernel is not None
@@ -1134,7 +1134,7 @@ class ModelOptMxFp8Config(ModelOptQuantConfigBase):
     def __init__(
         self,
         is_checkpoint_mxfp8_serialized: bool,
-        kv_cache_quant_algo: str | None,
+        kv_cache_quant_algo: Optional[str],
         exclude_modules: list[str],
     ) -> None:
         super().__init__(exclude_modules)
@@ -1163,7 +1163,7 @@ class ModelOptMxFp8Config(ModelOptQuantConfigBase):
     @classmethod
     def override_quantization_method(
         cls, hf_quant_cfg, user_quant, hf_config=None
-    ) -> QuantizationMethods | None:
+    ) -> Optional[QuantizationMethods]:
         algo = cls._extract_modelopt_quant_algo(hf_quant_cfg)
         if algo is not None and "MXFP8" in algo:
             return "modelopt_mxfp8"
@@ -1190,7 +1190,7 @@ class ModelOptMxFp8Config(ModelOptQuantConfigBase):
         cls,
         *,
         quant_method: str,
-        kv_cache_quant_method: str | None,
+        kv_cache_quant_method: Optional[str],
         exclude_modules: list[str],
         original_config: dict[str, Any],
         **kwargs: Any,
@@ -1429,7 +1429,7 @@ class ModelOptMxFp8FusedMoE(FusedMoEMethodBase):
 
     def get_fused_moe_quant_config(
         self, layer: RoutedExperts
-    ) -> FusedMoEQuantConfig | None:
+    ) -> Optional[FusedMoEQuantConfig]:
         return make_fp8_moe_quant_config(
             fp8_backend=self.mxfp8_backend,
             w1_scale=layer.w13_weight_scale,
@@ -1448,7 +1448,7 @@ class ModelOptMxFp8FusedMoE(FusedMoEMethodBase):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert self.is_monolithic
         assert self.moe_kernel is not None
@@ -1473,8 +1473,8 @@ class ModelOptMxFp8FusedMoE(FusedMoEMethodBase):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert not self.is_monolithic
         assert self.moe_kernel is not None
@@ -1510,7 +1510,7 @@ class ModelOptMixedPrecisionConfig(ModelOptQuantConfigBase):
 
     def __init__(
         self,
-        kv_cache_quant_method: str | None,
+        kv_cache_quant_method: Optional[str],
         exclude_modules: list[str],
         quantized_layers: dict[str, dict[str, Any]],
         fp8_config: ModelOptFp8Config,
@@ -1571,7 +1571,7 @@ class ModelOptMixedPrecisionConfig(ModelOptQuantConfigBase):
     @classmethod
     def override_quantization_method(
         cls, hf_quant_cfg, user_quant, hf_config=None
-    ) -> QuantizationMethods | None:
+    ) -> Optional[QuantizationMethods]:
         algo = cls._extract_modelopt_quant_algo(hf_quant_cfg)
         if algo is not None and algo == "MIXED_PRECISION":
             return "modelopt_mixed"
@@ -1582,10 +1582,10 @@ class ModelOptMixedPrecisionConfig(ModelOptQuantConfigBase):
         cls,
         *,
         quant_method: str,
-        kv_cache_quant_method: str | None,
+        kv_cache_quant_method: Optional[str],
         exclude_modules: list[str],
         original_config: dict[str, Any],
-        group_size: int | None,
+        group_size: Optional[int],
         **kwargs: Any,
     ) -> "ModelOptMixedPrecisionConfig":
         if "quantization" in original_config:
@@ -1656,7 +1656,7 @@ class ModelOptMixedPrecisionConfig(ModelOptQuantConfigBase):
             mxfp8_config=mxfp8_config,
         )
 
-    def _resolve_quant_algo(self, prefix: str) -> str | None:
+    def _resolve_quant_algo(self, prefix: str) -> Optional[str]:
         """Look up the quant_algo for a vLLM-side layer prefix.
 
         Tries three strategies in order:
@@ -1754,7 +1754,7 @@ class ModelOptMixedPrecisionConfig(ModelOptQuantConfigBase):
 
     def get_quant_method(
         self, layer: torch.nn.Module, prefix: str
-    ) -> "QuantizeMethodBase | None":
+    ) -> "Optional[QuantizeMethodBase]":
         """Return quantize-method based on layer."""
         # KV-cache quantization
         if isinstance(layer, Attention):
@@ -1849,7 +1849,7 @@ ACT = Role.ACT
 class CkptCtx:
     """Per-checkpoint facts a QuantKey cannot carry."""
 
-    group_size: int | None = None
+    group_size: Optional[int] = None
     scale_block_size: tuple[int, int] | None = None
 
 
@@ -1859,7 +1859,7 @@ class RuntimeDtypes:
 
     input_dtype: torch.dtype
     out_dtype: torch.dtype
-    marlin_input_dtype: torch.dtype | None = None
+    marlin_input_dtype: torch.Optional[dtype] = None
 
 
 @dataclass(frozen=True)
@@ -2266,7 +2266,7 @@ class KDynamicNoParam(QuantKeyScheme):
             self.reject(role)
 
 
-SCHEME_FOR: dict[QuantKey | None, QuantKeyScheme] = {
+SCHEME_FOR: dict[Optional[QuantKey], QuantKeyScheme] = {
     kNvfp4Static: KNvfp4Static(),
     kNvfp4Dynamic: KNvfp4Dynamic(),
     kFp8StaticTensorSym: KFp8StaticTensor(),

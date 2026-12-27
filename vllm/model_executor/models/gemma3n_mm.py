@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import inspect
 from collections.abc import Iterable, Mapping, Sequence, Sized
-from typing import Annotated, Any, Literal
+from typing import Optional, Union, Annotated, Any, Literal
 
 import torch
 from torch import nn
@@ -87,8 +87,8 @@ class Gemma3nImagePixelInputs(TensorSchema):
 
 
 def batch_audio_features(
-    input_features: torch.Tensor | list[torch.Tensor],
-    input_features_mask: torch.Tensor | list[torch.Tensor],
+    input_features: torch.Union[Tensor, list][torch.Tensor],
+    input_features_mask: torch.Union[Tensor, list][torch.Tensor],
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Return mel features and their validity mask as batched tensors.
 
@@ -172,7 +172,7 @@ class Gemma3nProcessingInfo(BaseProcessingInfo):
             expected_hidden_size=self._get_expected_hidden_size(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None, "audio": None}
 
     def get_max_tokens_per_item(
@@ -518,7 +518,7 @@ class Gemma3nMultimodalEmbedder(nn.Module):
 
     def __init__(
         self,
-        multimodal_config: Gemma3nAudioConfig | Gemma3nVisionConfig,
+        multimodal_config: Union[Gemma3nAudioConfig, Gemma3nVisionConfig],
         text_config: Gemma3nTextConfig,
     ):
         super().__init__()
@@ -559,8 +559,8 @@ class Gemma3nMultimodalEmbedder(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.LongTensor | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        input_ids: torch.Optional[LongTensor] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Embeds token ids or soft tokens for multimodal content into language model space.
 
@@ -665,7 +665,7 @@ class Gemma3nForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Gemma3nImageInputs | None:
+    ) -> Optional[Gemma3nImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         # TODO is this the case?
@@ -677,7 +677,7 @@ class Gemma3nForConditionalGeneration(
 
     def _parse_and_validate_audio_input(
         self, **kwargs: object
-    ) -> Gemma3nAudioInputs | None:
+    ) -> Optional[Gemma3nAudioInputs]:
         input_features_padded = kwargs.pop("input_features_padded", None)
         if input_features_padded is None:
             return None
@@ -693,7 +693,7 @@ class Gemma3nForConditionalGeneration(
 
     def _parse_and_validate_multimodal_inputs(self, **kwargs: object) -> dict:
         mm_input_by_modality: dict[
-            str, Gemma3nImageInputs | Gemma3nAudioInputs | None
+            str, Union[Gemma3nImageInputs, Optional][Gemma3nAudioInputs]
         ] = {}
 
         # Preserve the order of modalities if there are multiple of them
@@ -816,9 +816,9 @@ class Gemma3nForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # NOTE (NickLucche) Each pass needs tokens to compute PLE so we cache
         # them here, as the model  forward has only access to the input_embeds.
@@ -847,10 +847,10 @@ class Gemma3nForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> IntermediateTensors:
         if intermediate_tensors is not None:
@@ -883,7 +883,7 @@ class Gemma3nForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
@@ -901,7 +901,7 @@ class Gemma3nForConditionalGeneration(
         )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality == "image":
             return "<image_soft_token>"
         elif modality == "audio":

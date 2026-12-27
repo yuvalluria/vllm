@@ -53,9 +53,9 @@ def linear_attention_decode(
     slope_rate: torch.Tensor,
     state_indices_tensor: torch.Tensor,
     q_start: int = 0,
-    q_end: int | None = None,
+    q_end: Optional[int] = None,
     slot_start: int = 0,
-    slot_end: int | None = None,
+    slot_end: Optional[int] = None,
     block_size: int = 32,
 ) -> torch.Tensor:
     q = q[q_start:q_end].unsqueeze(2).contiguous()
@@ -78,7 +78,7 @@ def linear_attention_prefill_and_mix(
     block_size: int,
     decode_fn: Callable[..., torch.Tensor],
     prefix_fn: Callable[..., torch.Tensor],
-    layer_idx: int | None = None,
+    layer_idx: Optional[int] = None,
 ) -> torch.Tensor:
     hidden = []
     for _prefill_idx in range(getattr(attn_metadata, "num_prefills", 0)):
@@ -127,7 +127,7 @@ class MiniMaxText01LinearKernel:
         kv_caches: torch.Tensor,
         slope_rate: torch.Tensor,
         block_size: int,
-        layer_idx: int | None = None,
+        layer_idx: Optional[int] = None,
         **kwargs,
     ) -> torch.Tensor:
         slope_rate = slope_rate.to(torch.float32)
@@ -279,7 +279,7 @@ class MiniMaxText01LinearAttention(LinearAttention):
     ) -> None:
         forward_context = get_forward_context()
         attn_metadata_raw = forward_context.attn_metadata
-        attn_metadata: AttentionMetadata | None = None
+        attn_metadata: Optional[AttentionMetadata] = None
         if attn_metadata_raw is not None:
             assert isinstance(attn_metadata_raw, dict)
             attn_metadata = attn_metadata_raw.get(self.prefix)

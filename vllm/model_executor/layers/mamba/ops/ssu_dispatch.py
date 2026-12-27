@@ -71,8 +71,8 @@ def update_replayssm_ring_trackers(
     ring_start: torch.Tensor,
     prev_num_accepted: torch.Tensor,
     state_batch_indices: torch.Tensor,
-    logical_window: int | None = None,
-    ring_buffer_len: int | None = None,
+    logical_window: Optional[int] = None,
+    ring_buffer_len: Optional[int] = None,
     pad_slot_id: int = NULL_BLOCK_ID,
 ) -> None:
     """Reset selected trackers, or advance them when a window is provided."""
@@ -139,14 +139,14 @@ class MambaSSUBackend(ABC):
         C: torch.Tensor,
         D: torch.Tensor,
         dt_bias: torch.Tensor,
-        z: torch.Tensor | None = None,
+        z: torch.Optional[Tensor] = None,
         dt_softplus: bool = False,
-        state_batch_indices: torch.Tensor | None = None,
-        dst_state_batch_indices: torch.Tensor | None = None,
+        state_batch_indices: torch.Optional[Tensor] = None,
+        dst_state_batch_indices: torch.Optional[Tensor] = None,
         null_block_id: int = NULL_BLOCK_ID,
-        out: torch.Tensor | None = None,
-        num_accepted_tokens: torch.Tensor | None = None,
-        cu_seqlens: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
+        num_accepted_tokens: torch.Optional[Tensor] = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
         is_blackwell: bool = False,
     ) -> None: ...
 
@@ -176,14 +176,14 @@ class TritonSSUBackend(MambaSSUBackend):
         C: torch.Tensor,
         D: torch.Tensor,
         dt_bias: torch.Tensor,
-        z: torch.Tensor | None = None,
+        z: torch.Optional[Tensor] = None,
         dt_softplus: bool = False,
-        state_batch_indices: torch.Tensor | None = None,
-        dst_state_batch_indices: torch.Tensor | None = None,
+        state_batch_indices: torch.Optional[Tensor] = None,
+        dst_state_batch_indices: torch.Optional[Tensor] = None,
         null_block_id: int = NULL_BLOCK_ID,
-        out: torch.Tensor | None = None,
-        num_accepted_tokens: torch.Tensor | None = None,
-        cu_seqlens: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
+        num_accepted_tokens: torch.Optional[Tensor] = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
         is_blackwell: bool = False,
     ) -> None:
         self._kernel(
@@ -243,14 +243,14 @@ class FlashInferSSUBackend(MambaSSUBackend):
         C: torch.Tensor,
         D: torch.Tensor,
         dt_bias: torch.Tensor,
-        z: torch.Tensor | None = None,
+        z: torch.Optional[Tensor] = None,
         dt_softplus: bool = False,
-        state_batch_indices: torch.Tensor | None = None,
-        dst_state_batch_indices: torch.Tensor | None = None,
+        state_batch_indices: torch.Optional[Tensor] = None,
+        dst_state_batch_indices: torch.Optional[Tensor] = None,
         null_block_id: int = NULL_BLOCK_ID,
-        out: torch.Tensor | None = None,
-        num_accepted_tokens: torch.Tensor | None = None,
-        cu_seqlens: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
+        num_accepted_tokens: torch.Optional[Tensor] = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
         is_blackwell: bool = False,
     ) -> None:
         rand_seed = (
@@ -317,14 +317,14 @@ class CPUSSUBackend(MambaSSUBackend):
         C: torch.Tensor,
         D: torch.Tensor,
         dt_bias: torch.Tensor,
-        z: torch.Tensor | None = None,
+        z: torch.Optional[Tensor] = None,
         dt_softplus: bool = False,
-        state_batch_indices: torch.Tensor | None = None,
-        dst_state_batch_indices: torch.Tensor | None = None,
+        state_batch_indices: torch.Optional[Tensor] = None,
+        dst_state_batch_indices: torch.Optional[Tensor] = None,
         null_block_id: int = NULL_BLOCK_ID,
-        out: torch.Tensor | None = None,
-        num_accepted_tokens: torch.Tensor | None = None,
-        cu_seqlens: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
+        num_accepted_tokens: torch.Optional[Tensor] = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
         is_blackwell: bool = False,
     ) -> None:
         # C++ kernel: state shape expected as (nstates, nheads, dim, dstate)
@@ -355,7 +355,7 @@ _BACKEND_REGISTRY: dict[MambaBackendEnum, type[MambaSSUBackend]] = {
     MambaBackendEnum.CPU: CPUSSUBackend,
 }
 
-_mamba_ssu_backend: MambaSSUBackend | None = None
+_mamba_ssu_backend: Optional[MambaSSUBackend] = None
 
 
 _flashinfer_replayssm_kernel: Callable[..., torch.Tensor] | None = None
@@ -387,10 +387,10 @@ def selective_state_update_replayssm_flashinfer(
     ring_start: torch.Tensor,
     prev_num_accepted_tokens: torch.Tensor,
     logical_window: int,
-    D: torch.Tensor | None = None,
-    dt_bias: torch.Tensor | None = None,
+    D: torch.Optional[Tensor] = None,
+    dt_bias: torch.Optional[Tensor] = None,
     dt_softplus: bool = False,
-    state_batch_indices: torch.Tensor | None = None,
+    state_batch_indices: torch.Optional[Tensor] = None,
     null_block_id: int = NULL_BLOCK_ID,
     scratch: tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None = None,
     update_trackers: bool = True,
@@ -536,14 +536,14 @@ def selective_state_update(
     C: torch.Tensor,
     D: torch.Tensor,
     dt_bias: torch.Tensor,
-    z: torch.Tensor | None = None,
+    z: torch.Optional[Tensor] = None,
     dt_softplus: bool = False,
-    state_batch_indices: torch.Tensor | None = None,
-    dst_state_batch_indices: torch.Tensor | None = None,
+    state_batch_indices: torch.Optional[Tensor] = None,
+    dst_state_batch_indices: torch.Optional[Tensor] = None,
     null_block_id: int = NULL_BLOCK_ID,
-    out: torch.Tensor | None = None,
-    num_accepted_tokens: torch.Tensor | None = None,
-    cu_seqlens: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
+    num_accepted_tokens: torch.Optional[Tensor] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
     is_blackwell: bool = False,
 ) -> None:
     """Unified dispatch for Mamba selective state update.

@@ -31,24 +31,24 @@ def chunk_kda_prefill(
     raw_g: torch.Tensor,
     raw_beta: torch.Tensor,
     A_log: torch.Tensor,
-    g_bias: torch.Tensor | None = None,
-    scale: float | None = None,
-    initial_state: torch.Tensor | None = None,
+    g_bias: torch.Optional[Tensor] = None,
+    scale: Optional[float] = None,
+    initial_state: torch.Optional[Tensor] = None,
     output_final_state: bool = False,
-    lower_bound: float | None = None,
+    lower_bound: Optional[float] = None,
     use_qk_l2norm_in_kernel: bool = False,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
-    chunk_offsets: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
+    chunk_offsets: torch.Optional[Tensor] = None,
     use_fused_chunk: bool = False,
-    out: torch.Tensor | None = None,
-    checkpoint_state: torch.Tensor | None = None,
-    checkpoint_offsets: torch.Tensor | None = None,
-    checkpoint_state_indices: torch.Tensor | None = None,
-    state_cache: torch.Tensor | None = None,
-    state_indices: torch.Tensor | None = None,
-    has_initial_state: torch.Tensor | None = None,
-) -> tuple[torch.Tensor, torch.Tensor | None]:
+    out: torch.Optional[Tensor] = None,
+    checkpoint_state: torch.Optional[Tensor] = None,
+    checkpoint_offsets: torch.Optional[Tensor] = None,
+    checkpoint_state_indices: torch.Optional[Tensor] = None,
+    state_cache: torch.Optional[Tensor] = None,
+    state_indices: torch.Optional[Tensor] = None,
+    has_initial_state: torch.Optional[Tensor] = None,
+) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
     """Run chunk KDA from raw gate and beta projections.
 
     Args:
@@ -102,7 +102,7 @@ def chunk_kda_prefill(
     # Only the fused walk addresses the paged rows directly. The Triton path
     # gathers the rows it needs and scatters the results back here, so callers
     # pass the cache the same way for either backend.
-    scatter_to: torch.Tensor | None = None
+    scatter_to: torch.Optional[Tensor] = None
     if state_cache is not None and not fused:
         initial_state = gather_initial_states(
             state_cache, state_indices, has_initial_state

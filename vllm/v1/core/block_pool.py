@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Iterable, Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 from vllm.distributed.kv_events import (
     MEDIUM_GPU,
@@ -55,10 +55,10 @@ class BlockHashToBlockMap:
 
     def __init__(self):
         self._cache: dict[
-            BlockHashWithGroupId, KVCacheBlock | dict[int, KVCacheBlock]
+            BlockHashWithGroupId, Union[KVCacheBlock, dict][int, KVCacheBlock]
         ] = {}
 
-    def get_one_block(self, key: BlockHashWithGroupId) -> KVCacheBlock | None:
+    def get_one_block(self, key: BlockHashWithGroupId) -> Optional[KVCacheBlock]:
         """
         Gets any block with the given block hash key.
         """
@@ -103,7 +103,7 @@ class BlockHashToBlockMap:
         else:
             self._unexpected_blocks_type(blocks)
 
-    def pop(self, key: BlockHashWithGroupId, block_id: int) -> KVCacheBlock | None:
+    def pop(self, key: BlockHashWithGroupId, block_id: int) -> Optional[KVCacheBlock]:
         """
         Checks if block_hash exists and pop block_id from the cache
         """
@@ -165,7 +165,7 @@ class BlockPool:
         enable_caching: bool,
         hash_block_size: int,
         enable_kv_cache_events: bool = False,
-        metrics_collector: KVCacheMetricsCollector | None = None,
+        metrics_collector: Optional[KVCacheMetricsCollector] = None,
     ):
         assert isinstance(num_gpu_blocks, int) and num_gpu_blocks > 0
         self.num_gpu_blocks = num_gpu_blocks
@@ -300,7 +300,7 @@ class BlockPool:
 
         if self.enable_kv_cache_events:
             if num_cached_blocks == 0:
-                parent_block_hash: ExternalBlockHash | None = None
+                parent_block_hash: Optional[ExternalBlockHash] = None
             else:
                 parent_block_hash = maybe_convert_block_hash(
                     block_hashes[num_cached_blocks - 1]
@@ -345,7 +345,7 @@ class BlockPool:
         self,
         request: Request,
         block_hashes: list[ExternalBlockHash] | None,
-        parent_block_hash: ExternalBlockHash | None,
+        parent_block_hash: Optional[ExternalBlockHash],
         start_token_idx: int,
         end_token_idx: int,
         block_size: int,
@@ -415,7 +415,7 @@ class BlockPool:
 
         # Prefix-cache hits always form a contiguous prefix starting at block 0,
         # so the first (and thus the whole group's) parent block hash is None.
-        parent_block_hash: ExternalBlockHash | None = None
+        parent_block_hash: Optional[ExternalBlockHash] = None
         start_token_idx = 0
         end_token_idx = num_cached_blocks * block_size
 
@@ -451,7 +451,7 @@ class BlockPool:
         kv_cache_group_id: int,
         block_size: int,
         replace_existing_hashes: bool = False,
-    ) -> BlockHashWithGroupId | None:
+    ) -> Optional[BlockHashWithGroupId]:
         """Register a partial prefix-cache entry for an existing block.
 
         Prefix-cache keys normally identify full cache blocks. A partial entry
@@ -571,7 +571,7 @@ class BlockPool:
         self,
         request: Request,
         num_tokens: int,
-    ) -> tuple[BlockHash | None, int]:
+    ) -> tuple[Optional[BlockHash], int]:
         num_hash_blocks = num_tokens // self.hash_block_size
         parent_hash = (
             request.block_hashes[num_hash_blocks - 2] if num_hash_blocks > 1 else None
@@ -619,7 +619,7 @@ class BlockPool:
         self,
         block_hash_with_group_id: BlockHashWithGroupId,
         block: KVCacheBlock,
-        num_tokens: int | None,
+        num_tokens: Optional[int],
     ) -> None:
         if block.block_hash == block_hash_with_group_id:
             return

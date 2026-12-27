@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from itertools import product
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -74,10 +74,10 @@ def generate_inputs() -> dict[CaseKey, tuple[Any, ...]]:
     return inputs
 
 
-_pick_cache: dict[tuple[int, int], CaseKey | None] = {}
+_pick_cache: dict[tuple[int, int], Optional[CaseKey]] = {}
 
 
-def pick_config(args: tuple[Any, ...], config_keys: list[CaseKey]) -> CaseKey | None:
+def pick_config(args: tuple[Any, ...], config_keys: list[CaseKey]) -> Optional[CaseKey]:
     """Pick the best pre-tuned config for the given input shape.
 
     Selection strategy:
@@ -125,13 +125,13 @@ def baseline(
     weight: torch.Tensor,  # [num_tokens]
     scale: torch.Tensor,  # [num_tokens, 1]
     epsilon: float,
-    scale_ub: torch.Tensor | None = None,  # []
-    residual: torch.Tensor | None = None,  # [num_tokens, hidden_size]
+    scale_ub: torch.Optional[Tensor] = None,  # []
+    residual: torch.Optional[Tensor] = None,  # [num_tokens, hidden_size]
 ) -> None:
     _, hidden_size = input.shape
     quant_dtype = result.dtype
-    qtype_min: int | float
-    qtype_max: int | float
+    qtype_min: Union[int, float]
+    qtype_max: Union[int, float]
 
     if quant_dtype == torch.int8:
         qtype_min, qtype_max = get_int8_min_max()
@@ -178,8 +178,8 @@ def rms_norm_dynamic_per_token_quant(
     weight: torch.Tensor,  # [hidden_size]
     scale: torch.Tensor,  # [num_tokens, 1]
     epsilon: float,
-    scale_ub: torch.Tensor | None = None,  # []
-    residual: torch.Tensor | None = None,  # [num_tokens, hidden_size]
+    scale_ub: torch.Optional[Tensor] = None,  # []
+    residual: torch.Optional[Tensor] = None,  # [num_tokens, hidden_size]
 ) -> None:
     # This code assumes batch_dim and num_tokens are flattened
     assert input.ndim == 2
@@ -202,8 +202,8 @@ def rms_norm_dynamic_per_token_quant(
         assert residual.dtype == input.dtype
 
     quant_dtype = result.dtype
-    qtype_traits_min: int | float
-    qtype_traits_max: int | float
+    qtype_traits_min: Union[int, float]
+    qtype_traits_max: Union[int, float]
     if quant_dtype == torch.int8:
         qtype_traits_min, qtype_traits_max = get_int8_min_max()
         min_scaling_factor = get_int8_min_scaling_factor()

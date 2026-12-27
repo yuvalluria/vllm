@@ -23,7 +23,7 @@ class LoRAExpertsMixin:
     state is on lora_context or passed as arguments.
     """
 
-    _lora_context: MoELoRAContext | None = None
+    _lora_context: Optional[MoELoRAContext] = None
 
     def set_lora_context(self, ctx: MoELoRAContext) -> None:
         self._lora_context = ctx
@@ -40,7 +40,7 @@ class LoRAExpertsMixin:
         x: torch.Tensor,
         topk_ids: torch.Tensor,
         topk_weights: torch.Tensor,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         w1: torch.Tensor,
         w2: torch.Tensor,
         num_tokens: int,
@@ -48,10 +48,10 @@ class LoRAExpertsMixin:
         add_inputs: bool = True,
         swap_w13_slices: bool = False,
     ) -> tuple[
-        torch.Tensor | None,
-        torch.Tensor | None,
-        torch.Tensor | None,
-        torch.Tensor | None,
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
     ]:
         w13_lora_a_stacked = lora_context.w13_lora_a_stacked
         w13_lora_b_stacked = lora_context.w13_lora_b_stacked
@@ -101,10 +101,10 @@ class LoRAExpertsMixin:
         y: torch.Tensor,
         x: torch.Tensor,
         topk_weights: torch.Tensor,
-        sorted_token_ids_lora: torch.Tensor | None,
-        expert_ids_lora: torch.Tensor | None,
-        num_tokens_post_padded_lora: torch.Tensor | None,
-        token_lora_mapping: torch.Tensor | None,
+        sorted_token_ids_lora: torch.Optional[Tensor],
+        expert_ids_lora: torch.Optional[Tensor],
+        num_tokens_post_padded_lora: torch.Optional[Tensor],
+        token_lora_mapping: torch.Optional[Tensor],
         num_tokens: int,
         w1: torch.Tensor,
         w2: torch.Tensor,

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Sequence
-from typing import cast
+from typing import Union, cast
 
 import torch
 import torch.nn as nn
@@ -23,7 +23,7 @@ def _calculate_conv_output_length(
 
 
 def _as_list_chunk_counts(
-    chunk_counts: torch.Tensor | list[int] | list[torch.Tensor],
+    chunk_counts: torch.Union[Tensor, Union][list[int], list[torch.Tensor]],
 ) -> list[int]:
     if isinstance(chunk_counts, torch.Tensor):
         return chunk_counts.tolist()
@@ -34,7 +34,7 @@ def _as_list_chunk_counts(
 
 
 def _normalize_chunk_counts(
-    chunk_counts: torch.Tensor | list[int] | list[torch.Tensor] | None,
+    chunk_counts: torch.Union[Tensor, Union][list[int], list[torch.Tensor]] | None,
     num_chunks: int,
 ) -> list[int]:
     if chunk_counts is None:

@@ -4,7 +4,7 @@
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import vllm.envs as envs
 from vllm.compilation.cuda_graph import CUDAGraphStat
@@ -196,22 +196,22 @@ class SchedulerStats:
     current_wave: int = 0
 
     kv_cache_usage: float = 0.0
-    iteration_details: SchedulerIterationDetails | None = None
+    iteration_details: Optional[SchedulerIterationDetails] = None
 
     prefix_cache_stats: PrefixCacheStats = field(default_factory=PrefixCacheStats)
-    connector_prefix_cache_stats: PrefixCacheStats | None = None
+    connector_prefix_cache_stats: Optional[PrefixCacheStats] = None
 
     kv_cache_eviction_events: list[KVCacheEvictionEvent] = field(default_factory=list)
 
-    spec_decoding_stats: SpecDecodingStats | None = None
+    spec_decoding_stats: Optional[SpecDecodingStats] = None
     kv_connector_stats: dict[str, Any] | None = None
 
     waiting_lora_adapters: dict[str, int] = field(default_factory=dict)
     running_lora_adapters: dict[str, int] = field(default_factory=dict)
 
-    cudagraph_stats: CUDAGraphStat | None = None
+    cudagraph_stats: Optional[CUDAGraphStat] = None
 
-    perf_stats: PerfStats | None = None
+    perf_stats: Optional[PerfStats] = None
 
 
 @dataclass
@@ -242,12 +242,12 @@ class FinishedRequestStats:
     """Stats associated with a finished request."""
 
     finish_reason: "FinishReason"
-    request_id: str | None = None
+    request_id: Optional[str] = None
     e2e_latency: float = 0.0
     num_prompt_tokens: int = 0
     num_preemptions: int = 0
     num_generation_tokens: int = 0
-    max_tokens_param: int | None = None
+    max_tokens_param: Optional[int] = None
     queued_time: float = 0.0
     prefill_time: float = 0.0
     inference_time: float = 0.0
@@ -459,7 +459,7 @@ class IterationStats:
         is_prefilling: bool,
         req_stats: RequestStateStats,
         lora_states: "LoRARequestStates",
-        lora_name: str | None,
+        lora_name: Optional[str],
     ):
         num_new_generation_tokens = len(output.new_token_ids)
 
@@ -510,7 +510,7 @@ class IterationStats:
         is_prefilling: bool,
         req_stats: RequestStateStats,
         lora_states: "LoRARequestStates",
-        lora_name: str | None,
+        lora_name: Optional[str],
     ):
         # Avoid circular dependency
         from vllm.v1.engine import EngineCoreEventType
@@ -533,7 +533,7 @@ class IterationStats:
         finish_reason: "FinishReason",
         request_id: str,
         num_prompt_tokens: int,
-        max_tokens_param: int | None,
+        max_tokens_param: Optional[int],
         req_stats: RequestStateStats,
         num_cached_tokens: int = 0,
     ):
@@ -616,7 +616,7 @@ class LoRARequestStates:
         self.requests: defaultdict[str, LoRAStats] = defaultdict(LoRAStats)
 
     def _request_update(
-        self, req_id: str, lora_name: str | None, waiting: bool, running: bool
+        self, req_id: str, lora_name: Optional[str], waiting: bool, running: bool
     ):
         if not self.log_stats or lora_name is None:
             return
@@ -626,16 +626,16 @@ class LoRARequestStates:
         if lora_stats.empty:
             del self.requests[lora_name]
 
-    def request_waiting(self, req_id: str, lora_name: str | None):
+    def request_waiting(self, req_id: str, lora_name: Optional[str]):
         self._request_update(req_id, lora_name, waiting=True, running=False)
 
-    def request_running(self, req_id: str, lora_name: str | None):
+    def request_running(self, req_id: str, lora_name: Optional[str]):
         self._request_update(req_id, lora_name, waiting=False, running=True)
 
-    def request_finished(self, req_id: str, lora_name: str | None):
+    def request_finished(self, req_id: str, lora_name: Optional[str]):
         self._request_update(req_id, lora_name, waiting=False, running=False)
 
-    def update_scheduler_stats(self, scheduler_stats: SchedulerStats | None):
+    def update_scheduler_stats(self, scheduler_stats: Optional[SchedulerStats]):
         if not self.log_stats or scheduler_stats is None:
             return
         for lora_name, stats in self.requests.items():

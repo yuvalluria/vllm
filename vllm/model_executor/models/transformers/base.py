@@ -22,7 +22,7 @@ from contextlib import contextmanager
 from functools import cached_property
 from itertools import chain
 from operator import attrgetter
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import Optional, Union, TYPE_CHECKING, Any, NamedTuple
 
 import regex as re
 import torch
@@ -696,7 +696,7 @@ class Base(
             os.environ["VLLM_MLA_DISABLE"] = "1"
         return Attention
 
-    def init_parameters(self, module: nn.Module, dtype: torch.dtype | None = None):
+    def init_parameters(self, module: nn.Module, dtype: torch.Optional[dtype] = None):
         """
         If a `parameter` is on the `meta` device, then its parent
         `module` is the original module created by:
@@ -741,12 +741,12 @@ class Base(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if not self.pp_group.is_first_rank:
             assert intermediate_tensors is not None
             input_ids = None

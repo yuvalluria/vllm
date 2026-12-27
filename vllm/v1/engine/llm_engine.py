@@ -5,7 +5,7 @@ import time
 import weakref
 from collections.abc import Callable, Mapping
 from copy import copy
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch.nn as nn
 from typing_extensions import TypeVar
@@ -115,7 +115,7 @@ class LLMEngine:
             renderer=renderer,
         )
 
-        self.logger_manager: StatLoggerManager | None = None
+        self.logger_manager: Optional[StatLoggerManager] = None
         if self.log_stats:
             self.logger_manager = StatLoggerManager(
                 vllm_config=vllm_config,
@@ -223,15 +223,15 @@ class LLMEngine:
     def add_request(
         self,
         request_id: str,
-        prompt: EngineCoreRequest | PromptType | EngineInput,
-        params: SamplingParams | PoolingParams,
-        arrival_time: float | None = None,
-        lora_request: LoRARequest | None = None,
+        prompt: Union[EngineCoreRequest, PromptType] | EngineInput,
+        params: Union[SamplingParams, PoolingParams],
+        arrival_time: Optional[float] = None,
+        lora_request: Optional[LoRARequest] = None,
         tokenization_kwargs: dict[str, Any] | None = None,
         trace_headers: Mapping[str, str] | None = None,
         priority: int = 0,
-        session_id: str | None = None,
-        prompt_text: str | None = None,
+        session_id: Optional[str] = None,
+        prompt_text: Optional[str] = None,
     ) -> str:
         # Validate the request_id type.
         if not isinstance(request_id, str):
@@ -301,7 +301,7 @@ class LLMEngine:
 
         return req_id
 
-    def step(self) -> list[RequestOutput | PoolingRequestOutput]:
+    def step(self) -> list[Union[RequestOutput, PoolingRequestOutput]]:
         if self.should_execute_dummy_batch:
             self.should_execute_dummy_batch = False
             self.engine_core.execute_dummy_batch()
@@ -341,7 +341,7 @@ class LLMEngine:
 
         return processed_outputs.request_outputs
 
-    def start_profile(self, profile_prefix: str | None = None):
+    def start_profile(self, profile_prefix: Optional[str] = None):
         self.engine_core.profile(True, profile_prefix)
 
     def stop_profile(self):
@@ -391,7 +391,7 @@ class LLMEngine:
         return get_metrics_snapshot()
 
     @property
-    def tokenizer(self) -> TokenizerLike | None:
+    def tokenizer(self) -> Optional[TokenizerLike]:
         return self.renderer.tokenizer
 
     def get_tokenizer(self) -> TokenizerLike:
@@ -429,8 +429,8 @@ class LLMEngine:
 
     def collective_rpc(
         self,
-        method: str | Callable[[WorkerBase], _R],
-        timeout: float | None = None,
+        method: Union[str, Callable][[WorkerBase], _R],
+        timeout: Optional[float] = None,
         args: tuple = (),
         kwargs: dict[str, Any] | None = None,
     ) -> list[_R]:
@@ -446,7 +446,7 @@ class LLMEngine:
     def apply_model(self, func: Callable[[nn.Module], _R]) -> list[_R]:
         return self.collective_rpc("apply_model", args=(func,))
 
-    def _get_driver_model_for_cleanup(self) -> nn.Module | None:
+    def _get_driver_model_for_cleanup(self) -> nn.Optional[Module]:
         driver_worker = getattr(self.model_executor, "driver_worker", None)
         model_runner = getattr(driver_worker, "model_runner", None)
         return getattr(model_runner, "model", None)

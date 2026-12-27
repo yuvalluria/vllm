@@ -62,13 +62,13 @@ def register_nccl_symmetric_ops(pynccl_comm):
 
 class PyNcclCommunicator:
     # None for communicators built via `from_unique_id_bytes` (no process group).
-    group: ProcessGroup | StatelessProcessGroup | None
+    group: Union[ProcessGroup, Optional][StatelessProcessGroup]
 
     def __init__(
         self,
-        group: ProcessGroup | StatelessProcessGroup,
-        device: int | str | torch.device,
-        library_path: str | None = None,
+        group: Union[ProcessGroup, StatelessProcessGroup],
+        device: Union[int, str] | torch.device,
+        library_path: Optional[str] = None,
     ):
         """
         Args:
@@ -134,7 +134,7 @@ class PyNcclCommunicator:
             self.unique_id = group.broadcast_obj(self.unique_id, src=0)
         self._init_comm(device)
 
-    def _init_comm(self, device: int | str | torch.device) -> None:
+    def _init_comm(self, device: Union[int, str] | torch.device) -> None:
         """Create the communicator on `device` from the already-resolved
         `self.unique_id` / `self.rank` / `self.world_size`, then run the
         one-element warm-up all_reduce. Shared by `__init__` and
@@ -166,8 +166,8 @@ class PyNcclCommunicator:
         unique_id_bytes: bytes,
         rank: int,
         world_size: int,
-        device: int | str | torch.device,
-        library_path: str | None = None,
+        device: Union[int, str] | torch.device,
+        library_path: Optional[str] = None,
     ) -> "PyNcclCommunicator":
         """Build a communicator from pre-shared ``ncclUniqueId`` bytes.
 

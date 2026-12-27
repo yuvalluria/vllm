@@ -3,7 +3,7 @@
 
 import json
 from collections.abc import Sequence
-from typing import Any, Protocol, TypeVar
+from typing import Optional, Union, Any, Protocol, TypeVar
 
 import regex as re
 
@@ -30,7 +30,7 @@ from vllm.tool_parsers.abstract_tool_parser import (
 logger = init_logger(__name__)
 
 
-def dump_args(args: None | dict[str, Any] | str) -> str | None:
+def dump_args(args: Union[None, dict][str, Any] | str) -> Optional[str]:
     if args is None or isinstance(args, str):
         return args
     else:
@@ -38,7 +38,7 @@ def dump_args(args: None | dict[str, Any] | str) -> str | None:
 
 
 class _FunctionCallCtor(Protocol):
-    def __init__(self, *, name: str, arguments: str | None): ...
+    def __init__(self, *, name: str, arguments: Optional[str]): ...
 
 
 FuncT = TypeVar("FuncT", bound=_FunctionCallCtor)
@@ -61,8 +61,8 @@ class Granite4ToolParser(ToolParser):
         self.end_regex = re.compile(self.tc_end)
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         request = super().adjust_request(request)
         if request.tools and request.tool_choice != "none":
             # do not skip special tokens because the tool_call tokens are
@@ -211,7 +211,7 @@ class Granite4ToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         try:
             done = False
             text_segments = list[str]()

@@ -43,8 +43,8 @@ class SchedulerTransfer:
     request_id: str
     mm_hash: str
     state: SchedulerTransferState
-    spec: ECMooncakeLoadSpec | None
-    deadline: float | None
+    spec: Optional[ECMooncakeLoadSpec]
+    deadline: Optional[float]
     notified_requests: set[str] = field(default_factory=set, repr=False)
 
 
@@ -80,7 +80,7 @@ class SchedulerTransferTable:
         # go, so the destination buffer would sit pinned until the lease TTL.
         self._orphaned: list[str] = []
 
-    def get(self, transfer_id: str) -> SchedulerTransfer | None:
+    def get(self, transfer_id: str) -> Optional[SchedulerTransfer]:
         return self._records.get(transfer_id)
 
     def drain_orphaned(self) -> list[str]:
@@ -111,7 +111,7 @@ class SchedulerTransferTable:
         self,
         mm_hash: str,
         states: Iterable[SchedulerTransferState],
-    ) -> SchedulerTransfer | None:
+    ) -> Optional[SchedulerTransfer]:
         states = tuple(states)
         if len(states) == 1:
             wanted_state = states[0]
@@ -136,7 +136,7 @@ class SchedulerTransferTable:
         request_id: str,
         mm_hash: str,
         deadline: float,
-    ) -> SchedulerTransfer | None:
+    ) -> Optional[SchedulerTransfer]:
         """Track a request waiting for a push.
 
         Returns None when `transfer_id` already names a different encoding.
@@ -197,10 +197,10 @@ class SchedulerTransferTable:
     def begin_load(
         self,
         mm_hash: str,
-        transfer_id: str | None = None,
+        transfer_id: Optional[str] = None,
         request_id: str = "",
-        deadline: float | None = None,
-    ) -> SchedulerTransfer | None:
+        deadline: Optional[float] = None,
+    ) -> Optional[SchedulerTransfer]:
         record = self._records.get(transfer_id) if transfer_id else None
         if record is not None and (
             record.mm_hash != mm_hash
@@ -399,7 +399,7 @@ class SchedulerTransferTable:
         self,
         record: SchedulerTransfer,
         state: SchedulerTransferState,
-        now: float | None = None,
+        now: Optional[float] = None,
     ) -> None:
         if record.state is SchedulerTransferState.RESIDENT:
             self._resident_ids.pop(record.transfer_id, None)

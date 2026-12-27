@@ -12,7 +12,7 @@ from contextlib import AbstractContextManager, contextmanager, nullcontext
 from copy import copy, deepcopy
 from dataclasses import replace
 from functools import reduce
-from typing import TYPE_CHECKING, Any, NamedTuple, TypeAlias, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, NamedTuple, TypeAlias, cast
 
 import numpy as np
 import torch
@@ -291,13 +291,13 @@ class AsyncGPUModelRunnerOutput(AsyncModelRunnerOutput):
         self,
         model_runner_output: ModelRunnerOutput,
         sampled_token_ids: torch.Tensor,
-        logprobs_tensors: LogprobsTensors | None,
+        logprobs_tensors: Optional[LogprobsTensors],
         invalid_req_indices: list[int],
         async_output_copy_stream: torch.cuda.Stream,
         vocab_size: int,
-        routed_experts: RoutedExpertsTensors | None = None,
+        routed_experts: Optional[RoutedExpertsTensors] = None,
         check_ep_fault: bool = False,
-        num_nans: torch.Tensor | None = None,
+        num_nans: torch.Optional[Tensor] = None,
     ):
         self._model_runner_output = model_runner_output
         self._invalid_req_indices = invalid_req_indices
@@ -313,7 +313,7 @@ class AsyncGPUModelRunnerOutput(AsyncModelRunnerOutput):
         self._logprobs_tensors = logprobs_tensors
         self._routed_experts = routed_experts
         self._num_nans = num_nans
-        self._has_fault: torch.Tensor | None = None
+        self._has_fault: torch.Optional[Tensor] = None
 
         # Initiate the copy on a separate stream, but do not synchronize it.
         default_stream = torch.cuda.current_stream()
@@ -397,7 +397,7 @@ class AsyncGPUModelRunnerOutput(AsyncModelRunnerOutput):
 
 def _copy_pooler_output_to_cpu(
     raw_pooler_output: PoolerOutput, finished_mask: list[bool]
-) -> list[torch.Tensor | None]:
+) -> list[torch.Optional[Tensor]]:
     num_reqs = len(finished_mask)
 
     if isinstance(raw_pooler_output, torch.Tensor):
@@ -421,7 +421,7 @@ def _copy_pooler_output_to_cpu(
         finished_outputs = raw_pooler_output.index_select(0, index_tensor).to(
             "cpu", non_blocking=True
         )
-        partial_pooler_output: list[torch.Tensor | None] = [None] * num_reqs
+        partial_pooler_output: list[torch.Optional[Tensor]] = [None] * num_reqs
         for i, out in zip(finished_indices, finished_outputs):
             partial_pooler_output[i] = out
         return partial_pooler_output
@@ -433,7 +433,7 @@ def _copy_pooler_output_to_cpu(
             f"{len(raw_pooler_output)} != {num_reqs}."
         )
 
-    pooler_output: list[torch.Tensor | None] = [None] * num_reqs
+    pooler_output: list[torch.Optional[Tensor]] = [None] * num_reqs
     for i, (out, include) in enumerate(zip(raw_pooler_output, finished_mask)):
         if include and out is not None:
             pooler_output[i] = out.to("cpu", non_blocking=True)
@@ -485,14 +485,14 @@ class ExecuteModelState(NamedTuple):
 
     scheduler_output: "SchedulerOutput"
     logits: torch.Tensor
-    spec_decode_metadata: SpecDecodeMetadata | None
-    spec_decode_common_attn_metadata: CommonAttentionMetadata | None
+    spec_decode_metadata: Optional[SpecDecodeMetadata]
+    spec_decode_common_attn_metadata: Optional[CommonAttentionMetadata]
     hidden_states: torch.Tensor
     sample_hidden_states: torch.Tensor
     aux_hidden_states: list[torch.Tensor] | None
-    ec_connector_output: ECConnectorOutput | None
-    cudagraph_stats: CUDAGraphStat | None
-    slot_mappings: dict[str, torch.Tensor] | list[dict[str, torch.Tensor]] | None
+    ec_connector_output: Optional[ECConnectorOutput]
+    cudagraph_stats: Optional[CUDAGraphStat]
+    slot_mappings: Union[dict[str, torch.Tensor], list[dict[str, torch.Tensor]]] | None
 
 
 class GPUModelRunner(
@@ -587,7 +587,7 @@ class GPUModelRunner(
         self.use_async_scheduling = self.scheduler_config.async_scheduling
 
         # Async PP broadcast of sampled token ids, waited on in _prepare_input_ids.
-        self._pp_recv_work: torch.distributed.Work | None = None
+        self._pp_recv_work: torch.distributed.Optional[Work] = None
 
         # Sampler
         self.sampler = Sampler(
@@ -595,8 +595,8 @@ class GPUModelRunner(
             use_fp64_gumbel=self.model_config.use_fp64_gumbel,
         )
 
-        self.eplb_state: EplbState | None = None
-        self._moe_model: MixtureOfExperts | None = None
+        self.eplb_state: Optional[EplbState] = None
+        self._moe_model: Optional[MixtureOfExperts] = None
         # NOTE(yongji): flag to temporarily disable EPLB during scaling up/down
         self.eep_eplb_suppressed = False
         """
@@ -618,7 +618,7 @@ class GPUModelRunner(
         self.late_interaction_runner = LateInteractionRunner()
 
         # Encoder CUDA graph manager (initialized after model load if enabled)
-        self.encoder_cudagraph_manager: EncoderCudaGraphManager | None = None
+        self.encoder_cudagraph_manager: Optional[EncoderCudaGraphManager] = None
 
         self.use_aux_hidden_state_outputs = False
         # Set up speculative decoding.
@@ -627,16 +627,11 @@ class GPUModelRunner(
         # layers in the draft model.
         if self.speculative_config and get_pp_group().is_last_rank:
             self.drafter: (
-                NgramProposer  # noqa: F823
-                | NgramProposerGPU
-                | SuffixDecodingProposer
-                | EagleProposer
-                | DFlashProposer
-                | DraftModelProposer
-                | MedusaProposer
-                | ExtractHiddenStatesProposer
-                | Gemma4Proposer
-                | Step3p5MTPProposer
+                NgramProposer  # noqa: Union[F823, NgramProposerGPU]
+                | Union[SuffixDecodingProposer, EagleProposer]
+                | Union[DFlashProposer, DraftModelProposer]
+                | Union[MedusaProposer, ExtractHiddenStatesProposer]
+                | Union[Gemma4Proposer, Step3p5MTPProposer]
             )
             if self.speculative_config.method == "custom_class":
                 self.drafter = create_custom_proposer(  # type: ignore[assignment]
@@ -704,7 +699,7 @@ class GPUModelRunner(
 
         self.num_spec_tokens = 0
         self.prev_num_spec_tokens = 0
-        self.valid_sampled_token_count_gpu: torch.Tensor | None = None
+        self.valid_sampled_token_count_gpu: torch.Optional[Tensor] = None
         if self.speculative_config:
             self.num_spec_tokens = self.speculative_config.num_speculative_tokens
             self.prev_num_spec_tokens = self.num_spec_tokens
@@ -733,7 +728,7 @@ class GPUModelRunner(
         # in `initialize_kv_cache` if the block_sizes here is different from
         # the block_sizes in the kv cache config.
         logits_processors = model_config.logits_processors
-        custom_logitsprocs: Sequence[str | type[LogitsProcessor]] = (
+        custom_logitsprocs: Sequence[Union[str, type][LogitsProcessor]] = (
             tuple(logits_processors) if logits_processors is not None else ()
         )
         placeholder_block_size = (
@@ -783,10 +778,10 @@ class GPUModelRunner(
 
         # Separate cuda stream for overlapping transfer of sampled token ids from
         # GPU to CPU when async scheduling is enabled.
-        self.async_output_copy_stream: torch.cuda.Stream | None = None
+        self.async_output_copy_stream: torch.cuda.Optional[Stream] = None
         # cuda event to synchronize use of reused CPU tensors between steps
         # when async scheduling is enabled.
-        self.prepare_inputs_event: torch.Event | None = None
+        self.prepare_inputs_event: torch.Optional[Event] = None
         if self.use_async_scheduling:
             self.async_output_copy_stream = torch.cuda.Stream()
             # Blocking (sleep) event to avoid busy-polling the CUDA driver lock;
@@ -875,7 +870,7 @@ class GPUModelRunner(
             )
 
         # None in the first PP rank. The rest are set after load_model.
-        self.intermediate_tensors: IntermediateTensors | None = None
+        self.intermediate_tensors: Optional[IntermediateTensors] = None
 
         # OPTIMIZATION: Cache the arange tensors rather than creating them
         # every step. Keep in int64 to avoid overflow with long context.
@@ -910,7 +905,7 @@ class GPUModelRunner(
             else None
         )
 
-        self.reorder_batch_threshold: int | None = None
+        self.reorder_batch_threshold: Optional[int] = None
 
         # Attention layers that are only in the KVCacheConfig of the runner
         # (e.g., KV sharing, encoder-only attention), but not in the
@@ -918,14 +913,14 @@ class GPUModelRunner(
         self.runner_only_attn_layers: set[str] = set()
 
         # Cached outputs.
-        self._draft_token_ids: list[list[int]] | torch.Tensor | None = None
-        self._draft_probs: torch.Tensor | None = None
+        self._draft_token_ids: list[list[int]] | torch.Optional[Tensor] = None
+        self._draft_probs: torch.Optional[Tensor] = None
         self._draft_prob_req_ids: list[str] | None = None
         # N-gram GPU path: async D2H buffer/event for per-request valid draft counts.
-        self._num_valid_draft_tokens: torch.Tensor | None = None
-        self._num_valid_draft_tokens_cpu: torch.Tensor | None = None
-        self._num_valid_draft_tokens_event: torch.cuda.Event | None = None
-        self._num_valid_draft_tokens_copy_stream: torch.cuda.Stream | None = None
+        self._num_valid_draft_tokens: torch.Optional[Tensor] = None
+        self._num_valid_draft_tokens_cpu: torch.Optional[Tensor] = None
+        self._num_valid_draft_tokens_event: torch.cuda.Optional[Event] = None
+        self._num_valid_draft_tokens_copy_stream: torch.cuda.Optional[Stream] = None
         if (
             self.speculative_config is not None
             and self.speculative_config.use_ngram_gpu()
@@ -947,15 +942,15 @@ class GPUModelRunner(
 
         # Pre-allocated tensor for copying valid sampled token counts to CPU,
         # with dedicated stream for overlapping and event for coordination.
-        self.valid_sampled_token_count_event: torch.Event | None = None
-        self.valid_sampled_token_count_copy_stream: torch.cuda.Stream | None = None
+        self.valid_sampled_token_count_event: torch.Optional[Event] = None
+        self.valid_sampled_token_count_copy_stream: torch.cuda.Optional[Stream] = None
         # We also copy the drafted tokens to the CPU asynchronously,
         # in case we need them for structured outputs.
-        self.draft_token_ids_event: torch.Event | None = None
-        self.draft_token_ids_copy_stream: torch.cuda.Stream | None = None
-        self.valid_sampled_token_count_cpu: torch.Tensor | None = None
-        self.draft_token_ids_cpu: torch.Tensor | None = None
-        self.num_accepted_tokens_event: torch.Event | None = None
+        self.draft_token_ids_event: torch.Optional[Event] = None
+        self.draft_token_ids_copy_stream: torch.cuda.Optional[Stream] = None
+        self.valid_sampled_token_count_cpu: torch.Optional[Tensor] = None
+        self.draft_token_ids_cpu: torch.Optional[Tensor] = None
+        self.num_accepted_tokens_event: torch.Optional[Event] = None
         if self.num_spec_tokens:
             self.draft_token_ids_event = torch.Event()
             self.num_accepted_tokens_event = torch.Event()
@@ -981,12 +976,12 @@ class GPUModelRunner(
         set_offloader(create_offloader(self.offload_config))
 
         # Ephemeral state transferred between execute_model() and sample_tokens().
-        self.execute_model_state: ExecuteModelState | None = None
-        self.kv_connector_output: KVConnectorOutput | None = None
+        self.execute_model_state: Optional[ExecuteModelState] = None
+        self.kv_connector_output: Optional[KVConnectorOutput] = None
         self.mamba_state_idx: dict[str, int] = {}
-        self._mamba_bufs: mamba_utils.MambaBuffers | None = None
-        self._mamba_state_copy_funcs: MambaStateCopyFuncsByType | None = None
-        self.mamba_prev_last_scheduled_idx: CpuGpuBuffer | None = None
+        self._mamba_bufs: mamba_utils.Optional[MambaBuffers] = None
+        self._mamba_state_copy_funcs: Optional[MambaStateCopyFuncsByType] = None
+        self.mamba_prev_last_scheduled_idx: Optional[CpuGpuBuffer] = None
         if self.cache_config.mamba_cache_mode == "all" and self.num_spec_tokens > 0:
             self.mamba_prev_last_scheduled_idx = self._make_buffer(
                 self.max_num_reqs, dtype=torch.int32
@@ -1029,7 +1024,7 @@ class GPUModelRunner(
             return self.positions[num_tokens]
 
     def _make_buffer(
-        self, *size: int | torch.SymInt, dtype: torch.dtype, numpy: bool = True
+        self, *size: Union[int, torch].SymInt, dtype: torch.dtype, numpy: bool = True
     ) -> CpuGpuBuffer:
         return CpuGpuBuffer(
             *size,
@@ -1170,7 +1165,7 @@ class GPUModelRunner(
     def _on_request_state_removed(
         self,
         req_id: str,
-        req_state: CachedRequestState | None,
+        req_state: Optional[CachedRequestState],
     ) -> None:
         """Hook for platform runners to clean request-scoped side caches."""
         del req_id, req_state
@@ -1183,7 +1178,7 @@ class GPUModelRunner(
         for mm_hash in scheduler_output.free_encoder_mm_hashes:
             self.encoder_cache.pop(mm_hash, None)
 
-    def _update_states(self, scheduler_output: "SchedulerOutput") -> Callable | None:
+    def _update_states(self, scheduler_output: "SchedulerOutput") -> Optional[Callable]:
         """Update the cached states and the persistent batch with the scheduler
         output.
 
@@ -1721,7 +1716,7 @@ class GPUModelRunner(
         self,
         num_tokens: np.ndarray,
         arange_out: np.ndarray,
-        cumsum_dtype: np.dtype | None = None,
+        cumsum_dtype: np.Optional[dtype] = None,
     ) -> np.ndarray:
         """Get the cumulative sum and batched arange of the given array.
         E.g., [2, 5, 3] -> [2, 7, 10], arange written to
@@ -1900,7 +1895,7 @@ class GPUModelRunner(
         kv_cache_spec: KVCacheSpec,
         num_reqs: int,
         for_cudagraph_capture: bool = False,
-    ) -> tuple[torch.Tensor | None, np.ndarray | None]:
+    ) -> tuple[torch.Optional[Tensor], np.Optional[ndarray]]:
         if not isinstance(kv_cache_spec, CrossAttentionSpec):
             return None, None
 
@@ -1945,7 +1940,7 @@ class GPUModelRunner(
         num_scheduled_tokens: np.ndarray,
     ) -> tuple[
         torch.Tensor,
-        SpecDecodeMetadata | None,
+        Optional[SpecDecodeMetadata],
         int,
     ]:
         """
@@ -2270,17 +2265,17 @@ class GPUModelRunner(
         num_tokens: int,
         num_reqs: int,
         max_query_len: int,
-        num_tokens_padded: int | None = None,
-        num_reqs_padded: int | None = None,
-        ubatch_slices: UBatchSlices | None = None,
-        logits_indices: torch.Tensor | None = None,
-        max_num_sampled_tokens: int | None = None,
+        num_tokens_padded: Optional[int] = None,
+        num_reqs_padded: Optional[int] = None,
+        ubatch_slices: Optional[UBatchSlices] = None,
+        logits_indices: torch.Optional[Tensor] = None,
+        max_num_sampled_tokens: Optional[int] = None,
         use_spec_decode: bool = False,
         for_cudagraph_capture: bool = False,
         num_scheduled_tokens: dict[str, int] | None = None,
         cascade_attn_prefix_lens: list[list[int]] | None = None,
         slot_mappings: dict[int, torch.Tensor] | None = None,
-    ) -> tuple[PerLayerAttnMetadata, CommonAttentionMetadata | None]:
+    ) -> tuple[PerLayerAttnMetadata, Optional[CommonAttentionMetadata]]:
         """
         Returns:
             tuple[attn_metadata, spec_decode_common_attn_metadata]
@@ -2488,7 +2483,7 @@ class GPUModelRunner(
             kv_cache_gid: int,
             attn_gid: int,
             common_attn_metadata: CommonAttentionMetadata,
-            ubid: int | None = None,
+            ubid: Optional[int] = None,
         ) -> None:
             attn_group = self.attn_groups[kv_cache_gid][attn_gid]
             builder = attn_group.get_metadata_builder(ubid or 0)
@@ -2954,7 +2949,7 @@ class GPUModelRunner(
         self,
         mm_hash: str,
         output: torch.Tensor,
-        ec_manager_metadata: "EncoderCacheManagerMetadata | None",
+        ec_manager_metadata: "Optional[EncoderCacheManagerMetadata]",
         free_encoder_mm_hashes: list[str],
     ) -> None:
         """Store an encoder output for later multimodal embedding gather."""
@@ -3180,7 +3175,7 @@ class GPUModelRunner(
 
         return encoder_outputs
 
-    def _get_encoder_output_from_cache(self, mm_hash: str) -> torch.Tensor | None:
+    def _get_encoder_output_from_cache(self, mm_hash: str) -> torch.Optional[Tensor]:
         """Return a cached encoder output for multimodal
         embedding gather."""
         return self.encoder_cache.get(mm_hash, None)
@@ -3306,7 +3301,7 @@ class GPUModelRunner(
             return self.model.unwrap()
         return self.model
 
-    def get_draft_model(self) -> nn.Module | None:
+    def get_draft_model(self) -> nn.Optional[Module]:
         drafter = getattr(self, "drafter", None)
         if drafter is None:
             return None
@@ -3315,7 +3310,7 @@ class GPUModelRunner(
             model, (CUDAGraphWrapper, UBatchWrapper, BreakableCUDAGraphWrapper)
         ):
             return cast(nn.Module, model.unwrap())
-        return cast(nn.Module | None, model)
+        return cast(nn.Optional[Module], model)
 
     def get_supported_generation_tasks(self) -> list[GenerationTask]:
         model = self.get_model()
@@ -3355,7 +3350,7 @@ class GPUModelRunner(
     def sync_and_gather_intermediate_tensors(
         self,
         num_tokens: int,
-        intermediate_tensors: IntermediateTensors | None,
+        intermediate_tensors: Optional[IntermediateTensors],
         sync_self: bool,
     ) -> IntermediateTensors:
         assert self.intermediate_tensors is not None
@@ -3412,8 +3407,8 @@ class GPUModelRunner(
         hidden_states: torch.Tensor,
         num_scheduled_tokens: int,
         num_scheduled_tokens_np: np.ndarray,
-        kv_connector_output: KVConnectorOutput | None,
-    ) -> ModelRunnerOutput | AsyncModelRunnerOutput:
+        kv_connector_output: Optional[KVConnectorOutput],
+    ) -> Union[ModelRunnerOutput, AsyncModelRunnerOutput]:
         num_reqs = self.input_batch.num_reqs
         assert num_reqs == len(self.input_batch.pooling_params), (
             "Either all or none of the requests in a batch must be pooling request"
@@ -3480,7 +3475,7 @@ class GPUModelRunner(
 
     def _prepare_mm_inputs(
         self, num_tokens: int
-    ) -> tuple[torch.Tensor | None, torch.Tensor]:
+    ) -> tuple[torch.Optional[Tensor], torch.Tensor]:
         if self.model.requires_raw_input_tokens:
             input_ids = self.input_ids.gpu[:num_tokens]
         else:
@@ -3493,14 +3488,14 @@ class GPUModelRunner(
         self,
         scheduler_output: "SchedulerOutput",
         num_input_tokens: int,  # Padded
-        intermediate_tensors: IntermediateTensors | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
     ) -> tuple[
-        torch.Tensor | None,
-        torch.Tensor | None,
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
         torch.Tensor,
-        IntermediateTensors | None,
+        Optional[IntermediateTensors],
         dict[str, Any],
-        ECConnectorOutput | None,
+        Optional[ECConnectorOutput],
     ]:
         num_scheduled_tokens = scheduler_output.total_num_scheduled_tokens
         is_first_rank = get_pp_group().is_first_rank
@@ -3636,8 +3631,8 @@ class GPUModelRunner(
 
     def _sample(
         self,
-        logits: torch.Tensor | None,
-        spec_decode_metadata: SpecDecodeMetadata | None,
+        logits: torch.Optional[Tensor],
+        spec_decode_metadata: Optional[SpecDecodeMetadata],
     ) -> SamplerOutput:
         # Sample the next token and get logprobs if needed.
         sampling_metadata = self.input_batch.sampling_metadata
@@ -3669,20 +3664,20 @@ class GPUModelRunner(
         self,
         scheduler_output: "SchedulerOutput",
         sampler_output: SamplerOutput,
-        logits: torch.Tensor | None,
+        logits: torch.Optional[Tensor],
         hidden_states: torch.Tensor,
         num_scheduled_tokens: int,
     ) -> tuple[
         dict[str, int],
-        torch.Tensor | None,
-        LogprobsLists | None,
+        torch.Optional[Tensor],
+        Optional[LogprobsLists],
         list[list[int]],
-        dict[str, LogprobsTensors | None],
+        dict[str, Optional[LogprobsTensors]],
         list[str],
         dict[str, int],
         list[int],
     ]:
-        num_nans: torch.Tensor | None = None
+        num_nans: torch.Optional[Tensor] = None
         num_nans_in_logits: dict[str, int] = {}
         if envs.VLLM_COMPUTE_NANS_IN_LOGITS:
             if self.use_async_scheduling:
@@ -3833,10 +3828,10 @@ class GPUModelRunner(
 
     def _model_forward(
         self,
-        input_ids: torch.Tensor | None = None,
-        positions: torch.Tensor | None = None,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
+        positions: torch.Optional[Tensor] = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **model_kwargs: dict[str, Any],
     ) -> Any:
         """Helper method to call the model forward pass.
@@ -3869,7 +3864,7 @@ class GPUModelRunner(
         uniform_decode_query_len: int,
         num_tokens: int,
         num_reqs: int,
-        force_uniform_decode: bool | None = None,
+        force_uniform_decode: Optional[bool] = None,
     ) -> bool:
         """
         Checks if it's a decode batch with same amount scheduled tokens
@@ -3940,16 +3935,16 @@ class GPUModelRunner(
         force_eager: bool = False,
         # For cudagraph capture TODO(lucas): Refactor how we capture cudagraphs (will
         # be improved in model runner v2)
-        force_uniform_decode: bool | None = None,
-        force_has_lora: bool | None = None,
-        force_num_active_loras: int | None = None,
+        force_uniform_decode: Optional[bool] = None,
+        force_has_lora: Optional[bool] = None,
+        force_num_active_loras: Optional[int] = None,
         num_encoder_reqs: int = 0,
     ) -> tuple[
         CUDAGraphMode,
         BatchDescriptor,
         bool,
-        torch.Tensor | None,
-        CUDAGraphStat | None,
+        torch.Optional[Tensor],
+        Optional[CUDAGraphStat],
     ]:
         uniform_decode = self._is_uniform_decode(
             max_num_scheduled_tokens=max_num_scheduled_tokens,
@@ -4084,10 +4079,10 @@ class GPUModelRunner(
         num_tokens_padded: int,
         num_reqs_padded: int,
         num_tokens_unpadded: int,
-        ubatch_slices: "UBatchSlices | None" = None,
+        ubatch_slices: "Optional[UBatchSlices]" = None,
     ) -> tuple[
         dict[int, torch.Tensor] | None,
-        dict[str, torch.Tensor] | list[dict[str, torch.Tensor]] | None,
+        Union[dict[str, torch.Tensor], list[dict[str, torch.Tensor]]] | None,
     ]:
         """
         Build slot mappings in both formats needed by the system.
@@ -4166,8 +4161,8 @@ class GPUModelRunner(
     def execute_model(
         self,
         scheduler_output: "SchedulerOutput",
-        intermediate_tensors: IntermediateTensors | None = None,
-    ) -> ModelRunnerOutput | AsyncModelRunnerOutput | IntermediateTensors | None:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+    ) -> Union[ModelRunnerOutput, AsyncModelRunnerOutput] | Optional[IntermediateTensors]:
         if self.execute_model_state is not None:
             raise RuntimeError(
                 "State error: sample_tokens() must be called "
@@ -4527,7 +4522,7 @@ class GPUModelRunner(
         return None
 
     def _input_fits_in_drafter(
-        self, common_attn_metadata: CommonAttentionMetadata | None
+        self, common_attn_metadata: Optional[CommonAttentionMetadata]
     ) -> bool:
         if common_attn_metadata is None:
             return False
@@ -4543,8 +4538,8 @@ class GPUModelRunner(
 
     @torch.inference_mode
     def sample_tokens(
-        self, grammar_output: "GrammarOutput | None"
-    ) -> ModelRunnerOutput | AsyncModelRunnerOutput | IntermediateTensors:
+        self, grammar_output: "Optional[GrammarOutput]"
+    ) -> Union[ModelRunnerOutput, AsyncModelRunnerOutput] | IntermediateTensors:
         if self.execute_model_state is None:
             kv_connector_output = self.kv_connector_output
             self.kv_connector_output = None
@@ -4639,10 +4634,8 @@ class GPUModelRunner(
                 # as inputs, and does not need to wait for bookkeeping to finish.
                 assert isinstance(
                     self.drafter,
-                    EagleProposer
-                    | DFlashProposer
-                    | DraftModelProposer
-                    | ExtractHiddenStatesProposer
+                    Union[EagleProposer, DFlashProposer]
+                    | Union[DraftModelProposer, ExtractHiddenStatesProposer]
                     | Gemma4Proposer,
                 )
                 sampled_token_ids = sampler_output.sampled_token_ids
@@ -4735,10 +4728,8 @@ class GPUModelRunner(
                 # Prevent hang when DP ranks disagree on input_fits_in_drafter
                 assert isinstance(
                     self.drafter,
-                    EagleProposer
-                    | DFlashProposer
-                    | DraftModelProposer
-                    | ExtractHiddenStatesProposer
+                    Union[EagleProposer, DFlashProposer]
+                    | Union[DraftModelProposer, ExtractHiddenStatesProposer]
                     | Gemma4Proposer,
                 )
                 self.drafter.dummy_run(num_tokens=1)
@@ -4874,7 +4865,7 @@ class GPUModelRunner(
             self.input_batch.num_tokens_no_spec[i] = pos + 1
         self.input_batch.prev_req_id_to_index = prev_req_id_to_index
 
-    def take_draft_token_ids(self) -> DraftTokenIds | None:
+    def take_draft_token_ids(self) -> Optional[DraftTokenIds]:
         if not self.num_spec_tokens or not self._draft_token_req_ids:
             return None
         draft_token_ids, req_ids = self._get_draft_token_ids_cpu()
@@ -4968,7 +4959,7 @@ class GPUModelRunner(
 
     def _get_spec_decode_draft_probs(
         self, spec_decode_metadata: SpecDecodeMetadata
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if self._draft_probs is None or self._draft_prob_req_ids is None:
             return None
 
@@ -4998,14 +4989,14 @@ class GPUModelRunner(
     def propose_draft_token_ids(
         self,
         scheduler_output: "SchedulerOutput",
-        sampled_token_ids: torch.Tensor | list[list[int]],
+        sampled_token_ids: torch.Union[Tensor, list][list[int]],
         sampling_metadata: SamplingMetadata,
         hidden_states: torch.Tensor,
         sample_hidden_states: torch.Tensor,
         aux_hidden_states: list[torch.Tensor] | None,
-        spec_decode_metadata: SpecDecodeMetadata | None,
+        spec_decode_metadata: Optional[SpecDecodeMetadata],
         common_attn_metadata: CommonAttentionMetadata,
-        slot_mappings: dict[str, torch.Tensor] | list[dict[str, torch.Tensor]] | None,
+        slot_mappings: Union[dict[str, torch.Tensor], list[dict[str, torch.Tensor]]] | None,
     ) -> list[list[int]] | torch.Tensor:
         num_scheduled_tokens = scheduler_output.total_num_scheduled_tokens
         spec_config = self.speculative_config
@@ -5145,7 +5136,7 @@ class GPUModelRunner(
         ):
             assert isinstance(
                 self.drafter,
-                EagleProposer | DFlashProposer | DraftModelProposer | Gemma4Proposer,
+                Union[EagleProposer, DFlashProposer] | Union[DraftModelProposer, Gemma4Proposer],
             )
 
             if spec_config.disable_padded_drafter_batch:
@@ -5518,7 +5509,7 @@ class GPUModelRunner(
     def reload_weights(
         self,
         weights_iterator: Iterable[tuple[str, torch.Tensor]] | None = None,
-        weights_path: str | None = None,
+        weights_path: Optional[str] = None,
         is_checkpoint_format: bool = True,
     ) -> None:
         """
@@ -5609,12 +5600,12 @@ class GPUModelRunner(
         self,
         hidden_states: torch.Tensor,
         num_scheduled_tokens: dict[str, int],
-    ) -> dict[str, LogprobsTensors | None]:
+    ) -> dict[str, Optional[LogprobsTensors]]:
         num_prompt_logprobs_dict = self.num_prompt_logprobs
         if not num_prompt_logprobs_dict:
             return {}
 
-        prompt_logprobs_dict: dict[str, LogprobsTensors | None] = {}
+        prompt_logprobs_dict: dict[str, Optional[LogprobsTensors]] = {}
 
         # Since prompt logprobs are a rare feature, prioritize simple,
         # maintainable loop over optimal performance.
@@ -5714,7 +5705,7 @@ class GPUModelRunner(
 
         return prompt_logprobs_dict
 
-    def _get_nans_in_logits(self, logits: torch.Tensor | None) -> dict[str, int]:
+    def _get_nans_in_logits(self, logits: torch.Optional[Tensor]) -> dict[str, int]:
         """Count NaNs per request, reading the result back to the host.
 
         Only used under sync scheduling, The async path keeps the counts
@@ -5735,8 +5726,8 @@ class GPUModelRunner(
     @contextmanager
     def maybe_randomize_inputs(
         self,
-        input_ids: torch.Tensor | None,
-        inputs_embeds: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
+        inputs_embeds: torch.Optional[Tensor],
         randomize_inputs: bool = False,
     ):
         """
@@ -5815,7 +5806,7 @@ class GPUModelRunner(
     def _dummy_run(
         self,
         num_tokens: int,
-        cudagraph_runtime_mode: CUDAGraphMode | None = None,
+        cudagraph_runtime_mode: Optional[CUDAGraphMode] = None,
         force_attention: bool = False,
         uniform_decode: bool = False,
         allow_microbatching: bool = True,
@@ -5825,7 +5816,7 @@ class GPUModelRunner(
         remove_lora: bool = True,
         is_graph_capturing: bool = False,
         num_active_loras: int = 0,
-        profile_seq_lens: int | None = None,
+        profile_seq_lens: Optional[int] = None,
         randomize_inputs: bool = False,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """
@@ -5975,7 +5966,7 @@ class GPUModelRunner(
             ubatch_slices_padded,
         )
 
-        attn_metadata: PerLayerAttnMetadata | None = None
+        attn_metadata: Optional[PerLayerAttnMetadata] = None
 
         slot_mappings_by_group, slot_mappings = self._get_slot_mappings(
             num_tokens_padded=num_tokens_padded,
@@ -6156,10 +6147,8 @@ class GPUModelRunner(
             ):
                 assert isinstance(
                     self.drafter,
-                    EagleProposer
-                    | DFlashProposer
-                    | DraftModelProposer
-                    | ExtractHiddenStatesProposer
+                    Union[EagleProposer, DFlashProposer]
+                    | Union[DraftModelProposer, ExtractHiddenStatesProposer]
                     | Gemma4Proposer,
                 )
                 assert self.speculative_config is not None
@@ -6587,7 +6576,7 @@ class GPUModelRunner(
         logger.debug("Cleaned up profiling KV cache and CUDA graphs")
 
     @torch.inference_mode()
-    def _create_encoder_cudagraph_manager(self) -> "EncoderCudaGraphManager | None":
+    def _create_encoder_cudagraph_manager(self) -> "Optional[EncoderCudaGraphManager]":
         if not (
             self.compilation_config.cudagraph_mm_encoder and self.supports_mm_inputs
         ):
@@ -6902,9 +6891,9 @@ class GPUModelRunner(
         self,
         desc: BatchDescriptor,
         cudagraph_runtime_mode: CUDAGraphMode,
-        profile_seq_lens: int | None = None,
+        profile_seq_lens: Optional[int] = None,
         allow_microbatching: bool = False,
-        num_warmups: int | None = None,
+        num_warmups: Optional[int] = None,
         profiler: AbstractContextManager[Any] | None = None,
     ):
         if profiler is None:
@@ -7135,7 +7124,7 @@ class GPUModelRunner(
         ):
             assert isinstance(
                 self.drafter,
-                EagleProposer | DFlashProposer | DraftModelProposer | Gemma4Proposer,
+                Union[EagleProposer, DFlashProposer] | Union[DraftModelProposer, Gemma4Proposer],
             )
             self.drafter.initialize_attn_backend(kv_cache_config, kernel_block_sizes)
 
@@ -7190,10 +7179,8 @@ class GPUModelRunner(
         ):
             assert isinstance(
                 self.drafter,
-                EagleProposer
-                | DFlashProposer
-                | DraftModelProposer
-                | ExtractHiddenStatesProposer
+                Union[EagleProposer, DFlashProposer]
+                | Union[DraftModelProposer, ExtractHiddenStatesProposer]
                 | Gemma4Proposer,
             )
             self.drafter.initialize_cudagraph_keys(cudagraph_mode)
@@ -7207,7 +7194,7 @@ class GPUModelRunner(
         """
         min_none_high = lambda a, b: a if b is None else b if a is None else min(a, b)
 
-        reorder_batch_thresholds: list[int | None] = [
+        reorder_batch_thresholds: list[Optional[int]] = [
             group.get_metadata_builder().reorder_batch_threshold
             for group in self._attn_group_iterator()
         ]
@@ -7310,7 +7297,7 @@ class GPUModelRunner(
         self,
         kv_cache_config: KVCacheConfig,
         kernel_block_sizes: list[int],
-        kv_cache_allocation_context: AbstractContextManager | None = None,
+        kv_cache_allocation_context: Optional[AbstractContextManager] = None,
     ) -> dict[str, torch.Tensor]:
         """
         Initialize the memory buffer for KV cache.
@@ -7382,7 +7369,7 @@ class GPUModelRunner(
         self,
         kv_cache_config: KVCacheConfig,
         is_profiling: bool = False,
-        kv_cache_allocation_context: AbstractContextManager | None = None,
+        kv_cache_allocation_context: Optional[AbstractContextManager] = None,
     ) -> None:
         """
         Initialize KV cache based on `kv_cache_config`.
@@ -7442,7 +7429,7 @@ class GPUModelRunner(
     def get_routed_experts(
         self,
         num_tokens: int,
-    ) -> RoutedExpertsTensors | None:
+    ) -> Optional[RoutedExpertsTensors]:
         if not self.routed_experts_initialized:
             return None
 
@@ -7569,7 +7556,7 @@ class GPUModelRunner(
         self.transfer_event.synchronize()
         return pinned.tolist()
 
-    def get_encoder_timing_stats(self) -> dict[str, dict[str, float | int]]:
+    def get_encoder_timing_stats(self) -> dict[str, dict[str, Union[float, int]]]:
         """
         Get encoder timing stats for all requests and clear the registry.
 

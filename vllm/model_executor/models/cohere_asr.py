@@ -3,7 +3,7 @@
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, ClassVar
+from typing import Optional, Union, Any, ClassVar
 
 import torch
 import torch.nn.functional as F
@@ -100,8 +100,8 @@ class CohereASRAttention(nn.Module):
         num_heads: int,
         bias: bool = True,
         attn_type: AttentionType = AttentionType.DECODER,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -172,7 +172,7 @@ class CohereASRAttention(nn.Module):
         self,
         embed_dim: int,
         bias: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         self.qkv_proj = QKVParallelLinear(
@@ -188,7 +188,7 @@ class CohereASRAttention(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        encoder_hidden_states: torch.Tensor | None = None,
+        encoder_hidden_states: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         qkv, _ = self.qkv_proj(hidden_states)
         q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
@@ -206,8 +206,8 @@ class CohereASRCrossAttention(CohereASRAttention):
         embed_dim: int,
         num_heads: int,
         bias: bool = True,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__(
@@ -224,7 +224,7 @@ class CohereASRCrossAttention(CohereASRAttention):
         self,
         embed_dim: int,
         bias: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         self.q_proj = ColumnParallelLinear(
@@ -247,7 +247,7 @@ class CohereASRCrossAttention(CohereASRAttention):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        encoder_hidden_states: torch.Tensor | None = None,
+        encoder_hidden_states: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         q, _ = self.q_proj(hidden_states)
 
@@ -273,7 +273,7 @@ class CohereASRMLP(nn.Module):
         embed_dim: int,
         ffn_dim: int,
         act_fn: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -379,7 +379,7 @@ class CohereASRDecoderLayer(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        encoder_hidden_states: torch.Tensor | None,
+        encoder_hidden_states: torch.Optional[Tensor],
     ) -> torch.Tensor:
         residual = hidden_states
         hidden_states = self.layer_norm_1(hidden_states)
@@ -458,7 +458,7 @@ class CohereASRDecoder(nn.Module):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        encoder_hidden_states: torch.Tensor | None,
+        encoder_hidden_states: torch.Optional[Tensor],
     ) -> torch.Tensor:
         hidden_states = self.get_input_embeddings(input_ids, positions)
         for decoder_layer in self.layers:
@@ -556,7 +556,7 @@ class ConvSubsampling(nn.Module):
         feat_out: int,
         conv_channels: int,
         subsampling_conv_chunking_factor: int = 1,
-        activation: nn.Module | None = None,
+        activation: nn.Optional[Module] = None,
         is_causal: bool = False,
     ) -> None:
         super().__init__()
@@ -696,7 +696,7 @@ class PositionalEncoding(torch.nn.Module):
     """
 
     def __init__(
-        self, d_model: int, max_len: int = 5000, xscale: float | None = None
+        self, d_model: int, max_len: int = 5000, xscale: Optional[float] = None
     ) -> None:
         super().__init__()
         self.d_model = d_model
@@ -801,7 +801,7 @@ class ConformerFeedForward(nn.Module):
         self,
         d_model: int,
         d_ff: int,
-        activation: nn.Module | None = None,
+        activation: nn.Optional[Module] = None,
         use_bias: bool = True,
     ) -> None:
         super().__init__()
@@ -843,7 +843,7 @@ class CausalConv1D(nn.Conv1d):
         out_channels: int,
         kernel_size: int,
         stride: int = 1,
-        padding: str | int | list[int] | None = 0,
+        padding: Union[str, int] | list[int] | None = 0,
         dilation: int = 1,
         groups: int = 1,
         bias: bool = True,
@@ -911,7 +911,7 @@ class ConformerConvolution(nn.Module):
         d_model: int,
         kernel_size: int,
         norm_type: str = "batch_norm",
-        conv_context_size: int | list[int] | None = None,
+        conv_context_size: Union[int, list][int] | None = None,
         pointwise_activation: str = "glu_",
         use_bias: bool = True,
     ) -> None:
@@ -957,7 +957,7 @@ class ConformerConvolution(nn.Module):
         )
 
     def forward(
-        self, x: torch.Tensor, pad_mask: torch.Tensor | None = None
+        self, x: torch.Tensor, pad_mask: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         x = x.transpose(1, 2)
         x = self.pointwise_conv1(x)
@@ -1033,7 +1033,7 @@ class CohereASRMultiHeadAttention(nn.Module):
         self,
         value: torch.Tensor,
         scores: torch.Tensor,
-        mask: torch.Tensor | None,
+        mask: torch.Optional[Tensor],
     ) -> torch.Tensor:
         """Compute attention context vector.
         Args:
@@ -1067,8 +1067,8 @@ class CohereASRMultiHeadAttention(nn.Module):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        mask: torch.Tensor | None,
-        pos_emb: torch.Tensor | None = None,
+        mask: torch.Optional[Tensor],
+        pos_emb: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Compute 'Scaled Dot Product Attention'.
         Args:
@@ -1103,8 +1103,8 @@ class RelPositionMultiHeadAttention(CohereASRMultiHeadAttention):
         self,
         n_head: int,
         n_feat: int,
-        pos_bias_u: nn.Parameter | torch.Tensor | None,
-        pos_bias_v: nn.Parameter | torch.Tensor | None,
+        pos_bias_u: nn.Union[Parameter, torch].Optional[Tensor],
+        pos_bias_v: nn.Union[Parameter, torch].Optional[Tensor],
         use_bias: bool = True,
     ) -> None:
         """Construct an RelPositionMultiHeadedAttention object."""
@@ -1147,8 +1147,8 @@ class RelPositionMultiHeadAttention(CohereASRMultiHeadAttention):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        mask: torch.Tensor | None,
-        pos_emb: torch.Tensor | None = None,
+        mask: torch.Optional[Tensor],
+        pos_emb: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Compute 'Scaled Dot Product Attention' with rel. positional encoding.
         Args:
@@ -1222,9 +1222,9 @@ class ConformerLayer(torch.nn.Module):
         n_heads: int = 4,
         conv_kernel_size: int = 31,
         conv_norm_type: str = "batch_norm",
-        conv_context_size: int | list[int] | None = None,
-        pos_bias_u: nn.Parameter | torch.Tensor | None = None,
-        pos_bias_v: nn.Parameter | torch.Tensor | None = None,
+        conv_context_size: Union[int, list][int] | None = None,
+        pos_bias_u: nn.Union[Parameter, torch].Optional[Tensor] = None,
+        pos_bias_v: nn.Union[Parameter, torch].Optional[Tensor] = None,
         att_context_size: list[int] | None = None,
         use_bias: bool = True,
     ) -> None:
@@ -1275,9 +1275,9 @@ class ConformerLayer(torch.nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        att_mask: torch.Tensor | None = None,
-        pos_emb: torch.Tensor | None = None,
-        pad_mask: torch.Tensor | None = None,
+        att_mask: torch.Optional[Tensor] = None,
+        pos_emb: torch.Optional[Tensor] = None,
+        pad_mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """
         Args:
@@ -1391,7 +1391,7 @@ class ConformerEncoder(nn.Module):
             conv_kernel_size=conv_kernel_size,
         )
 
-        self.xscale: float | None
+        self.xscale: Optional[float]
         if xscaling:
             self.xscale = math.sqrt(d_model)
         else:
@@ -1505,7 +1505,7 @@ class ConformerEncoder(nn.Module):
     def forward_internal(
         self,
         audio_signal: torch.Tensor,
-        length: torch.Tensor | None = None,
+        length: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if length is None:
             length = audio_signal.new_full(
@@ -1556,9 +1556,9 @@ class ConformerEncoder(nn.Module):
         att_context_size: list[int],
         padding_length: torch.Tensor,
         max_audio_length: int,
-        offset: torch.Tensor | None,
+        offset: torch.Optional[Tensor],
         device: torch.device,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if self.self_attention_model != "rel_pos_local_attn":
             att_mask = torch.ones(
                 1, max_audio_length, max_audio_length, dtype=torch.bool, device=device
@@ -1635,10 +1635,10 @@ class ConformerEncoder(nn.Module):
 
     def _calc_context_sizes(
         self,
-        att_context_size: list[int] | list[list[int]] | None,
+        att_context_size: Union[list[int], list[list[int]]] | None,
         att_context_probs: list[float] | None,
         att_context_style: str,
-        conv_context_size: list[int] | str | None,
+        conv_context_size: list[int] | Optional[str],
         conv_kernel_size: int,
     ) -> tuple[list[list[int]], list[int], list[float], list[int]]:
         # convert att_context_size to a standard list of lists
@@ -1742,7 +1742,7 @@ class CohereASRModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
         encoder_outputs: list[torch.Tensor],
     ) -> torch.Tensor:
@@ -1757,9 +1757,9 @@ class CohereASRModel(nn.Module):
 
     def get_encoder_outputs(
         self,
-        input_features: torch.Tensor | list[torch.Tensor] | None,
-        seq_lens: torch.Tensor | None,
-    ) -> torch.Tensor | None:
+        input_features: torch.Union[Tensor, list][torch.Tensor] | None,
+        seq_lens: torch.Optional[Tensor],
+    ) -> torch.Optional[Tensor]:
         if input_features is None:
             return None
 
@@ -1885,7 +1885,7 @@ class CohereASRProcessingInfo(BaseProcessingInfo):
             )
         return self._cached_hf_processor
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": 1}
 
     def get_data_parser(self) -> MultiModalDataParser:
@@ -2055,11 +2055,11 @@ class CohereAsrForConditionalGeneration(
     skip_warmup_audio_preprocessing = True
     no_space_languages = {"ja", "zh"}
     _default_prompt_token_ids_cache: ClassVar[
-        dict[tuple[str | None, str | None, str], tuple[int, ...]]
+        dict[tuple[Optional[str], Optional[str], str], tuple[int, ...]]
     ] = {}
 
     @classmethod
-    def validate_language(cls, language: str | None) -> str | None:
+    def validate_language(cls, language: Optional[str]) -> Optional[str]:
         if language is None:
             logger.warning(
                 "Defaulting to language='en'. If you wish to transcribe "
@@ -2148,7 +2148,7 @@ class CohereAsrForConditionalGeneration(
         return list(prompt_token_ids)
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         # Required as part of SupportsMultiModal interface.
         if modality.startswith("audio"):
             return None
@@ -2176,7 +2176,7 @@ class CohereAsrForConditionalGeneration(
         audio_duration_s: float,
         stt_config: SpeechToTextConfig,
         model_config: ModelConfig,
-    ) -> int | None:
+    ) -> Optional[int]:
         hf_config = model_config.hf_config
         preprocessor = hf_config.preprocessor
         sample_rate = preprocessor["sample_rate"]

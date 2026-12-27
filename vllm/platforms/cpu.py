@@ -6,7 +6,7 @@ import os
 import platform
 import subprocess
 import sys
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -139,7 +139,7 @@ class CpuPlatform(Platform):
         cls,
         selected_backend: "AttentionBackendEnum",
         attn_selector_config: "AttentionSelectorConfig",
-        num_heads: int | None = None,
+        num_heads: Optional[int] = None,
     ) -> str:
         if attn_selector_config.use_sparse:
             raise NotImplementedError("Sparse Attention is not supported on CPU.")
@@ -686,7 +686,7 @@ class CpuPlatform(Platform):
 
     @classmethod
     def get_current_memory_usage(
-        cls, device: torch.types.Device | None = None
+        cls, device: torch.types.Optional[Device] = None
     ) -> float:
         allowed_mem_node_list = get_visible_memory_node()
         mem_status_list = [get_memory_node_info(i) for i in allowed_mem_node_list]

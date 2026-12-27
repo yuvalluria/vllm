@@ -77,7 +77,7 @@ def _is_non_persistent_parameter_alias_buffer(
     )
 
 
-def _tensor_storage_ptr(tensor: torch.Tensor) -> int | None:
+def _tensor_storage_ptr(tensor: torch.Tensor) -> Optional[int]:
     if isinstance(tensor, UninitializedParameter):
         return None
 

@@ -3,7 +3,7 @@
 
 from dataclasses import dataclass
 from functools import partial
-from typing import ClassVar
+from typing import Union, ClassVar
 
 import torch
 import torch.distributed as dist
@@ -198,7 +198,7 @@ class KimiK3LatentMoETailOp:
 
     def __call__(
         self,
-        routed_output: torch.Tensor | UnfinalizedMoEOutput,
+        routed_output: torch.Union[Tensor, UnfinalizedMoEOutput],
         shared_output: torch.Tensor,
         rms_weight: torch.Tensor,
         up_weight: torch.Tensor,
@@ -238,7 +238,7 @@ class KimiK3LatentMoETailOp:
 
     def _validate_inputs(
         self,
-        routed_output: torch.Tensor | UnfinalizedMoEOutput,
+        routed_output: torch.Union[Tensor, UnfinalizedMoEOutput],
         shared_output: torch.Tensor,
         rms_weight: torch.Tensor,
         up_weight: torch.Tensor,

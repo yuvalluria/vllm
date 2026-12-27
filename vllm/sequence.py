@@ -27,7 +27,7 @@ class IntermediateTensors:
         # a string, and we will lose the information about the source file.
         self.tensors = tensors
 
-    def __getitem__(self, key: str | slice):
+    def __getitem__(self, key: Union[str, slice]):
         if isinstance(key, str):
             return self.tensors[key]
         elif isinstance(key, slice):

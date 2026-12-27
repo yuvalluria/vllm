@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache, partial
 from itertools import accumulate
 from pathlib import Path
-from typing import (
+from typing import Optional, Union, (
     TYPE_CHECKING,
     Any,
     Final,
@@ -146,11 +146,11 @@ class ChatCompletionContentPartAudioParam(TypedDict, total=False):
     """The type of the content part."""
 
 
-MultiModalEmbedsPayload: TypeAlias = str | dict[str, str | list[int | float]]
+MultiModalEmbedsPayload: TypeAlias = Union[str, dict][str, Union[str, list][Union[int, float]]]
 
 
 class ChatCompletionContentPartImageEmbedsParam(TypedDict, total=False):
-    image_embeds: MultiModalEmbedsPayload | None
+    image_embeds: Optional[MultiModalEmbedsPayload]
     """
     The image embeddings. It can be either:
     - A single base64 string.
@@ -158,7 +158,7 @@ class ChatCompletionContentPartImageEmbedsParam(TypedDict, total=False):
     """
     type: Required[Literal["image_embeds"]]
     """The type of the content part."""
-    uuid: str | None
+    uuid: Optional[str]
     """
     User-provided UUID of a media. User must guarantee that it is properly
     generated and unique for different medias.
@@ -166,7 +166,7 @@ class ChatCompletionContentPartImageEmbedsParam(TypedDict, total=False):
 
 
 class ChatCompletionContentPartAudioEmbedsParam(TypedDict, total=False):
-    audio_embeds: MultiModalEmbedsPayload | None
+    audio_embeds: Optional[MultiModalEmbedsPayload]
     """
     The audio embeddings. It can be either:
     - A single base64 string representing a serialized torch tensor.
@@ -174,7 +174,7 @@ class ChatCompletionContentPartAudioEmbedsParam(TypedDict, total=False):
     """
     type: Required[Literal["audio_embeds"]]
     """The type of the content part."""
-    uuid: str | None
+    uuid: Optional[str]
     """
     User-provided UUID of a media. User must guarantee that it is properly
     generated and unique for different medias.
@@ -182,7 +182,7 @@ class ChatCompletionContentPartAudioEmbedsParam(TypedDict, total=False):
 
 
 class ChatCompletionContentPartVideoEmbedsParam(TypedDict, total=False):
-    video_embeds: MultiModalEmbedsPayload | None
+    video_embeds: Optional[MultiModalEmbedsPayload]
     """
     The video embeddings. It can be either:
     - A single base64 string representing a serialized torch tensor.
@@ -190,7 +190,7 @@ class ChatCompletionContentPartVideoEmbedsParam(TypedDict, total=False):
     """
     type: Required[Literal["video_embeds"]]
     """The type of the content part."""
-    uuid: str | None
+    uuid: Optional[str]
     """
     User-provided UUID of a media. User must guarantee that it is properly
     generated and unique for different medias.
@@ -240,8 +240,8 @@ class CustomChatCompletionContentPILImageParam(TypedDict, total=False):
     }
     """
 
-    image_pil: PILImage | None
-    uuid: str | None
+    image_pil: Optional[PILImage]
+    uuid: Optional[str]
     """
     User-provided UUID of a media. User must guarantee that it is properly
     generated and unique for different medias.
@@ -258,8 +258,8 @@ class CustomChatCompletionContentSimpleImageParam(TypedDict, total=False):
     }
     """
 
-    image_url: str | None
-    uuid: str | None
+    image_url: Optional[str]
+    uuid: Optional[str]
     """
     User-provided UUID of a media. User must guarantee that it is properly
     generated and unique for different medias.
@@ -275,7 +275,7 @@ class CustomChatCompletionContentSimpleAudioParam(TypedDict, total=False):
     }
     """
 
-    audio_url: str | None
+    audio_url: Optional[str]
 
 
 class CustomChatCompletionContentSimpleVideoParam(TypedDict, total=False):
@@ -287,8 +287,8 @@ class CustomChatCompletionContentSimpleVideoParam(TypedDict, total=False):
     }
     """
 
-    video_url: str | None
-    uuid: str | None
+    video_url: Optional[str]
+    uuid: Optional[str]
     """
     User-provided UUID of a media. User must guarantee that it is properly
     generated and unique for different medias.
@@ -334,22 +334,14 @@ class CustomChatCompletionContentToolReferenceParam(TypedDict, total=False):
 
 
 ChatCompletionContentPartParam: TypeAlias = (
-    OpenAIChatCompletionContentPartParam
-    | ChatCompletionContentPartAudioParam
-    | ChatCompletionContentPartInputAudioParam
-    | ChatCompletionContentPartVideoParam
-    | ChatCompletionContentPartRefusalParam
-    | CustomChatCompletionContentPILImageParam
-    | CustomChatCompletionContentSimpleImageParam
-    | ChatCompletionContentPartImageEmbedsParam
-    | ChatCompletionContentPartAudioEmbedsParam
-    | ChatCompletionContentPartVideoEmbedsParam
-    | ChatCompletionContentPartPromptEmbedsParam
-    | CustomChatCompletionContentSimpleAudioParam
-    | CustomChatCompletionContentSimpleVideoParam
-    | CustomChatCompletionContentToolReferenceParam
-    | str
-    | CustomThinkCompletionContentParam
+    Union[OpenAIChatCompletionContentPartParam, ChatCompletionContentPartAudioParam]
+    | Union[ChatCompletionContentPartInputAudioParam, ChatCompletionContentPartVideoParam]
+    | Union[ChatCompletionContentPartRefusalParam, CustomChatCompletionContentPILImageParam]
+    | Union[CustomChatCompletionContentSimpleImageParam, ChatCompletionContentPartImageEmbedsParam]
+    | Union[ChatCompletionContentPartAudioEmbedsParam, ChatCompletionContentPartVideoEmbedsParam]
+    | Union[ChatCompletionContentPartPromptEmbedsParam, CustomChatCompletionContentSimpleAudioParam]
+    | Union[CustomChatCompletionContentSimpleVideoParam, CustomChatCompletionContentToolReferenceParam]
+    | Union[str, CustomThinkCompletionContentParam]
 )
 
 
@@ -359,7 +351,7 @@ class CustomChatCompletionMessageParam(TypedDict, total=False):
     role: Required[str]
     """The role of the message's author."""
 
-    content: str | list[ChatCompletionContentPartParam]
+    content: Union[str, list][ChatCompletionContentPartParam]
     """The contents of the message."""
 
     name: str
@@ -369,25 +361,24 @@ class CustomChatCompletionMessageParam(TypedDict, total=False):
     same role.
     """
 
-    tool_call_id: str | None
+    tool_call_id: Optional[str]
     """Tool call that this message is responding to."""
 
     tool_calls: list[ChatCompletionMessageToolCallParam] | None
     """The tool calls generated by the model, such as function calls."""
 
-    reasoning: str | None
+    reasoning: Optional[str]
     """The reasoning content for interleaved thinking."""
 
     tools: list[ChatCompletionFunctionToolParam] | None
     """The tools for developer role."""
 
-    task: str | None
+    task: Optional[str]
     """Model-specific task marker. Currently passed through for DeepSeek V4."""
 
 
 ChatCompletionMessageParam: TypeAlias = (
-    OpenAIChatCompletionMessageParam
-    | CustomChatCompletionMessageParam
+    Union[OpenAIChatCompletionMessageParam, CustomChatCompletionMessageParam]
     | OpenAIHarmonyMessage
 )
 
@@ -397,28 +388,28 @@ class ConversationMessage(TypedDict, total=False):
     role: Required[str]
     """The role of the message's author."""
 
-    content: str | None | list[dict[str, str]]
+    content: Optional[str] | list[dict[str, str]]
     """The contents of the message"""
 
-    tool_call_id: str | None
+    tool_call_id: Optional[str]
     """Tool call that this message is responding to."""
 
-    name: str | None
+    name: Optional[str]
     """The name of the function to call"""
 
     tool_calls: list[ChatCompletionMessageToolCallParam] | None
     """The tool calls generated by the model, such as function calls."""
 
-    reasoning: str | None
+    reasoning: Optional[str]
     """The reasoning content for interleaved thinking."""
 
-    reasoning_content: str | None
+    reasoning_content: Optional[str]
     """Deprecated: The reasoning content for interleaved thinking."""
 
     tools: list[ChatCompletionFunctionToolParam] | None
     """The tools for developer role."""
 
-    task: str | None
+    task: Optional[str]
     """Model-specific task marker. Currently passed through for DeepSeek V4."""
 
 
@@ -440,7 +431,7 @@ ModalityStr = Literal[
     "prompt_embeds",
 ]
 _T = TypeVar("_T")
-_AsyncMultiModalItem: TypeAlias = Callable[[], Awaitable[tuple[object, str | None]]]
+_AsyncMultiModalItem: TypeAlias = Callable[[], Awaitable[tuple[object, Optional[str]]]]
 
 
 # Backward compatibility for single item input
@@ -531,7 +522,7 @@ def _merge_embeds(
 
 
 async def _load_embeds_dict(
-    data: dict[str, str | list[int | float]],
+    data: dict[str, Union[str, list][Union[int, float]]],
     fetch: Callable[[str], Awaitable["torch.Tensor"]],
 ) -> dict[str, Any]:
     encoded = {key: value for key, value in data.items() if isinstance(value, str)}
@@ -647,10 +638,10 @@ class BaseMultiModalItemTracker(ABC, Generic[_T]):
         return self.mm_registry.create_processor(self.model_config)
 
     @property
-    def video_processor_name(self) -> str | None:
+    def video_processor_name(self) -> Optional[str]:
         return get_video_processor_cls_name(self.model_config)
 
-    def add(self, modality: ModalityStr, item: _T) -> str | None:
+    def add(self, modality: ModalityStr, item: _T) -> Optional[str]:
         """
         Add a multi-modal item to the current prompt and returns the
         placeholder string to use, if any.
@@ -725,7 +716,7 @@ class BaseMultiModalItemTracker(ABC, Generic[_T]):
 
 
 def _resolve_vision_chunk_items(
-    vision_chunk_items: list[tuple[object, str | None]],
+    vision_chunk_items: list[tuple[object, Optional[str]]],
     mm_processor: BaseMultiModalProcessor,
     vision_chunks_modality_order: list[str],
 ):
@@ -787,8 +778,8 @@ def _resolve_vision_chunk_items(
 
 
 def _resolve_items(
-    items_by_modality: dict[str, list[tuple[object, str | None]]],
-    mm_processor: BaseMultiModalProcessor | None,
+    items_by_modality: dict[str, list[tuple[object, Optional[str]]]],
+    mm_processor: Optional[BaseMultiModalProcessor],
     modality_order: dict[str, list[str]],
 ) -> tuple[MultiModalDataDict, MultiModalUUIDDict]:
     """
@@ -875,10 +866,10 @@ def _resolve_items(
     return mm_data, mm_uuids
 
 
-class MultiModalItemTracker(BaseMultiModalItemTracker[tuple[object, str | None]]):
+class MultiModalItemTracker(BaseMultiModalItemTracker[tuple[object, Optional[str]]]):
     def resolve_items(
         self,
-    ) -> tuple[MultiModalDataDict | None, MultiModalUUIDDict | None]:
+    ) -> tuple[Optional[MultiModalDataDict], Optional[MultiModalUUIDDict]]:
         if not self._items_by_modality:
             return None, None
 
@@ -903,7 +894,7 @@ class MultiModalItemTracker(BaseMultiModalItemTracker[tuple[object, str | None]]
 class AsyncMultiModalItemTracker(BaseMultiModalItemTracker[_AsyncMultiModalItem]):
     async def resolve_items(
         self,
-    ) -> tuple[MultiModalDataDict | None, MultiModalUUIDDict | None]:
+    ) -> tuple[Optional[MultiModalDataDict], Optional[MultiModalUUIDDict]]:
         if not self._items_by_modality:
             return None, None
 
@@ -967,7 +958,7 @@ class BaseMultiModalContentParser(ABC):
     def model_config(self) -> ModelConfig:
         raise NotImplementedError
 
-    def _add_placeholder(self, modality: ModalityStr, placeholder: str | None):
+    def _add_placeholder(self, modality: ModalityStr, placeholder: Optional[str]):
         mod_placeholder = MODALITY_PLACEHOLDERS_MAP[modality]
         if placeholder:
             self._placeholder_storage[mod_placeholder].append(placeholder)
@@ -976,38 +967,38 @@ class BaseMultiModalContentParser(ABC):
         return dict(self._placeholder_storage)
 
     @abstractmethod
-    def parse_image(self, image_url: str | None, uuid: str | None = None) -> None:
+    def parse_image(self, image_url: Optional[str], uuid: Optional[str] = None) -> None:
         raise NotImplementedError
 
     @abstractmethod
     def parse_image_embeds(
         self,
-        image_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None = None,
+        image_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str] = None,
     ) -> None:
         raise NotImplementedError
 
     @abstractmethod
     def parse_image_pil(
-        self, image_pil: Image.Image | None, uuid: str | None = None
+        self, image_pil: Image.Optional[Image], uuid: Optional[str] = None
     ) -> None:
         raise NotImplementedError
 
     @abstractmethod
-    def parse_audio(self, audio_url: str | None, uuid: str | None = None) -> None:
+    def parse_audio(self, audio_url: Optional[str], uuid: Optional[str] = None) -> None:
         raise NotImplementedError
 
     @abstractmethod
     def parse_input_audio(
-        self, input_audio: InputAudio | None, uuid: str | None = None
+        self, input_audio: Optional[InputAudio], uuid: Optional[str] = None
     ) -> None:
         raise NotImplementedError
 
     @abstractmethod
     def parse_audio_embeds(
         self,
-        audio_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None = None,
+        audio_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str] = None,
     ) -> None:
         raise NotImplementedError
 
@@ -1016,14 +1007,14 @@ class BaseMultiModalContentParser(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def parse_video(self, video_url: str | None, uuid: str | None = None) -> None:
+    def parse_video(self, video_url: Optional[str], uuid: Optional[str] = None) -> None:
         raise NotImplementedError
 
     @abstractmethod
     def parse_video_embeds(
         self,
-        video_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None = None,
+        video_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str] = None,
     ) -> None:
         raise NotImplementedError
 
@@ -1071,7 +1062,7 @@ class MultiModalContentParser(BaseMultiModalContentParser):
         self._tracker.add("prompt_embeds", (tensor, None))
         self._add_placeholder("prompt_embeds", PROMPT_EMBEDS_PLACEHOLDER_TOKEN)
 
-    def parse_image(self, image_url: str | None, uuid: str | None = None) -> None:
+    def parse_image(self, image_url: Optional[str], uuid: Optional[str] = None) -> None:
         image = self._connector.fetch_image(image_url) if image_url else None
 
         placeholder = self._tracker.add("image", (image, uuid))
@@ -1079,8 +1070,8 @@ class MultiModalContentParser(BaseMultiModalContentParser):
 
     def parse_image_embeds(
         self,
-        image_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None = None,
+        image_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str] = None,
     ) -> None:
         mm_config = self.model_config.get_multimodal_config()
         if not mm_config.enable_mm_embeds:
@@ -1107,8 +1098,8 @@ class MultiModalContentParser(BaseMultiModalContentParser):
 
     def parse_audio_embeds(
         self,
-        audio_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None = None,
+        audio_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str] = None,
     ) -> None:
         mm_config = self.model_config.get_multimodal_config()
         if not mm_config.enable_mm_embeds:
@@ -1132,19 +1123,19 @@ class MultiModalContentParser(BaseMultiModalContentParser):
         self._add_placeholder("audio", placeholder)
 
     def parse_image_pil(
-        self, image_pil: Image.Image | None, uuid: str | None = None
+        self, image_pil: Image.Optional[Image], uuid: Optional[str] = None
     ) -> None:
         placeholder = self._tracker.add("image", (image_pil, uuid))
         self._add_placeholder("image", placeholder)
 
-    def parse_audio(self, audio_url: str | None, uuid: str | None = None) -> None:
+    def parse_audio(self, audio_url: Optional[str], uuid: Optional[str] = None) -> None:
         audio = self._connector.fetch_audio(audio_url) if audio_url else None
 
         placeholder = self._tracker.add("audio", (audio, uuid))
         self._add_placeholder("audio", placeholder)
 
     def parse_input_audio(
-        self, input_audio: InputAudio | None, uuid: str | None = None
+        self, input_audio: Optional[InputAudio], uuid: Optional[str] = None
     ) -> None:
         if input_audio:
             audio_data = input_audio.get("data", "")
@@ -1159,7 +1150,7 @@ class MultiModalContentParser(BaseMultiModalContentParser):
 
         return self.parse_audio(audio_url, uuid)
 
-    def parse_video(self, video_url: str | None, uuid: str | None = None) -> None:
+    def parse_video(self, video_url: Optional[str], uuid: Optional[str] = None) -> None:
         video = (
             self._connector.fetch_video(
                 video_url=video_url,
@@ -1184,8 +1175,8 @@ class MultiModalContentParser(BaseMultiModalContentParser):
 
     def parse_video_embeds(
         self,
-        video_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None = None,
+        video_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str] = None,
     ) -> None:
         mm_config = self.model_config.get_multimodal_config()
         if not mm_config.enable_mm_embeds:
@@ -1235,7 +1226,7 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
     def model_config(self) -> ModelConfig:
         return self._tracker.model_config
 
-    async def _item_with_uuid_async(self, item: object, uuid: str | None):
+    async def _item_with_uuid_async(self, item: object, uuid: Optional[str]):
         return item, uuid
 
     @override
@@ -1259,18 +1250,18 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
     async def _load_prompt_embeds_async(
         self, data_bytes: bytes
     ) -> tuple[torch.Tensor, None]:
-        # Second tuple slot fills the tracker's generic `(item, uuid | None)`
+        # Second tuple slot fills the tracker's generic `(item, Optional[uuid])`
         # contract. prompt_embeds has no UUID concept, so it's always `None`.
         tensor = await safe_load_prompt_embeds_async(self.model_config, data_bytes)
         return tensor, None
 
-    async def _image_with_uuid_async(self, image_url: str | None, uuid: str | None):
+    async def _image_with_uuid_async(self, image_url: Optional[str], uuid: Optional[str]):
         image = (
             await self._connector.fetch_image_async(image_url) if image_url else None
         )
         return image, uuid
 
-    def parse_image(self, image_url: str | None, uuid: str | None = None) -> None:
+    def parse_image(self, image_url: Optional[str], uuid: Optional[str] = None) -> None:
         placeholder = self._tracker.add(
             "image", partial(self._image_with_uuid_async, image_url, uuid)
         )
@@ -1278,8 +1269,8 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
 
     def parse_image_embeds(
         self,
-        image_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None = None,
+        image_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str] = None,
     ) -> None:
         mm_config = self.model_config.get_multimodal_config()
         if not mm_config.enable_mm_embeds:
@@ -1296,8 +1287,8 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
 
     async def _image_embeds_with_uuid_async(
         self,
-        image_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None,
+        image_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str],
     ):
         if isinstance(image_embeds, dict):
             embeds = await _load_embeds_dict(
@@ -1311,8 +1302,8 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
 
     def parse_audio_embeds(
         self,
-        audio_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None = None,
+        audio_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str] = None,
     ) -> None:
         mm_config = self.model_config.get_multimodal_config()
         if not mm_config.enable_mm_embeds:
@@ -1329,8 +1320,8 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
 
     async def _audio_embeds_with_uuid_async(
         self,
-        audio_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None,
+        audio_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str],
     ):
         if isinstance(audio_embeds, dict):
             embeds = await _load_embeds_dict(
@@ -1344,28 +1335,28 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
 
     def parse_image_pil(
         self,
-        image_pil: Image.Image | None,
-        uuid: str | None = None,
+        image_pil: Image.Optional[Image],
+        uuid: Optional[str] = None,
     ) -> None:
         placeholder = self._tracker.add(
             "image", partial(self._item_with_uuid_async, image_pil, uuid)
         )
         self._add_placeholder("image", placeholder)
 
-    async def _audio_with_uuid_async(self, audio_url: str | None, uuid: str | None):
+    async def _audio_with_uuid_async(self, audio_url: Optional[str], uuid: Optional[str]):
         audio = (
             await self._connector.fetch_audio_async(audio_url) if audio_url else None
         )
         return audio, uuid
 
-    def parse_audio(self, audio_url: str | None, uuid: str | None = None) -> None:
+    def parse_audio(self, audio_url: Optional[str], uuid: Optional[str] = None) -> None:
         placeholder = self._tracker.add(
             "audio", partial(self._audio_with_uuid_async, audio_url, uuid)
         )
         self._add_placeholder("audio", placeholder)
 
     def parse_input_audio(
-        self, input_audio: InputAudio | None, uuid: str | None = None
+        self, input_audio: Optional[InputAudio], uuid: Optional[str] = None
     ) -> None:
         if input_audio:
             audio_data = input_audio.get("data", "")
@@ -1380,7 +1371,7 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
 
         return self.parse_audio(audio_url, uuid)
 
-    async def _video_with_uuid_async(self, video_url: str | None, uuid: str | None):
+    async def _video_with_uuid_async(self, video_url: Optional[str], uuid: Optional[str]):
         video = (
             await self._connector.fetch_video_async(
                 video_url,
@@ -1391,7 +1382,7 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
         )
         return video, uuid
 
-    def parse_video(self, video_url: str | None, uuid: str | None = None) -> None:
+    def parse_video(self, video_url: Optional[str], uuid: Optional[str] = None) -> None:
         placeholder = self._tracker.add(
             "video", partial(self._video_with_uuid_async, video_url, uuid)
         )
@@ -1410,8 +1401,8 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
 
     def parse_video_embeds(
         self,
-        video_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None = None,
+        video_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str] = None,
     ) -> None:
         mm_config = self.model_config.get_multimodal_config()
         if not mm_config.enable_mm_embeds:
@@ -1428,8 +1419,8 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
 
     async def _video_embeds_with_uuid_async(
         self,
-        video_embeds: MultiModalEmbedsPayload | None,
-        uuid: str | None,
+        video_embeds: Optional[MultiModalEmbedsPayload],
+        uuid: Optional[str],
     ):
         if isinstance(video_embeds, dict):
             embeds = await _load_embeds_dict(
@@ -1444,12 +1435,12 @@ class AsyncMultiModalContentParser(BaseMultiModalContentParser):
 
 @dataclass
 class ChatTemplateConfig:
-    chat_template: str | None = None
+    chat_template: Optional[str] = None
     chat_template_content_format: ChatTemplateContentFormatOption = "auto"
     trust_request_chat_template: bool = False
 
 
-def validate_chat_template(chat_template: Path | str | None):
+def validate_chat_template(chat_template: Union[Path, Optional][str]):
     """Raises if the provided chat template appears invalid."""
     if chat_template is None:
         return
@@ -1485,10 +1476,10 @@ def validate_chat_template(chat_template: Path | str | None):
 
 
 def _load_chat_template(
-    chat_template: Path | str | None,
+    chat_template: Union[Path, Optional][str],
     *,
     is_literal: bool = False,
-) -> str | None:
+) -> Optional[str]:
     if chat_template is None:
         return None
 
@@ -1536,10 +1527,10 @@ _cached_load_chat_template = lru_cache(_load_chat_template)
 
 
 def load_chat_template(
-    chat_template: Path | str | None,
+    chat_template: Union[Path, Optional][str],
     *,
     is_literal: bool = False,
-) -> str | None:
+) -> Optional[str]:
     return _cached_load_chat_template(chat_template, is_literal=is_literal)
 
 
@@ -1636,7 +1627,7 @@ _VideoParser = TypeAdapter(ChatCompletionContentPartVideoParam).validate_python
 
 _ResponsesInputImageParser = TypeAdapter(ResponseInputImageParam).validate_python
 _ContentPart: TypeAlias = (
-    MultiModalEmbedsPayload | dict[str, str] | InputAudio | PILImage
+    Union[MultiModalEmbedsPayload, dict][str, str] | Union[InputAudio, PILImage]
 )
 
 # Define a mapping from part types to their corresponding parsing functions.
@@ -1673,7 +1664,7 @@ def _collect_known_content_part_fields() -> frozenset[str]:
         if get_origin(node) in (Union, types.UnionType):
             stack.extend(get_args(node))
         elif hasattr(node, "__required_keys__"):
-            fields |= node.__required_keys__ | node.__optional_keys__
+            fields |= node.Union[__required_keys__, node].__optional_keys__
     return frozenset(fields)
 
 
@@ -1875,7 +1866,7 @@ def _parse_chat_message_content_part(
     *,
     wrap_dicts: bool,
     interleave_strings: bool,
-) -> _ContentPart | None:
+) -> Optional[_ContentPart]:
     """Parses a single part of a conversation. If wrap_dicts is True,
     structured dictionary pieces for texts and images will be
     wrapped in dictionaries, i.e., {"type": "text", "text", ...} and
@@ -2163,8 +2154,8 @@ def parse_chat_messages(
     mm_processor_kwargs: dict[str, Any] | None = None,
 ) -> tuple[
     list[ConversationMessage],
-    MultiModalDataDict | None,
-    MultiModalUUIDDict | None,
+    Optional[MultiModalDataDict],
+    Optional[MultiModalUUIDDict],
 ]:
     conversation: list[ConversationMessage] = []
     mm_tracker = MultiModalItemTracker(
@@ -2202,8 +2193,8 @@ async def parse_chat_messages_async(
     mm_processor_kwargs: dict[str, Any] | None = None,
 ) -> tuple[
     list[ConversationMessage],
-    MultiModalDataDict | None,
-    MultiModalUUIDDict | None,
+    Optional[MultiModalDataDict],
+    Optional[MultiModalUUIDDict],
 ]:
     conversation: list[ConversationMessage] = []
     mm_tracker = AsyncMultiModalItemTracker(

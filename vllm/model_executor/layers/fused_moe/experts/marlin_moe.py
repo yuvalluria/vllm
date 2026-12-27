@@ -61,34 +61,34 @@ def _fused_marlin_moe(
     hidden_states: torch.Tensor,
     w1: torch.Tensor,
     w2: torch.Tensor,
-    bias1: torch.Tensor | None,
-    bias2: torch.Tensor | None,
+    bias1: torch.Optional[Tensor],
+    bias2: torch.Optional[Tensor],
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
     topk_weights: torch.Tensor,
     num_topk: int,
     quant_type: ScalarType,
     apply_router_weight_on_input: bool,
-    expert_map: torch.Tensor | None,
+    expert_map: torch.Optional[Tensor],
     block_size_m: int,
     sorted_token_ids: torch.Tensor,
     expert_ids: torch.Tensor,
     num_tokens_post_padded: torch.Tensor,
     activation: MoEActivation = MoEActivation.SILU,
     activation_func: Callable[..., None] | None = None,
-    topk_ids: torch.Tensor | None = None,
-    input_global_scale1: torch.Tensor | None = None,
-    input_global_scale2: torch.Tensor | None = None,
-    global_scale1: torch.Tensor | None = None,
-    global_scale2: torch.Tensor | None = None,
-    w1_zeros: torch.Tensor | None = None,
-    w2_zeros: torch.Tensor | None = None,
-    workspace: torch.Tensor | None = None,
-    intermediate_cache13: torch.Tensor | None = None,
-    intermediate_cache2: torch.Tensor | None = None,
-    output: torch.Tensor | None = None,
-    input_dtype: torch.dtype | None = None,
-    activation_config: ApplyMoEActivationConfig | None = None,
+    topk_ids: torch.Optional[Tensor] = None,
+    input_global_scale1: torch.Optional[Tensor] = None,
+    input_global_scale2: torch.Optional[Tensor] = None,
+    global_scale1: torch.Optional[Tensor] = None,
+    global_scale2: torch.Optional[Tensor] = None,
+    w1_zeros: torch.Optional[Tensor] = None,
+    w2_zeros: torch.Optional[Tensor] = None,
+    workspace: torch.Optional[Tensor] = None,
+    intermediate_cache13: torch.Optional[Tensor] = None,
+    intermediate_cache2: torch.Optional[Tensor] = None,
+    output: torch.Optional[Tensor] = None,
+    input_dtype: torch.Optional[dtype] = None,
+    activation_config: Optional[ApplyMoEActivationConfig] = None,
 ) -> torch.Tensor:
     assert hidden_states.ndim == 2
     M, K = hidden_states.size()
@@ -225,8 +225,8 @@ def fused_marlin_moe(
     hidden_states: torch.Tensor,
     w1: torch.Tensor,
     w2: torch.Tensor,
-    bias1: torch.Tensor | None,
-    bias2: torch.Tensor | None,
+    bias1: torch.Optional[Tensor],
+    bias2: torch.Optional[Tensor],
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
     topk_weights: torch.Tensor,
@@ -236,20 +236,20 @@ def fused_marlin_moe(
     global_num_experts: int = -1,
     activation: MoEActivation = MoEActivation.SILU,
     activation_func: Callable[..., None] | None = None,
-    moe_sum: Callable[..., torch.Tensor | None] | None = None,
-    expert_map: torch.Tensor | None = None,
-    input_global_scale1: torch.Tensor | None = None,
-    input_global_scale2: torch.Tensor | None = None,
-    global_scale1: torch.Tensor | None = None,
-    global_scale2: torch.Tensor | None = None,
-    w1_zeros: torch.Tensor | None = None,
-    w2_zeros: torch.Tensor | None = None,
-    workspace: torch.Tensor | None = None,
-    intermediate_cache13: torch.Tensor | None = None,
-    intermediate_cache2: torch.Tensor | None = None,
-    output: torch.Tensor | None = None,
-    input_dtype: torch.dtype | None = None,
-    activation_config: ApplyMoEActivationConfig | None = None,
+    moe_sum: Callable[..., torch.Optional[Tensor]] | None = None,
+    expert_map: torch.Optional[Tensor] = None,
+    input_global_scale1: torch.Optional[Tensor] = None,
+    input_global_scale2: torch.Optional[Tensor] = None,
+    global_scale1: torch.Optional[Tensor] = None,
+    global_scale2: torch.Optional[Tensor] = None,
+    w1_zeros: torch.Optional[Tensor] = None,
+    w2_zeros: torch.Optional[Tensor] = None,
+    workspace: torch.Optional[Tensor] = None,
+    intermediate_cache13: torch.Optional[Tensor] = None,
+    intermediate_cache2: torch.Optional[Tensor] = None,
+    output: torch.Optional[Tensor] = None,
+    input_dtype: torch.Optional[dtype] = None,
+    activation_config: Optional[ApplyMoEActivationConfig] = None,
 ) -> torch.Tensor:
     """
     This function computes a Mixture of Experts (MoE) layer using two sets of
@@ -263,8 +263,8 @@ def fused_marlin_moe(
     - w2_scale (torch.Tensor): Scale to be used for w2.
     - topk_weights (torch.Tensor): Top-k weights.
     - topk_ids (torch.Tensor): Indices of topk-k elements.
-    - w1_zeros (torch.Tensor|None): Optional zero points to be used for w1.
-    - w2_zeros (torch.Tensor|None): Optional zero points to be used for w2.
+    - w1_zeros (torch.Optional[Tensor]): Optional zero points to be used for w1.
+    - w2_zeros (torch.Optional[Tensor]): Optional zero points to be used for w2.
     - num_bits (bool): The number of bits in expert weights quantization.
 
     Returns:
@@ -376,28 +376,28 @@ def batched_fused_marlin_moe(
     expert_num_tokens: torch.Tensor,
     w1: torch.Tensor,
     w2: torch.Tensor,
-    bias1: torch.Tensor | None,
-    bias2: torch.Tensor | None,
+    bias1: torch.Optional[Tensor],
+    bias2: torch.Optional[Tensor],
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
     quant_type_id: int,
     apply_router_weight_on_input: bool = False,
     global_num_experts: int = -1,
     activation: MoEActivation = MoEActivation.SILU,
-    expert_map: torch.Tensor | None = None,
-    input_global_scale1: torch.Tensor | None = None,
-    input_global_scale2: torch.Tensor | None = None,
-    global_scale1: torch.Tensor | None = None,
-    global_scale2: torch.Tensor | None = None,
-    w1_zeros: torch.Tensor | None = None,
-    w2_zeros: torch.Tensor | None = None,
-    workspace: torch.Tensor | None = None,
-    intermediate_cache13: torch.Tensor | None = None,
-    intermediate_cache2: torch.Tensor | None = None,
-    output: torch.Tensor | None = None,
-    input_dtype: torch.dtype | None = None,
+    expert_map: torch.Optional[Tensor] = None,
+    input_global_scale1: torch.Optional[Tensor] = None,
+    input_global_scale2: torch.Optional[Tensor] = None,
+    global_scale1: torch.Optional[Tensor] = None,
+    global_scale2: torch.Optional[Tensor] = None,
+    w1_zeros: torch.Optional[Tensor] = None,
+    w2_zeros: torch.Optional[Tensor] = None,
+    workspace: torch.Optional[Tensor] = None,
+    intermediate_cache13: torch.Optional[Tensor] = None,
+    intermediate_cache2: torch.Optional[Tensor] = None,
+    output: torch.Optional[Tensor] = None,
+    input_dtype: torch.Optional[dtype] = None,
     activation_func: Callable[..., None] | None = None,
-    activation_config: ApplyMoEActivationConfig | None = None,
+    activation_config: Optional[ApplyMoEActivationConfig] = None,
 ) -> torch.Tensor:
     """
     This function massages the inputs so the batched hidden_states can be
@@ -535,8 +535,8 @@ class MarlinExpertsBase(mk.FusedMoEExpertsModular):
         self,
         moe_config: FusedMoEConfig,
         quant_config: FusedMoEQuantConfig,
-        max_num_tokens: int | None = None,
-        num_dispatchers: int | None = None,
+        max_num_tokens: Optional[int] = None,
+        num_dispatchers: Optional[int] = None,
     ):
         # TODO (varun) : Enable activation quantization
         assert (
@@ -566,8 +566,8 @@ class MarlinExpertsBase(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         # TODO(rob): add int4, int8 as integrations
         # are migrated to use the oracle one-by-one.
@@ -663,7 +663,7 @@ class MarlinExperts(LoRAExpertsMixin, MarlinExpertsBase):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # Modular Kernel provisions output buffer from workspace1. However in
@@ -697,12 +697,12 @@ class MarlinExperts(LoRAExpertsMixin, MarlinExpertsBase):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         assert self.w1_scale is not None
@@ -759,8 +759,8 @@ class MarlinExperts(LoRAExpertsMixin, MarlinExpertsBase):
             act_output: torch.Tensor,
             act_input: torch.Tensor,
             *,
-            topk_ids: torch.Tensor | None = None,
-            expert_map: torch.Tensor | None = None,
+            topk_ids: torch.Optional[Tensor] = None,
+            expert_map: torch.Optional[Tensor] = None,
         ) -> None:
             # act_input  = intermediate_cache1 (M*topk, 2N for gated)
             # act_output = intermediate_cache2 (M*topk, N)
@@ -803,7 +803,7 @@ class MarlinExperts(LoRAExpertsMixin, MarlinExpertsBase):
             moe_out: torch.Tensor,
             out: torch.Tensor,
             topk_ids: torch.Tensor,
-            expert_map: torch.Tensor | None,
+            expert_map: torch.Optional[Tensor],
         ) -> None:
             # moe_out shape: (M, topk, K)
             self.apply_w2_lora(
@@ -857,7 +857,7 @@ class MarlinExperts(LoRAExpertsMixin, MarlinExpertsBase):
         input: torch.Tensor,
         output: torch.Tensor,
         topk_ids: torch.Tensor,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
     ) -> None:
         if expert_map is not None:
             ops.moe_sum(input, output, topk_ids, expert_map)
@@ -901,7 +901,7 @@ class BatchedMarlinExperts(MarlinExpertsBase):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         assert self.num_dispatchers is not None
@@ -924,12 +924,12 @@ class BatchedMarlinExperts(MarlinExpertsBase):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         assert expert_tokens_meta is not None, "Num valid tokens per batch is required"
@@ -939,8 +939,8 @@ class BatchedMarlinExperts(MarlinExpertsBase):
             act_output: torch.Tensor,
             act_input: torch.Tensor,
             *,
-            topk_ids: torch.Tensor | None = None,
-            expert_map: torch.Tensor | None = None,
+            topk_ids: torch.Optional[Tensor] = None,
+            expert_map: torch.Optional[Tensor] = None,
         ) -> None:
             num_experts, max_num_tokens = hidden_states.shape[:2]
             self.activation(

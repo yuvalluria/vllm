@@ -6,7 +6,7 @@ import time
 from collections.abc import AsyncGenerator, AsyncIterator
 from collections.abc import Sequence as GenericSequence
 from http import HTTPStatus
-from typing import Any, Final, cast
+from typing import Optional, Union, Any, Final, cast
 
 from fastapi import Request
 
@@ -78,7 +78,7 @@ def _get_mm_token_counts(engine_input: EngineInput) -> dict[str, int]:
     counted in ``usage.prompt_tokens``.
     """
     mm_placeholders = cast(
-        MultiModalPlaceholders | None, engine_input.get("mm_placeholders")
+        Optional[MultiModalPlaceholders], engine_input.get("mm_placeholders")
     )
     return {
         modality: sum(p.length for p in ranges)
@@ -89,10 +89,10 @@ def _get_mm_token_counts(engine_input: EngineInput) -> dict[str, int]:
 
 def _make_prompt_tokens_details(
     enable_prompt_tokens_details: bool,
-    num_cached_tokens: int | None,
-    num_cache_creation_tokens: int | None,
+    num_cached_tokens: Optional[int],
+    num_cache_creation_tokens: Optional[int],
     mm_token_counts: dict[str, int] | None,
-) -> PromptTokenUsageInfo | None:
+) -> Optional[PromptTokenUsageInfo]:
     """Build ``prompt_tokens_details`` from cached + multimodal token counts."""
     if not enable_prompt_tokens_details:
         return None
@@ -123,15 +123,15 @@ class OpenAIServingChat(GenerateBaseServing):
         response_role: str,
         *,
         online_renderer: "OnlineRenderer",
-        request_logger: RequestLogger | None,
-        chat_template: str | None,
+        request_logger: Optional[RequestLogger],
+        chat_template: Optional[str],
         chat_template_content_format: ChatTemplateContentFormatOption,
         trust_request_chat_template: bool = False,
         return_tokens_as_token_ids: bool = False,
         reasoning_parser: str = "",
         enable_auto_tools: bool = False,
         exclude_tools_when_tool_choice_none: bool = False,
-        tool_parser: str | None = None,
+        tool_parser: Optional[str] = None,
         enable_prompt_tokens_details: bool = False,
         enable_force_include_usage: bool = False,
         enable_log_outputs: bool = False,
@@ -242,8 +242,8 @@ class OpenAIServingChat(GenerateBaseServing):
     async def create_chat_completion(
         self,
         request: ChatCompletionRequest,
-        raw_request: Request | None = None,
-    ) -> AsyncGenerator[str, None] | ChatCompletionResponse | ErrorResponse:
+        raw_request: Optional[Request] = None,
+    ) -> AsyncGenerator[str, None] | Union[ChatCompletionResponse, ErrorResponse]:
         """
         Chat Completion API similar to OpenAI's API.
 
@@ -258,13 +258,13 @@ class OpenAIServingChat(GenerateBaseServing):
     async def _create_chat_completion(
         self,
         request: ChatCompletionRequest,
-        raw_request: Request | None = None,
-    ) -> AsyncGenerator[str, None] | ChatCompletionResponse | ErrorResponse:
+        raw_request: Optional[Request] = None,
+    ) -> AsyncGenerator[str, None] | Union[ChatCompletionResponse, ErrorResponse]:
         # Streaming response
         tokenizer = self.renderer.tokenizer
         assert tokenizer is not None
         chat_template_kwargs = self._effective_chat_template_kwargs(request)
-        parser: Parser | None = None
+        parser: Optional[Parser] = None
         if self.parser_cls is not None:
             parser = self.parser_cls(
                 tokenizer,
@@ -318,7 +318,7 @@ class OpenAIServingChat(GenerateBaseServing):
                 truncate_prompt_tokens=request.truncate_prompt_tokens,
             )
 
-            sampling_params: SamplingParams | BeamSearchParams
+            sampling_params: Union[SamplingParams, BeamSearchParams]
             if request.use_beam_search:
                 sampling_params = request.to_beam_search_params(
                     max_tokens, self.default_sampling_params
@@ -435,7 +435,7 @@ class OpenAIServingChat(GenerateBaseServing):
         self,
         message: ChatMessage,
         *,
-        parser: Parser | None,
+        parser: Optional[Parser],
     ) -> ChatMessage:
         """Subclass hook to enrich a fully-constructed :class:`ChatMessage`.
 
@@ -488,7 +488,7 @@ class OpenAIServingChat(GenerateBaseServing):
                     raise ValueError(
                         "Tokenizer not available when `skip_tokenizer_init=True`"
                     )
-                parsers: list[Parser | None] = [
+                parsers: list[Optional[Parser]] = [
                     self.parser_cls(
                         tokenizer,
                         request.tools,
@@ -511,7 +511,7 @@ class OpenAIServingChat(GenerateBaseServing):
             stream_options, self.enable_force_include_usage
         )
 
-        last_res: RequestOutput | None = None
+        last_res: Optional[RequestOutput] = None
         try:
             async for res in result_generator:
                 last_res = res
@@ -580,7 +580,7 @@ class OpenAIServingChat(GenerateBaseServing):
                     # Send response to echo the input portion of the
                     # last message
                     if request.echo:
-                        last_msg_content: str | list[dict[str, str]] = ""
+                        last_msg_content: Union[str, list][dict[str, str]] = ""
                         if (
                             conversation
                             and "content" in conversation[-1]
@@ -650,7 +650,7 @@ class OpenAIServingChat(GenerateBaseServing):
                         # Chunked prefill case, don't return empty chunks
                         continue
 
-                    delta_message: DeltaMessage | None
+                    delta_message: Optional[DeltaMessage]
 
                     if parser is not None:
                         delta_message = parser.parse_delta(
@@ -838,7 +838,7 @@ class OpenAIServingChat(GenerateBaseServing):
                 # only emitted when usage reporting is enabled (i.e.
                 # ``stream_options.include_usage=true`` or
                 # ``--enable-force-include-usage``).
-                stream_per_request_metrics: PerRequestMetrics | None = None
+                stream_per_request_metrics: Optional[PerRequestMetrics] = None
                 # See note in chat_completion_full_generator: suppress for n>1.
                 if (request.n or 1) == 1:
                     if self.enable_per_request_metrics:
@@ -918,11 +918,11 @@ class OpenAIServingChat(GenerateBaseServing):
         conversation: list[ConversationMessage],
         tokenizer: TokenizerLike,
         request_metadata: RequestResponseMetadata,
-        parser: Parser | None = None,
+        parser: Optional[Parser] = None,
         mm_token_counts: dict[str, int] | None = None,
-    ) -> ErrorResponse | ChatCompletionResponse:
+    ) -> Union[ErrorResponse, ChatCompletionResponse]:
         created_time = int(time.time())
-        final_res: RequestOutput | None = None
+        final_res: Optional[RequestOutput] = None
 
         try:
             async for res in result_generator:
@@ -1102,7 +1102,7 @@ class OpenAIServingChat(GenerateBaseServing):
             choices.append(choice_data)
 
         if request.echo:
-            last_msg_content: str | list[dict[str, str]] = ""
+            last_msg_content: Union[str, list][dict[str, str]] = ""
             if (
                 conversation
                 and "content" in conversation[-1]
@@ -1142,7 +1142,7 @@ class OpenAIServingChat(GenerateBaseServing):
 
         request_metadata.final_usage_info = usage
 
-        per_request_metrics: PerRequestMetrics | None = None
+        per_request_metrics: Optional[PerRequestMetrics] = None
         # Per-request metrics (timing + spec-decode acceptance) describe a single
         # generation stream. For n>1 the stats belong to only one of the n
         # sequences, so they cannot be attributed to the request; suppress.
@@ -1214,8 +1214,8 @@ class OpenAIServingChat(GenerateBaseServing):
     def _get_top_logprobs(
         self,
         logprobs: dict[int, Logprob],
-        top_logprobs: int | None,
-        tokenizer: TokenizerLike | None,
+        top_logprobs: Optional[int],
+        tokenizer: Optional[TokenizerLike],
         should_return_as_token_id: bool,
         return_all: bool = False,
     ) -> list[ChatCompletionLogProb]:
@@ -1242,10 +1242,10 @@ class OpenAIServingChat(GenerateBaseServing):
         self,
         token_ids: GenericSequence[int],
         top_logprobs: GenericSequence[dict[int, Logprob] | None],
-        tokenizer: TokenizerLike | None,
-        num_output_top_logprobs: int | None = None,
+        tokenizer: Optional[TokenizerLike],
+        num_output_top_logprobs: Optional[int] = None,
         logprob_token_ids: list[int] | None = None,
-        return_as_token_id: bool | None = None,
+        return_as_token_id: Optional[bool] = None,
     ) -> ChatCompletionLogProbs:
         """Create OpenAI-style logprobs."""
         logprobs_content: list[ChatCompletionLogProbsContent] = []

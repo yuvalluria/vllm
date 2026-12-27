@@ -336,7 +336,7 @@ class VectorQuantization(nn.Module):
         self,
         dim: int,
         codebook_size: int,
-        codebook_dim: int | None = None,
+        codebook_dim: Optional[int] = None,
         decay: float = 0.99,
         epsilon: float = 1e-5,
         kmeans_init: bool = True,
@@ -412,7 +412,7 @@ class ResidualVectorQuantization(nn.Module):
             ]
         )
 
-    def forward(self, x, n_q: int | None = None, layers: list | None = None):
+    def forward(self, x, n_q: Optional[int] = None, layers: Optional[list] = None):
         quantized_out = 0.0
         residual = x
 
@@ -436,7 +436,7 @@ class ResidualVectorQuantization(nn.Module):
         return quantized_out, out_indices, out_losses, out_quantized
 
     def encode(
-        self, x: torch.Tensor, n_q: int | None = None, st: int | None = None
+        self, x: torch.Tensor, n_q: Optional[int] = None, st: Optional[int] = None
     ) -> torch.Tensor:
         residual = x
         all_indices = []
@@ -464,7 +464,7 @@ class ResidualVectorQuantizer(nn.Module):
         self,
         dimension: int = 256,
         n_q: int = 8,
-        bins: int | list = 1024,
+        bins: Union[int, list] = 1024,
         decay: float = 0.99,
         kmeans_init: bool = True,
         kmeans_iters: int = 50,
@@ -491,8 +491,8 @@ class ResidualVectorQuantizer(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        n_q: int | None = None,
-        layers: list | None = None,
+        n_q: Optional[int] = None,
+        layers: Optional[list] = None,
     ):
         n_q = n_q if n_q else self.n_q
         quantized, codes, commit_loss, quantized_list = self.vq(
@@ -501,7 +501,7 @@ class ResidualVectorQuantizer(nn.Module):
         return quantized, codes, torch.mean(commit_loss), quantized_list
 
     def encode(
-        self, x: torch.Tensor, n_q: int | None = None, st: int | None = None
+        self, x: torch.Tensor, n_q: Optional[int] = None, st: Optional[int] = None
     ) -> torch.Tensor:
         n_q = n_q if n_q else self.n_q
         st = st or 0
@@ -531,7 +531,7 @@ class MiMoAudioTokenizerConfig(PretrainedConfig):
         kernel_size: int = 3,
         activation_function: str = "gelu",
         encoder_layers: int = 8,
-        encoder_skip_layer_id: int | None = None,
+        encoder_skip_layer_id: Optional[int] = None,
         encoder_attention_heads: int = 12,
         encoder_ffn_dim: int = 3072,
         encoder_causal: bool = False,
@@ -553,7 +553,7 @@ class MiMoAudioTokenizerConfig(PretrainedConfig):
         window_size: int = 1024,
         vocoder_padding: str = "same",
         fmin: int = 0,
-        fmax: int | None = None,
+        fmax: Optional[int] = None,
         num_quantizers: int = 12,
         codebook_size: list[int] | None = None,
         threshold_ema_dead_code: int = 10,
@@ -853,7 +853,7 @@ class AudioEncoder(nn.Module):
         else:
             self.down_sample_layer = None
 
-        self.quantizer: ResidualVectorQuantizer | None
+        self.quantizer: Optional[ResidualVectorQuantizer]
         if config.num_quantizers != 0:
             self.quantizer = ResidualVectorQuantizer(
                 dimension=config.d_model,
@@ -1242,7 +1242,7 @@ class MimoAudioEncoder(nn.Module):
         else:
             raise ValueError(f"Invalid projection_layers: {config.projection_layers}")
 
-        self.audio_tokenizer: MiMoAudioTokenizer | None = None
+        self.audio_tokenizer: Optional[MiMoAudioTokenizer] = None
         if model_path:
             audio_tokenizer_path = os.path.join(model_path, "audio_tokenizer")
             if os.path.exists(audio_tokenizer_path):

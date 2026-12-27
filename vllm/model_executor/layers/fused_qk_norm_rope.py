@@ -147,17 +147,17 @@ def fused_qk_rmsnorm_rope_gate(
     num_kv_heads: int,
     head_dim: int,
     rotary_dim: int,
-    mrope_section: list[int] | tuple[int, int, int] | None = None,
+    mrope_section: Union[list[int], tuple[int, int, int]] | None = None,
     norm_beta: float = 0.0,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Fused split + QK-RMSNorm + (partial) RoPE + gate copy for Qwen attn.
 
     Args:
-        q_gate: (n_tokens, num_q_heads * 2 * head_dim) -- per head: [q|gate]
+        q_gate: (n_tokens, num_q_heads * 2 * head_dim) -- per head: [Union[q, gate]]
         k: (n_tokens, num_kv_heads * head_dim)
         q_weight: (head_dim,) RMSNorm weight
         k_weight: (head_dim,) RMSNorm weight
-        cos_sin_cache: (max_pos, rotary_dim) packed [cos|sin]
+        cos_sin_cache: (max_pos, rotary_dim) packed [Union[cos, sin]]
         positions: (n_tokens,) or (3, n_tokens) int32 or int64
         eps: RMSNorm epsilon
         num_q_heads: number of Q heads (after TP split)

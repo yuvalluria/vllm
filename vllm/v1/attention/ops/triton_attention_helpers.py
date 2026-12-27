@@ -380,7 +380,7 @@ def compute_kv_seq_mask(
         prefix_len = tl.load(rswa_prefix_lens_ptr + seq_idx)
         in_prefix = seq_offset[None, :] < prefix_len
         in_window = (query_abs_pos - seq_offset) < R_SWA_WINDOW
-        seq_mask = seq_mask & (in_prefix | in_window)
+        seq_mask = seq_mask & (Union[in_prefix, in_window])
 
     # PrefixLM: extend mask with bidirectional ranges for multimodal tokens.
     # Default (MM_PREFIX_CLAMP_SW=False): applied AFTER sliding window so

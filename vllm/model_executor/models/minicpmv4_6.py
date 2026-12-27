@@ -3,7 +3,7 @@
 """Inference-only MiniCPM-V 4.6 model (MiniCPMV4_6ForConditionalGeneration)."""
 
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import torch
@@ -106,7 +106,7 @@ class MiniCPMV4_6MultiModalProcessor(MiniCPMVMultiModalProcessor):
         self,
         image_size,
         image_idx: int = 0,
-        downsample_mode: str | None = None,
+        downsample_mode: Optional[str] = None,
     ) -> str:
         info = self.info
         assert isinstance(info, MiniCPMV4_6ProcessingInfo)
@@ -120,7 +120,7 @@ class MiniCPMV4_6MultiModalProcessor(MiniCPMVMultiModalProcessor):
         self,
         image_size,
         num_frames: int,
-        downsample_mode: str | None = None,
+        downsample_mode: Optional[str] = None,
         video_idx: int = 0,
     ) -> str:
         # Match transformers v5.7+ MiniCPMV4_6Processor video formatting:
@@ -509,7 +509,7 @@ class MiniCPMV4_6ProcessingInfo(MiniCPMVProcessingInfo):
     def get_model_version(self):
         return (4, 6)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": None}
 
     def get_image_max_slice_num(self) -> int:
@@ -533,7 +533,7 @@ class MiniCPMV4_6ProcessingInfo(MiniCPMVProcessingInfo):
 
     def _get_downsample_mode(
         self,
-        downsample_mode: str | None = None,
+        downsample_mode: Optional[str] = None,
     ) -> str:
         if downsample_mode is not None:
             return downsample_mode
@@ -543,8 +543,8 @@ class MiniCPMV4_6ProcessingInfo(MiniCPMVProcessingInfo):
     def _compute_visual_tokens(
         self,
         image_size,
-        max_slice_nums: int | None = None,
-        downsample_mode: str | None = None,
+        max_slice_nums: Optional[int] = None,
+        downsample_mode: Optional[str] = None,
     ) -> tuple[list[int], int, int]:
         """Compute grid, source_image_visual_tokens and patch_visual_tokens.
 
@@ -617,9 +617,9 @@ class MiniCPMV4_6ProcessingInfo(MiniCPMVProcessingInfo):
         self,
         image_size,
         image_idx: int = 0,
-        max_slice_nums: int | None = None,
+        max_slice_nums: Optional[int] = None,
         use_image_id: bool = True,
-        downsample_mode: str | None = None,
+        downsample_mode: Optional[str] = None,
     ) -> str:
         grids, source_tokens, patch_tokens = self._compute_visual_tokens(
             image_size,
@@ -662,8 +662,8 @@ class MiniCPMV4_6ProcessingInfo(MiniCPMVProcessingInfo):
     def get_num_image_tokens(
         self,
         image_size,
-        max_slice_nums: int | None = None,
-        downsample_mode: str | None = None,
+        max_slice_nums: Optional[int] = None,
+        downsample_mode: Optional[str] = None,
     ) -> int:
         grids, source_tokens, patch_tokens = self._compute_visual_tokens(
             image_size,
@@ -685,7 +685,7 @@ class MiniCPMV4_6ViTWindowAttentionSelfAttn(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -738,7 +738,7 @@ class MiniCPMV4_6ViTWindowAttentionMerger(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -809,8 +809,8 @@ class MiniCPMV4_6ViTWindowAttentionMerger(nn.Module):
         self,
         hidden_states: torch.Tensor,
         tgt_sizes: torch.Tensor,
-        attention_mask: torch.Tensor | None,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+        attention_mask: torch.Optional[Tensor],
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
         B, _L, D = hidden_states.shape
         device = hidden_states.device
         dtype = hidden_states.dtype
@@ -848,7 +848,7 @@ class MiniCPMV4_6ViTWindowAttentionMerger(nn.Module):
             new_hidden[b, : merged.shape[0], :] = merged
 
         # Build new attention mask after spatial downsampling
-        new_attention_mask: torch.Tensor | None = None
+        new_attention_mask: torch.Optional[Tensor] = None
         if attention_mask is not None:
             mask = torch.zeros(
                 B,
@@ -993,7 +993,7 @@ class MiniCPMV4_6ForConditionalGeneration(
     }
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         # transformers v5.7+ chat_template uses these tokens.
         if modality.startswith("image"):
             return "<|image_pad|>"
@@ -1071,7 +1071,7 @@ class MiniCPMV4_6ForConditionalGeneration(
     def _parse_and_validate_vision_input(
         self,
         **kwargs: object,
-    ) -> MiniCPMVImagePixelInputs | MiniCPMVImageEmbeddingInputs | None:
+    ) -> Union[MiniCPMVImagePixelInputs, Optional][MiniCPMVImageEmbeddingInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
 
@@ -1084,7 +1084,7 @@ class MiniCPMV4_6ForConditionalGeneration(
                 image_embeds=image_embeds,
             )
 
-        assert isinstance(pixel_values, torch.Tensor | list)
+        assert isinstance(pixel_values, torch.Union[Tensor, list])
         tgt_sizes = kwargs.pop("tgt_sizes")
         num_slices_flat = torch.tensor([len(ps) for ps in pixel_values])
         pixel_values_flat = flatten_bn(pixel_values)
@@ -1102,7 +1102,7 @@ class MiniCPMV4_6ForConditionalGeneration(
     def get_vision_hidden_states(
         self,
         data: MiniCPMVImagePixelInputs,
-        downsample_mode: str | None = None,
+        downsample_mode: Optional[str] = None,
     ) -> list[torch.Tensor]:
         pixel_values = data["pixel_values"]
         tgt_sizes = data["tgt_sizes"]
@@ -1202,7 +1202,7 @@ class MiniCPMV4_6ForConditionalGeneration(
         if use_vit_merger_tensors is not None:
             if isinstance(use_vit_merger_tensors, torch.Tensor):
                 use_vit_merger = bool(use_vit_merger_tensors.any().item())
-            elif isinstance(use_vit_merger_tensors, list | tuple):
+            elif isinstance(use_vit_merger_tensors, Union[list, tuple]):
                 use_vit_merger = any(
                     bool(t.any().item()) if isinstance(t, torch.Tensor) else bool(t)
                     for t in use_vit_merger_tensors
@@ -1250,9 +1250,9 @@ class MiniCPMV4_6ForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self._embed_text_input_ids(
             input_ids,
@@ -1273,10 +1273,10 @@ class MiniCPMV4_6ForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: Any,
     ) -> torch.Tensor:
         if intermediate_tensors is not None:
@@ -1292,7 +1292,7 @@ class MiniCPMV4_6ForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     # ----- Weight loading -----

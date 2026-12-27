@@ -33,7 +33,7 @@ class CuteSkinnyGemm:
         k_unroll: int = 1,
         has_residual: bool = False,
         use_pdl: bool = False,
-        static_k: int | None = None,
+        static_k: Optional[int] = None,
     ) -> None:
         if block_size % cute.arch.WARP_SIZE != 0:
             raise ValueError("block_size must be a multiple of the warp size")

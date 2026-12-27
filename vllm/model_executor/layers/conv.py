@@ -3,7 +3,7 @@
 """Conv Layer Class."""
 
 import math
-from typing import Literal
+from typing import Optional, Union, Literal
 
 import torch
 import torch.nn as nn
@@ -22,15 +22,15 @@ class ConvLayerBase(CustomOp):
         self,
         in_channels: int,
         out_channels: int,
-        kernel_size: int | tuple[int, ...],
-        stride: int | tuple[int, ...] = 1,
-        padding: int | tuple[int, ...] | Literal["same", "valid"] = 0,
-        dilation: int | tuple[int, ...] = 1,
+        kernel_size: Union[int, tuple][int, ...],
+        stride: Union[int, tuple][int, ...] = 1,
+        padding: Union[int, Union][tuple[int, ...], Literal["same", "valid"]] = 0,
+        dilation: Union[int, tuple][int, ...] = 1,
         groups: int = 1,
         bias: bool = True,
         padding_mode: Literal["zeros", "reflect", "replicate", "circular"] = "zeros",
         *,
-        params_dtype: torch.dtype | None = None,
+        params_dtype: torch.Optional[dtype] = None,
     ) -> None:
         super().__init__()
 

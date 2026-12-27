@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Iterable
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -65,8 +65,8 @@ class OffloadingConnector(KVConnectorBase_V1, SupportsHMA):
         self._canonical_layout = offloading_config.canonical_layout
         spec = OffloadingSpecFactory.create_spec(offloading_config)
 
-        self.connector_scheduler: OffloadingConnectorScheduler | None = None
-        self.connector_worker: OffloadingConnectorWorker | None = None
+        self.connector_scheduler: Optional[OffloadingConnectorScheduler] = None
+        self.connector_worker: Optional[OffloadingConnectorWorker] = None
         if role == KVConnectorRole.SCHEDULER:
             self.connector_scheduler = OffloadingConnectorScheduler(
                 spec, vllm_config, kv_cache_config
@@ -124,7 +124,7 @@ class OffloadingConnector(KVConnectorBase_V1, SupportsHMA):
 
         return self.connector_worker.get_finished(finished_req_ids)
 
-    def build_connector_worker_meta(self) -> OffloadingWorkerMetadata | None:
+    def build_connector_worker_meta(self) -> Optional[OffloadingWorkerMetadata]:
         if self.connector_worker is not None:
             return self.connector_worker.build_connector_worker_meta()
         return None
@@ -135,7 +135,7 @@ class OffloadingConnector(KVConnectorBase_V1, SupportsHMA):
 
     def get_num_new_matched_tokens(
         self, request: "Request", num_computed_tokens: int
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         assert self.connector_scheduler is not None
         return self.connector_scheduler.get_num_new_matched_tokens(
             request, num_computed_tokens
@@ -184,15 +184,15 @@ class OffloadingConnector(KVConnectorBase_V1, SupportsHMA):
         return self.connector_scheduler.take_events()
 
     @classmethod
-    def get_required_kvcache_layout(cls, vllm_config: VllmConfig) -> str | None:
+    def get_required_kvcache_layout(cls, vllm_config: VllmConfig) -> Optional[str]:
         return "LBHNC"
 
-    def reset_cache(self) -> bool | None:
+    def reset_cache(self) -> Optional[bool]:
         assert self.connector_scheduler is not None
         self.connector_scheduler.reset_cache()
         return True
 
-    def get_kv_connector_stats(self) -> KVConnectorStats | None:
+    def get_kv_connector_stats(self) -> Optional[KVConnectorStats]:
         if self.connector_scheduler is not None:
             return self.connector_scheduler.get_stats()
         return None
@@ -200,7 +200,7 @@ class OffloadingConnector(KVConnectorBase_V1, SupportsHMA):
     @classmethod
     def build_kv_connector_stats(
         cls, data: dict[str, Any] | None = None
-    ) -> KVConnectorStats | None:
+    ) -> Optional[KVConnectorStats]:
         return (
             OffloadingConnectorStats(data=data)
             if data is not None

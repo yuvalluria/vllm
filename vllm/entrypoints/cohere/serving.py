@@ -28,7 +28,7 @@ import time
 from collections.abc import AsyncGenerator
 from enum import Enum
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, NamedTuple, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, NamedTuple, cast
 
 from cohere.types import (
     AssistantChatMessageV2,
@@ -162,7 +162,7 @@ class ContentBlockType(str, Enum):
 
 
 # Mapping of vLLM/OpenAI finish reasons to Cohere's enum.
-_FINISH_REASON_MAP: dict[str | None, CohereFinishReason] = {
+_FINISH_REASON_MAP: dict[Optional[str], CohereFinishReason] = {
     "stop": "COMPLETE",
     "length": "MAX_TOKENS",
     "tool_calls": "TOOL_CALL",
@@ -173,7 +173,7 @@ _FINISH_REASON_MAP: dict[str | None, CohereFinishReason] = {
 
 
 def _map_finish_reason(
-    reason: str | None, stop_reason: int | str | None = None
+    reason: Optional[str], stop_reason: Union[int, Optional][str] = None
 ) -> CohereFinishReason:
     # vLLM reports both EOS and matched stop strings as finish_reason="stop".
     # The latter is distinguished by the matched string in stop_reason.
@@ -242,13 +242,13 @@ class CohereServingChatV2(OpenAIServingChat):
         response_role: str,
         *,
         online_renderer: OnlineRenderer,
-        request_logger: RequestLogger | None,
-        chat_template: str | None,
+        request_logger: Optional[RequestLogger],
+        chat_template: Optional[str],
         chat_template_content_format: ChatTemplateContentFormatOption,
         return_tokens_as_token_ids: bool = False,
         reasoning_parser: str = "",
         enable_auto_tools: bool = False,
-        tool_parser: str | None = None,
+        tool_parser: Optional[str] = None,
         enable_prompt_tokens_details: bool = False,
         enable_force_include_usage: bool = False,
         default_chat_template_kwargs: dict[str, Any] | None = None,
@@ -296,8 +296,8 @@ class CohereServingChatV2(OpenAIServingChat):
     async def create_chat_v2(
         self,
         request: CohereChatV2Request,
-        raw_request: Request | None = None,
-    ) -> AsyncGenerator[str, None] | CohereChatV2Response | ErrorResponse:
+        raw_request: Optional[Request] = None,
+    ) -> AsyncGenerator[str, None] | Union[CohereChatV2Response, ErrorResponse]:
         """Implements ``POST /cohere/v2/chat``."""
         if logger.isEnabledFor(logging.DEBUG):
             logger.debug(
@@ -401,7 +401,7 @@ class CohereServingChatV2(OpenAIServingChat):
                     raise ValueError(f"Unsupported Cohere v2 message: {msg!r}")
 
     @staticmethod
-    def _coerce_text_content(content: str | list[Any]) -> str:
+    def _coerce_text_content(content: Union[str, list][Any]) -> str:
         if isinstance(content, str):
             return content
         parts: list[str] = []
@@ -764,7 +764,7 @@ class CohereServingChatV2(OpenAIServingChat):
 
     @classmethod
     def _walk_citable_positions(
-        cls, messages: list, documents: list | None
+        cls, messages: list, documents: Optional[list]
     ) -> list[_CitablePosition]:
         """Single-pass implementation of melody's citation numbering rule.
 
@@ -836,7 +836,7 @@ class CohereServingChatV2(OpenAIServingChat):
                 fallback_id = f"doc_{idx}"
                 if isinstance(doc, str):
                     payload: dict[str, Any] = {"text": doc}
-                    explicit_id: str | None = None
+                    explicit_id: Optional[str] = None
                 else:
                     payload = (
                         dict(doc.data)
@@ -934,7 +934,7 @@ class CohereServingChatV2(OpenAIServingChat):
 
     @classmethod
     def _build_doc_id_to_prompt_position(
-        cls, messages: list, documents: list | None
+        cls, messages: list, documents: Optional[list]
     ) -> dict[str, tuple[int, int]]:
         """Map every citable document id to its ``(bucket, result_index)``.
 
@@ -1062,7 +1062,7 @@ class CohereServingChatV2(OpenAIServingChat):
         # block. Reasoning Command models emit a regular thinking block
         # alongside tool calls, so for them we leave the thinking block
         # in place and never set ``tool_plan``.
-        tool_plan: str | None = None
+        tool_plan: Optional[str] = None
         if not self._is_reasoning_model and tool_calls and msg.reasoning:
             tool_plan = msg.reasoning
             content_blocks = [
@@ -1107,7 +1107,7 @@ class CohereServingChatV2(OpenAIServingChat):
         self,
         message: ChatMessage,
         *,
-        parser: Parser | None,
+        parser: Optional[Parser],
     ) -> ChatMessage:
         """Copy grounding citations off the reasoning parser onto the message.
 
@@ -1169,7 +1169,7 @@ class CohereServingChatV2(OpenAIServingChat):
                 out.append(resolved)
         return out or None
 
-    def _to_wire_citation(self, citation: Any) -> Citation | None:
+    def _to_wire_citation(self, citation: Any) -> Optional[Citation]:
         """Coerce one parser-produced citation into the SDK wire shape.
 
         Accepts both :class:`InternalCitation` instances (what the
@@ -1277,7 +1277,7 @@ class CohereServingChatV2(OpenAIServingChat):
     def _tool_content_block_to_source(
         cls,
         block: Any,
-    ) -> InternalCitationSource | None:
+    ) -> Optional[InternalCitationSource]:
         """Extract the wire-shape source for one tool-message content block.
 
         Handles both cohere ``DocumentToolContent`` and
@@ -1300,7 +1300,7 @@ class CohereServingChatV2(OpenAIServingChat):
         """
         block_type = getattr(block, "type", None)
         if block_type == "document":
-            doc: Document | None = getattr(block, "document", None)
+            doc: Optional[Document] = getattr(block, "document", None)
             if doc is None:
                 return None
             doc_id = doc.id or None
@@ -1376,12 +1376,12 @@ class CohereServingChatV2(OpenAIServingChat):
         return blocks_by_index
 
     @staticmethod
-    def _build_usage(response: ChatCompletionResponse) -> CohereUsage | None:
+    def _build_usage(response: ChatCompletionResponse) -> Optional[CohereUsage]:
         if response.usage is None:
             return None
         prompt = response.usage.prompt_tokens
         completion = response.usage.completion_tokens or 0
-        cached: int | None = None
+        cached: Optional[int] = None
         if response.usage.prompt_tokens_details is not None:
             cached = response.usage.prompt_tokens_details.cached_tokens
         return CohereUsage(
@@ -1718,9 +1718,9 @@ class CohereServingChatV2(OpenAIServingChat):
     def _build_message_end_event(
         self,
         chunk_id: str,
-        finish_reason: str | None,
-        stop_reason: int | str | None = None,
-        usage_chunk: ChatCompletionStreamResponse | None = None,
+        finish_reason: Optional[str],
+        stop_reason: Union[int, Optional][str] = None,
+        usage_chunk: Optional[ChatCompletionStreamResponse] = None,
     ) -> str:
         delta: dict[str, Any] = {
             "finish_reason": _map_finish_reason(finish_reason, stop_reason),
@@ -1751,10 +1751,10 @@ class CohereServingChatV2(OpenAIServingChat):
 
     @staticmethod
     def create_error_response(
-        message: str | Exception,
+        message: Union[str, Exception],
         err_type: str = "bad_request",
         status_code: HTTPStatus = HTTPStatus.BAD_REQUEST,
-        param: str | None = None,
+        param: Optional[str] = None,
     ) -> ErrorResponse:
         # Override of :meth:`BaseServing.create_error_response` that uses
         # Cohere-flavored defaults (``type="bad_request"``, ``code=400``)
@@ -1783,12 +1783,12 @@ class _StreamState:
     def __init__(self) -> None:
         self.started: bool = False
         self.ended: bool = False
-        self.finish_reason: str | None = None
-        self.stop_reason: int | str | None = None
+        self.finish_reason: Optional[str] = None
+        self.stop_reason: Union[int, Optional][str] = None
         self.last_chunk_id: str = ""
-        self.active_block: ContentBlockType | None = None
-        self.active_block_index: int | None = None
-        self.active_tool_index: int | None = None
+        self.active_block: Optional[ContentBlockType] = None
+        self.active_block_index: Optional[int] = None
+        self.active_tool_index: Optional[int] = None
         self._next_index: int = 0
         self._next_citation_index: int = 0
         self.tool_calls_seen: set[int] = set()

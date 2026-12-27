@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 import json
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import partial_json_parser
 import regex as re
@@ -85,11 +85,11 @@ def extract_named_tool_call_streaming(
     delta_text: str,
     function_name: str,
     function_name_returned: bool,
-    tool_call_idx: int | None,
+    tool_call_idx: Optional[int],
     tool_call_id_type: str,
     tokenizer: "TokenizerLike",
     tool_call_array_index: int = 0,
-) -> tuple[DeltaMessage | None, bool]:
+) -> tuple[Optional[DeltaMessage], bool]:
     """Build a streaming tool-call delta for forced named tool choice."""
     if function_name_returned:
         delta_tool_call = DeltaToolCall(
@@ -127,12 +127,12 @@ def extract_named_tool_call_streaming(
 def extract_required_tool_call_streaming(
     *,
     previous_text: str,
-    current_text: str | None,
+    current_text: Optional[str],
     delta_text: str,
     function_name_returned: bool,
-    tool_call_idx: int | None,
+    tool_call_idx: Optional[int],
     tool_call_id_type: str,
-) -> tuple[DeltaMessage | None, bool]:
+) -> tuple[Optional[DeltaMessage], bool]:
     if current_text is None or current_text == "":
         # if the current text is empty, we cannot parse it
         return None, function_name_returned

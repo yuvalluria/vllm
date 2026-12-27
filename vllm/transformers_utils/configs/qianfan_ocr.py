@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Any
+from typing import Optional, Any
 
 from transformers import PretrainedConfig
 from transformers.models.auto import CONFIG_MAPPING
@@ -58,8 +58,8 @@ class QianfanOCRConfig(PretrainedConfig):
 
     def __init__(
         self,
-        vision_config: dict | None = None,
-        text_config: dict | None = None,
+        vision_config: Optional[dict] = None,
+        text_config: Optional[dict] = None,
         downsample_ratio: float = 0.5,
         dynamic_image_size: bool = True,
         force_image_size: int = 448,

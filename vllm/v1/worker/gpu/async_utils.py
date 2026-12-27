@@ -3,7 +3,7 @@
 import contextlib
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import numpy as np
 import torch
@@ -54,7 +54,7 @@ class StepTimingCollector:
 
     def __init__(self):
         self._collecting = False
-        self._step: StepTimingEvents | None = None
+        self._step: Optional[StepTimingEvents] = None
         self._batch = (False, 0, 0)
         self._timed: list[tuple[StepTimingEvents, tuple[bool, int, int]]] = []
 
@@ -121,7 +121,7 @@ class AsyncOutput(AsyncModelRunnerOutput):
         main_stream: torch.cuda.Stream,
         copy_stream: torch.cuda.Stream,
         check_ep_fault: bool = False,
-        routed_experts: RoutedExpertsTensors | None = None,
+        routed_experts: Optional[RoutedExpertsTensors] = None,
     ):
         # NOTE(woosuk): We must retain references to the GPU tensors,
         # as the copy operations are performed on a different CUDA stream than
@@ -132,27 +132,27 @@ class AsyncOutput(AsyncModelRunnerOutput):
         self.routed_experts = routed_experts
         # Blocking (sleep) event to avoid busy-polling the CUDA driver lock.
         self.copy_event = torch.cuda.Event(blocking=True)
-        self._has_fault: torch.Tensor | None = None
+        self._has_fault: torch.Optional[Tensor] = None
 
         with stream(copy_stream, main_stream):
             copy_stream.wait_stream(main_stream)
 
             self.sampled_token_ids = async_copy_to_np(sampler_output.sampled_token_ids)
-            self.logprobs_tensors: LogprobsTensors | None = None
+            self.logprobs_tensors: Optional[LogprobsTensors] = None
             if sampler_output.logprobs_tensors is not None:
                 self.logprobs_tensors = (
                     sampler_output.logprobs_tensors.to_cpu_nonblocking()
                 )
-            self.num_nans: np.ndarray | None = None
+            self.num_nans: np.Optional[ndarray] = None
             if sampler_output.num_nans is not None:
                 self.num_nans = async_copy_to_np(sampler_output.num_nans)
             self.num_sampled_tokens_np = async_copy_to_np(num_sampled_tokens)
-            self.sampling_mask_tensors: SamplingMaskTensors | None = None
+            self.sampling_mask_tensors: Optional[SamplingMaskTensors] = None
             if sampler_output.sampling_mask_tensors is not None:
                 self.sampling_mask_tensors = (
                     sampler_output.sampling_mask_tensors.to_cpu_nonblocking()
                 )
-            self.routed_experts_cpu: RoutedExpertsTensors | None = None
+            self.routed_experts_cpu: Optional[RoutedExpertsTensors] = None
             if routed_experts is not None:
                 self.routed_experts_cpu = routed_experts.to_cpu_nonblocking()
             self.prompt_logprobs_dict = {

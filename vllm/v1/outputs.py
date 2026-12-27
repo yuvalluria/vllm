@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from copy import copy
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, NamedTuple, TypeAlias
+from typing import Optional, Union, TYPE_CHECKING, NamedTuple, TypeAlias
 
 import numpy as np
 import torch
@@ -59,7 +59,7 @@ class SamplingMaskLists(NamedTuple):
     # [num_kept_tokens]
     token_ids: np.ndarray
     # [num_positions + 1], or None for a single position
-    offsets: np.ndarray | None = None
+    offsets: np.Optional[ndarray] = None
     # Unused with one position per request; kept for the wire layout.
     cu_num_generated_tokens: list[int] | None = None
 
@@ -89,7 +89,7 @@ class LogprobsTensors(NamedTuple):
     # [num_reqs + 1]. Set instead of cu_num_generated_tokens when the
     # boundaries only exist on device (adaptive verification); rides along on
     # the async D2H copy.
-    cu_num_generated_tokens_tensor: torch.Tensor | None = None
+    cu_num_generated_tokens_tensor: torch.Optional[Tensor] = None
 
     def tolists(self, cu_num_generated_tokens: list[int] | None = None):
         if cu_num_generated_tokens is None:
@@ -257,7 +257,7 @@ class RoutedExpertsLists(NamedTuple):
 
 # [num_reqs, <dynamic>]
 # The shape of each element depends on the pooler used
-PoolerOutput: TypeAlias = torch.Tensor | list[torch.Tensor] | list[torch.Tensor | None]
+PoolerOutput: TypeAlias = torch.Union[Tensor, Union][list[torch.Tensor], list[torch.Optional[Tensor]]]
 
 
 @dataclass
@@ -267,7 +267,7 @@ class SamplerOutput:
     # All requests are padded to max_num_generated_tokens.
     # PLACEHOLDER_TOKEN_ID (-1 by default) is used for padding.
     sampled_token_ids: torch.Tensor
-    logprobs_tensors: LogprobsTensors | None
+    logprobs_tensors: Optional[LogprobsTensors]
 
 
 @dataclass
@@ -275,9 +275,9 @@ class KVConnectorOutput:
     # [req_ids]
     finished_sending: set[str] | None = None
     finished_recving: set[str] | None = None
-    kv_connector_stats: KVConnectorStats | None = None
-    kv_cache_events: KVConnectorKVEvents | None = None
-    kv_connector_worker_meta: KVConnectorWorkerMetadata | None = None
+    kv_connector_stats: Optional[KVConnectorStats] = None
+    kv_cache_events: Optional[KVConnectorKVEvents] = None
+    kv_connector_worker_meta: Optional[KVConnectorWorkerMetadata] = None
     # IDs of externally computed KV blocks that failed to load.
     # Requests referencing these blocks should be rescheduled to recompute them
     invalid_block_ids: set[int] = field(default_factory=set)
@@ -304,7 +304,7 @@ class ECConnectorOutput:
     # [mm_hash]
     finished_sending: set[str] | None = None
     finished_recving: set[str] | None = None
-    ec_connector_worker_meta: ECConnectorWorkerMetadata | None = None
+    ec_connector_worker_meta: Optional[ECConnectorWorkerMetadata] = None
 
     def is_empty(self):
         return (
@@ -332,28 +332,28 @@ class ModelRunnerOutput:
     # [num_reqs, max_num_logprobs + 1]
     # [num_reqs, max_num_logprobs + 1]
     # [num_reqs]
-    logprobs: LogprobsLists | None = None
+    logprobs: Optional[LogprobsLists] = None
 
     # req_id -> (token_ids, logprobs, ranks)
     # [prompt_len, num_prompt_logprobs]
     # [prompt_len, num_prompt_logprobs]
     # [prompt_len]
-    prompt_logprobs_dict: dict[str, LogprobsTensors | None] = field(
+    prompt_logprobs_dict: dict[str, Optional[LogprobsTensors]] = field(
         default_factory=dict
     )
 
     # [num_reqs, hidden_size]
-    pooler_output: list[torch.Tensor | None] | None = None
+    pooler_output: list[torch.Optional[Tensor]] | None = None
 
-    kv_connector_output: KVConnectorOutput | None = None
+    kv_connector_output: Optional[KVConnectorOutput] = None
 
-    ec_connector_output: ECConnectorOutput | None = None
+    ec_connector_output: Optional[ECConnectorOutput] = None
 
     # req_id -> num_nans_in_logits
     num_nans_in_logits: dict[str, int] | None = None
 
     # information related to cudagraph execution
-    cudagraph_stats: CUDAGraphStat | None = None
+    cudagraph_stats: Optional[CUDAGraphStat] = None
 
     # Per-step routed experts data captured by the worker.
     # ``routing_data`` shape: (num_scheduled_tokens, num_layers,
@@ -364,14 +364,14 @@ class ModelRunnerOutput:
     # in this step), not per-request. The scheduler persists this into
     # its slot buffer via ``slot_buffer[slot_mapping] = routing_data``.
     # ``None`` when ``enable_return_routed_experts`` is off.
-    routed_experts: RoutedExpertsLists | None = None
+    routed_experts: Optional[RoutedExpertsLists] = None
 
     # ``None`` when ``return_sampling_mask`` is off.
-    sampling_masks: SamplingMaskLists | None = None
+    sampling_masks: Optional[SamplingMaskLists] = None
 
     @staticmethod
     def with_kv_conn_output_only(
-        kv_connector_output: KVConnectorOutput | None,
+        kv_connector_output: Optional[KVConnectorOutput],
     ) -> "ModelRunnerOutput":
         """Return ModelRunnerOutput containing the provided KVConnectorOutput,
         otherwise empty. Returns None if kv_connector_output is passed as None.
@@ -384,7 +384,7 @@ class ModelRunnerOutput:
 
     @staticmethod
     def with_ec_conn_output_only(
-        ec_connector_output: ECConnectorOutput | None,
+        ec_connector_output: Optional[ECConnectorOutput],
     ) -> "ModelRunnerOutput":
         """Return an otherwise-empty output carrying `ec_connector_output`."""
         return ModelRunnerOutput.with_ec_conn_output(
@@ -394,7 +394,7 @@ class ModelRunnerOutput:
     @staticmethod
     def with_ec_conn_output(
         output: "ModelRunnerOutput",
-        ec_connector_output: ECConnectorOutput | None,
+        ec_connector_output: Optional[ECConnectorOutput],
     ) -> "ModelRunnerOutput":
         """Return `output` carrying `ec_connector_output`.
 
@@ -452,7 +452,7 @@ def make_empty_encoder_model_runner_output(
     sampled_token_ids: list[list[int]] = [[] for _ in req_ids]
 
     # Pooler outputs are not available yet ⇒ use None placeholders
-    pooler_output: list[torch.Tensor | None] = [None for _ in req_ids]
+    pooler_output: list[torch.Optional[Tensor]] = [None for _ in req_ids]
 
     return ModelRunnerOutput(
         req_ids=req_ids,

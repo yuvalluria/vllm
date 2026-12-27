@@ -78,9 +78,9 @@ and no variance_size override.
 )
 def rms_norm(
     x: Tensor,
-    weight: Tensor | None,
+    weight: Optional[Tensor],
     epsilon: float,
-    variance_size: int | None = None,
+    variance_size: Optional[int] = None,
 ) -> Tensor:
     assert variance_size is None
     x_2d = x.view(-1, x.shape[-1])
@@ -116,9 +116,9 @@ and residual must be 2d-like with compatible strides.
 def fused_add_rms_norm(
     x: Tensor,
     x_residual: Tensor,
-    weight: Tensor | None,
+    weight: Optional[Tensor],
     epsilon: float,
-    variance_size: int | None = None,
+    variance_size: Optional[int] = None,
 ) -> tuple[Tensor, Tensor]:
     assert variance_size is None
     x_2d = x.view(-1, x.shape[-1])

@@ -26,7 +26,7 @@ import time
 from concurrent.futures import Future
 from dataclasses import dataclass
 from queue import Empty
-from typing import Any, Optional
+from typing import Union, Any, Optional
 
 import numpy as np
 import torch
@@ -953,7 +953,7 @@ class HF3FSKVConnector(KVConnectorBase_V1):
         self,
         token_ids: list[int],
         start_block_id: int,
-        max_blocks_count: int | None = None,
+        max_blocks_count: Optional[int] = None,
     ) -> list[str]:
         """Generate block hashes for token sequence."""
         block_hashes = []
@@ -1048,7 +1048,7 @@ class HF3FSKVConnectorStats(KVConnectorStats):
                     self.data[k] += v
         return self
 
-    def reduce(self) -> dict[str, int | float]:
+    def reduce(self) -> dict[str, Union[int, float]]:
         # Compute compact representative stats suitable for CLI logging
         if self.is_empty():
             return {

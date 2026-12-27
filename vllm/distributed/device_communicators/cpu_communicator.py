@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 import os
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 from torch.distributed import ProcessGroup
@@ -21,8 +21,8 @@ class CpuCommunicator(DeviceCommunicatorBase):
     def __init__(
         self,
         cpu_group: ProcessGroup,
-        device: torch.device | None = None,
-        device_group: ProcessGroup | None = None,
+        device: torch.Optional[device] = None,
+        device_group: Optional[ProcessGroup] = None,
         unique_name: str = "",
         use_all2all: bool = False,
     ):
@@ -88,7 +88,7 @@ class CpuCommunicator(DeviceCommunicatorBase):
 
     def gather(
         self, input_: torch.Tensor, dst: int = 0, dim: int = -1
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """
         NOTE: We assume that the input tensor is on the same device across
         all the ranks.
@@ -149,7 +149,7 @@ class CpuCommunicator(DeviceCommunicatorBase):
 
     def send_tensor_dict(
         self,
-        tensor_dict: dict[str, torch.Tensor | Any],
+        tensor_dict: dict[str, torch.Union[Tensor, Any]],
         dst: int,
     ) -> None:
         if not self.supports_tensor_dict:
@@ -162,7 +162,7 @@ class CpuCommunicator(DeviceCommunicatorBase):
     def recv_tensor_dict(
         self,
         src: int,
-    ) -> dict[str, torch.Tensor | Any]:
+    ) -> dict[str, torch.Union[Tensor, Any]]:
         if not self.supports_tensor_dict:
             raise NotImplementedError(
                 "CpuCommunicator does not support tensor dict fastpath with "
@@ -177,8 +177,7 @@ class CpuCommunicator(DeviceCommunicatorBase):
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         """
         Dispatch the hidden states and router logits to the appropriate device.
@@ -201,8 +200,7 @@ class CpuCommunicator(DeviceCommunicatorBase):
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         """
         Dispatch the hidden states and topk weights/ids to the appropriate device.
@@ -276,7 +274,7 @@ class _CPUSHMDistributed:
         return handle
 
     def all_reduce(
-        self, input: torch.Tensor, group: ProcessGroup | None = None
+        self, input: torch.Tensor, group: Optional[ProcessGroup] = None
     ) -> None:
         torch.ops._C.shm_allreduce(self.handle, input)
 
@@ -285,7 +283,7 @@ class _CPUSHMDistributed:
         input: torch.Tensor,
         gather_list: list[torch.Tensor] | None,
         dst: int = -1,
-        group: ProcessGroup | None = None,
+        group: Optional[ProcessGroup] = None,
     ) -> None:
         # Note: different from the torch gather, here we use local dst rank.
         torch.ops._C.shm_gather(
@@ -299,13 +297,13 @@ class _CPUSHMDistributed:
         self,
         output: torch.Tensor,
         input: torch.Tensor,
-        group: ProcessGroup | None = None,
+        group: Optional[ProcessGroup] = None,
     ) -> None:
         torch.ops._C.shm_all_gather(self.handle, input, output)
 
     def send_tensor_dict(
         self,
-        tensor_dict: dict[str, torch.Tensor | Any],
+        tensor_dict: dict[str, torch.Union[Tensor, Any]],
         dst: int,
     ) -> None:
         key_list = list(tensor_dict.keys())
@@ -327,7 +325,7 @@ class _CPUSHMDistributed:
     def recv_tensor_dict(
         self,
         src: int,
-    ) -> dict[str, torch.Tensor | Any]:
+    ) -> dict[str, torch.Union[Tensor, Any]]:
         tensor_list = torch.ops._C.shm_recv_tensor_list(self.handle, src)
 
         value_list: list[torch.Tensor] = tensor_list[:-1]

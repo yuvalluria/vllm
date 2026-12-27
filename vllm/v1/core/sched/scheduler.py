@@ -5,7 +5,7 @@ import time
 from collections import defaultdict, deque
 from collections.abc import Iterable
 from dataclasses import replace
-from typing import Any
+from typing import Optional, Union, Any
 
 from vllm.compilation.cuda_graph import CUDAGraphStat
 from vllm.config import KVEventsConfig, VllmConfig
@@ -84,7 +84,7 @@ class Scheduler(SchedulerInterface):
         kv_cache_config: KVCacheConfig,
         structured_output_manager: StructuredOutputManager,
         block_size: int,
-        hash_block_size: int | None = None,
+        hash_block_size: Optional[int] = None,
         mm_registry: MultiModalRegistry = MULTIMODAL_REGISTRY,
         include_finished_set: bool = False,
         log_stats: bool = False,
@@ -102,7 +102,7 @@ class Scheduler(SchedulerInterface):
         self.spec_decode_metrics_level = (
             self.observability_config.per_request_spec_decode_metrics
         )
-        self.kv_metrics_collector: KVCacheMetricsCollector | None = None
+        self.kv_metrics_collector: Optional[KVCacheMetricsCollector] = None
         if self.observability_config.kv_cache_metrics:
             self.kv_metrics_collector = KVCacheMetricsCollector(
                 self.observability_config.kv_cache_metrics_sample,
@@ -142,7 +142,7 @@ class Scheduler(SchedulerInterface):
         # will have a corresponding KVConnector with Role=WORKER.
         # KV Connector pushes/pull of remote KVs for P/D and offloading.
         self.connector = None
-        self.connector_prefix_cache_stats: PrefixCacheStats | None = None
+        self.connector_prefix_cache_stats: Optional[PrefixCacheStats] = None
         self.recompute_kv_load_failures = True
         self.defer_block_free = False
         # Whether a preempted request's in-flight output must be dropped; see
@@ -382,7 +382,7 @@ class Scheduler(SchedulerInterface):
         # processed_step_seq >= fence_seq.
         self.deferred_frees: deque[tuple[int, list[KVCacheBlock]]] = deque()
 
-        self.perf_metrics: ModelMetrics | None = None
+        self.perf_metrics: Optional[ModelMetrics] = None
         if self.log_stats and vllm_config.observability_config.enable_mfu_metrics:
             self.perf_metrics = ModelMetrics(vllm_config)
 
@@ -1825,7 +1825,7 @@ class Scheduler(SchedulerInterface):
 
     def _make_scheduled_encoder_input_stats(
         self, scheduled_encoder_inputs: dict[str, list[int]]
-    ) -> ScheduledEncoderInputStats | None:
+    ) -> Optional[ScheduledEncoderInputStats]:
         stats = ScheduledEncoderInputStats()
 
         for req_id, input_ids in scheduled_encoder_inputs.items():
@@ -1842,7 +1842,7 @@ class Scheduler(SchedulerInterface):
 
     def get_grammar_bitmask(
         self, scheduler_output: SchedulerOutput
-    ) -> GrammarOutput | None:
+    ) -> Optional[GrammarOutput]:
         # Collect list of scheduled request ids that use structured output.
         # The corresponding rows of the bitmask will be in this order.
         if not scheduler_output.has_structured_output_requests:
@@ -1885,12 +1885,12 @@ class Scheduler(SchedulerInterface):
             self.processed_step_seq += 1
             self._drain_deferred_frees()
 
-        perf_stats: PerfStats | None = None
+        perf_stats: Optional[PerfStats] = None
         if self.perf_metrics and self.perf_metrics.is_enabled():
             perf_stats = self.perf_metrics.get_step_perf_stats_per_gpu(scheduler_output)
 
         outputs: dict[int, list[EngineCoreOutput]] = defaultdict(list)
-        spec_decoding_stats: SpecDecodingStats | None = None
+        spec_decoding_stats: Optional[SpecDecodingStats] = None
 
         failed_kv_load_req_ids = None
         if kv_connector_output and kv_connector_output.invalid_block_ids:
@@ -2221,7 +2221,7 @@ class Scheduler(SchedulerInterface):
             self.ec_connector.update_connector_output(ec_connector_output)
 
         # Worker-side KV connector stats from the model runner output.
-        kv_connector_stats: KVConnectorStats | None = (
+        kv_connector_stats: Optional[KVConnectorStats] = (
             kv_connector_output.kv_connector_stats if kv_connector_output else None
         )
         if self.connector:
@@ -2316,7 +2316,7 @@ class Scheduler(SchedulerInterface):
         else:
             self.waiting.add_request(request)
 
-    def _select_waiting_queue_for_scheduling(self) -> RequestQueue | None:
+    def _select_waiting_queue_for_scheduling(self) -> Optional[RequestQueue]:
         if self.policy == SchedulingPolicy.FCFS:
             return self.skipped_waiting or self.waiting or None
 
@@ -2501,7 +2501,7 @@ class Scheduler(SchedulerInterface):
                 request.record_event(EngineCoreEventType.QUEUED)
 
     def finish_requests(
-        self, request_ids: str | Iterable[str] | None, finished_status: RequestStatus
+        self, request_ids: Union[str, Iterable][str] | None, finished_status: RequestStatus
     ) -> list[Request]:
         """Handles the finish signal from outside the scheduler.
 
@@ -2761,16 +2761,16 @@ class Scheduler(SchedulerInterface):
 
     def make_stats(
         self,
-        spec_decoding_stats: SpecDecodingStats | None = None,
-        kv_connector_stats: KVConnectorStats | None = None,
-        cudagraph_stats: CUDAGraphStat | None = None,
-        perf_stats: PerfStats | None = None,
-    ) -> SchedulerStats | None:
+        spec_decoding_stats: Optional[SpecDecodingStats] = None,
+        kv_connector_stats: Optional[KVConnectorStats] = None,
+        cudagraph_stats: Optional[CUDAGraphStat] = None,
+        perf_stats: Optional[PerfStats] = None,
+    ) -> Optional[SchedulerStats]:
         if not self.log_stats:
             return None
         prefix_cache_stats = self.kv_cache_manager.make_prefix_cache_stats()
         assert prefix_cache_stats is not None
-        connector_prefix_cache_stats: PrefixCacheStats | None = None
+        connector_prefix_cache_stats: Optional[PrefixCacheStats] = None
         if self.connector_prefix_cache_stats is not None:
             connector_prefix_cache_stats = self.connector_prefix_cache_stats
             self.connector_prefix_cache_stats = PrefixCacheStats()
@@ -2799,12 +2799,12 @@ class Scheduler(SchedulerInterface):
 
     def make_spec_decoding_stats(
         self,
-        spec_decoding_stats: SpecDecodingStats | None,
+        spec_decoding_stats: Optional[SpecDecodingStats],
         num_draft_tokens: int,
         num_accepted_tokens: int,
         num_invalid_spec_tokens: dict[str, int] | None,
         request_id: str,
-    ) -> SpecDecodingStats | None:
+    ) -> Optional[SpecDecodingStats]:
         if not self.log_stats or not num_draft_tokens:
             return None
         if spec_decoding_stats is None:
@@ -2832,13 +2832,13 @@ class Scheduler(SchedulerInterface):
     # KV Connector Related Methods
     ########################################################################
 
-    def get_kv_connector(self) -> KVConnectorBase_V1 | None:
+    def get_kv_connector(self) -> Optional[KVConnectorBase_V1]:
         return self.connector
 
-    def get_ec_connector(self) -> ECConnectorBase | None:
+    def get_ec_connector(self) -> Optional[ECConnectorBase]:
         return self.ec_connector
 
-    def get_kv_event_publisher_config(self) -> KVEventsConfig | None:
+    def get_kv_event_publisher_config(self) -> Optional[KVEventsConfig]:
         return self.kv_event_publisher.get_publisher_config()
 
     def _connector_finished(
@@ -3178,7 +3178,7 @@ class Scheduler(SchedulerInterface):
             self.kv_cache_manager.evict_blocks(sync_blocks_to_evict)
 
         if should_fail:
-            all_failed_req_ids = async_failed_req_ids | sync_failed_req_ids
+            all_failed_req_ids = Union[async_failed_req_ids, sync_failed_req_ids]
             logger.error(
                 "Failing %d request(s) due to KV load failure "
                 "(failure_policy=fail, %d tokens affected). Request IDs: %s",

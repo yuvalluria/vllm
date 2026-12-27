@@ -56,7 +56,7 @@ def _dmel_embed_sum_norm_kernel(
 def dmel_embed_sum_norm(
     dmel_idx: torch.Tensor,  # [T, NB] int32
     weight: torch.Tensor,  # [NB * VOCAB, D] bf16
-    norm_weight: torch.Tensor | None,
+    norm_weight: torch.Optional[Tensor],
     eps: float,
 ) -> torch.Tensor:
     """``rmsnorm(sum_b weight[b * VOCAB + idx[:, b]])`` in one launch (no

@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from copy import deepcopy
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import regex as re
 import torch
@@ -22,7 +22,7 @@ else:
 
 def normalize_and_validate_gptq_desc_act(
     desc_act: bool,
-    group_size: int | None,
+    group_size: Optional[int],
     dynamic: Mapping[str, Any],
 ) -> bool:
     base_desc_act = desc_act
@@ -85,9 +85,9 @@ def override_config(config: AutoGPTQConfig, prefix: str):
 def get_dynamic_override(
     config: AutoGPTQConfig,
     layer_name: str,
-    key: str | None = None,
-    default_value: int | bool | None = None,
-) -> dict | int | bool | None:
+    key: Optional[str] = None,
+    default_value: Union[int, Optional][bool] = None,
+) -> Union[dict, int] | Optional[bool]:
     for pattern, pattern_dict in config.dynamic.items():
         # Negative match: matched modules are excluded from quantized init
         if pattern.startswith("-:"):

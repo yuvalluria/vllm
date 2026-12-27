@@ -5,7 +5,7 @@ import importlib
 import json
 from collections.abc import Callable, Sequence
 from functools import cached_property
-from typing import Any
+from typing import Optional, Union, Any
 
 from openai.types.responses import (
     ResponseFormatTextJSONSchemaConfig,
@@ -58,7 +58,7 @@ class ToolParser:
     supports_required_and_named: bool = True
     # xgrammar builtin structural tag model key. Subclasses set this when
     # their parsed tool-call syntax matches a builtin xgrammar format.
-    structural_tag_model: str | None = None
+    structural_tag_model: Optional[str] = None
     engine_based_streaming: bool = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -82,7 +82,7 @@ class ToolParser:
 
         self.model_tokenizer = tokenizer
         if tools:
-            self.tools: list[ChatCompletionToolsParam | FunctionTool] = [
+            self.tools: list[Union[ChatCompletionToolsParam, FunctionTool]] = [
                 tool
                 for tool in tools
                 if isinstance(tool, (ChatCompletionToolsParam, FunctionTool))
@@ -117,8 +117,8 @@ class ToolParser:
 
     def adjust_request(
         self,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         # If there are no tools, return the request as is.
         if not request.tools:
             return request
@@ -166,7 +166,7 @@ class ToolParser:
 
     def get_structural_tag(
         self,
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         *,
         reasoning: bool = False,
     ):
@@ -206,7 +206,7 @@ class ToolParser:
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """
         Instance method that should be implemented for extracting tool calls
         from an incomplete response; for use when handling tool calls and
@@ -274,7 +274,7 @@ class ToolParserManager:
     def _register_module(
         cls,
         module: type[ToolParser],
-        module_name: str | list[str] | None = None,
+        module_name: Union[str, list][str] | None = None,
         force: bool = True,
     ) -> None:
         """Register a ToolParser class immediately."""
@@ -316,10 +316,10 @@ class ToolParserManager:
     @classmethod
     def register_module(
         cls,
-        name: str | list[str] | None = None,
+        name: Union[str, list][str] | None = None,
         force: bool = True,
         module: type[ToolParser] | None = None,
-    ) -> type[ToolParser] | Callable[[type[ToolParser]], type[ToolParser]]:
+    ) -> Union[type[ToolParser], Callable[[type[ToolParser]]], type[ToolParser]]:
         """
         Register module immediately or lazily (as a decorator).
 

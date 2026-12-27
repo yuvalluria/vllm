@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import sys
 from contextlib import AbstractContextManager, contextmanager
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import torch.nn as nn
@@ -157,7 +157,7 @@ class CPUModelRunner(GPUModelRunner):
         self,
         kv_cache_config: KVCacheConfig,
         is_profiling: bool = False,
-        kv_cache_allocation_context: AbstractContextManager | None = None,
+        kv_cache_allocation_context: Optional[AbstractContextManager] = None,
     ) -> None:
         super().initialize_kv_cache(
             kv_cache_config,

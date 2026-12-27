@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from math import prod
-from typing import final
+from typing import Optional, Union, final
 
 import torch
 
@@ -101,9 +101,9 @@ class ExpertTokensMetadata:
     Metadata regarding expert-token routing.
     """
 
-    expert_num_tokens: torch.Tensor | None
-    expert_num_tokens_cpu: torch.Tensor | None
-    psum_recv_per_rank: torch.Tensor | None = None
+    expert_num_tokens: torch.Optional[Tensor]
+    expert_num_tokens_cpu: torch.Optional[Tensor]
+    psum_recv_per_rank: torch.Optional[Tensor] = None
 
     @staticmethod
     def make_from_list(
@@ -129,7 +129,7 @@ class TopKWeightAndReduce(ABC):
     @abstractmethod
     def apply(
         self,
-        output: torch.Tensor | None,
+        output: torch.Optional[Tensor],
         fused_expert_output: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
@@ -157,10 +157,10 @@ class TopKWeightAndReduce(ABC):
 #
 PrepareResultType = tuple[
     torch.Tensor,
-    torch.Tensor | None,
-    ExpertTokensMetadata | None,
-    torch.Tensor | None,
-    torch.Tensor | None,
+    torch.Optional[Tensor],
+    Optional[ExpertTokensMetadata],
+    torch.Optional[Tensor],
+    torch.Optional[Tensor],
 ]
 
 #
@@ -173,7 +173,7 @@ PrepareResultType = tuple[
 #
 PrepareMonolithicResultType = tuple[
     torch.Tensor,
-    torch.Tensor | None,
+    torch.Optional[Tensor],
     torch.Tensor,
 ]
 
@@ -213,7 +213,7 @@ class FusedMoEPrepareAndFinalize(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def topk_indices_dtype(self) -> torch.dtype | None:
+    def topk_indices_dtype(self) -> torch.Optional[dtype]:
         """
         The PrepareFinalize All2All implementations generally constrain the
         dtype of the topk_ids they support. This function returns the
@@ -223,7 +223,7 @@ class FusedMoEPrepareAndFinalize(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def max_num_tokens_per_rank(self) -> int | None:
+    def max_num_tokens_per_rank(self) -> Optional[int]:
         """
         Some PrepareFinalize All2All implementations are batched. Meaning,
         they can process only as set of tokens at a time. This
@@ -274,7 +274,7 @@ class FusedMoEPrepareAndFinalizeModular(FusedMoEPrepareAndFinalize):
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         quant_config: FusedMoEQuantConfig,
         defer_input_quant: bool,
@@ -311,7 +311,7 @@ class FusedMoEPrepareAndFinalizeModular(FusedMoEPrepareAndFinalize):
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         quant_config: FusedMoEQuantConfig,
         defer_input_quant: bool,
@@ -489,8 +489,8 @@ class FusedMoEExperts(ABC):
         self,
         moe_config: FusedMoEConfig,
         quant_config: FusedMoEQuantConfig,
-        max_num_tokens: int | None = None,
-        num_dispatchers: int | None = None,
+        max_num_tokens: Optional[int] = None,
+        num_dispatchers: Optional[int] = None,
     ):
         """
         moe_config: MoE layer configuration.
@@ -555,10 +555,10 @@ class FusedMoEExperts(ABC):
     def is_supported_config(
         cls: type["FusedMoEExperts"],
         moe_config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         def _make_reason(reason: str) -> str:
             return f"kernel does not support {reason}"
 
@@ -620,8 +620,8 @@ class FusedMoEExperts(ABC):
     @staticmethod
     @abstractmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         raise NotImplementedError
 
@@ -647,8 +647,8 @@ class FusedMoEExperts(ABC):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         """
         Whether the kernel supports a routing method (e.g. GroupedTopK).
@@ -660,7 +660,7 @@ class FusedMoEExperts(ABC):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         """
@@ -694,11 +694,11 @@ class FusedMoEExperts(ABC):
     #
 
     @property
-    def quant_dtype(self) -> torch.dtype | str | None:
+    def quant_dtype(self) -> torch.Union[dtype, Optional][str]:
         return self.quant_config.quant_dtype
 
     @property
-    def weight_quant_dtype(self) -> torch.dtype | str | None:
+    def weight_quant_dtype(self) -> torch.Union[dtype, Optional][str]:
         return self.quant_config.weight_quant_dtype
 
     @property
@@ -714,51 +714,51 @@ class FusedMoEExperts(ABC):
         return self.quant_config.per_out_ch_quant
 
     @property
-    def a1_scale(self) -> torch.Tensor | None:
+    def a1_scale(self) -> torch.Optional[Tensor]:
         return self.quant_config.a1_scale
 
     @property
-    def a2_scale(self) -> torch.Tensor | None:
+    def a2_scale(self) -> torch.Optional[Tensor]:
         return self.quant_config.a2_scale
 
     @property
-    def a1_gscale(self) -> torch.Tensor | None:
+    def a1_gscale(self) -> torch.Optional[Tensor]:
         return self.quant_config.a1_gscale
 
     @property
-    def a2_gscale(self) -> torch.Tensor | None:
+    def a2_gscale(self) -> torch.Optional[Tensor]:
         return self.quant_config.a2_gscale
 
     @property
-    def w1_scale(self) -> torch.Tensor | None:
+    def w1_scale(self) -> torch.Optional[Tensor]:
         return self.quant_config.w1_scale
 
     @property
-    def w2_scale(self) -> torch.Tensor | None:
+    def w2_scale(self) -> torch.Optional[Tensor]:
         return self.quant_config.w2_scale
 
     @property
-    def w1_zp(self) -> torch.Tensor | None:
+    def w1_zp(self) -> torch.Optional[Tensor]:
         return self.quant_config.w1_zp
 
     @property
-    def w2_zp(self) -> torch.Tensor | None:
+    def w2_zp(self) -> torch.Optional[Tensor]:
         return self.quant_config.w2_zp
 
     @property
-    def w1_bias(self) -> torch.Tensor | None:
+    def w1_bias(self) -> torch.Optional[Tensor]:
         return self.quant_config.w1_bias
 
     @property
-    def w2_bias(self) -> torch.Tensor | None:
+    def w2_bias(self) -> torch.Optional[Tensor]:
         return self.quant_config.w2_bias
 
     @property
-    def g1_alphas(self) -> torch.Tensor | None:
+    def g1_alphas(self) -> torch.Optional[Tensor]:
         return self.quant_config.g1_alphas
 
     @property
-    def g2_alphas(self) -> torch.Tensor | None:
+    def g2_alphas(self) -> torch.Optional[Tensor]:
         return self.quant_config.g2_alphas
 
     @staticmethod
@@ -846,7 +846,7 @@ class FusedMoEExpertsModular(FusedMoEExperts):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: ExpertTokensMetadata | None,
+        expert_tokens_meta: Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         """
@@ -904,9 +904,9 @@ class FusedMoEExpertsModular(FusedMoEExperts):
         output: torch.Tensor,
         input: torch.Tensor,
         *,
-        topk_ids: torch.Tensor | None = None,
-        expert_map: torch.Tensor | None = None,
-        valid_token_counts: torch.Tensor | None = None,
+        topk_ids: torch.Optional[Tensor] = None,
+        expert_map: torch.Optional[Tensor] = None,
+        valid_token_counts: torch.Optional[Tensor] = None,
     ) -> None:
         apply_moe_activation(
             activation,
@@ -933,12 +933,12 @@ class FusedMoEExpertsModular(FusedMoEExperts):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: ExpertTokensMetadata | None,
+        expert_tokens_meta: Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ) -> None:
         """
@@ -989,8 +989,8 @@ class FusedMoEExpertsMonolithic(FusedMoEExperts):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         """
         Whether the kernel supports a routing method (e.g. GroupedTopK).
@@ -1001,7 +1001,7 @@ class FusedMoEExpertsMonolithic(FusedMoEExperts):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         """
@@ -1016,7 +1016,7 @@ class FusedMoEExpertsMonolithic(FusedMoEExperts):
         return True
 
     routing_replay_capture_fn: Callable[[torch.Tensor], None] | None = None
-    _routing_replay_buffer: torch.Tensor | None = None
+    _routing_replay_buffer: torch.Optional[Tensor] = None
 
     def supports_routing_replay_capture(self) -> bool:
         """Whether this expert supports routing replay capture.
@@ -1051,7 +1051,7 @@ class FusedMoEExpertsMonolithic(FusedMoEExperts):
         self,
         num_tokens: int,
         device: torch.device,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if self.routing_replay_capture_fn is None:
             return None
         buf = self._routing_replay_buffer
@@ -1066,7 +1066,7 @@ class FusedMoEExpertsMonolithic(FusedMoEExperts):
 
     def _maybe_dispatch_routing_replay(
         self,
-        routing_replay_out: torch.Tensor | None,
+        routing_replay_out: torch.Optional[Tensor],
         num_tokens: int,
     ) -> None:
         if routing_replay_out is None or self.routing_replay_capture_fn is None:
@@ -1081,15 +1081,15 @@ class FusedMoEExpertsMonolithic(FusedMoEExperts):
         router_logits: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         # grouped topk + fused topk bias parameters
-        num_expert_group: int | None = None,
-        e_score_correction_bias: torch.Tensor | None = None,
-        routed_scaling_factor: float | None = None,
-        topk_group: int | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        num_expert_group: Optional[int] = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
+        routed_scaling_factor: Optional[float] = None,
+        topk_group: Optional[int] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         """
         Same as apply(), except uses router_logits as opposed
         to the topk_ids and topk_weights. This is useful for kernels
@@ -1112,7 +1112,7 @@ class FusedMoEKernelModularImpl:
     ):
         self.prepare_finalize = prepare_finalize
         self.fused_experts = fused_experts
-        self.shared_experts: SharedExperts | None = None
+        self.shared_experts: Optional[SharedExperts] = None
         moe_parallel_config = fused_experts.moe_config.moe_parallel_config
         self.moe_parallel_config = moe_parallel_config
         self.is_dp_ep = (
@@ -1132,7 +1132,7 @@ class FusedMoEKernelModularImpl:
         top_k: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: ExpertTokensMetadata | None,
+        expert_tokens_meta: Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """
@@ -1204,8 +1204,8 @@ class FusedMoEKernelModularImpl:
 
     def _maybe_apply_shared_experts(
         self,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ):
         if shared_experts is not None:
             assert self.prepare_finalize.supports_async()
@@ -1221,12 +1221,12 @@ class FusedMoEKernelModularImpl:
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
     ) -> tuple[
         torch.Tensor,
-        torch.Tensor | None,
-        ExpertTokensMetadata | None,
+        torch.Optional[Tensor],
+        Optional[ExpertTokensMetadata],
         torch.Tensor,
         torch.Tensor,
     ]:
@@ -1308,7 +1308,7 @@ class FusedMoEKernelModularImpl:
         self,
         in_dtype: torch.dtype,
         a1q: torch.Tensor,
-        a1q_scale: torch.Tensor | None,
+        a1q_scale: torch.Optional[Tensor],
         w1: torch.Tensor,
         w2: torch.Tensor,
         topk_weights: torch.Tensor,
@@ -1316,10 +1316,10 @@ class FusedMoEKernelModularImpl:
         activation: MoEActivation,
         global_num_experts: int,
         local_num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
-        expert_tokens_meta: ExpertTokensMetadata | None,
-        output_alias: torch.Tensor | None = None,
+        expert_tokens_meta: Optional[ExpertTokensMetadata],
+        output_alias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         _, M_full, N, K, top_k = self.fused_experts.moe_problem_size(
             a1q, w1, w2, topk_ids
@@ -1396,15 +1396,15 @@ class FusedMoEKernelModularImpl:
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         apply_router_weight_on_input: bool,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         """
         The _finalize method is a wrapper around self.prepare_finalize.finalize
         that handles DBO, async and shared expert overlap.
 
         Args:
-            shared_experts: SharedExperts | None. The shared experts if any.
+            shared_experts: Optional[SharedExperts]. The shared experts if any.
             shared_experts_input: Optional separate input for shared experts.
                 When latent MoE is used, hidden_states is the latent-projected
                 tensor (smaller dimension) used by routed experts, while
@@ -1465,10 +1465,10 @@ class FusedMoEKernelModularImpl:
         topk_weights: torch.Tensor,
         activation: MoEActivation = MoEActivation.SILU,
         global_num_experts: int = -1,
-        expert_map: torch.Tensor | None = None,
+        expert_map: torch.Optional[Tensor] = None,
         apply_router_weight_on_input: bool = False,
-        shared_experts: SharedExperts | None = None,
-        shared_experts_input: torch.Tensor | None = None,
+        shared_experts: Optional[SharedExperts] = None,
+        shared_experts_input: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """
         This function computes a Mixture of Experts (MoE) layer using two sets
@@ -1490,7 +1490,7 @@ class FusedMoEKernelModularImpl:
         - apply_router_weight_on_input (bool): When true, the topk weights are
           applied directly on the inputs. This is only applicable when topk is
           1.
-        - shared_experts: SharedExperts | None. The shared experts if any.
+        - shared_experts: Optional[SharedExperts]. The shared experts if any.
         - shared_experts_input (Optional[torch.Tensor]): Optional separate
           input for shared experts. For latent MoE, this is the original
           hidden_states before latent projection.
@@ -1570,14 +1570,14 @@ class FusedMoEKernelMonolithicImpl:
         router_logits: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         # grouped topk + fused topk bias parameters
-        num_expert_group: int | None = None,
-        e_score_correction_bias: torch.Tensor | None = None,
-        routed_scaling_factor: float | None = None,
-        topk_group: int | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        num_expert_group: Optional[int] = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
+        routed_scaling_factor: Optional[float] = None,
+        topk_group: Optional[int] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         """
         Same as forward(), except uses router_logits as opposed
         to the topk_ids and topk_weights. This is used for kernels
@@ -1628,7 +1628,7 @@ class FusedMoEKernel:
         super().__init__()
 
         # Initialize the implementation (monolithic or modular).
-        self.impl: FusedMoEKernelModularImpl | FusedMoEKernelMonolithicImpl
+        self.impl: Union[FusedMoEKernelModularImpl, FusedMoEKernelMonolithicImpl]
         if isinstance(
             prepare_finalize, FusedMoEPrepareAndFinalizeModular
         ) and isinstance(fused_experts, FusedMoEExpertsModular):
@@ -1712,14 +1712,14 @@ class FusedMoEKernel:
         router_logits: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         # grouped topk + fused topk bias parameters
-        num_expert_group: int | None = None,
-        e_score_correction_bias: torch.Tensor | None = None,
-        routed_scaling_factor: float | None = None,
-        topk_group: int | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        num_expert_group: Optional[int] = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
+        routed_scaling_factor: Optional[float] = None,
+        topk_group: Optional[int] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         assert isinstance(self.impl, FusedMoEKernelMonolithicImpl)
         return self.impl.apply(
             hidden_states=hidden_states,
@@ -1745,10 +1745,10 @@ class FusedMoEKernel:
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
-        shared_experts: SharedExperts | None = None,
-        shared_experts_input: torch.Tensor | None = None,
+        shared_experts: Optional[SharedExperts] = None,
+        shared_experts_input: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert isinstance(self.impl, FusedMoEKernelModularImpl)
         return self.impl.apply(

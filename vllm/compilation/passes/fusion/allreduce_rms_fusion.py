@@ -3,7 +3,7 @@
 import contextlib
 from importlib.util import find_spec
 from types import ModuleType
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 import torch._inductor.pattern_matcher as pm
@@ -84,7 +84,7 @@ PDL_ADVANCE_LAUNCH_TOKENS = 16
 
 logger = init_logger(__name__)
 
-flashinfer_comm: ModuleType | None = None
+flashinfer_comm: Optional[ModuleType] = None
 if find_spec("flashinfer"):
     try:
         import flashinfer.comm as _flashinfer_comm
@@ -157,10 +157,10 @@ MiB = 1024 * 1024
 
 def _select_flashinfer_allreduce_use_oneshot(
     workspace_backend: str,
-    device_capability: int | None,
+    device_capability: Optional[int],
     world_size: int,
     current_tensor_size: int,
-) -> bool | None:
+) -> Optional[bool]:
     if workspace_backend == "mnnvl":
         # FlashInfer sizes MNNVL workspaces around its own AUTO strategy.
         # Forcing vLLM's per-rank threshold can request one-shot for tensors
@@ -195,10 +195,10 @@ if flashinfer_comm is not None:
         fp32_acc: bool,
         max_token_num: int,
         pattern_code: int,
-        norm_out: torch.Tensor | None = None,
-        quant_out: torch.Tensor | None = None,
-        scale_out: torch.Tensor | None = None,
-        scale_factor: torch.Tensor | None = None,
+        norm_out: torch.Optional[Tensor] = None,
+        quant_out: torch.Optional[Tensor] = None,
+        scale_out: torch.Optional[Tensor] = None,
+        scale_factor: torch.Optional[Tensor] = None,
         weight_bias: float = 0.0,
     ) -> None:
         # handle transformers backend passing outer batch dim.
@@ -322,7 +322,7 @@ class FlashInferFusedAllReduceParams:
         self.fp32_acc = True
         self.max_token_num = max_token_num
 
-    def get_trtllm_fused_allreduce_kwargs(self) -> dict[str, bool | int]:
+    def get_trtllm_fused_allreduce_kwargs(self) -> dict[str, Union[bool, int]]:
         return {
             "world_size": self.world_size,
             "launch_with_pdl": self.launch_with_pdl,
@@ -333,7 +333,7 @@ class FlashInferFusedAllReduceParams:
 
 # TODO(luka): unify
 class BasePattern:
-    def __init__(self, dtype: torch.dtype, device: str | None) -> None:
+    def __init__(self, dtype: torch.dtype, device: Optional[str]) -> None:
         self.dtype = dtype
         self.device = device
         self.tp = get_tp_group()
@@ -357,7 +357,7 @@ class AllReduceRMSNormPattern(BasePattern):
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         allreduce_params: FlashInferFusedAllReduceParams,
     ) -> None:
         super().__init__(dtype, device)
@@ -419,7 +419,7 @@ class AllReduceFusedAddRMSNormPattern(BasePattern):
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         allreduce_params: FlashInferFusedAllReduceParams,
     ) -> None:
         super().__init__(dtype, device)
@@ -494,7 +494,7 @@ class AllReduceGemmaRMSNormPattern(BasePattern):
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         allreduce_params: FlashInferFusedAllReduceParams,
     ) -> None:
         super().__init__(dtype, device)
@@ -551,7 +551,7 @@ class AllReduceFusedAddGemmaRMSNormPattern(BasePattern):
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         allreduce_params: FlashInferFusedAllReduceParams,
     ) -> None:
         super().__init__(dtype, device)
@@ -620,7 +620,7 @@ class AllReduceFusedRMSNormStaticQuantFP8Pattern(BasePattern):
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         allreduce_params: FlashInferFusedAllReduceParams,
     ) -> None:
         super().__init__(dtype, device)
@@ -695,7 +695,7 @@ class AllReduceFusedAddRMSNormStaticQuantFP8Pattern(BasePattern):
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         allreduce_params: FlashInferFusedAllReduceParams,
     ) -> None:
         super().__init__(dtype, device)
@@ -778,7 +778,7 @@ class AllReduceFusedRMSNormStaticQuantNVFP4Pattern(BasePattern):
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         allreduce_params: FlashInferFusedAllReduceParams,
     ) -> None:
         super().__init__(dtype, device)
@@ -875,7 +875,7 @@ class AllReduceFusedAddRMSNormStaticQuantNVFP4Pattern(BasePattern):
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         allreduce_params: FlashInferFusedAllReduceParams,
     ) -> None:
         super().__init__(dtype, device)
@@ -1159,7 +1159,7 @@ class AiterAllreduceFusedRMSNormPattern(BasePattern, VllmPatternReplacement):
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         use_aiter_rmsnorm: bool = True,
     ) -> None:
         super().__init__(dtype, device)
@@ -1204,7 +1204,7 @@ class AiterAllreduceFusedAddRMSNormPattern(BasePattern, VllmPatternReplacement):
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         use_aiter_rmsnorm: bool = True,
     ) -> None:
         super().__init__(dtype, device)
@@ -1296,7 +1296,7 @@ class AiterAllreduceFusedRMSNormGroupQuantFP8Pattern(
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         group_size: int = 128,
     ) -> None:
         super().__init__(dtype, device)
@@ -1368,7 +1368,7 @@ class AiterAllreduceFusedAddRMSNormGroupQuantFP8Pattern(
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         group_size: int = 128,
     ) -> None:
         super().__init__(dtype, device)
@@ -1461,7 +1461,7 @@ class AiterAllreduceFusedAddRMSNormGroupQuantWithIndexerPattern(
         self,
         epsilon: float,
         dtype: torch.dtype,
-        device: str | None,
+        device: Optional[str],
         group_size: int = 128,
     ) -> None:
         super().__init__(dtype, device)

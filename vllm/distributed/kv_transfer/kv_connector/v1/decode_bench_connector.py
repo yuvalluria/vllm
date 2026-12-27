@@ -32,7 +32,7 @@ Usage:
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -96,8 +96,8 @@ class DecodeBenchConnector(KVConnectorBase_V1, SupportsHMA):
     ):
         super().__init__(vllm_config, role, kv_cache_config)
 
-        self.connector_scheduler: DecodeBenchConnectorScheduler | None = None
-        self.connector_worker: DecodeBenchConnectorWorker | None = None
+        self.connector_scheduler: Optional[DecodeBenchConnectorScheduler] = None
+        self.connector_worker: Optional[DecodeBenchConnectorWorker] = None
 
         if role == KVConnectorRole.SCHEDULER:
             self.connector_scheduler = DecodeBenchConnectorScheduler(
@@ -147,7 +147,7 @@ class DecodeBenchConnector(KVConnectorBase_V1, SupportsHMA):
         self,
         request: "Request",
         num_computed_tokens: int,
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         assert self.connector_scheduler is not None
         return self.connector_scheduler.get_num_new_matched_tokens(
             request, num_computed_tokens

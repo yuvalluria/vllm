@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """Radio vision model configuration"""
 
-from typing import Any
+from typing import Optional, Any
 
 from transformers.configuration_utils import PretrainedConfig
 from transformers.utils import logging
@@ -73,7 +73,7 @@ class RadioConfig(PretrainedConfig):
         cpe_max_size: int = 2048,
         norm_mean: tuple[float, float, float] | list = OPENAI_CLIP_MEAN,
         norm_std: tuple[float, float, float] | list = OPENAI_CLIP_STD,
-        register_multiple: int | None = None,
+        register_multiple: Optional[int] = None,
         teachers: list[dict[str, Any]] | None = None,
         cls_token_per_teacher: bool = False,
         video_temporal_patch_size: int = 1,

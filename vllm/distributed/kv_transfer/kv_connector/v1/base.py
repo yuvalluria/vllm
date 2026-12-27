@@ -43,7 +43,7 @@ The class provides the following primitives:
 import enum
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Optional, TYPE_CHECKING, Any, Literal
 
 import torch
 
@@ -204,7 +204,7 @@ class KVConnectorBase_V1(ABC):
             "Initializing KVConnectorBase_V1. This API is experimental and "
             "subject to change in the future as we iterate the design."
         )
-        self._connector_metadata: KVConnectorMetadata | None = None
+        self._connector_metadata: Optional[KVConnectorMetadata] = None
         self._vllm_config = vllm_config
         if vllm_config.kv_transfer_config is not None:
             self._kv_transfer_config = vllm_config.kv_transfer_config
@@ -396,13 +396,13 @@ class KVConnectorBase_V1(ABC):
         """
         return None
 
-    def get_kv_connector_stats(self) -> "KVConnectorStats | None":
+    def get_kv_connector_stats(self) -> "Optional[KVConnectorStats]":
         """
         Get the KV connector stats collected during the last interval.
         """
         return None
 
-    def get_kv_connector_kv_cache_events(self) -> "KVConnectorKVEvents | None":
+    def get_kv_connector_kv_cache_events(self) -> "Optional[KVConnectorKVEvents]":
         """
         Get the KV connector kv cache events collected during the last interval.
         This function should be called by the model runner every time after the
@@ -410,7 +410,7 @@ class KVConnectorBase_V1(ABC):
         """
         return None
 
-    def get_handshake_metadata(self) -> KVConnectorHandshakeMetadata | None:
+    def get_handshake_metadata(self) -> Optional[KVConnectorHandshakeMetadata]:
         """
         Get the KVConnector handshake metadata for this connector.
         This metadata is used for out-of-band connector handshake
@@ -422,7 +422,7 @@ class KVConnectorBase_V1(ABC):
         """
         return None
 
-    def build_connector_worker_meta(self) -> KVConnectorWorkerMetadata | None:
+    def build_connector_worker_meta(self) -> Optional[KVConnectorWorkerMetadata]:
         """
         Build the KVConnector worker metadata for this engine step.
 
@@ -451,7 +451,7 @@ class KVConnectorBase_V1(ABC):
         self,
         request: "Request",
         num_computed_tokens: int,
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         """
         Get number of new tokens that can be loaded from the
         external KV cache beyond the num_computed_tokens.
@@ -596,7 +596,7 @@ class KVConnectorBase_V1(ABC):
         return False
 
     @classmethod
-    def get_required_kvcache_layout(cls, vllm_config: "VllmConfig") -> str | None:
+    def get_required_kvcache_layout(cls, vllm_config: "VllmConfig") -> Optional[str]:
         """
         Get the required KV cache layout for this connector.
         Args:
@@ -636,7 +636,7 @@ class KVConnectorBase_V1(ABC):
         """
         return False
 
-    def get_finished_count(self) -> int | None:
+    def get_finished_count(self) -> Optional[int]:
         """
         Get the count of requests expected to complete send/receive operations
         via this connector. This method is used to initialize the
@@ -651,7 +651,7 @@ class KVConnectorBase_V1(ABC):
     @classmethod
     def build_kv_connector_stats(
         cls, data: dict[str, Any] | None = None
-    ) -> "KVConnectorStats | None":
+    ) -> "Optional[KVConnectorStats]":
         """
         KVConnectorStats resolution method. This method allows dynamically
         registered connectors to return their own KVConnectorStats object,
@@ -694,7 +694,7 @@ class KVConnectorBase_V1(ABC):
         metric_types: dict[type["PromMetric"], type["PromMetricT"]],
         labelnames: list[str],
         per_engine_labelvalues: dict[int, list[object]],
-    ) -> "KVConnectorPromMetrics | None":
+    ) -> "Optional[KVConnectorPromMetrics]":
         """
         Create a KVConnectorPromMetrics subclass which should register
         per-connector Prometheus metrics and implement observe() to
@@ -702,7 +702,7 @@ class KVConnectorBase_V1(ABC):
         """
         return None
 
-    def reset_cache(self) -> bool | None:
+    def reset_cache(self) -> Optional[bool]:
         """
         Reset the connector's internal cache.
 

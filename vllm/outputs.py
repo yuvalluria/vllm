@@ -4,7 +4,7 @@
 from collections.abc import MutableSequence
 from collections.abc import Sequence as GenericSequence
 from dataclasses import dataclass
-from typing import Any, Generic
+from typing import Optional, Union, Any, Generic
 
 import numpy as np
 import torch
@@ -58,14 +58,14 @@ class CompletionOutput:
     index: int
     text: str
     token_ids: GenericSequence[int]
-    cumulative_logprob: float | None
-    logprobs: SampleLogprobs | None
-    routed_experts: np.ndarray | None = None  # [seq_len,layer_num,topk]
-    finish_reason: str | None = None
-    stop_reason: int | str | None = None
-    lora_request: LoRARequest | None = None
-    sampling_mask: SamplingMask | None = None
-    spec_decode_metrics: RequestSpecDecodeMetrics | None = None
+    cumulative_logprob: Optional[float]
+    logprobs: Optional[SampleLogprobs]
+    routed_experts: np.Optional[ndarray] = None  # [seq_len,layer_num,topk]
+    finish_reason: Optional[str] = None
+    stop_reason: Union[int, Optional][str] = None
+    lora_request: Optional[LoRARequest] = None
+    sampling_mask: Optional[SamplingMask] = None
+    spec_decode_metrics: Optional[RequestSpecDecodeMetrics] = None
 
     def finished(self) -> bool:
         return self.finish_reason is not None
@@ -133,17 +133,17 @@ class RequestOutput:
     def __init__(
         self,
         request_id: str,
-        prompt: str | None,
+        prompt: Optional[str],
         prompt_token_ids: list[int] | None,
-        prompt_logprobs: PromptLogprobs | None,
+        prompt_logprobs: Optional[PromptLogprobs],
         outputs: list[CompletionOutput],
         finished: bool,
-        metrics: RequestStateStats | None = None,
-        lora_request: LoRARequest | None = None,
-        encoder_prompt: str | None = None,
+        metrics: Optional[RequestStateStats] = None,
+        lora_request: Optional[LoRARequest] = None,
+        encoder_prompt: Optional[str] = None,
         encoder_prompt_token_ids: list[int] | None = None,
-        num_cached_tokens: int | None = None,
-        num_cache_creation_tokens: int | None = None,
+        num_cached_tokens: Optional[int] = None,
+        num_cache_creation_tokens: Optional[int] = None,
         *,
         kv_transfer_params: dict[str, Any] | None = None,
         ec_transfer_params: dict[str, Any] | None = None,

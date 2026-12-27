@@ -46,8 +46,8 @@ class RealtimeConnection:
         self.websocket = websocket
         self.connection_id = f"ws-{uuid4()}"
         self.serving = serving
-        self.audio_queue: asyncio.Queue[np.ndarray | None] = asyncio.Queue()
-        self.generation_task: asyncio.Task | None = None
+        self.audio_queue: asyncio.Queue[np.Optional[ndarray]] = asyncio.Queue()
+        self.generation_task: asyncio.Optional[Task] = None
 
         self._is_connected = False
         self._is_model_validated = False
@@ -82,7 +82,7 @@ class RealtimeConnection:
         finally:
             await self.cleanup()
 
-    def _check_model(self, model: str | None) -> None | ErrorResponse:
+    def _check_model(self, model: Optional[str]) -> Union[None, ErrorResponse]:
         if self.serving._is_model_supported(model):
             return None
 
@@ -266,13 +266,13 @@ class RealtimeConnection:
             await self.send_error(sanitize_message(str(e)), "processing_error")
 
     async def send(
-        self, event: SessionCreated | TranscriptionDelta | TranscriptionDone
+        self, event: Union[SessionCreated, TranscriptionDelta] | TranscriptionDone
     ):
         """Send event to client."""
         data = event.model_dump_json()
         await self.websocket.send_text(data)
 
-    async def send_error(self, message: str, code: str | None = None):
+    async def send_error(self, message: str, code: Optional[str] = None):
         """Send error event to client."""
         error_event = ErrorEvent(error=message, code=code)
         await self.websocket.send_text(error_event.model_dump_json())

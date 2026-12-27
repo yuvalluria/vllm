@@ -16,7 +16,7 @@ import uuid
 from collections import deque
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 from torch.distributed import ProcessGroup, Store, TCPStore
@@ -67,7 +67,7 @@ def divide(numerator, denominator):
 def verify_group_size_divides_partition(
     input_size_per_partition: int,
     group_size: int,
-    layer_name: str | None = None,
+    layer_name: Optional[str] = None,
     extra_suggestion: str = "",
 ) -> None:
     """Validate that a TP-sharded layer holds a whole number of quant groups."""
@@ -175,7 +175,7 @@ def get_pp_indices(
 def create_tcp_store(
     host: str,
     port: int,
-    listen_socket: socket.socket | None = None,
+    listen_socket: socket.Optional[socket] = None,
     **kwargs: Any,
 ) -> TCPStore:
     """Create a TCPStore, optionally taking ownership of ``listen_socket``."""
@@ -251,7 +251,7 @@ class StatelessProcessGroup:
         self.recv_src_counter[src] += 1
         return obj
 
-    def broadcast_obj(self, obj: Any | None, src: int) -> Any:
+    def broadcast_obj(self, obj: Optional[Any], src: int) -> Any:
         """Broadcast an object from a source rank to all other ranks.
         It does not clean up after all ranks have received the object.
         Use it for limited times, e.g., for initialization.
@@ -472,7 +472,7 @@ class StatelessProcessGroup:
         world_size: int,
         data_expiration_seconds: int = 3600,
         store_timeout: int = 300,
-        listen_socket: socket.socket | None = None,
+        listen_socket: socket.Optional[socket] = None,
     ) -> "StatelessProcessGroup":
         """A replacement for `torch.distributed.init_process_group` that does not
         pollute the global state.
@@ -523,7 +523,7 @@ def get_cached_tcp_store_client(host: str, port: int) -> TCPStore:
     return TCPStore(host, port, is_master=False, wait_for_workers=False)
 
 
-def get_cpu_distributed_timeout_or_none() -> timedelta | None:
+def get_cpu_distributed_timeout_or_none() -> Optional[timedelta]:
     from vllm.config import get_current_vllm_config_or_none
 
     vllm_config = get_current_vllm_config_or_none()
@@ -533,7 +533,7 @@ def get_cpu_distributed_timeout_or_none() -> timedelta | None:
     return timedelta(seconds=timeout_seconds) if timeout_seconds is not None else None
 
 
-def get_distributed_timeout_or_none() -> timedelta | None:
+def get_distributed_timeout_or_none() -> Optional[timedelta]:
     from vllm.config import get_current_vllm_config_or_none
 
     vllm_config = get_current_vllm_config_or_none()
@@ -579,10 +579,10 @@ def stateless_init_torch_distributed_process_group(
     rank: int,
     world_size: int,
     backend: str,
-    group_name: str | None = None,
+    group_name: Optional[str] = None,
     return_store: bool = False,
-    listen_socket: socket.socket | None = None,
-) -> ProcessGroup | tuple[ProcessGroup, Store]:
+    listen_socket: socket.Optional[socket] = None,
+) -> Union[ProcessGroup, tuple][ProcessGroup, Store]:
     """
     A replacement for `torch.distributed.init_process_group` that does not
     pollute the global state. The created ProcessGroup object can be used for
@@ -693,7 +693,7 @@ def stateless_destroy_torch_distributed_process_group(pg: ProcessGroup) -> None:
     _unregister_process_group(pg.group_name)
 
 
-def get_worker_rank_suffix(global_rank: int | None = None) -> str:
+def get_worker_rank_suffix(global_rank: Optional[int] = None) -> str:
     """Generate a descriptive rank suffix for worker identification.
 
     Returns a string like 'dp0_pp0_tp0_dcp0_ep0_rank0' including all

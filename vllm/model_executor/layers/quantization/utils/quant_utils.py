@@ -5,7 +5,7 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING, ClassVar, Literal, NamedTuple
+from typing import Optional, Union, TYPE_CHECKING, ClassVar, Literal, NamedTuple
 
 import numpy
 import torch
@@ -25,7 +25,7 @@ INT4_DTYPE = scalar_types.uint4b8
 INT8_DTYPE = scalar_types.uint8b128
 
 
-def _dtype_abbr(dtype: torch.dtype | ScalarType) -> str:
+def _dtype_abbr(dtype: torch.Union[dtype, ScalarType]) -> str:
     """Return a stable short name for torch and ScalarType dtypes."""
     if isinstance(dtype, ScalarType):
         return str(dtype)
@@ -33,7 +33,7 @@ def _dtype_abbr(dtype: torch.dtype | ScalarType) -> str:
 
 
 def weight_amax(
-    weight: torch.Tensor, *, dim: int | None = None, keepdim: bool = False
+    weight: torch.Tensor, *, dim: Optional[int] = None, keepdim: bool = False
 ) -> torch.Tensor:
     """``max(|weight|)``, without materializing a full-size ``abs()``."""
     lo, hi = weight.aminmax(dim=dim, keepdim=keepdim)
@@ -178,9 +178,9 @@ class QuantKey:
     # but #37990 introduced e.g. `kInt4Static` that uses a `ScalarType` dtype,
     # same for kMxfp6 that does not have a native torch representation.
     # Logical dtype and storage (torch) dtype should be separated (see #48949).
-    dtype: torch.dtype | ScalarType
+    dtype: torch.Union[dtype, ScalarType]
     scale: ScaleDesc
-    scale2: ScaleDesc | None = None
+    scale2: Optional[ScaleDesc] = None
     symmetric: bool = True
 
     def __str__(self):
@@ -376,7 +376,7 @@ def group_broadcast(t, shape):
 def prep_scale_for_group_broadcast(
     scale: torch.Tensor,
     x: torch.Tensor,
-    group_shape: GroupShape | None,
+    group_shape: Optional[GroupShape],
 ) -> torch.Tensor:
     """
     Prepare the input quantization scale for group broadcasting.
@@ -430,7 +430,7 @@ def scaled_quantize(
     x: torch.Tensor,
     group_shape: GroupShape,
     quant_dtype: torch.dtype,
-    compute_dtype: torch.dtype | None = None,
+    compute_dtype: torch.Optional[dtype] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """
     Args:
@@ -485,7 +485,7 @@ def scaled_quantize(
 def scaled_dequantize(
     x_q: torch.Tensor,
     x_s: torch.Tensor,
-    group_shape: GroupShape | None = None,
+    group_shape: Optional[GroupShape] = None,
     out_dtype: torch.dtype = torch.float32,
 ) -> torch.Tensor:
     x_s = prep_scale_for_group_broadcast(x_s, x_q, group_shape)
@@ -694,7 +694,7 @@ def get_pack_factor(num_bits):
 def quantize_weights(
     w: torch.Tensor,
     quant_type: ScalarType,
-    group_size: int | None,
+    group_size: Optional[int],
     zero_points: bool = False,
     ref_zero_points_after_scales: bool = False,
 ):

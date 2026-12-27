@@ -26,12 +26,12 @@ class DmaCopyBackend:
     """cuMemcpyBatchAsync copy backend (background thread)."""
 
     def __init__(self) -> None:
-        self._store_params: BatchMemcpyParams | None = None
-        self._load_params: BatchMemcpyParams | None = None
-        self._load_stream: torch.cuda.Stream | None = None
-        self._store_stream: torch.cuda.Stream | None = None
-        self._queue: queue.SimpleQueue | None = None
-        self._thread: threading.Thread | None = None
+        self._store_params: Optional[BatchMemcpyParams] = None
+        self._load_params: Optional[BatchMemcpyParams] = None
+        self._load_stream: torch.cuda.Optional[Stream] = None
+        self._store_stream: torch.cuda.Optional[Stream] = None
+        self._queue: queue.Optional[SimpleQueue] = None
+        self._thread: threading.Optional[Thread] = None
         self._shutdown: bool = False
 
     def init(
@@ -75,7 +75,7 @@ class DmaCopyBackend:
         is_store: bool,
         event_idx: int,
         events_list: list[tuple[int, torch.Event]],
-        wait_event: torch.Event | None = None,
+        wait_event: torch.Optional[Event] = None,
     ) -> None:
         params = self._store_params if is_store else self._load_params
         assert params is not None and self._queue is not None

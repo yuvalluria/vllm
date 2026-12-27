@@ -143,8 +143,8 @@ def create_cross_attention_backend(
             kv_cache: torch.Tensor,
             attn_metadata: AttentionMetadata,
             output: torch.Tensor,
-            output_scale: torch.Tensor | None = None,
-            output_block_scale: torch.Tensor | None = None,
+            output_scale: torch.Optional[Tensor] = None,
+            output_block_scale: torch.Optional[Tensor] = None,
         ) -> torch.Tensor:
             if (
                 not underlying_attn_backend.forward_includes_kv_cache_update
@@ -197,8 +197,8 @@ class CrossAttention(Attention):
         num_heads: int,
         head_size: int,
         scale: float,
-        cache_config: CacheConfig | None = None,
-        attn_type: str | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        attn_type: Optional[str] = None,
         **kwargs,
     ):
         dtype = torch.get_default_dtype()

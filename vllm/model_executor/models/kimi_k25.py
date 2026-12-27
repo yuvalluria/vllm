@@ -8,7 +8,7 @@ Kimi-K2.5 extends Kimi-K2 with vision support.
 
 from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
+from typing import Optional, Union, TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 import torch
 from torch import nn
@@ -102,7 +102,7 @@ class KimiK25MediaPixelInputs(TensorSchema):
     type: Literal["pixel_values"] = "pixel_values"
 
     pixel_values: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("np", 3, "ps", "ps"),
     ]
 
@@ -173,7 +173,7 @@ class KimiK25ProcessingInfo(BaseProcessingInfo):
     def get_hf_config(self):
         return self.ctx.get_hf_config(KimiK25Config)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         # None means unlimited
         return {"vision_chunk": None}
 
@@ -316,7 +316,7 @@ class KimiK25ForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         # Kimi-K2.5 uses video_chunk for all media types
         if modality == "image":
             return "<|media_begin|>image<|media_content|><|media_pad|><|media_end|>"
@@ -386,7 +386,7 @@ class KimiK25ForConditionalGeneration(
 
     def _parse_and_validate_media_input(
         self, **kwargs: object
-    ) -> KimiK25MediaPixelInputs | None:
+    ) -> Optional[KimiK25MediaPixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         grid_thws = kwargs.pop("grid_thws", None)
         if pixel_values is None:
@@ -431,7 +431,7 @@ class KimiK25ForConditionalGeneration(
         )
         return media_features
 
-    def embed_multimodal(self, **kwargs: object) -> NestedTensors | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[NestedTensors]:
         # Validate the multimodal input keyword arguments
         media_input = self._parse_and_validate_media_input(**kwargs)
         if media_input is None:
@@ -445,8 +445,8 @@ class KimiK25ForConditionalGeneration(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> IntermediateTensors:
         if intermediate_tensors is not None:
@@ -662,7 +662,7 @@ class KimiK25ForConditionalGeneration(
             device=pixel_values.device,
         )
 
-        values: dict[str, torch.Tensor | None] = {"pixel_values": pixel_values}
+        values: dict[str, torch.Optional[Tensor]] = {"pixel_values": pixel_values}
         values.update(metadata)
         return EncoderCudaGraphReplayBuffers(values=values)
 

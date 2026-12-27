@@ -141,7 +141,7 @@ class TensorizerLoader(BaseModelLoader):
     @staticmethod
     def save_model(
         model: torch.nn.Module,
-        tensorizer_config: TensorizerConfig | dict,
+        tensorizer_config: Union[TensorizerConfig, dict],
         model_config: ModelConfig,
     ) -> None:
         if isinstance(tensorizer_config, dict):

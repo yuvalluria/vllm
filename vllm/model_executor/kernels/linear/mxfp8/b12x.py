@@ -24,7 +24,7 @@ from .Mxfp8LinearKernel import Mxfp8LinearKernel, Mxfp8LinearLayerConfig
 def _apply_b12x_mxfp8_packed_linear(
     layer: torch.nn.Module,
     x: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
 ) -> torch.Tensor:
     packed_weight = layer.b12x_mxfp8_packed_weight
 
@@ -48,8 +48,8 @@ class B12xMxfp8LinearKernel(Mxfp8LinearKernel):
     @classmethod
     def is_supported(
         cls,
-        compute_capability: int | None = None,
-    ) -> tuple[bool, str | None]:
+        compute_capability: Optional[int] = None,
+    ) -> tuple[bool, Optional[str]]:
         del compute_capability
         if not current_platform.is_cuda():
             return False, "b12x MXFP8 kernels are only available on CUDA"
@@ -63,7 +63,7 @@ class B12xMxfp8LinearKernel(Mxfp8LinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, c: Mxfp8LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: Mxfp8LinearLayerConfig) -> tuple[bool, Optional[str]]:
         del c
         return True, None
 
@@ -146,6 +146,6 @@ class B12xMxfp8LinearKernel(Mxfp8LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return _apply_b12x_mxfp8_packed_linear(layer, x, bias)

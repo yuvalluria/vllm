@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Iterable
-from typing import Any
+from typing import Optional, Union, Any
 
 from openai.types.chat import (
     ChatCompletionAssistantMessageParam,
@@ -51,8 +51,8 @@ logger = init_logger(__name__)
 
 
 def build_response_output_items(
-    reasoning: str | None,
-    content: str | None,
+    reasoning: Optional[str],
+    content: Optional[str],
     tool_calls: list[FunctionCall] | None,
     logprobs: list[Logprob] | None = None,
     tools: list[Tool] | None = None,
@@ -113,7 +113,7 @@ def build_response_output_items(
 
 
 def should_continue_final_message(
-    request_input: str | list[ResponseInputOutputItem],
+    request_input: Union[str, list][ResponseInputOutputItem],
 ) -> bool:
     """
     Determine if the last input message is a partial assistant message
@@ -161,8 +161,8 @@ def should_continue_final_message(
 
 def construct_input_messages(
     *,
-    request_instructions: str | None = None,
-    request_input: str | list[ResponseInputOutputItem],
+    request_instructions: Optional[str] = None,
+    request_input: Union[str, list][ResponseInputOutputItem],
     prev_msg: list[ChatCompletionMessageParam] | None = None,
     prev_response_output: list[ResponseOutputItem] | None = None,
 ):
@@ -224,8 +224,8 @@ def construct_chat_messages_with_tool_call(
 
 def _construct_message_from_response_item(
     item: ResponseInputOutputItem,
-    prev_msg: ChatCompletionMessageParam | None = None,
-) -> ChatCompletionMessageParam | None:
+    prev_msg: Optional[ChatCompletionMessageParam] = None,
+) -> Optional[ChatCompletionMessageParam]:
     """
     Returns a new message or None. If `None`, `prev_msg` might be updated.
     If `prev_msg` is `None`, a new message is always returned.
@@ -324,7 +324,7 @@ def _construct_message_from_response_item(
         )
     elif isinstance(item, dict) and item.get("role") == "assistant":
         content = item.get("content")
-        text: str | None = None
+        text: Optional[str] = None
         if isinstance(content, str):
             text = content
         elif isinstance(content, list) and content:

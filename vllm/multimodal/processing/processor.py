@@ -6,7 +6,7 @@ from collections.abc import Callable, Generator, ItemsView, Iterable, Mapping, S
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from functools import lru_cache
-from typing import (
+from typing import Optional, Union, (
     TYPE_CHECKING,
     ClassVar,
     Generic,
@@ -58,7 +58,7 @@ def cached_encode(
     tokenizer: TokenizerLike,
     text: str,
     *,
-    truncation: bool | None = None,
+    truncation: Optional[bool] = None,
     add_special_tokens: bool = True,
 ) -> list[int]:
     """Encode text while caching repeated tokenizer calls."""
@@ -74,7 +74,7 @@ class _GetMatchIndex(Protocol):
         self,
         prompt: list[int],
         start_idx: int = 0,
-    ) -> int | None: ...
+    ) -> Optional[int]: ...
 
 
 class _GetTextMatchIndex(Protocol):
@@ -83,7 +83,7 @@ class _GetTextMatchIndex(Protocol):
         tokenizer: TokenizerLike,
         prompt: str,
         start_idx: int = 0,
-    ) -> int | None: ...
+    ) -> Optional[int]: ...
 
 
 @dataclass
@@ -123,7 +123,7 @@ class PromptIndexTargets:
         def get_match_index(
             prompt: list[int],
             start_idx: int = 0,
-        ) -> int | None:
+        ) -> Optional[int]:
             if start_idx != 0:
                 return None
 
@@ -134,7 +134,7 @@ class PromptIndexTargets:
             tokenizer: TokenizerLike,
             prompt: str,
             start_idx: int = 0,
-        ) -> int | None:
+        ) -> Optional[int]:
             if start_idx != 0:
                 return None
 
@@ -443,7 +443,7 @@ class _HasModalityProp(Protocol):
     def modality(self) -> str: ...
 
 
-_M = TypeVar("_M", bound=_HasModalityAttr | _HasModalityProp)
+_M = TypeVar("_M", bound=Union[_HasModalityAttr, _HasModalityProp])
 
 
 def full_groupby_modality(values: Iterable[_M]) -> ItemsView[str, list[_M]]:
@@ -590,7 +590,7 @@ class PlaceholderFeaturesInfo:
     item_idx: int
     start_idx: int
     tokens: list[int]
-    is_embed: torch.Tensor | None
+    is_embed: torch.Optional[Tensor]
 
     @property
     def length(self) -> int:
@@ -677,7 +677,7 @@ def _find_queue_match(
     iter_matches: _IterMatches,
     *,
     start_idx: int,
-    mode: UpdateMode | None = None,
+    mode: Optional[UpdateMode] = None,
 ) -> tuple[PromptTargetMatch, int] | None:
     """Find the first matching alternative for the next queued item."""
     _, updates = queue[0]
@@ -1010,7 +1010,7 @@ A collection of prompt updates with a similar structure as
 [`MultiModalKwargsItems`][vllm.multimodal.inputs.MultiModalKwargsItems].
 """
 
-MultiModalPromptUpdatesApplyResult = Mapping[str, list[int | None]]
+MultiModalPromptUpdatesApplyResult = Mapping[str, list[Optional[int]]]
 """
 For an item `MultiModalPromptUpdates[k][i]`,
 `MultiModalPromptUpdatesApplyResult[k][i]` represents the index of the
@@ -1041,7 +1041,7 @@ class BaseMultiModalProcessor(ABC, Generic[_I]):
         info: _I,
         dummy_inputs: "BaseDummyInputsBuilder[_I]",
         *,
-        cache: BaseMultiModalProcessorCache | None = None,
+        cache: Optional[BaseMultiModalProcessorCache] = None,
     ) -> None:
         super().__init__()
 
@@ -1060,9 +1060,9 @@ class BaseMultiModalProcessor(ABC, Generic[_I]):
 
     def __call__(
         self,
-        prompt: str | list[int],
+        prompt: Union[str, list][int],
         mm_items: MultiModalDataItems,
-        mm_uuid_items: MultiModalUUIDItems | None = None,
+        mm_uuid_items: Optional[MultiModalUUIDItems] = None,
         hf_processor_mm_kwargs: Mapping[str, object] | None = None,
     ) -> MultiModalInput:
         if isinstance(prompt, str):
@@ -1166,7 +1166,7 @@ class BaseMultiModalProcessor(ABC, Generic[_I]):
 
         return processor_data, passthrough_data
 
-    def _get_hf_processor_text(self, mm_counts: Mapping[str, int]) -> str | None:
+    def _get_hf_processor_text(self, mm_counts: Mapping[str, int]) -> Optional[str]:
         """
         Get the text to pass to the HF processor alongside the multi-modal
         data.
@@ -1325,7 +1325,7 @@ class BaseMultiModalProcessor(ABC, Generic[_I]):
 
         mm_missing_next_idx = defaultdict[str, int](lambda: 0)
 
-        merged_kwargs = defaultdict[str, list[MultiModalKwargsItem | None]](list)
+        merged_kwargs = defaultdict[str, list[Optional[MultiModalKwargsItem]]](list)
         merged_prompt_updates = defaultdict[str, list[Sequence[ResolvedPromptUpdate]]](
             list
         )
@@ -1771,9 +1771,9 @@ class EncDecMultiModalProcessor(BaseMultiModalProcessor[_I]):
 
     def create_decoder_prompt(
         self,
-        prompt: str | list[int],
+        prompt: Union[str, list][int],
         mm_items: MultiModalDataItems,
-    ) -> str | list[int]:
+    ) -> Union[str, list][int]:
         """Create input prompt for the decoder."""
         return prompt
 

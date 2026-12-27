@@ -3,7 +3,7 @@
 
 import abc
 from dataclasses import dataclass, replace
-from typing import Any, ClassVar, TypeVar
+from typing import Optional, Any, ClassVar, TypeVar
 
 import torch
 
@@ -37,27 +37,27 @@ class BaseMambaAttentionMetadata:
 
     # The following tensors only contain prefill requests and will be None if
     # the batch has no prefill requests.
-    has_initial_states_p: torch.Tensor | None
-    query_start_loc_p: torch.Tensor | None
-    num_computed_tokens_p: torch.Tensor | None
-    state_indices_tensor_p: torch.Tensor | None
+    has_initial_states_p: torch.Optional[Tensor]
+    query_start_loc_p: torch.Optional[Tensor]
+    num_computed_tokens_p: torch.Optional[Tensor]
+    state_indices_tensor_p: torch.Optional[Tensor]
 
     # The following tensors are used for decode requests and
     # speculative decoding compatibility, and will be None if the batch
     # has no decode requests.
-    state_indices_tensor_d: torch.Tensor | None
-    query_start_loc_d: torch.Tensor | None  # shape: [num_decodes + 1,]
+    state_indices_tensor_d: torch.Optional[Tensor]
+    query_start_loc_d: torch.Optional[Tensor]  # shape: [num_decodes + 1,]
 
     # Number of accepted tokens for each spec sequence (for loading correct checkpoint)
     # Includes the bonus token (so minimum is 1)
-    num_accepted_tokens: torch.Tensor | None  # shape: [batch,]
+    num_accepted_tokens: torch.Optional[Tensor]  # shape: [batch,]
 
     # The following tensors are only used for prefix caching in all mode and
     # are None if disabled
-    block_idx_last_scheduled_token: torch.Tensor | None
-    block_idx_first_scheduled_token_p: torch.Tensor | None
-    block_idx_last_computed_token: torch.Tensor | None
-    block_idx_last_scheduled_token_prev_step: torch.Tensor | None
+    block_idx_last_scheduled_token: torch.Optional[Tensor]
+    block_idx_first_scheduled_token_p: torch.Optional[Tensor]
+    block_idx_last_computed_token: torch.Optional[Tensor]
+    block_idx_last_scheduled_token_prev_step: torch.Optional[Tensor]
 
     # The following tensor is only used for prefix caching in align mode
     seq_lens: torch.Tensor
@@ -66,22 +66,22 @@ class BaseMambaAttentionMetadata:
     # each chunk, its offsets into the varlen sequence dimension. It is defined
     # such that the i-th chunk contains tokens from cu_chunk_seqlen_p[i] to
     # cu_chunk_seqlen_p[i+1].
-    cu_chunk_seqlen_p: torch.Tensor | None = None
+    cu_chunk_seqlen_p: torch.Optional[Tensor] = None
     # last_chunk_indices_p is a tensor of shape (batch,) that contains the
     # index of the last chunk for every sequence in the (prefill) batch.
-    last_chunk_indices_p: torch.Tensor | None = None
+    last_chunk_indices_p: torch.Optional[Tensor] = None
 
     # The following attributes are for triton implementation of causal_conv1d
-    nums_dict: dict | None = None
-    batch_ptr: torch.Tensor | None = None
-    token_chunk_offset_ptr: torch.Tensor | None = None
+    nums_dict: Optional[dict] = None
+    batch_ptr: torch.Optional[Tensor] = None
+    token_chunk_offset_ptr: torch.Optional[Tensor] = None
     # ReplaySSM standard decode — Triton: per-row ring cursor and flush flag,
     # plus (decode_rows, ngroups, replayssm_buffer_len) fp32 scratch for
     # precomputed B·C products. All None when use_replayssm is disabled or
     # the FlashInfer ReplaySSM backend is selected.
-    write_pos_d: torch.Tensor | None = None
-    is_flush_d: torch.Tensor | None = None
-    bc_pre_scratch: torch.Tensor | None = None
+    write_pos_d: torch.Optional[Tensor] = None
+    is_flush_d: torch.Optional[Tensor] = None
+    bc_pre_scratch: torch.Optional[Tensor] = None
     # ReplaySSM — FlashInfer checkpointing_ssu two-kernel scratch.
     replayssm_scratch: tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None = None
 
@@ -174,7 +174,7 @@ class BaseMambaAttentionMetadataBuilder(AttentionMetadataBuilder[M], abc.ABC):
                 dtype=torch.int32,
                 device=device,
             )
-        self.decode_bc_pre_scratch: torch.Tensor | None = None
+        self.decode_bc_pre_scratch: torch.Optional[Tensor] = None
         self.decode_replayssm_scratch: (
             tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None
         ) = None
@@ -271,9 +271,9 @@ class BaseMambaAttentionMetadataBuilder(AttentionMetadataBuilder[M], abc.ABC):
         common_attn_metadata: CommonAttentionMetadata,
         fast_build: bool = False,
         *,
-        num_accepted_tokens: torch.Tensor | None = None,
-        prev_last_scheduled_idx: torch.Tensor | None = None,
-        num_decode_draft_tokens_cpu: torch.Tensor | None = None,
+        num_accepted_tokens: torch.Optional[Tensor] = None,
+        prev_last_scheduled_idx: torch.Optional[Tensor] = None,
+        num_decode_draft_tokens_cpu: torch.Optional[Tensor] = None,
         **kwargs: Any,
     ) -> M:
         """
@@ -459,9 +459,9 @@ class BaseMambaAttentionMetadataBuilder(AttentionMetadataBuilder[M], abc.ABC):
         self,
         common_attn_metadata: CommonAttentionMetadata,
         *,
-        num_accepted_tokens: torch.Tensor | None = None,
-        prev_last_scheduled_idx: torch.Tensor | None = None,
-        num_decode_draft_tokens_cpu: torch.Tensor | None = None,
+        num_accepted_tokens: torch.Optional[Tensor] = None,
+        prev_last_scheduled_idx: torch.Optional[Tensor] = None,
+        num_decode_draft_tokens_cpu: torch.Optional[Tensor] = None,
     ) -> M:
         """
         Compute metadata common to both Mamba1 and Mamba2.

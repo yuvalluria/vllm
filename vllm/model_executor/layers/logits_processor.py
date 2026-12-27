@@ -69,10 +69,10 @@ class LogitsProcessor(PluggableLayer):
     def __init__(
         self,
         vocab_size: int,
-        org_vocab_size: int | None = None,
+        org_vocab_size: Optional[int] = None,
         scale: float = 1.0,
         logits_as_input: bool = False,
-        soft_cap: float | None = None,
+        soft_cap: Optional[float] = None,
     ) -> None:
         """
         Args:
@@ -99,9 +99,9 @@ class LogitsProcessor(PluggableLayer):
         self,
         lm_head: VocabParallelEmbedding,
         hidden_states: torch.Tensor,
-        embedding_bias: torch.Tensor | None = None,
+        embedding_bias: torch.Optional[Tensor] = None,
         skip_gather: bool = False,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if self.logits_as_input:
             logits = hidden_states
         else:
@@ -137,7 +137,7 @@ class LogitsProcessor(PluggableLayer):
         self,
         lm_head: VocabParallelEmbedding,
         hidden_states: torch.Tensor,
-        embedding_bias: torch.Tensor | None,
+        embedding_bias: torch.Optional[Tensor],
     ) -> torch.Tensor:
         """Project hidden states through the lm_head, honoring head_dtype."""
         if self.head_dtype is None or self.head_dtype == hidden_states.dtype:
@@ -181,9 +181,9 @@ class LogitsProcessor(PluggableLayer):
         self,
         hidden_states: torch.Tensor,
         lm_head: VocabParallelEmbedding,
-        embedding_bias: torch.Tensor | None,
+        embedding_bias: torch.Optional[Tensor],
         skip_gather: bool = False,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         # Get the logits for the next tokens.
         logits = self._apply_head(lm_head, hidden_states, embedding_bias)
         if skip_gather:
@@ -202,7 +202,7 @@ class LogitsProcessor(PluggableLayer):
         self,
         lm_head: VocabParallelEmbedding,
         hidden_states: torch.Tensor,
-        embedding_bias: torch.Tensor | None = None,
+        embedding_bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Vocab-parallel argmax without all-gathering full logits.
 
@@ -255,7 +255,7 @@ class LogitsProcessor(PluggableLayer):
         lm_head: VocabParallelEmbedding,
         hidden_states: torch.Tensor,
         k: int,
-        embedding_bias: torch.Tensor | None = None,
+        embedding_bias: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Vocab-parallel top-k without all-gathering full logits.
 

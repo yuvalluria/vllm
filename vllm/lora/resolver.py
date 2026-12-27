@@ -23,7 +23,7 @@ class LoRAResolver(ABC):
     @abstractmethod
     async def resolve_lora(
         self, base_model_name: str, lora_name: str
-    ) -> LoRARequest | None:
+    ) -> Optional[LoRARequest]:
         """Abstract method to resolve and fetch a LoRA model adapter.
 
         Implements logic to locate and download LoRA adapter based on the name.

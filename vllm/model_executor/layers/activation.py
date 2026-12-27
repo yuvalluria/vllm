@@ -167,7 +167,7 @@ class SituAndMul(CustomOp):
     def __init__(
         self,
         beta: float = 1.0,
-        linear_beta: float | None = None,
+        linear_beta: Optional[float] = None,
         *,
         compile_native: bool = True,
     ):

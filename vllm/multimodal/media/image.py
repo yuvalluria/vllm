@@ -28,7 +28,7 @@ class ImageMediaIO(MediaIO[Image.Image]):
     error handling.
     """
 
-    def __init__(self, image_mode: str | None = "RGB", **kwargs) -> None:
+    def __init__(self, image_mode: Optional[str] = "RGB", **kwargs) -> None:
         super().__init__()
 
         # Target mode for loaded images; `None` keeps the original mode
@@ -62,7 +62,7 @@ class ImageMediaIO(MediaIO[Image.Image]):
         self.rgba_background_color = rgba_bg
 
     def _convert_image_mode(
-        self, image: Image.Image | MediaWithBytes[Image.Image]
+        self, image: Image.Union[Image, MediaWithBytes][Image.Image]
     ) -> Image.Image:
         """Convert image mode with custom background color."""
         if isinstance(image, MediaWithBytes):

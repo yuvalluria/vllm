@@ -39,10 +39,10 @@ logger = init_logger(__name__)
 class ServingDerender(BaseServing):
     def __init__(
         self,
-        models: OpenAIServingModels | OpenAIModelRegistry,
+        models: Union[OpenAIServingModels, OpenAIModelRegistry],
         online_derenderer: "OnlineDerenderer",
         *,
-        request_logger: RequestLogger | None = None,
+        request_logger: Optional[RequestLogger] = None,
     ) -> None:
         super().__init__(
             models=models,
@@ -55,7 +55,7 @@ class ServingDerender(BaseServing):
     def _validate_derender_bounds(
         self,
         generate_responses: list[GenerateResponse],
-    ) -> ErrorResponse | None:
+    ) -> Optional[ErrorResponse]:
         """Reject derender payloads that exceed resource bounds.
 
         Runs before any tokenizer.decode() or parser invocation to prevent
@@ -120,7 +120,7 @@ class ServingDerender(BaseServing):
     async def derender_chat_response(
         self,
         request: DerenderChatRequest,
-    ) -> ChatCompletionResponse | ErrorResponse:
+    ) -> Union[ChatCompletionResponse, ErrorResponse]:
         """Postprocess a GenerateResponse into a ChatCompletionResponse.
 
         Non-streaming only: expects the complete GenerateResponse with all
@@ -177,7 +177,7 @@ class ServingDerender(BaseServing):
     async def derender_completion_response(
         self,
         request: DerenderCompletionRequest,
-    ) -> CompletionResponse | ErrorResponse:
+    ) -> Union[CompletionResponse, ErrorResponse]:
         """Postprocess a list of GenerateResponses into a CompletionResponse.
 
         Non-streaming only.  Mirrors the multi-prompt completions case: one
@@ -329,5 +329,5 @@ class ServingDerender(BaseServing):
     @staticmethod
     def _extract_mm_features(
         engine_input: EngineInput,
-    ) -> MultiModalFeatures | None:
+    ) -> Optional[MultiModalFeatures]:
         return extract_mm_features(engine_input)

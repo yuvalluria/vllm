@@ -41,7 +41,7 @@ class RowParallelLinearWithLoRA(BaseLinearLayerWithLoRA):
 
     def forward(
         self, input_: torch.Tensor
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Optional[Tensor]]:
         """Forward of RowParallelLinear
 
         Args:
@@ -88,7 +88,7 @@ class RowParallelLinearWithLoRA(BaseLinearLayerWithLoRA):
         source_layer: nn.Module,
         lora_config: LoRAConfig,
         packed_modules_list: list,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> bool:
         return type(source_layer) is maybe_get_oot_by_class(RowParallelLinear)
 
@@ -115,7 +115,7 @@ class RowParallelLinearWithShardedLoRA(RowParallelLinearWithLoRA):
         lora_b = lora_b[start_idx:end_idx, :]
         return lora_b
 
-    def apply(self, x: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
+    def apply(self, x: torch.Tensor, bias: torch.Optional[Tensor] = None) -> torch.Tensor:
         output = self._get_quant_method().apply(self.base_layer, x, bias)
 
         x = x.view(-1, x.shape[-1])
@@ -126,7 +126,7 @@ class RowParallelLinearWithShardedLoRA(RowParallelLinearWithLoRA):
             device=x.device,
         )
 
-        shrunk_buffer: torch.Tensor | None = self.punica_wrapper.add_shrink(
+        shrunk_buffer: torch.Optional[Tensor] = self.punica_wrapper.add_shrink(
             buffer, x, self.lora_a_stacked, 1.0
         )
         if not current_platform.can_update_inplace():
@@ -143,7 +143,7 @@ class RowParallelLinearWithShardedLoRA(RowParallelLinearWithLoRA):
         # NOTE offset are based on the rank.
         shard_size = self.lora_b_stacked[0].shape[2]
         offset_start = self.tp_rank * shard_size
-        lora_output: torch.Tensor | None = self.punica_wrapper.add_expand(
+        lora_output: torch.Optional[Tensor] = self.punica_wrapper.add_expand(
             output,
             buffer,
             self.lora_b_stacked,
@@ -165,7 +165,7 @@ class RowParallelLinearWithShardedLoRA(RowParallelLinearWithLoRA):
         source_layer: nn.Module,
         lora_config: LoRAConfig,
         packed_modules_list: list,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> bool:
         # specifying kwargs so they can be easily accessed in decorator
         return super().can_replace_layer(

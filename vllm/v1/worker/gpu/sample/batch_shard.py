@@ -162,8 +162,8 @@ class BatchSharder:
     def shard_sampler_inputs(
         self,
         input_batch: InputBatch,
-        grammar_output: GrammarOutput | None,
-    ) -> tuple[InputBatch, torch.Tensor, GrammarOutput | None, BatchShardMetadata]:
+        grammar_output: Optional[GrammarOutput],
+    ) -> tuple[InputBatch, torch.Tensor, Optional[GrammarOutput], BatchShardMetadata]:
         """Owner-sort the batch and build this rank's local sampler inputs.
 
         Returns the local sub-batch, the owner-sorted logits_indices (gather
@@ -318,7 +318,7 @@ def _shard_grammar_output(
     grammar_output: GrammarOutput,
     input_batch: InputBatch,
     local_req_ids: list[str],
-) -> GrammarOutput | None:
+) -> Optional[GrammarOutput]:
     owned = set(local_req_ids)
     req_id_to_idx = {req_id: i for i, req_id in enumerate(input_batch.req_ids)}
     cu_num_logits_np = input_batch.cu_num_logits_np
@@ -515,7 +515,7 @@ def _unpack_logprobs_kernel(
 
 
 def _gather_logprobs_tensors(
-    local_output: SamplerOutput | None,
+    local_output: Optional[SamplerOutput],
     metadata: BatchShardMetadata,
     global_batch: InputBatch,
     local_batch: InputBatch,
@@ -592,7 +592,7 @@ def _gather_logprobs_tensors(
 
 
 def gather_sampler_output(
-    local_output: SamplerOutput | None,
+    local_output: Optional[SamplerOutput],
     metadata: BatchShardMetadata,
     device: torch.device,
     global_batch: InputBatch,

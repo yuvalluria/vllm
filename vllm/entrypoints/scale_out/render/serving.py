@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from vllm.entrypoints.anthropic.protocol import AnthropicMessagesRequest
 from vllm.entrypoints.anthropic.serving import AnthropicServingMessages
@@ -41,11 +41,11 @@ if TYPE_CHECKING:
 class ServingRender(BaseServing):
     def __init__(
         self,
-        models: OpenAIServingModels | OpenAIModelRegistry,
+        models: Union[OpenAIServingModels, OpenAIModelRegistry],
         online_renderer: "OnlineRenderer",
         *,
-        request_logger: RequestLogger | None = None,
-        tool_server: "ToolServer | None" = None,
+        request_logger: Optional[RequestLogger] = None,
+        tool_server: "Optional[ToolServer]" = None,
     ) -> None:
         super().__init__(
             models=models,
@@ -62,7 +62,7 @@ class ServingRender(BaseServing):
             )
         )
 
-        self._placeholder_metadata_parser: MultiModalDataParser | None = None
+        self._placeholder_metadata_parser: Optional[MultiModalDataParser] = None
         self._placeholder_metadata_parser_failed = False
 
         self.default_sampling_params = (
@@ -78,7 +78,7 @@ class ServingRender(BaseServing):
     async def render_chat_request(
         self,
         request: ChatCompletionRequest,
-    ) -> GenerateRequest | ErrorResponse:
+    ) -> Union[GenerateRequest, ErrorResponse]:
         """Validate the model and preprocess a chat completion request.
 
         This is the authoritative implementation used directly by the
@@ -166,7 +166,7 @@ class ServingRender(BaseServing):
     async def render_messages_request(
         self,
         request: AnthropicMessagesRequest,
-    ) -> GenerateRequest | ErrorResponse:
+    ) -> Union[GenerateRequest, ErrorResponse]:
         """Validate the model and preprocess an Anthropic Messages request.
 
         Converts the request to the OpenAI chat format using the same
@@ -240,7 +240,7 @@ class ServingRender(BaseServing):
     async def render_responses_request(
         self,
         request: ResponsesRequest,
-    ) -> GenerateRequest | ErrorResponse:
+    ) -> Union[GenerateRequest, ErrorResponse]:
         error_check_ret = await self._check_model(request)
         if error_check_ret is not None:
             return error_check_ret
@@ -322,7 +322,7 @@ class ServingRender(BaseServing):
     def _extract_mm_features(
         self,
         engine_input: EngineInput,
-    ) -> MultiModalFeatures | None:
+    ) -> Optional[MultiModalFeatures]:
         return extract_mm_features(
             engine_input,
             metadata_fields_for=self._placeholder_metadata_fields,

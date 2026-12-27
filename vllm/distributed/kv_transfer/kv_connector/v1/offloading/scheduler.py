@@ -4,7 +4,7 @@ import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from itertools import chain, islice
-from typing import Any, NamedTuple
+from typing import Optional, Union, Any, NamedTuple
 
 from vllm.config import VllmConfig
 from vllm.distributed.kv_events import KVCacheEvent
@@ -92,7 +92,7 @@ class GroupOffloadConfig(NamedTuple):
     # KV-aware consumers can classify and filter the group.
     kv_event_group_spec: OffloadingEventGroupSpec
     # None below means full attention
-    sliding_window_size_in_chunks: int | None
+    sliding_window_size_in_chunks: Optional[int]
     kv_cache_spec: KVCacheSpec
     # Cached manager class for this group's KV cache spec, resolved at init time
     manager_cls: type[SingleTypeKVCacheManager]
@@ -104,7 +104,7 @@ class GroupOffloadConfig(NamedTuple):
     # be excluded from store and load scheduling.
     is_eagle_group: bool = False
 
-    def load_window_size_in_chunks(self, num_tokens: int) -> int | None:
+    def load_window_size_in_chunks(self, num_tokens: int) -> Optional[int]:
         window = self.sliding_window_size_in_chunks
         if isinstance(self.kv_cache_spec, SlidingWindowSpec):
             assert window is not None
@@ -123,7 +123,7 @@ class GroupOffloadConfig(NamedTuple):
 
 def get_sliding_window_size_in_chunks(
     kv_cache_spec: KVCacheSpec, tokens_per_chunk: int
-) -> int | None:
+) -> Optional[int]:
     if isinstance(kv_cache_spec, SlidingWindowSpec):
         assert kv_cache_spec.sliding_window > 0
         return cdiv(kv_cache_spec.sliding_window, tokens_per_chunk)
@@ -143,7 +143,7 @@ def get_sliding_window_size_in_chunks(
 
 def resolve_mamba_align_size(
     spec: "OffloadingSpec", kv_cache_config: KVCacheConfig
-) -> int | None:
+) -> Optional[int]:
     """Scan all KV cache groups in *spec* and return the single mamba alignment
     size, or None if no group requires mamba alignment.
 
@@ -151,7 +151,7 @@ def resolve_mamba_align_size(
     rounded down to a multiple of the offloaded chunk size. Asserts that all
     such groups agree on the same value.
     """
-    mamba_align_size: int | None = None
+    mamba_align_size: Optional[int] = None
     for idx, tokens_per_block in enumerate(spec.tokens_per_block):
         kv_spec = kv_cache_config.kv_cache_groups[idx].kv_cache_spec
         if isinstance(kv_spec, MambaSpec) and kv_spec.mamba_cache_mode in (
@@ -171,8 +171,8 @@ class SchedulerOffloadConfig(NamedTuple):
     num_workers: int
     offload_prompt_only: bool
     supports_partial_tail: bool
-    alignment_tokens: int | None = None
-    retention_interval: int | None = None
+    alignment_tokens: Optional[int] = None
+    retention_interval: Optional[int] = None
     dcp_world_size: int = 1
 
     @classmethod
@@ -201,7 +201,7 @@ class SchedulerOffloadConfig(NamedTuple):
         # full-attention groups), fall back to the largest SWA/Mamba
         # tokens_per_chunk so retention_interval has a boundary
         # granularity to work with.
-        alignment_tokens: int | None = None
+        alignment_tokens: Optional[int] = None
         if len(full_attn_tokens_per_chunk) == 1:
             alignment_tokens = full_attn_tokens_per_chunk.pop()
         elif not full_attn_tokens_per_chunk:
@@ -351,7 +351,7 @@ class RequestOffloadState:
     offloading_context: RequestOffloadingContext
     group_states: tuple[RequestGroupState, ...] = field(init=False)
     # upper bound on tokens to offload for this request; None means no cap
-    max_offload_tokens: int | None = None
+    max_offload_tokens: Optional[int] = None
     # number of hits in the GPU cache
     num_locally_computed_tokens: int = 0
     # In-flight job IDs. Per the connector's invariant, at any given time
@@ -359,10 +359,10 @@ class RequestOffloadState:
     transfer_jobs: set[int] = field(default_factory=set)
     # time.monotonic() of this request's first deferred offload lookup;
     # None once consumed (observed) or while no lookup is pending.
-    deferred_lookup_start_time: float | None = None
+    deferred_lookup_start_time: Optional[float] = None
     # Fine-grained token boundary selected beyond the last complete offload
     # chunk. It is consumed when the corresponding load is scheduled.
-    partial_tail_boundary: int | None = None
+    partial_tail_boundary: Optional[int] = None
     # True once on_request_finished has been signaled to the manager.
     finished_signaled: bool = False
 
@@ -479,8 +479,8 @@ def _parse_tier_filter(raw: Any) -> TierFilter:
         if not isinstance(entry, dict):
             logger.warning("_parse_tier_filter: entry is not a dict; skipping")
             continue
-        medium: Medium | None = None
-        locality: Locality | None = None
+        medium: Optional[Medium] = None
+        locality: Optional[Locality] = None
         raw_medium = entry.get(MATCHER_MEDIUM_KEY)
         if raw_medium is not None:
             try:
@@ -558,7 +558,7 @@ class OffloadingConnectorScheduler:
         # used by _lookup
         self._sliding_window_groups: tuple[int, ...] = tuple(sliding_window_groups)
         self._lookup_groups = tuple(full_attention_groups) + self._sliding_window_groups
-        self._mamba_align_size: int | None = resolve_mamba_align_size(
+        self._mamba_align_size: Optional[int] = resolve_mamba_align_size(
             spec, kv_cache_config
         )
         self._partial_tail_block_size = (
@@ -641,7 +641,7 @@ class OffloadingConnectorScheduler:
         req: Request,
         group_config: GroupOffloadConfig,
         start_chunk_idx: int,
-    ) -> int | None:
+    ) -> Optional[int]:
         """Return the number of consecutive offloaded chunks from the start,
         or None if the backend deferred a lookup."""
         hit_count = 0
@@ -673,8 +673,8 @@ class OffloadingConnectorScheduler:
         keys: Sequence[OffloadKey],
         sliding_window_size: int,
         req_context: ReqContext,
-        initial_window_size: int | None = None,
-    ) -> int | None:
+        initial_window_size: Optional[int] = None,
+    ) -> Optional[int]:
         """Return the end index (in `keys`) of the last run of
         `sliding_window_size` consecutive hits, scanning from the end.
         The first run may need a larger window for a partial rightmost chunk.
@@ -737,7 +737,7 @@ class OffloadingConnectorScheduler:
                 req_status.req_context,
             )
 
-    def _lookup_complete_chunks(self, req_status: RequestOffloadState) -> int | None:
+    def _lookup_complete_chunks(self, req_status: RequestOffloadState) -> Optional[int]:
         """
         Find how many tokens beyond num_locally_computed_tokens can be loaded.
 
@@ -818,7 +818,7 @@ class OffloadingConnectorScheduler:
 
                 # end index (in the sliced offload_keys) up to which we
                 # have backend-confirmed hits
-                num_hit_chunks: int | None
+                num_hit_chunks: Optional[int]
                 if sliding_window_size_in_chunks is None:
                     num_hit_chunks = self._maximal_prefix_lookup(
                         offload_keys,
@@ -929,7 +929,7 @@ class OffloadingConnectorScheduler:
         hash_idx = boundary_tokens // self.config.tokens_per_hash - 1
         return make_offload_key(request.block_hashes[hash_idx], group_idx)
 
-    def _lookup(self, req_status: RequestOffloadState) -> int | None:
+    def _lookup(self, req_status: RequestOffloadState) -> Optional[int]:
         complete_hit = self._lookup_complete_chunks(req_status)
         req_status.partial_tail_boundary = None
         if complete_hit is None or not self.config.supports_partial_tail:
@@ -991,7 +991,7 @@ class OffloadingConnectorScheduler:
 
     def get_num_new_matched_tokens(
         self, request: Request, num_computed_tokens: int
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         """
         Get number of new tokens that can be loaded beyond the
         num_computed_tokens.
@@ -1025,7 +1025,7 @@ class OffloadingConnectorScheduler:
         req_status.update_offload_keys()
         req_status.num_locally_computed_tokens = num_computed_tokens
 
-        num_hit_tokens: int | None
+        num_hit_tokens: Optional[int]
         if request.skip_reading_prefix_cache:
             num_hit_tokens = 0
         else:
@@ -1383,7 +1383,7 @@ class OffloadingConnectorScheduler:
         group_config: GroupOffloadConfig,
         start_chunk_idx: int,
         end_chunk_idx: int,
-        final_segment_end_chunk_idx: int | None,
+        final_segment_end_chunk_idx: Optional[int],
         reachable_boundaries: tuple[int, ...],
     ) -> list[bool] | None:
         """Build the block mask for a range of candidate offload chunks."""
@@ -1406,7 +1406,7 @@ class OffloadingConnectorScheduler:
 
     def _final_swa_alignment_blocks(
         self, group_config: GroupOffloadConfig
-    ) -> int | None:
+    ) -> Optional[int]:
         """Return representable final-tail alignment for a non-EAGLE SWA group."""
         alignment_tokens = self.config.alignment_tokens
         if (
@@ -1614,7 +1614,7 @@ class OffloadingConnectorScheduler:
                 start_chunk_idx, num_chunks = store_range
                 block_ids = group_state.block_ids
                 num_group_blocks = 0
-                start_gpu_block_idx: int | None = None
+                start_gpu_block_idx: Optional[int] = None
                 for idx, offload_key in enumerate(
                     group_state.offload_keys[start_chunk_idx:num_chunks]
                 ):
@@ -1733,7 +1733,7 @@ class OffloadingConnectorScheduler:
         normal_store_jobs = self._build_store_jobs(scheduler_output)
         meta = OffloadingConnectorMetadata(
             load_jobs=self._current_batch_load_jobs,
-            store_jobs=partial_store_jobs | normal_store_jobs,
+            store_jobs=Union[partial_store_jobs, normal_store_jobs],
             jobs_to_flush=self._current_batch_jobs_to_flush,
         )
 
@@ -1840,8 +1840,8 @@ class OffloadingConnectorScheduler:
             if req_status.finished_signaled and not req_status.transfer_jobs:
                 del self._req_status[job_status.req_id]
 
-    def get_stats(self) -> OffloadingConnectorStats | None:
-        stats: OffloadingConnectorStats | None = None
+    def get_stats(self) -> Optional[OffloadingConnectorStats]:
+        stats: Optional[OffloadingConnectorStats] = None
         if not self._connector_stats.is_empty():
             stats = self._connector_stats
             self._connector_stats = OffloadingConnectorStats()

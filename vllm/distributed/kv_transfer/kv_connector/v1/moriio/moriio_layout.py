@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Callable, Mapping
-from typing import NamedTuple
+from typing import Optional, NamedTuple
 
 import torch
 
@@ -22,8 +22,8 @@ class LayerTransferGeometry(NamedTuple):
     block_len: int
     slot_size_bytes: int
     block_stride: int
-    local_kv_stride: int | None
-    remote_kv_stride: int | None
+    local_kv_stride: Optional[int]
+    remote_kv_stride: Optional[int]
     transfers_per_block: int
     regions_per_block: int
     split_kv_regions: bool
@@ -57,7 +57,7 @@ def is_mla_cache_layer(
     return isinstance(spec, (MLAAttentionSpec, SlidingWindowMLASpec))
 
 
-def _spec_dim_matches(value: int, expected: int | None) -> bool:
+def _spec_dim_matches(value: int, expected: Optional[int]) -> bool:
     return expected is None or value == expected
 
 
@@ -97,7 +97,7 @@ def get_layer_transfer_geometry(
     layer_name: str,
     kv_cache: torch.Tensor,
     layer_to_spec: Mapping[str, KVCacheSpec],
-    remote_num_blocks: int | None = None,
+    remote_num_blocks: Optional[int] = None,
 ) -> LayerTransferGeometry:
     shape = kv_cache.shape
     stride = kv_cache.stride()

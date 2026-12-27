@@ -30,19 +30,19 @@ NONES = itertools.repeat(None)
 class LogprobsProcessor:
     # Tokenizer for this request,
     # None if detokenization is disabled.
-    tokenizer: TokenizerLike | None
+    tokenizer: Optional[TokenizerLike]
 
     # Logprobs for this request
-    logprobs: SampleLogprobs | None
-    prompt_logprobs: PromptLogprobs | None
-    cumulative_logprob: float | None
-    num_logprobs: int | None
-    num_prompt_logprobs: int | None
+    logprobs: Optional[SampleLogprobs]
+    prompt_logprobs: Optional[PromptLogprobs]
+    cumulative_logprob: Optional[float]
+    num_logprobs: Optional[int]
+    num_prompt_logprobs: Optional[int]
 
     @classmethod
     def from_new_request(
         cls,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         request: EngineCoreRequest,
     ) -> "LogprobsProcessor":
         sampling_params = request.sampling_params
@@ -90,7 +90,7 @@ class LogprobsProcessor:
             logprobs = logprobs_np.tolist()
             token_ids = token_ids_np.tolist()
             # Detokenize (non-incrementally).
-            decoded_tokens: list[str] | Iterable[None]
+            decoded_tokens: Union[list[str], Iterable[None]]
             if self.tokenizer is None:
                 decoded_tokens = NONES
             else:
@@ -160,7 +160,7 @@ class LogprobsProcessor:
             offset = pos * num_logprobs
             offset_end = offset + num_logprobs
 
-            decoded_tokens_for_pos: list[str] | Iterable[None]
+            decoded_tokens_for_pos: Union[list[str], Iterable[None]]
             if all_decoded_tokens is None:
                 decoded_tokens_for_pos = NONES
             else:
@@ -186,7 +186,7 @@ class LogprobsProcessor:
                 self.num_prompt_logprobs,
             )
 
-    def pop_prompt_logprobs(self) -> PromptLogprobs | None:
+    def pop_prompt_logprobs(self) -> Optional[PromptLogprobs]:
         """Pop and return all request prompt logprobs
 
         The logprobs processor aggregates prompt chunk logprobs
@@ -207,7 +207,7 @@ class LogprobsProcessor:
 
     @staticmethod
     def _get_sampled_context_ids(
-        logprobs_source: SampleLogprobs | PromptLogprobs | None,
+        logprobs_source: Union[SampleLogprobs, Optional][PromptLogprobs],
         max_context: int = 4,
     ) -> list[int]:
         """Extract recent sampled token IDs from a logprobs source.

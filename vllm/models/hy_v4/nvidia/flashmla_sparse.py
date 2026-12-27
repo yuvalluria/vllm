@@ -20,7 +20,7 @@ name would silently change KV cache behaviour. Only``supports_sink`` and the
 two kernel wrappers differ from the parent.
 """
 
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -57,19 +57,19 @@ class HYV4FlashMLASparseImpl(FlashMLASparseImpl):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA Specific Arguments
-        topk_indices_buffer: torch.Tensor | None = None,
-        indexer: "Indexer | None" = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
+        indexer: "Optional[Indexer]" = None,
         **mla_args,
     ) -> None:
         # ``SparseMLACommonImpl`` takes explicit keyword arguments only, so the
         # sink has to be removed before the base classes see``mla_args``.
-        sinks: torch.Tensor | None = mla_args.pop("sinks", None)
+        sinks: torch.Optional[Tensor] = mla_args.pop("sinks", None)
         super().__init__(
             num_heads,
             head_size,
@@ -89,7 +89,7 @@ class HYV4FlashMLASparseImpl(FlashMLASparseImpl):
         self.sinks = sinks
 
     @staticmethod
-    def _validate_sinks(sinks: torch.Tensor | None, num_heads: int) -> None:
+    def _validate_sinks(sinks: torch.Optional[Tensor], num_heads: int) -> None:
         """Reject sink tensors the FlashMLA kernels cannot consume.
 
         Args:
@@ -118,7 +118,7 @@ class HYV4FlashMLASparseImpl(FlashMLASparseImpl):
         q: torch.Tensor,
         head_dim: int,
         kernel_heads: int,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """Return the sink laid out for the kernel's query head count.
 
         Args:
@@ -216,8 +216,8 @@ class HYV4FlashMLASparseImpl(FlashMLASparseImpl):
         q: torch.Tensor,
         kv_c_and_k_pe_cache: torch.Tensor,
         topk_indices: torch.Tensor,
-        topk_length: torch.Tensor | None = None,
-        actual_num_heads: int | None = None,
+        topk_length: torch.Optional[Tensor] = None,
+        actual_num_heads: Optional[int] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         num_tokens = q.shape[0]
         kv_c_and_k_pe_cache = kv_c_and_k_pe_cache.view(

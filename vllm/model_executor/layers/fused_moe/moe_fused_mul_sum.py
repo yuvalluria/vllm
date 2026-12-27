@@ -87,10 +87,10 @@ def _heuristic_config(
 def moe_fused_mul_sum(
     inputs: torch.Tensor,
     topk_weights: torch.Tensor,
-    outputs: torch.Tensor | None = None,
-    topk_ids: torch.Tensor | None = None,
-    expert_map: torch.Tensor | None = None,
-    num_valid_tokens: torch.Tensor | None = None,
+    outputs: torch.Optional[Tensor] = None,
+    topk_ids: torch.Optional[Tensor] = None,
+    expert_map: torch.Optional[Tensor] = None,
+    num_valid_tokens: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """
     Fused kernel for MoE (Mixture of Experts) to perform weighted summation

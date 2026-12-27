@@ -3,7 +3,7 @@
 
 import contextlib
 import os
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -29,7 +29,7 @@ logger = init_logger(__name__)
 
 
 def get_mem_info_wrapper(
-    device: int | str | torch.device | None = None,
+    device: Union[int, str] | torch.Optional[device] = None,
 ) -> tuple[int, int]:
     """
     Get memory info for a device, compatible with torch.accelerator.get_memory_info API.
@@ -144,7 +144,7 @@ class XPUPlatform(Platform):
         cls,
         selected_backend: "AttentionBackendEnum",
         attn_selector_config: "AttentionSelectorConfig",
-        num_heads: int | None = None,
+        num_heads: Optional[int] = None,
     ) -> str:
         # TurboQuant KV cache: route directly to TQ backend
         kv_cache_dtype = attn_selector_config.kv_cache_dtype
@@ -212,7 +212,7 @@ class XPUPlatform(Platform):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        backend: "AttentionBackendEnum | None" = None,
+        backend: "Optional[AttentionBackendEnum]" = None,
     ) -> "AttentionBackendEnum":
         if dtype == torch.float32:
             logger.warning_once(
@@ -250,7 +250,7 @@ class XPUPlatform(Platform):
     def get_device_capability(
         cls,
         device_id: int = 0,
-    ) -> DeviceCapability | None:
+    ) -> Optional[DeviceCapability]:
         # capacity format differs from cuda's and will cause unexpected
         # failure, so use None directly
         return None
@@ -449,7 +449,7 @@ class XPUPlatform(Platform):
 
     @classmethod
     def get_current_memory_usage(
-        cls, device: torch.types.Device | None = None
+        cls, device: torch.types.Optional[Device] = None
     ) -> float:
         torch.xpu.empty_cache()
         torch.xpu.reset_peak_memory_stats(device)

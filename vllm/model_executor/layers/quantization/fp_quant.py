@@ -3,7 +3,7 @@
 
 # Supports FP-Quant compression, see https://arxiv.org/abs/2509.23202
 
-from typing import Any, Literal, cast
+from typing import Optional, Any, Literal, cast
 
 import torch
 from torch.nn.parameter import Parameter
@@ -82,7 +82,7 @@ class FPQuantConfig(QuantizationConfig):
 
     def get_quant_method(
         self, layer: torch.nn.Module, prefix: str
-    ) -> LinearMethodBase | None:
+    ) -> Optional[LinearMethodBase]:
         if self.modules_to_not_convert is not None and any(
             prefix.endswith(module) for module in self.modules_to_not_convert
         ):
@@ -212,7 +212,7 @@ class FPQuantLinearMethod(LinearMethodBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return quantized_forward(
             x,
@@ -360,7 +360,7 @@ def quantized_forward(
     weight_scales: torch.Tensor,
     weight_global_scale: torch.Tensor,
     act_global_scale: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     forward_hadamard_matrix: torch.Tensor,
     forward_method: str,
     forward_dtype: str,

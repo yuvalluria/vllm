@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 from vllm.distributed.ec_transfer.ec_connector.base import (
     ECConnectorBase,
@@ -35,8 +35,8 @@ class ECMooncakeConnector(ECConnectorBase):
     def __init__(self, vllm_config: VllmConfig, role: ECConnectorRole):
         super().__init__(vllm_config=vllm_config, role=role)
 
-        self._scheduler: ECMooncakeScheduler | None = None
-        self._worker: ECMooncakeWorker | None = None
+        self._scheduler: Optional[ECMooncakeScheduler] = None
+        self._worker: Optional[ECMooncakeWorker] = None
         self._closed = False
 
         if role == ECConnectorRole.SCHEDULER:
@@ -76,7 +76,7 @@ class ECMooncakeConnector(ECConnectorBase):
         assert self._worker is not None
         return self._worker.get_finished(finished_req_ids)
 
-    def build_connector_worker_meta(self) -> ECConnectorWorkerMetadata | None:
+    def build_connector_worker_meta(self) -> Optional[ECConnectorWorkerMetadata]:
         assert self._worker is not None
         return self._worker.build_connector_worker_meta()
 

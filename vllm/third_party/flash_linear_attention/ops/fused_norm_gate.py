@@ -208,7 +208,7 @@ def layer_norm_gated_fwd(
     residual_dtype: torch.dtype = None,
     is_rms_norm: bool = False,
     H: int = 1,
-    g_stride_n: int | None = None,
+    g_stride_n: Optional[int] = None,
 ):
     if residual is not None:
         residual_dtype = residual.dtype
@@ -294,7 +294,7 @@ def rms_norm_gated(
     weight: torch.Tensor,
     bias: torch.Tensor,
     activation: str = "swish",
-    residual: torch.Tensor | None = None,
+    residual: torch.Optional[Tensor] = None,
     prenorm: bool = False,
     residual_in_fp32: bool = False,
     eps: float = 1e-6,
@@ -345,8 +345,8 @@ class FusedRMSNormGated(CustomOp):
         elementwise_affine: bool = True,
         eps: float = 1e-5,
         activation: str = "swish",
-        device: torch.device | None = None,
-        dtype: torch.dtype | None = None,
+        device: torch.Optional[device] = None,
+        dtype: torch.Optional[dtype] = None,
     ) -> None:
         factory_kwargs = {"device": device, "dtype": dtype}
         super().__init__()
@@ -369,7 +369,7 @@ class FusedRMSNormGated(CustomOp):
         self,
         x: torch.Tensor,
         g: torch.Tensor,
-        residual: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor] = None,
         prenorm: bool = False,
         residual_in_fp32: bool = False,
     ) -> torch.Tensor:
@@ -395,7 +395,7 @@ class FusedRMSNormGated(CustomOp):
         self,
         x: torch.Tensor,
         g: torch.Tensor,
-        residual: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor] = None,
         prenorm: bool = False,
         residual_in_fp32: bool = False,
     ) -> torch.Tensor:

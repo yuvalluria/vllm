@@ -60,7 +60,7 @@ class WebSocketMetricsMiddleware:
     async def _handle_websocket(
         self, scope: Scope, receive: Receive, send: Send
     ) -> None:
-        start_time: float | None = None
+        start_time: Optional[float] = None
 
         async def send_wrapper(message: Message) -> None:
             nonlocal start_time

@@ -85,7 +85,7 @@ class LogitsProcessorWithLoRA(BaseLayerWithLoRA):
         self,
         max_loras: int,
         lora_config: LoRAConfig,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> None:
         # TODO: Verify if this condition can be further relaxed
         if self.base_layer.vocab_size > 258048:
@@ -137,8 +137,8 @@ class LogitsProcessorWithLoRA(BaseLayerWithLoRA):
     def set_lora(
         self,
         index: int,
-        lora_a: torch.Tensor | list[torch.Tensor],
-        lora_b: torch.Tensor | list[torch.Tensor],
+        lora_a: torch.Union[Tensor, list][torch.Tensor],
+        lora_b: torch.Union[Tensor, list][torch.Tensor],
     ):
         assert isinstance(lora_a, torch.Tensor)
         assert isinstance(lora_b, torch.Tensor)
@@ -154,9 +154,9 @@ class LogitsProcessorWithLoRA(BaseLayerWithLoRA):
         self,
         hidden_states: torch.Tensor,
         lm_head: VocabParallelEmbedding,
-        embedding_bias: torch.Tensor | None = None,
+        embedding_bias: torch.Optional[Tensor] = None,
         skip_gather: bool = False,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         # The LoRA delta is accumulated into the full gathered logits, so the
         # TP gather cannot be skipped here.
         if skip_gather:
@@ -201,7 +201,7 @@ class LogitsProcessorWithLoRA(BaseLayerWithLoRA):
             # token_id: [0, 1, 2, 3, 4, 5, -1, -1]
             logits = logits[:, self.sharded_to_full_mapping_gpu]
 
-        lora_output: torch.Tensor | None = self.punica_wrapper.add_lora_logits(
+        lora_output: torch.Optional[Tensor] = self.punica_wrapper.add_lora_logits(
             logits, hidden_states, self.lora_a_stacked, self.lora_b_stacked, 1.0
         )
 
@@ -221,7 +221,7 @@ class LogitsProcessorWithLoRA(BaseLayerWithLoRA):
         source_layer: nn.Module,
         lora_config: LoRAConfig,
         packed_modules_list: list,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> bool:
         # Special handling for the LogitsProcessor.
         return False

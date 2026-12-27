@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import math
 from enum import Enum
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -69,8 +69,8 @@ class Fp8MoeBackend(Enum):
 
 def _get_priority_backends(
     moe_config: FusedMoEConfig,
-    weight_key: QuantKey | None,
-    activation_key: QuantKey | None,
+    weight_key: Optional[QuantKey],
+    activation_key: Optional[QuantKey],
 ) -> list[Fp8MoeBackend]:
     """
     Get available backends in priority order based on platform and config.
@@ -304,8 +304,8 @@ def refine_fp8_moe_block_shape(
 
 def select_fp8_moe_backend(
     config: FusedMoEConfig,
-    weight_key: QuantKey | None,
-    activation_key: QuantKey | None,
+    weight_key: Optional[QuantKey],
+    activation_key: Optional[QuantKey],
     allow_vllm_cutlass: bool = False,
 ) -> tuple[Fp8MoeBackend, type[mk.FusedMoEExperts] | None]:
     """
@@ -332,7 +332,7 @@ def select_fp8_moe_backend(
             f"of potential backends: {available_backend_strs}."
         )
 
-    def _make_log_unsupported(backend: Fp8MoeBackend, reason: str | None) -> str:
+    def _make_log_unsupported(backend: Fp8MoeBackend, reason: Optional[str]) -> str:
         if reason:
             return (
                 f"FP8 MoE backend {backend.value} does not support the "
@@ -347,8 +347,8 @@ def select_fp8_moe_backend(
     def _return_or_raise(
         backend: Fp8MoeBackend,
         config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
     ) -> tuple[Fp8MoeBackend, type[mk.FusedMoEExperts]]:
         for k_cls in backend_to_kernel_cls(backend):
@@ -495,8 +495,8 @@ def convert_to_fp8_moe_kernel_format(
     w2: torch.Tensor,
     w13_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    w13_input_scale: torch.Tensor | None,
-    w2_input_scale: torch.Tensor | None,
+    w13_input_scale: torch.Optional[Tensor],
+    w2_input_scale: torch.Optional[Tensor],
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     block_quant = hasattr(layer, "weight_block_size")
     if fp8_backend in [Fp8MoeBackend.DEEPGEMM, Fp8MoeBackend.BATCHED_DEEPGEMM]:
@@ -602,17 +602,17 @@ def make_fp8_moe_quant_config(
     fp8_backend: Fp8MoeBackend,
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    a1_scale: torch.Tensor | None,
-    a2_scale: torch.Tensor | None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    a1_scale: torch.Optional[Tensor],
+    a2_scale: torch.Optional[Tensor],
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     block_shape: list[int] | None = None,
     per_act_token_quant: bool = False,
     per_out_ch_quant: bool = False,
-    swiglu_limit: float | None = None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    layer: torch.nn.Module | None = None,
+    swiglu_limit: Optional[float] = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    layer: torch.nn.Optional[Module] = None,
 ) -> FusedMoEQuantConfig:
     """
     Create FusedMoEQuantConfig for the specified FP8 Backend.

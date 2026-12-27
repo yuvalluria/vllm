@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from vllm.parser.engine.parser_engine_config import ParserState
 from vllm.reasoning.abs_reasoning_parsers import ReasoningParser
@@ -48,7 +48,7 @@ class ParserEngineReasoningAdapter(ReasoningParser):
         super().__init__(tokenizer, *args, **kwargs)
         self._parser_engine = self._parser_engine_cls(tokenizer, **kwargs)  # type: ignore[call-arg]
         self._parser_engine_kwargs = kwargs
-        self._counting_parser_engine: ParserEngine | None = None
+        self._counting_parser_engine: Optional[ParserEngine] = None
         # TODO: Remove once Responses finalization reuses accumulated streaming
         # parser results instead of reparsing the complete output.
         self._streaming_count_valid = False
@@ -65,7 +65,7 @@ class ParserEngineReasoningAdapter(ReasoningParser):
     def is_reasoning_end(self, input_ids: Sequence[int]) -> bool:
         return self._parser_engine.is_reasoning_end(list(input_ids))
 
-    def find_reasoning_end_offset(self, token_ids: Sequence[int]) -> int | None:
+    def find_reasoning_end_offset(self, token_ids: Sequence[int]) -> Optional[int]:
         return self._parser_engine.find_reasoning_end_offset(token_ids)
 
     def adjust_initial_state_from_prompt(self, prompt_token_ids: Sequence[int]) -> None:
@@ -77,8 +77,8 @@ class ParserEngineReasoningAdapter(ReasoningParser):
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         self._streaming_count_valid = False
         with self._skip_tool_parsing():
             return self._parser_engine.extract_reasoning(model_output, request)
@@ -91,7 +91,7 @@ class ParserEngineReasoningAdapter(ReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         self._streaming_count_valid = True
         with self._skip_tool_parsing():
             return self._parser_engine.extract_reasoning_streaming(
@@ -104,11 +104,11 @@ class ParserEngineReasoningAdapter(ReasoningParser):
             )
 
     @property
-    def reasoning_start_str(self) -> str | None:
+    def reasoning_start_str(self) -> Optional[str]:
         return self._parser_engine.reasoning_start_str
 
     @property
-    def reasoning_end_str(self) -> str | None:
+    def reasoning_end_str(self) -> Optional[str]:
         return self._parser_engine.reasoning_end_str
 
     @property
@@ -117,22 +117,22 @@ class ParserEngineReasoningAdapter(ReasoningParser):
 
     def adjust_request(
         self,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         return self._parser_engine.adjust_request(request)
 
     def has_engine_confirmed_reasoning_end(self) -> bool:
         return self._parser_engine.reasoning_ended
 
-    def finish_streaming(self) -> DeltaMessage | None:
+    def finish_streaming(self) -> Optional[DeltaMessage]:
         with self._skip_tool_parsing():
             return self._parser_engine.finish_streaming()
 
     def get_streaming_fallback_content(
         self,
         text: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> str | None:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Optional[str]:
         return self._parser_engine.get_streaming_fallback_content(text, request)
 
     def count_reasoning_tokens(self, token_ids: Sequence[int]) -> int:
@@ -192,8 +192,8 @@ class ParserEngineToolAdapter(ToolParser):
 
     def adjust_request(
         self,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         request = super().adjust_request(request)
         return self._parser_engine.adjust_request(request)
 
@@ -215,7 +215,7 @@ class ParserEngineToolAdapter(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         engine = self._parser_engine
         engine.initialize_streaming(initial_state=ParserState.CONTENT)
         return engine.extract_tool_calls_streaming(
@@ -228,7 +228,7 @@ class ParserEngineToolAdapter(ToolParser):
             request,
         )
 
-    def finish_streaming(self) -> DeltaMessage | None:
+    def finish_streaming(self) -> Optional[DeltaMessage]:
         return self._parser_engine.finish_streaming()
 
 

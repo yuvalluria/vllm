@@ -19,7 +19,7 @@ __all__ = [
 def get_layer_tensors(layer: torch.nn.Module) -> dict[str, torch.Tensor]:
     """Get all parameters and buffers from a module as a dict."""
     params, buffers = get_layer_params_buffers(layer)
-    return params | buffers
+    return Union[params, buffers]
 
 
 def get_layer_params_buffers(layer: torch.nn.Module) -> LayerTensors:

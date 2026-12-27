@@ -7,13 +7,13 @@ import logging
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Optional, Any, Literal
 
 import torch
 
 logger = logging.getLogger(__name__)
 
-_cutedsl_available: bool | None = None
+_cutedsl_available: Optional[bool] = None
 
 
 def is_available() -> bool:

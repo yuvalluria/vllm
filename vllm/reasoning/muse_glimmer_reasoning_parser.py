@@ -72,7 +72,7 @@ _HOLDBACK_MARKERS = (_EOM, _EOT, "<|start|>", "<|message|>")
 # A trailing fragment that could still grow into a channel header (" t", " to",
 # " to=", " to=skill"). Without this the recipient name leaks into reasoning and
 # then has to be un-emitted once ``<|message|>`` arrives.
-_OPEN_TAIL_HEADER_RE = re.compile(r"[\s](?:t|to|to=[^\s<]*)$")
+_OPEN_TAIL_HEADER_RE = re.compile(r"[\s](?:Union[t, to]|to=[^\s<]*)$")
 
 
 def _current_assistant_turn(text: str) -> str:
@@ -123,8 +123,8 @@ class MuseGlimmerReasoningParser(ReasoningParser):
         self._tool_handoff_done: bool = False
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         """Preserve MuseGlimmer's ATEM framing tokens in the decoded output.
         vLLM's serving default is ``skip_special_tokens=True``, which strips
         ``<|start|>`` / ``<|message|>`` / ``<|eom|>`` / ``<|eot|>`` before the
@@ -229,8 +229,8 @@ class MuseGlimmerReasoningParser(ReasoningParser):
     def get_streaming_fallback_content(
         self,
         previous_text: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> str | None:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Optional[str]:
         """Promote un-surfaced content when the stream ends mid-reasoning.
         ``DelegatingParser.finalize_generation`` calls this when
         ``reasoning_ended`` is still False. Returns only the channel-classified
@@ -243,8 +243,8 @@ class MuseGlimmerReasoningParser(ReasoningParser):
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         collapsed = _COLLAPSE_RE.sub("\n", model_output)
         matches = _REASONING_RE.findall(collapsed)
         reasoning = "\n".join(matches) if matches else None
@@ -282,7 +282,7 @@ class MuseGlimmerReasoningParser(ReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """Channel-aware streaming split of reasoning vs content.
         Classifies the full ``current_text`` and emits only what has not been
         emitted yet, so no framing token is ever surfaced and a delta straddling

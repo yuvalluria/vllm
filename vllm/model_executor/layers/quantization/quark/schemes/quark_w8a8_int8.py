@@ -47,7 +47,7 @@ class QuarkW8A8Int8(QuarkScheme):
     def __init__(
         self,
         weight_quant_key: QuantKey,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         super().__init__(weight_quant_key, activation_quant_key)
         self.qscheme = (
@@ -160,6 +160,6 @@ class QuarkW8A8Int8(QuarkScheme):
         self.kernel.process_weights_after_loading(layer)
 
     def apply_weights(
-        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Tensor | None
+        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Optional[Tensor]
     ) -> torch.Tensor:
         return self.kernel.apply_weights(layer, x, bias)

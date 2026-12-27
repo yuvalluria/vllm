@@ -392,7 +392,7 @@ class NgramProposerGPU:
 
     def update_token_ids_ngram(
         self,
-        sampled_token_ids: torch.Tensor | list[list[int]],
+        sampled_token_ids: torch.Union[Tensor, list][list[int]],
         gpu_input_batch: InputBatch,
         token_ids_gpu: torch.Tensor,
         num_tokens_no_spec: torch.Tensor,
@@ -649,7 +649,7 @@ def copy_num_valid_draft_tokens(
     num_valid_draft_tokens_cpu: torch.Tensor,
     num_valid_draft_tokens_copy_stream: torch.cuda.Stream,
     num_valid_draft_tokens_event: torch.cuda.Event,
-    num_valid_draft_tokens: torch.Tensor | None,
+    num_valid_draft_tokens: torch.Optional[Tensor],
     batch_size: int,
 ) -> None:
     """

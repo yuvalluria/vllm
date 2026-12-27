@@ -3,7 +3,7 @@
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
-from typing import Any
+from typing import Optional, Any
 
 import numpy as np
 import torch
@@ -87,7 +87,7 @@ def _warmup_block_counter(
 def run_mixed_prefill_decode_warmup(
     model_runner: GPUModelRunner,
     worker_execute_model: Callable[[SchedulerOutput], Any],
-    worker_sample_tokens: Callable[[GrammarOutput | None], Any],
+    worker_sample_tokens: Callable[[Optional[GrammarOutput]], Any],
     num_tokens: int,
     *,
     mixed_step_context: AbstractContextManager[object] | None = None,
@@ -213,7 +213,7 @@ def run_mixed_prefill_decode_warmup(
 def warmup_kernels(
     model_runner: GPUModelRunner,
     worker_execute_model: Callable[[SchedulerOutput], Any],
-    worker_sample_tokens: Callable[[GrammarOutput | None], Any],
+    worker_sample_tokens: Callable[[Optional[GrammarOutput]], Any],
 ) -> None:
     """Run scheduler-realistic prefill and decode steps to JIT compile kernels.
 
@@ -233,7 +233,7 @@ def warmup_kernels(
 def _warmup_kernels(
     model_runner: GPUModelRunner,
     worker_execute_model: Callable[[SchedulerOutput], Any],
-    worker_sample_tokens: Callable[[GrammarOutput | None], Any],
+    worker_sample_tokens: Callable[[Optional[GrammarOutput]], Any],
 ) -> None:
     if model_runner.vllm_config.is_mm_encoder_only:
         return

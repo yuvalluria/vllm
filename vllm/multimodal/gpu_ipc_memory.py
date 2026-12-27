@@ -17,7 +17,7 @@ amount out of its KV-cache budget so the headroom physically exists.
 """
 
 import threading
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.logger import init_logger
 from vllm.utils.mem_constants import GiB_bytes
@@ -110,16 +110,16 @@ class MultiModalGPUMemoryPool:
             self._cond.notify_all()
 
 
-_GLOBAL_POOL: MultiModalGPUMemoryPool | None = None
+_GLOBAL_POOL: Optional[MultiModalGPUMemoryPool] = None
 
 
-def set_mm_gpu_ipc_pool(pool: MultiModalGPUMemoryPool | None) -> None:
+def set_mm_gpu_ipc_pool(pool: Optional[MultiModalGPUMemoryPool]) -> None:
     """Install the process-global pool (frontend process only)."""
     global _GLOBAL_POOL
     _GLOBAL_POOL = pool
 
 
-def get_mm_gpu_ipc_pool() -> MultiModalGPUMemoryPool | None:
+def get_mm_gpu_ipc_pool() -> Optional[MultiModalGPUMemoryPool]:
     """Return the process-global pool, or ``None`` when gating is disabled."""
     return _GLOBAL_POOL
 
@@ -127,7 +127,7 @@ def get_mm_gpu_ipc_pool() -> MultiModalGPUMemoryPool | None:
 def maybe_init_mm_gpu_ipc_pool(
     mm_ipc_gpu_memory_gb: float,
     api_process_count: int = 1,
-) -> MultiModalGPUMemoryPool | None:
+) -> Optional[MultiModalGPUMemoryPool]:
     """Create and install the global pool from the configured GiB budget.
 
     Returns ``None`` (and leaves gating disabled) when the budget is 0. When
@@ -154,7 +154,7 @@ def maybe_init_mm_gpu_ipc_pool(
 
 def reserve_mm_ipc_gpu_memory(
     available_kv_cache_memory_bytes: int,
-    mm_config: "MultiModalConfig | None",
+    mm_config: "Optional[MultiModalConfig]",
     api_process_count: int = 1,
 ) -> int:
     """Return KV-cache memory remaining after frontend multimodal reservations.

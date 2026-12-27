@@ -17,8 +17,8 @@ class XpuCommunicator(DeviceCommunicatorBase):
     def __init__(
         self,
         cpu_group: ProcessGroup,
-        device: torch.device | None = None,
-        device_group: ProcessGroup | None = None,
+        device: torch.Optional[device] = None,
+        device_group: Optional[ProcessGroup] = None,
         unique_name: str = "",
         use_all2all: bool = False,
     ):
@@ -110,7 +110,7 @@ class XpuCommunicator(DeviceCommunicatorBase):
 
     def all_gatherv(
         self,
-        input_: torch.Tensor | list[torch.Tensor],
+        input_: torch.Union[Tensor, list][torch.Tensor],
         dim: int = 0,
         sizes: list[int] | None = None,
     ):
@@ -164,7 +164,7 @@ class XpuCommunicator(DeviceCommunicatorBase):
 
     def gather(
         self, input_: torch.Tensor, dst: int = 0, dim: int = -1
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         assert -input_.dim() <= dim < input_.dim(), (
             f"Invalid dim ({dim}) for input tensor with shape {input_.size()}"
         )
@@ -202,8 +202,7 @@ class XpuCommunicator(DeviceCommunicatorBase):
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         """
         Dispatch the hidden states and router logits to the appropriate device.
@@ -226,8 +225,7 @@ class XpuCommunicator(DeviceCommunicatorBase):
         is_sequence_parallel: bool = False,
         extra_tensors: list[torch.Tensor] | None = None,
     ) -> (
-        tuple[torch.Tensor, torch.Tensor, torch.Tensor]
-        | tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]
+        Union[tuple[torch.Tensor, torch.Tensor, torch.Tensor], tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[torch.Tensor]]]
     ):
         """
         Dispatch the hidden states and topk weights/ids to the appropriate device.

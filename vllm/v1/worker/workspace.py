@@ -28,7 +28,7 @@ _MB = 1024**2
 _GiB = 1024**3
 
 # Global workspace manager instance
-_manager: "WorkspaceManager | None" = None
+_manager: "Optional[WorkspaceManager]" = None
 _workspace_lane: ContextVar[int] = ContextVar("vllm_workspace_lane", default=0)
 
 
@@ -54,7 +54,7 @@ class WorkspaceManager:
     def __init__(
         self,
         device: torch.device,
-        num_ubatches: int | None = None,
+        num_ubatches: Optional[int] = None,
         num_lanes: int = 1,
     ):
         self._device = device
@@ -63,13 +63,13 @@ class WorkspaceManager:
         if num_lanes < 1:
             raise ValueError(f"num_lanes must be at least one, got {num_lanes}.")
         self._num_lanes = num_lanes
-        self._current_workspaces: list[torch.Tensor | None] = [None] * (
+        self._current_workspaces: list[torch.Optional[Tensor]] = [None] * (
             self._num_ubatches * self._num_lanes
         )
         self._locked: bool = False
 
     @staticmethod
-    def _workspace_size_bytes(workspace: torch.Tensor | None) -> int:
+    def _workspace_size_bytes(workspace: torch.Optional[Tensor]) -> int:
         """Get size of workspace in bytes."""
         if workspace is None:
             return 0
@@ -247,7 +247,7 @@ def current_workspace_manager() -> "WorkspaceManager":
 
 def init_workspace_manager(
     device: torch.device,
-    num_ubatches: int | None = None,
+    num_ubatches: Optional[int] = None,
     num_lanes: int = 1,
 ) -> None:
     """Initialize the workspace manager with a device.

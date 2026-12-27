@@ -5,7 +5,7 @@
 from dataclasses import dataclass, replace
 from enum import Enum
 from functools import partial
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import numpy as np
 import torch
@@ -285,7 +285,7 @@ class BatchDCPPrefillWrapper:
     def __init__(
         self,
         kv_layout: str,
-        workspace_buffer: torch.Tensor | None = None,
+        workspace_buffer: torch.Optional[Tensor] = None,
         dcp_a2a: bool = False,
     ):
         if dcp_a2a:
@@ -309,7 +309,7 @@ class BatchDCPPrefillWrapper:
         head_dim: int,
         sm_scale: float,
         window_left: int,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         q_data_type: torch.dtype,
         kv_cache_dtype: torch.dtype,
         prefill_fixed_split_size: int,
@@ -423,7 +423,7 @@ class FlashInferBackend(AttentionBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         # Page sizes >= 128 only run on the trtllm-gen dynamic kernel (GQA/MQA
         # on Blackwell); advertise them only when usable so selection never
         # picks a large kernel block we cannot serve.
@@ -492,7 +492,7 @@ class FlashInferBackend(AttentionBackend):
             raise ValueError(f"Unrecognized dtype: {kv_cache_dtype}")
 
     @classmethod
-    def supports_kv_cache_dtype(cls, kv_cache_dtype: CacheDType | None) -> bool:
+    def supports_kv_cache_dtype(cls, kv_cache_dtype: Optional[CacheDType]) -> bool:
         if kv_cache_dtype is not None and kv_cache_dtype.startswith("nvfp4"):
             return (
                 current_platform.is_device_capability_family(100)
@@ -553,7 +553,7 @@ class FlashInferBackend(AttentionBackend):
 class FIPrefill:
     """Metadata for the native FlashInfer prefill pathway (non-TRTLLM)."""
 
-    wrapper: BatchPrefillWithPagedKVCacheWrapper | BatchDCPPrefillWrapper
+    wrapper: Union[BatchPrefillWithPagedKVCacheWrapper, BatchDCPPrefillWrapper]
 
 
 @dataclass
@@ -622,13 +622,13 @@ class FlashInferTrtllmAPIDecode:
     q_len_per_req: int = 1
     """Query tokens per request for uniform speculative decode."""
 
-    q_cu_seq_lens: torch.Tensor | None = None
+    q_cu_seq_lens: torch.Optional[Tensor] = None
     """Cumulative query lengths for ragged XQA decode."""
 
-    mask: torch.Tensor | None = None
+    mask: torch.Optional[Tensor] = None
     """Packed XQA draft mask."""
 
-    dcp_query_start_loc: torch.Tensor | None = None
+    dcp_query_start_loc: torch.Optional[Tensor] = None
     """Decode query boundaries for masking empty DCP shards during reduction."""
 
 
@@ -651,13 +651,13 @@ class FlashInferMetadata:
     num_prefill_tokens: int
     causal: bool
 
-    prefill: FIPrefill | TRTLLMPrefill | None
+    prefill: Union[FIPrefill, Optional][TRTLLMPrefill]
     """
     Holds the metadata for the prefill portion of the batch.
     Will be `None` if `num_prefill_tokens == 0`.
     """
 
-    decode: FIDecode | FlashInferTrtllmAPIDecode | None
+    decode: Union[FIDecode, Optional][FlashInferTrtllmAPIDecode]
     """
     Holds the metadata for the decode portion of the batch.
     Will be `None` if `num_decode_tokens == 0`.
@@ -671,7 +671,7 @@ class FlashInferMetadata:
     `prefill` and `decode` fields will both be None.
     """
 
-    cascade_wrapper: MultiLevelCascadeAttentionWrapper | None
+    cascade_wrapper: Optional[MultiLevelCascadeAttentionWrapper]
 
 
 class FlashInferMetadataBuilder(AttentionMetadataBuilder[FlashInferMetadata]):
@@ -691,9 +691,9 @@ class FlashInferMetadataBuilder(AttentionMetadataBuilder[FlashInferMetadata]):
         self.attention_config = vllm_config.attention_config
         self._workspace_buffer = None
         self._prefill_wrapper: (
-            BatchPrefillWithPagedKVCacheWrapper | BatchDCPPrefillWrapper | None
+            Union[BatchPrefillWithPagedKVCacheWrapper, Optional][BatchDCPPrefillWrapper]
         ) = None  # Wrapper for prefill/append
-        self._noncausal_prefill_wrapper: BatchPrefillWithPagedKVCacheWrapper | None = (
+        self._noncausal_prefill_wrapper: Optional[BatchPrefillWithPagedKVCacheWrapper] = (
             None  # Wrapper for non-causal prefill (DFlash)
         )
         self._decode_wrapper = None  # Wrapper for decode (general shape)
@@ -814,7 +814,7 @@ class FlashInferMetadataBuilder(AttentionMetadataBuilder[FlashInferMetadata]):
             and self.num_qo_heads // self.num_kv_heads > 1
         ), f"Unexpected FlashInfer page size {self.page_size} without trtllm-gen GQA"
         self.use_trtllm_decode_attention = can_use_xqa_or_trtllm_gen_decode
-        self.flashinfer_trtllm_api_decode_kernel: FlashInferDecodeKernel | None = (
+        self.flashinfer_trtllm_api_decode_kernel: Optional[FlashInferDecodeKernel] = (
             self._get_flashinfer_trtllm_api_decode_kernel()
             if can_use_xqa_or_trtllm_gen_decode
             else None
@@ -1064,7 +1064,7 @@ class FlashInferMetadataBuilder(AttentionMetadataBuilder[FlashInferMetadata]):
         qo_indptr_cpu: torch.Tensor,
         num_decodes: int,
         num_decode_tokens: int,
-    ) -> tuple[int, torch.Tensor | None, list[int] | None]:
+    ) -> tuple[int, torch.Optional[Tensor], list[int] | None]:
         """Return the query width, ragged offsets, and effective query lengths."""
         assert self.use_dedicated_xqa
         if num_decodes == 0 or num_decode_tokens == 0:
@@ -1093,7 +1093,7 @@ class FlashInferMetadataBuilder(AttentionMetadataBuilder[FlashInferMetadata]):
         ragged_q_lens: list[int] | None,
         num_decodes: int,
         causal: bool,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """Return the packed XQA draft mask for speculative decode."""
         if q_len_per_req <= 1:
             return None
@@ -1116,7 +1116,7 @@ class FlashInferMetadataBuilder(AttentionMetadataBuilder[FlashInferMetadata]):
     def _get_prefill_wrapper(
         self,
         causal: bool = True,
-    ) -> BatchPrefillWithPagedKVCacheWrapper | BatchDCPPrefillWrapper:
+    ) -> Union[BatchPrefillWithPagedKVCacheWrapper, BatchDCPPrefillWrapper]:
         if not causal:
             if self.use_dcp:
                 raise NotImplementedError(
@@ -1801,12 +1801,12 @@ class FlashInferImpl(AttentionImpl):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None = None,
+        logits_soft_cap: Optional[float] = None,
         attn_type: AttentionType = AttentionType.DECODER,
-        kv_sharing_target_layer_name: int | None = None,
-        sinks: torch.Tensor | None = None,
+        kv_sharing_target_layer_name: Optional[int] = None,
+        sinks: torch.Optional[Tensor] = None,
     ) -> None:
         self.num_heads = num_heads
         self.head_size = head_size
@@ -1839,7 +1839,7 @@ class FlashInferImpl(AttentionImpl):
                 "FlashInferImpl"
             )
 
-        self.sinks: torch.Tensor | None = None
+        self.sinks: torch.Optional[Tensor] = None
         # Keep the source so RL weight updates can refresh the runtime tensor.
         self._sinks_source = sinks
         if sinks is not None:
@@ -1867,9 +1867,9 @@ class FlashInferImpl(AttentionImpl):
             and vllm_config is not None
             and not vllm_config.attention_config.disable_flashinfer_q_quantization
         )
-        self.bmm1_scale: float | None = None
-        self.bmm2_scale: float | None = None
-        self.o_sf_scale: float | None = None
+        self.bmm1_scale: Optional[float] = None
+        self.bmm2_scale: Optional[float] = None
+        self.o_sf_scale: Optional[float] = None
 
         # Pre-allocated FP8 output buffer for NVFP4 without fused output quant.
         if self.is_kvcache_nvfp4 and vllm_config is not None:
@@ -1967,8 +1967,8 @@ class FlashInferImpl(AttentionImpl):
         kv_cache: torch.Tensor,
         attn_metadata: FlashInferMetadata,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Forward pass with FlashInfer.
 
@@ -2467,7 +2467,7 @@ class FlashInferImpl(AttentionImpl):
                     bmm1_scale = self.get_xqa_bmm1_scale(
                         layer, attn_metadata.q_data_type_decode
                     )
-                    q_len_per_req: int | None = attn_metadata.decode.q_len_per_req
+                    q_len_per_req: Optional[int] = attn_metadata.decode.q_len_per_req
 
                     flashinfer_xqa_batch_decode_with_kv_cache(
                         query=decode_query,
@@ -2638,14 +2638,14 @@ def fast_plan_decode(
     page_size: int,
     pos_encoding_mode: str = "NONE",
     window_left: int = -1,
-    logits_soft_cap: float | None = None,
-    q_data_type: str | torch.dtype | None = "float16",
-    kv_data_type: str | torch.dtype | None = None,
-    o_data_type: str | torch.dtype | None = None,
-    data_type: str | torch.dtype | None = None,
-    sm_scale: float | None = None,
-    rope_scale: float | None = None,
-    rope_theta: float | None = None,
+    logits_soft_cap: Optional[float] = None,
+    q_data_type: Union[str, torch].Optional[dtype] = "float16",
+    kv_data_type: Union[str, torch].Optional[dtype] = None,
+    o_data_type: Union[str, torch].Optional[dtype] = None,
+    data_type: Union[str, torch].Optional[dtype] = None,
+    sm_scale: Optional[float] = None,
+    rope_scale: Optional[float] = None,
+    rope_theta: Optional[float] = None,
     non_blocking: bool = True,
     fixed_split_size: int = -1,
     disable_split_kv: bool = False,

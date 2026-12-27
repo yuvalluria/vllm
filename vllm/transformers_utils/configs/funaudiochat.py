@@ -18,7 +18,7 @@ class FunAudioChatAudioEncoderConfig(PretrainedConfig):
 
     def __init__(
         self,
-        _attn_implementation: str | None = None,
+        _attn_implementation: Optional[str] = None,
         num_mel_bins: int = 128,
         encoder_layers: int = 32,
         encoder_attention_heads: int = 20,
@@ -33,14 +33,14 @@ class FunAudioChatAudioEncoderConfig(PretrainedConfig):
         max_source_positions: int = 1500,
         n_window: int = 100,
         output_dim: int = 3584,
-        bos_token_id: int | None = None,
-        codebook_size: int | None = None,
+        bos_token_id: Optional[int] = None,
+        codebook_size: Optional[int] = None,
         continuous_features_mode: str = "replace",
-        crq_transformer_config: dict | None = None,
-        eos_token_id: int | None = None,
+        crq_transformer_config: Optional[dict] = None,
+        eos_token_id: Optional[int] = None,
         group_size: int = 5,
         enable_audio_invert_tower: bool = True,
-        pad_token_id: int | None = None,
+        pad_token_id: Optional[int] = None,
         **kwargs,
     ) -> None:
         attn_impl = kwargs.pop("_attn_implementation", None) or _attn_implementation
@@ -82,11 +82,11 @@ class FunAudioChatConfig(PretrainedConfig):
 
     def __init__(
         self,
-        audio_config: PretrainedConfig | dict | None = None,
-        text_config: PretrainedConfig | dict | None = None,
+        audio_config: Union[PretrainedConfig, Optional][dict] = None,
+        text_config: Union[PretrainedConfig, Optional][dict] = None,
         audio_token_index: int = 151646,
         ignore_index: int = -100,
-        hidden_size: int | None = None,
+        hidden_size: Optional[int] = None,
         **kwargs,
     ) -> None:
         self.audio_token_index = audio_token_index

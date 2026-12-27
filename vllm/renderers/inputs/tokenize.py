@@ -4,11 +4,11 @@ Schemas and utilities for tokenization inputs.
 
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import TypeAlias, TypedDict
+from typing import Optional, Union, TypeAlias, TypedDict
 
 from vllm.inputs import EmbedsPrompt, TokensPrompt
 
-DecoderOnlyTokPrompt: TypeAlias = TokensPrompt | EmbedsPrompt
+DecoderOnlyTokPrompt: TypeAlias = Union[TokensPrompt, EmbedsPrompt]
 """
 A [`DecoderOnlyDictPrompt`][vllm.renderers.inputs.preprocess.DecoderOnlyDictPrompt]
 that has been tokenized.
@@ -38,11 +38,11 @@ class EncoderDecoderTokPrompt(TypedDict):
 
     encoder_prompt: EncoderTokPrompt
 
-    decoder_prompt: DecoderTokPrompt | None
+    decoder_prompt: Optional[DecoderTokPrompt]
 
 
 SingletonTokPrompt: TypeAlias = (
-    DecoderOnlyTokPrompt | EncoderTokPrompt | DecoderTokPrompt
+    Union[DecoderOnlyTokPrompt, EncoderTokPrompt] | DecoderTokPrompt
 )
 """
 A [`SingletonDictPrompt`][vllm.renderers.inputs.preprocess.SingletonDictPrompt]
@@ -50,7 +50,7 @@ that has been tokenized.
 """
 
 
-TokPrompt: TypeAlias = DecoderOnlyTokPrompt | EncoderDecoderTokPrompt
+TokPrompt: TypeAlias = Union[DecoderOnlyTokPrompt, EncoderDecoderTokPrompt]
 """
 A [`DictPrompt`][vllm.renderers.inputs.preprocess.DictPrompt]
 that has been tokenized.

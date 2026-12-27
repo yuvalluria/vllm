@@ -119,9 +119,9 @@ class WindowQFormerDownsampler(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
-        cache_config: CacheConfig | None = None,
-        spatial_offset: int | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        cache_config: Optional[CacheConfig] = None,
+        spatial_offset: Optional[int] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -130,7 +130,7 @@ class WindowQFormerDownsampler(nn.Module):
 
         self.dropout = nn.Dropout(config.projector_dropout)
 
-        self.downsampler: SpatialOffsetDownsampler | InterpolateDownsampler
+        self.downsampler: Union[SpatialOffsetDownsampler, InterpolateDownsampler]
         if spatial_offset is not None:
             self.downsampler = SpatialOffsetDownsampler(config, offset=spatial_offset)
         else:
@@ -238,12 +238,12 @@ class Granite4VisionLLMModel(GraniteModel):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        deepstack_input_embeds: IntermediateTensors | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        deepstack_input_embeds: Optional[IntermediateTensors] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -460,7 +460,7 @@ class Granite4VisionForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<image>"
         raise ValueError(f"Only image modality is supported, got {modality}")
@@ -603,7 +603,7 @@ class Granite4VisionForConditionalGeneration(
 
     def _pack_and_unpad_image_features(
         self,
-        image_features: list[torch.Tensor] | tuple[torch.Tensor, ...],
+        image_features: Union[list[torch.Tensor], tuple[torch.Tensor, ...]],
         image_sizes: torch.Tensor,
     ) -> list[torch.Tensor]:
         """Reshape, unpad, and pack image features.
@@ -741,7 +741,7 @@ class Granite4VisionForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> LlavaNextImageInputs | None:
+    ) -> Optional[LlavaNextImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_sizes = kwargs.pop("image_sizes", None)
         image_embeds = kwargs.pop("image_embeds", None)
@@ -798,9 +798,9 @@ class Granite4VisionForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
         handle_oov_mm_token: bool = True,
     ) -> torch.Tensor:
         """Merge text and vision embeddings, apply embedding_multiplier.
@@ -873,10 +873,10 @@ class Granite4VisionForConditionalGeneration(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -890,7 +890,7 @@ class Granite4VisionForConditionalGeneration(
             and self._ds_layer_indices
         ):
             n = inputs_embeds.size(0)
-            ds: IntermediateTensors | None = IntermediateTensors(
+            ds: Optional[IntermediateTensors] = IntermediateTensors(
                 {
                     f"ds_{llm_layer}": self._ds_buffers[lvl][:n]
                     for lvl, llm_layer in enumerate(self._ds_layer_indices)
@@ -923,7 +923,7 @@ class Granite4VisionForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         # GraniteForCausalLM.compute_logits uses
         # LogitsProcessor(scale=1/logits_scaling)
         return self.language_model.compute_logits(hidden_states)

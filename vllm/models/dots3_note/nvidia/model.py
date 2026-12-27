@@ -63,7 +63,7 @@ from .attention import (
 
 def _padded_mlp_size(
     intermediate_size: int,
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
     is_sequence_parallel: bool = False,
 ) -> int:
     block_size = getattr(quant_config, "weight_block_size", None)
@@ -103,7 +103,7 @@ class Dots3NoteMoE(DeepseekV2MoE):
         self,
         config,
         parallel_config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
         apply_routed_scale_to_output: bool = False,
@@ -165,7 +165,7 @@ def _forward_note_mla(
     attention_gate_type: str,
     q_lora_scale: float,
     kv_lora_scale: float,
-    llama_4_scaling: torch.Tensor | None = None,
+    llama_4_scaling: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     qkv_lora = attention.fused_qkv_a_proj(hidden_states)[0]
     q_c, kv_lora = qkv_lora.split(
@@ -247,7 +247,7 @@ class Dots3NoteFullAttention(DeepseekV2MLAAttention):
         vllm_config: VllmConfig,
         config,
         prefix: str,
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
     ) -> None:
         quant_config = vllm_config.quant_config
         local_config = copy.copy(config)
@@ -334,7 +334,7 @@ class Dots3NoteFullAttention(DeepseekV2MLAAttention):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        llama_4_scaling: torch.Tensor | None = None,
+        llama_4_scaling: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return _forward_note_mla(
             self.mla_attn,
@@ -357,7 +357,7 @@ class Dots3NoteSlidingAttention(nn.Module):
         vllm_config: VllmConfig,
         config,
         prefix: str,
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
     ) -> None:
         super().__init__()
         del topk_indices_buffer
@@ -486,7 +486,7 @@ class Dots3NoteSlidingAttention(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        llama_4_scaling: torch.Tensor | None = None,
+        llama_4_scaling: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return _forward_note_mla(
             self,
@@ -509,7 +509,7 @@ class Dots3NoteDecoderLayer(DeepseekV32DecoderLayer):
         vllm_config: VllmConfig,
         prefix: str,
         config=None,
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
     ) -> None:
         nn.Module.__init__(self)
         if config is None:

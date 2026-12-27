@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING, Any, Union
+from typing import Optional, TYPE_CHECKING, Any, Union
 
 import torch
 from safetensors.torch import _TYPES as _SAFETENSORS_TO_TORCH_DTYPE
@@ -80,7 +80,7 @@ _REVERSE_AWQ_PACK_ORDER = [0, 4, 1, 5, 2, 6, 3, 7]
 def _replace_or_register_parameter(
     layer: torch.nn.Module,
     name: str,
-    value: torch.Tensor | None,
+    value: torch.Optional[Tensor],
 ) -> None:
     if value is None:
         return
@@ -259,7 +259,7 @@ class AutoAWQConfig(QuantizationConfig):
     @classmethod
     def override_quantization_method(
         cls, hf_quant_cfg, user_quant, hf_config=None
-    ) -> "QuantizationMethods | None":
+    ) -> "Optional[QuantizationMethods]":
         """Override to use AutoAWQ for compatible AWQ models."""
         # Don't override on CPU - let cpu_awq handle it
         if current_platform.is_cpu():
@@ -367,8 +367,8 @@ class AutoAWQConfig(QuantizationConfig):
     def maybe_update_config(
         self,
         model_name: str,
-        hf_config: PretrainedConfig | None = None,
-        revision: str | None = None,
+        hf_config: Optional[PretrainedConfig] = None,
+        revision: Optional[str] = None,
     ):
         if self.modules_to_not_convert:
             return
@@ -513,7 +513,7 @@ class AutoAWQMarlinLinearMethod(LinearMethodBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.kernel.apply_weights(layer, x, bias)
 
@@ -749,8 +749,8 @@ class AutoAWQMoEMethod(FusedMoEMethodBase):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert not self.is_monolithic
         assert self.moe_kernel is not None
@@ -773,7 +773,7 @@ class AutoAWQMoEMethod(FusedMoEMethodBase):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert self.is_monolithic
         assert self.moe_kernel is not None
@@ -891,7 +891,7 @@ class AutoAWQLinearMethod(BaseAWQLinearMethod):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         qweight = layer.qweight
         scales = layer.scales

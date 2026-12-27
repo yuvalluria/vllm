@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import Union
+from typing import Optional, Union
 
 import torch
 
@@ -39,8 +39,8 @@ def _get_config_dtype_str(
     use_fp8_w8a16: bool = False,
     use_int8_w8a16: bool = False,
     use_int4_w4a16: bool = False,
-    ocp_mx_scheme: str | None = None,
-) -> str | None:
+    ocp_mx_scheme: Optional[str] = None,
+) -> Optional[str]:
     """
     Return a string used to construct the filename that contains the
     tuning info for a particular quantization scheme.  See
@@ -67,16 +67,16 @@ def _get_config_dtype_str(
 
 
 def _quant_flags_to_group_shape(
-    quant_dtype: torch.dtype | str | None,
+    quant_dtype: torch.Union[dtype, Optional][str],
     per_act_token_quant: bool,
     per_out_ch_quant: bool,
     block_shape: list[int] | None,
-) -> tuple[GroupShape | None, GroupShape | None]:
+) -> tuple[Optional[GroupShape], Optional[GroupShape]]:
     """
     Convert MoE quantization flags into more generic GroupShapes.
     """
-    a_shape: GroupShape | None
-    w_shape: GroupShape | None
+    a_shape: Optional[GroupShape]
+    w_shape: Optional[GroupShape]
     if block_shape is not None:
         assert not per_act_token_quant
         assert not per_out_ch_quant
@@ -133,9 +133,9 @@ def get_routing_method_type(
     scoring_func: str,
     top_k: int,
     renormalize: bool,
-    num_expert_group: int | None,
+    num_expert_group: Optional[int],
     has_e_score_bias: bool,
-    routed_scaling_factor: float | None = 1.0,
+    routed_scaling_factor: Optional[float] = 1.0,
 ) -> RoutingMethodType:
     if scoring_func == "sqrtsoftplus":
         # DeepSeek V4 uses sqrtsoftplus routing with optional routing bias
@@ -181,7 +181,7 @@ class FusedMoEQuantDesc:
     # The quantized type of this parameters.  None means unquantized or
     # already quantized.
     # TODO (bnell): use scalar_type instead of Union.
-    dtype: torch.dtype | str | None = None
+    dtype: torch.Union[dtype, Optional][str] = None
 
     # A field that describes the quantization group shape, from quant_utils.py.
     #  * (-1, -1)   for per-tensor quantization
@@ -190,7 +190,7 @@ class FusedMoEQuantDesc:
     #  * (128, 128) for 128x128 deepseek style block quantization
     #  * (1, 128)   for deepseek style activation quantization
     #               (i.e. per-token-per-group)
-    shape: GroupShape | None = None
+    shape: Optional[GroupShape] = None
 
     # Quantization scales.
     # TODO(bnell): maybe put PrecisionConfigs in subclass of QuantDesc?
@@ -199,13 +199,13 @@ class FusedMoEQuantDesc:
     # Quantization alphas or gscales, used for nvfp4 types.
     # W4A8 FP8: used for per-channel scales
     # TODO(bnell): put some of these in subclasses
-    alpha_or_gscale: torch.Tensor | None = None
+    alpha_or_gscale: torch.Optional[Tensor] = None
 
     # Zero points for int4/int8 types
-    zp: torch.Tensor | None = None
+    zp: torch.Optional[Tensor] = None
 
     # Biases for GPT triton MoE
-    bias: torch.Tensor | None = None
+    bias: torch.Optional[Tensor] = None
 
 
 # TODO(bnell): have subclasses for specific moe methods?
@@ -255,9 +255,9 @@ class FusedMoEQuantConfig:
     # MXFP4-specific TRTLLM parameters for SwiGLU activation clamping.
     # These correspond to gemm1_alpha, gemm1_beta, gemm1_clamp_limit
     # in TrtLlmMxfp4ExpertsBase.
-    gemm1_alpha: float | None = None
-    gemm1_beta: float | None = None
-    gemm1_clamp_limit: float | None = None
+    gemm1_alpha: Optional[float] = None
+    gemm1_beta: Optional[float] = None
+    gemm1_clamp_limit: Optional[float] = None
 
     mx_alignment: int = 0
 
@@ -271,11 +271,11 @@ class FusedMoEQuantConfig:
     #
 
     @property
-    def quant_dtype(self) -> torch.dtype | str | None:
+    def quant_dtype(self) -> torch.Union[dtype, Optional][str]:
         return self._a1.dtype
 
     @property
-    def weight_quant_dtype(self) -> torch.dtype | str | None:
+    def weight_quant_dtype(self) -> torch.Union[dtype, Optional][str]:
         return self._w1.dtype
 
     @property
@@ -314,65 +314,65 @@ class FusedMoEQuantConfig:
         return self.block_shape is not None
 
     @property
-    def a1_scale(self) -> torch.Tensor | None:
+    def a1_scale(self) -> torch.Optional[Tensor]:
         assert self._a1.scale is None or isinstance(self._a1.scale, torch.Tensor)
         return self._a1.scale
 
     @property
-    def a1_gscale(self) -> torch.Tensor | None:
+    def a1_gscale(self) -> torch.Optional[Tensor]:
         return self._a1.alpha_or_gscale
 
     @property
-    def a2_scale(self) -> torch.Tensor | None:
+    def a2_scale(self) -> torch.Optional[Tensor]:
         assert self._a2.scale is None or isinstance(self._a2.scale, torch.Tensor)
         return self._a2.scale
 
     @property
-    def a2_gscale(self) -> torch.Tensor | None:
+    def a2_gscale(self) -> torch.Optional[Tensor]:
         return self._a2.alpha_or_gscale
 
     @property
-    def w1_scale(self) -> torch.Tensor | None:
+    def w1_scale(self) -> torch.Optional[Tensor]:
         assert self._w1.scale is None or isinstance(self._w1.scale, torch.Tensor)
         return self._w1.scale
 
     @property
-    def w1_zp(self) -> torch.Tensor | None:
+    def w1_zp(self) -> torch.Optional[Tensor]:
         return self._w1.zp
 
     @property
-    def w1_bias(self) -> torch.Tensor | None:
+    def w1_bias(self) -> torch.Optional[Tensor]:
         return self._w1.bias
 
     @property
-    def w1_precision(self) -> "PrecisionConfig | None":
+    def w1_precision(self) -> "Optional[PrecisionConfig]":
         assert self._w1.scale is None or isinstance(self._w1.scale, PrecisionConfig)
         return self._w1.scale
 
     @property
-    def g1_alphas(self) -> torch.Tensor | None:
+    def g1_alphas(self) -> torch.Optional[Tensor]:
         return self._w1.alpha_or_gscale
 
     @property
-    def w2_scale(self) -> torch.Tensor | None:
+    def w2_scale(self) -> torch.Optional[Tensor]:
         assert self._w2.scale is None or isinstance(self._w2.scale, torch.Tensor)
         return self._w2.scale
 
     @property
-    def w2_zp(self) -> torch.Tensor | None:
+    def w2_zp(self) -> torch.Optional[Tensor]:
         return self._w2.zp
 
     @property
-    def w2_bias(self) -> torch.Tensor | None:
+    def w2_bias(self) -> torch.Optional[Tensor]:
         return self._w2.bias
 
     @property
-    def w2_precision(self) -> "PrecisionConfig | None":
+    def w2_precision(self) -> "Optional[PrecisionConfig]":
         assert self._w2.scale is None or isinstance(self._w2.scale, PrecisionConfig)
         return self._w2.scale
 
     @property
-    def g2_alphas(self) -> torch.Tensor | None:
+    def g2_alphas(self) -> torch.Optional[Tensor]:
         return self._w2.alpha_or_gscale
 
     @property
@@ -400,7 +400,7 @@ class FusedMoEQuantConfig:
         return self._a1.dtype is None and self._w1.dtype == "nvfp4"
 
     @property
-    def ocp_mx_scheme(self) -> str | None:
+    def ocp_mx_scheme(self) -> Optional[str]:
         if not hasattr(self, "_ocp_mx_scheme"):
             if (self._a1.dtype is not None and not isinstance(self._a1.dtype, str)) or (
                 self._w1.dtype is not None and not isinstance(self._w1.dtype, str)
@@ -434,7 +434,7 @@ class FusedMoEQuantConfig:
     def use_mxfp4_w4a8(self) -> bool:
         return self._a1.dtype == "fp8" and self._w1.dtype == "mxfp4"
 
-    def config_name(self, dtype: torch.dtype) -> str | None:
+    def config_name(self, dtype: torch.dtype) -> Optional[str]:
         """
         Return a string used to construct the filename that contains the
         tuning info for a particular quantization scheme.  See
@@ -490,27 +490,27 @@ class FusedMoEQuantConfig:
 
     @staticmethod
     def make(
-        quant_dtype: torch.dtype | str | None = None,
+        quant_dtype: torch.Union[dtype, Optional][str] = None,
         per_act_token_quant: bool = False,
         per_out_ch_quant: bool = False,
         block_shape: list[int] | None = None,
         w1_scale: Union[torch.Tensor, "PrecisionConfig", None] = None,
         w2_scale: Union[torch.Tensor, "PrecisionConfig", None] = None,
-        a1_scale: torch.Tensor | None = None,
-        a2_scale: torch.Tensor | None = None,
-        g1_alphas: torch.Tensor | None = None,
-        g2_alphas: torch.Tensor | None = None,
-        a1_gscale: torch.Tensor | None = None,
-        a2_gscale: torch.Tensor | None = None,
-        w1_bias: torch.Tensor | None = None,
-        w2_bias: torch.Tensor | None = None,
-        w1_zp: torch.Tensor | None = None,
-        w2_zp: torch.Tensor | None = None,
-        weight_dtype: torch.dtype | str | None = None,
+        a1_scale: torch.Optional[Tensor] = None,
+        a2_scale: torch.Optional[Tensor] = None,
+        g1_alphas: torch.Optional[Tensor] = None,
+        g2_alphas: torch.Optional[Tensor] = None,
+        a1_gscale: torch.Optional[Tensor] = None,
+        a2_gscale: torch.Optional[Tensor] = None,
+        w1_bias: torch.Optional[Tensor] = None,
+        w2_bias: torch.Optional[Tensor] = None,
+        w1_zp: torch.Optional[Tensor] = None,
+        w2_zp: torch.Optional[Tensor] = None,
+        weight_dtype: torch.Union[dtype, Optional][str] = None,
         is_scale_swizzled: bool = True,
-        gemm1_alpha: float | None = None,
-        gemm1_beta: float | None = None,
-        gemm1_clamp_limit: float | None = None,
+        gemm1_alpha: Optional[float] = None,
+        gemm1_beta: Optional[float] = None,
+        gemm1_clamp_limit: Optional[float] = None,
     ) -> "FusedMoEQuantConfig":
         """
         General builder function for a FusedMoEQuantConfig.
@@ -592,20 +592,20 @@ class FusedMoEQuantConfig:
 def fp8_w8a8_moe_quant_config(
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    a1_scale: torch.Tensor | None = None,
-    a2_scale: torch.Tensor | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    a1_scale: torch.Optional[Tensor] = None,
+    a2_scale: torch.Optional[Tensor] = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     per_act_token_quant: bool = False,
     per_out_ch_quant: bool = False,
     block_shape: list[int] | None = None,
-    a1_gscale: torch.Tensor | None = None,
-    a2_gscale: torch.Tensor | None = None,
-    g1_alphas: torch.Tensor | None = None,
-    g2_alphas: torch.Tensor | None = None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    gemm1_clamp_limit: float | None = None,
+    a1_gscale: torch.Optional[Tensor] = None,
+    a2_gscale: torch.Optional[Tensor] = None,
+    g1_alphas: torch.Optional[Tensor] = None,
+    g2_alphas: torch.Optional[Tensor] = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    gemm1_clamp_limit: Optional[float] = None,
 ) -> FusedMoEQuantConfig:
     """
     Construct a quant config for fp8 activations and fp8 weights.
@@ -634,10 +634,10 @@ def fp8_w8a8_moe_quant_config(
 def int8_w8a8_moe_quant_config(
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    a1_scale: torch.Tensor | None,
-    a2_scale: torch.Tensor | None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    a1_scale: torch.Optional[Tensor],
+    a2_scale: torch.Optional[Tensor],
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     per_act_token_quant: bool = False,
 ) -> FusedMoEQuantConfig:
     """
@@ -662,10 +662,10 @@ def gptq_marlin_moe_quant_config(
     w2_scale: torch.Tensor,
     weight_bits: int,
     group_size: int,
-    w1_zp: torch.Tensor | None = None,
-    w2_zp: torch.Tensor | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w1_zp: torch.Optional[Tensor] = None,
+    w2_zp: torch.Optional[Tensor] = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
 ):
     """
     Construct a quant config for gptq marlin quantization.
@@ -696,11 +696,11 @@ def gptq_marlin_moe_quant_config(
 def mxfp4_w4a16_moe_quant_config(
     w1_scale: Union[torch.Tensor, "PrecisionConfig"],
     w2_scale: Union[torch.Tensor, "PrecisionConfig"],
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    gemm1_clamp_limit: float | None = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    gemm1_clamp_limit: Optional[float] = None,
 ) -> FusedMoEQuantConfig:
     """
     Construct a quant config for unquantized activations and mxfp4 weights.
@@ -719,14 +719,14 @@ def mxfp4_w4a16_moe_quant_config(
 def mxfp4_mxfp8_moe_quant_config(
     w1_scale: Union[torch.Tensor, "PrecisionConfig"],
     w2_scale: Union[torch.Tensor, "PrecisionConfig"],
-    a1_scale: torch.Tensor | None = None,
-    a2_scale: torch.Tensor | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    a1_scale: torch.Optional[Tensor] = None,
+    a2_scale: torch.Optional[Tensor] = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     block_shape: list[int] | None = None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    gemm1_clamp_limit: float | None = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    gemm1_clamp_limit: Optional[float] = None,
     mx_alignment: int = 0,
     is_scale_swizzled: bool = True,
 ) -> FusedMoEQuantConfig:
@@ -749,12 +749,12 @@ def mxfp4_mxfp8_moe_quant_config(
 def mxfp4_w4a8_moe_quant_config(
     w1_scale: Union[torch.Tensor, "PrecisionConfig"],
     w2_scale: Union[torch.Tensor, "PrecisionConfig"],
-    a1_scale: torch.Tensor | None = None,
-    a2_scale: torch.Tensor | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    a1_scale: torch.Optional[Tensor] = None,
+    a2_scale: torch.Optional[Tensor] = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     block_shape: list[int] | None = None,
-    gemm1_clamp_limit: float | None = None,
+    gemm1_clamp_limit: Optional[float] = None,
 ) -> FusedMoEQuantConfig:
     """
     Construct a quant config for fp8 activations and mxfp4 weights.
@@ -772,15 +772,15 @@ def ocp_mx_moe_quant_config(
     quant_dtype: str,
     w1_scale: Union[torch.Tensor, "PrecisionConfig"],
     w2_scale: Union[torch.Tensor, "PrecisionConfig"],
-    weight_dtype: str | None = None,
-    a1_scale: torch.Tensor | None = None,
-    a2_scale: torch.Tensor | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    weight_dtype: Optional[str] = None,
+    a1_scale: torch.Optional[Tensor] = None,
+    a2_scale: torch.Optional[Tensor] = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     block_shape: list[int] | None = None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    gemm1_clamp_limit: float | None = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    gemm1_clamp_limit: Optional[float] = None,
 ) -> FusedMoEQuantConfig:
     """
     Construct a quant config for mxfp4 activations and mxfp4 weights.
@@ -811,12 +811,12 @@ def nvfp4_moe_quant_config(
     a2_gscale: torch.Tensor,
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     is_scale_swizzled: bool = True,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    gemm1_clamp_limit: float | None = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    gemm1_clamp_limit: Optional[float] = None,
 ) -> FusedMoEQuantConfig:
     """
     Construct a quant config for mxfp4 activations and nvp4 weights.
@@ -865,9 +865,9 @@ def nvfp4_w4a16_moe_quant_config(
     g2_alphas: torch.Tensor,
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    gemm1_clamp_limit: float | None = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    gemm1_clamp_limit: Optional[float] = None,
 ) -> FusedMoEQuantConfig:
     """
     Construct a quant config for 16-but activations and nvp4 weights.
@@ -888,16 +888,16 @@ def nvfp4_w4a16_moe_quant_config(
 def int4_w4a16_moe_quant_config(
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    w1_zp: torch.Tensor | None = None,
-    w2_zp: torch.Tensor | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w1_zp: torch.Optional[Tensor] = None,
+    w2_zp: torch.Optional[Tensor] = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     block_shape: list[int] | None = None,
-    a1_gscale: torch.Tensor | None = None,
-    a2_gscale: torch.Tensor | None = None,
-    gemm1_clamp_limit: float | None = None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
+    a1_gscale: torch.Optional[Tensor] = None,
+    a2_gscale: torch.Optional[Tensor] = None,
+    gemm1_clamp_limit: Optional[float] = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
 ) -> FusedMoEQuantConfig:
     """
     Construct a quant config for 16-bit float activations and int4 weights.
@@ -917,12 +917,12 @@ def int4_w4a16_moe_quant_config(
 def fp8_w8a16_moe_quant_config(
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     block_shape: list[int] | None = None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    gemm1_clamp_limit: float | None = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    gemm1_clamp_limit: Optional[float] = None,
 ) -> FusedMoEQuantConfig:
     """
     Construct a quant config for 16-bit float activations and fp8 weights.
@@ -957,16 +957,16 @@ def fp8_w8a16_moe_quant_config(
 def int8_w8a16_moe_quant_config(
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    w1_zp: torch.Tensor | None = None,
-    w2_zp: torch.Tensor | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w1_zp: torch.Optional[Tensor] = None,
+    w2_zp: torch.Optional[Tensor] = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     block_shape: list[int] | None = None,
-    a1_gscale: torch.Tensor | None = None,
-    a2_gscale: torch.Tensor | None = None,
-    gemm1_clamp_limit: float | None = None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
+    a1_gscale: torch.Optional[Tensor] = None,
+    a2_gscale: torch.Optional[Tensor] = None,
+    gemm1_clamp_limit: Optional[float] = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
 ) -> FusedMoEQuantConfig:
     """
     Construct a quant config for 16-bit float activations and int8 weights.
@@ -1009,11 +1009,11 @@ def int4_w4afp8_moe_quant_config(
 
 
 def biased_moe_quant_config(
-    w1_bias: torch.Tensor | None,
-    w2_bias: torch.Tensor | None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    gemm1_clamp_limit: float | None = None,
+    w1_bias: torch.Optional[Tensor],
+    w2_bias: torch.Optional[Tensor],
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    gemm1_clamp_limit: Optional[float] = None,
 ) -> FusedMoEQuantConfig:
     """
     Construct a quant config for unquantized activations with biases.
@@ -1287,7 +1287,7 @@ class FusedMoEConfig:
     num_local_experts: int
     num_logical_experts: int
     activation: MoEActivation
-    device: torch.device | str
+    device: torch.Union[device, str]
     routing_method: RoutingMethodType
     moe_parallel_config: FusedMoEParallelConfig
 
@@ -1295,14 +1295,14 @@ class FusedMoEConfig:
     in_dtype: torch.dtype
 
     # Defaults to in_dtype if not specified.
-    router_logits_dtype: torch.dtype | None = None
+    router_logits_dtype: torch.Optional[dtype] = None
 
     # Defaults to hidden_dim if not specified.
-    hidden_dim_unpadded: int | None = None
+    hidden_dim_unpadded: Optional[int] = None
     # Defaults to intermediate_size_per_partition if not specified.
-    intermediate_size_per_partition_unpadded: int | None = None
+    intermediate_size_per_partition_unpadded: Optional[int] = None
     # Model specific override
-    intermediate_pad: int | None = None
+    intermediate_pad: Optional[int] = None
 
     moe_backend: MoEBackend = "auto"
     max_num_tokens: int = SchedulerConfig.DEFAULT_MAX_NUM_BATCHED_TOKENS_FOR_BATCHED_DP
@@ -1327,13 +1327,13 @@ class FusedMoEConfig:
     # SwiGLU clamp limit. When set, backends that do not implement the clamp
     # are filtered out by `FusedMoEExperts.is_supported_config` so the oracle
     # cannot silently select one and drop the clamp.
-    swiglu_limit: float | None = None
-    swiglu_alpha: float | None = None
-    swiglu_beta: float | None = None
+    swiglu_limit: Optional[float] = None
+    swiglu_alpha: Optional[float] = None
+    swiglu_beta: Optional[float] = None
 
     # SituGLU parameters used by Kimi sit(u/v2) activations.
-    activation_situ_beta: float | None = None
-    activation_situ_linear_beta: float | None = None
+    activation_situ_beta: Optional[float] = None
+    activation_situ_linear_beta: Optional[float] = None
 
     max_capture_size: int = 0
 

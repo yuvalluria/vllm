@@ -36,8 +36,8 @@ class FlashInferCuteDslNvFp4W4A16LinearKernel(NvFp4LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if compute_capability is None:
             if not current_platform.is_cuda():
                 return False, "FlashInfer CuTe-DSL W4A16 requires CUDA"
@@ -55,7 +55,7 @@ class FlashInferCuteDslNvFp4W4A16LinearKernel(NvFp4LinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -82,7 +82,7 @@ class FlashInferCuteDslNvFp4W4A16LinearKernel(NvFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if x.dtype != torch.bfloat16:
             raise ValueError(
@@ -114,8 +114,8 @@ class FlashInferCuteDslNvFp4LinearKernel(NvFp4LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_device_capability_family(100):
             return False, "FlashInfer cutedsl requires sm_10x"
         if not has_flashinfer():
@@ -123,7 +123,7 @@ class FlashInferCuteDslNvFp4LinearKernel(NvFp4LinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -138,7 +138,7 @@ class FlashInferCuteDslNvFp4LinearKernel(NvFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         output_size = layer.output_size_per_partition
         output_dtype = x.dtype
@@ -175,15 +175,15 @@ class FlashInferCuteDslNvFp4LinearKernel(NvFp4LinearKernel):
 class FlashInferCutlassNvFp4LinearKernel(NvFp4LinearKernel):
     """NVFP4 GEMM via FlashInfer's CUTLASS wrapper."""
 
-    def input_quant_key(self) -> QuantKey | None:
+    def input_quant_key(self) -> Optional[QuantKey]:
         """This kernel supports dynamic quantization of the input. By
         convention, pre-quantized blockscales must use the swizzled layout."""
         return kNvfp4Dynamic
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         from vllm.model_executor.layers.quantization.utils.nvfp4_utils import (
             cutlass_fp4_supported,
         )
@@ -197,7 +197,7 @@ class FlashInferCutlassNvFp4LinearKernel(NvFp4LinearKernel):
         return False, "FlashInfer + >=sm_100 required"
 
     @classmethod
-    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -210,8 +210,8 @@ class FlashInferCutlassNvFp4LinearKernel(NvFp4LinearKernel):
     def apply_weights(
         self,
         layer: torch.nn.Module,
-        x: torch.Tensor | QuantizedActivation,
-        bias: torch.Tensor | None = None,
+        x: torch.Union[Tensor, QuantizedActivation],
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         output_size = layer.output_size_per_partition
         weights_padding_bytes = nvfp4_weight_padding_bytes(layer)
@@ -256,14 +256,14 @@ class FlashInferTrtllmNvFp4LinearKernel(NvFp4LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if has_flashinfer():
             return True, None
         return False, "FlashInfer required"
 
     @classmethod
-    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -288,7 +288,7 @@ class FlashInferTrtllmNvFp4LinearKernel(NvFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         output_size = layer.output_size_per_partition
         output_dtype = x.dtype
@@ -323,14 +323,14 @@ class FlashInferCudnnNvFp4LinearKernel(NvFp4LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if has_flashinfer():
             return True, None
         return False, "FlashInfer required"
 
     @classmethod
-    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -345,7 +345,7 @@ class FlashInferCudnnNvFp4LinearKernel(NvFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         output_size = layer.output_size_per_partition
         output_dtype = x.dtype
@@ -382,8 +382,8 @@ class FlashInferB12xNvFp4LinearKernel(NvFp4LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if current_platform.has_device_capability(120) and has_flashinfer_b12x_gemm():
             return True, None
         return (
@@ -393,7 +393,7 @@ class FlashInferB12xNvFp4LinearKernel(NvFp4LinearKernel):
         )
 
     @classmethod
-    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -407,7 +407,7 @@ class FlashInferB12xNvFp4LinearKernel(NvFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         output_size = layer.output_size_per_partition
         output_dtype = x.dtype

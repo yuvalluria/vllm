@@ -5,7 +5,7 @@ from collections.abc import Callable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import TYPE_CHECKING, Any, overload
+from typing import Optional, Union, TYPE_CHECKING, Any, overload
 
 import torch
 from typing_extensions import TypeVar
@@ -55,7 +55,7 @@ _HF_MODALITY_PROCESSOR_KWARGS = {
 
 def overlay_modality_mm_kwargs(
     kwargs: Mapping[str, object],
-    modality: str | None,
+    modality: Optional[str],
 ) -> dict[str, Any]:
     """Overlay HF-style nested processor kwargs onto the flat namespace.
 
@@ -80,7 +80,7 @@ def overlay_modality_mm_kwargs(
     scoped = merged.get(scoped_key)
     if not isinstance(scoped, Mapping):
         return merged
-    return merged | dict(scoped)
+    return Union[merged, dict](scoped)
 
 
 @dataclass
@@ -136,7 +136,7 @@ class InputProcessingContext:
     model_config: ModelConfig
     """The configuration of the model."""
 
-    tokenizer: TokenizerLike | None
+    tokenizer: Optional[TokenizerLike]
     """The tokenizer used to tokenize the inputs."""
 
     def get_tokenizer(self) -> TokenizerLike:
@@ -153,13 +153,13 @@ class InputProcessingContext:
     @overload
     def get_hf_config(
         self,
-        typ: type[_C] | tuple[type[_C], ...],
+        typ: Union[type[_C], tuple[type[_C]], ...],
         /,
     ) -> _C: ...
 
     def get_hf_config(
         self,
-        typ: type[Any] | tuple[type[Any], ...] | None = None,
+        typ: Union[type[Any], tuple[type[Any]], ...] | None = None,
         /,
     ) -> Any:
         """
@@ -210,14 +210,14 @@ class InputProcessingContext:
     @overload
     def get_hf_processor(
         self,
-        typ: type[_P] | tuple[type[_P], ...],
+        typ: Union[type[_P], tuple[type[_P]], ...],
         /,
         **kwargs: object,
     ) -> _P: ...
 
     def get_hf_processor(
         self,
-        typ: type[Any] | tuple[type[Any], ...] | None = None,
+        typ: Union[type[Any], tuple[type[Any]], ...] | None = None,
         /,
         **kwargs: object,
     ) -> Any:
@@ -297,7 +297,7 @@ class InputProcessingContext:
         self,
         kwargs: Mapping[str, object],
         *,
-        modality: str | None = None,
+        modality: Optional[str] = None,
     ) -> dict[str, Any]:
         """Merge configured and request ``mm_processor_kwargs``.
 
@@ -408,7 +408,7 @@ class BaseProcessingInfo:
     def default_tok_params(self) -> TokenizeParams:
         return self.get_default_tok_params()
 
-    def _get_expected_hidden_size(self) -> int | None:
+    def _get_expected_hidden_size(self) -> Optional[int]:
         """
         Get expected hidden size for embedding validation if `mm_embeds` are enabled.
 
@@ -452,7 +452,7 @@ class BaseProcessingInfo:
     def skip_prompt_length_check(self) -> bool:
         return False
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         """
         Return the maximum supported number of items for each modality.
 
@@ -464,7 +464,7 @@ class BaseProcessingInfo:
         raise NotImplementedError
 
     @cached_property
-    def supported_mm_limits(self) -> Mapping[str, int | None]:
+    def supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         """The maximum supported number of items for each modality."""
         return self.get_supported_mm_limits()
 

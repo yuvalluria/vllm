@@ -8,7 +8,7 @@
 import abc
 import math
 import typing
-from typing import Any, Literal
+from typing import Optional, Union, Any, Literal
 
 import numpy as np
 import torch
@@ -153,7 +153,7 @@ class ConformerEncoderLayer(nn.Module):
         batch_norm: bool = False,
         activation: str = "relu",
         chunk_se: int = 0,
-        chunk_size: int | list[int] = 18,
+        chunk_size: Union[int, list][int] = 18,
         conv_activation: str = "relu",
         conv_glu_type: str = "sigmoid",
         bias_in_glu: bool = True,
@@ -221,7 +221,7 @@ class ConformerEncoderLayer(nn.Module):
         pos_k: torch.Tensor,
         pos_v: torch.Tensor,
         mask: torch.Tensor,
-        relative_attention_bias: Tensor | None = None,
+        relative_attention_bias: Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """ConformerEncoder forward.
 
@@ -329,8 +329,8 @@ class TransformerEncoderBase(abc.ABC, nn.Module):
     def __init__(
         self,
         input_size: int,
-        chunk_size: int | list[int],
-        left_chunk: int | list[int],
+        chunk_size: Union[int, list][int],
+        left_chunk: Union[int, list][int],
         attention_dim: int = 256,
         attention_heads: int = 4,
         input_layer: str = "nemo_conv",
@@ -413,8 +413,8 @@ class TransformerEncoderBase(abc.ABC, nn.Module):
         )
 
     def compute_lens_change(
-        self, feature_lens: int | torch.Tensor
-    ) -> int | torch.Tensor:
+        self, feature_lens: Union[int, torch].Tensor
+    ) -> Union[int, torch].Tensor:
         """feature_lens: int
         return updated feature lens.
 
@@ -455,8 +455,8 @@ class TransformerEncoderBase(abc.ABC, nn.Module):
 
     def _chunk_size_selection(
         self,
-        chunk_size: int | list[int] | None = None,
-        left_chunk: int | list[int] | None = None,
+        chunk_size: Union[int, list][int] | None = None,
+        left_chunk: Union[int, list][int] | None = None,
     ) -> tuple[int, int]:
         """If chunk size is a list, we will randomly select a chunk size."""
 
@@ -508,7 +508,7 @@ class TransformerEncoderBase(abc.ABC, nn.Module):
 
     def _position_embedding(
         self, input_tensor: torch.Tensor
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor]]:
         pos_k = None
         pos_v = None
         if self.relative_attention_bias_layer is None:
@@ -521,8 +521,8 @@ class TransformerEncoderBase(abc.ABC, nn.Module):
         self,
         seq_len: int,
         batch_size: int,
-        chunk_size: int | list[int],
-        left_chunk: int | list[int] | None,
+        chunk_size: Union[int, list][int],
+        left_chunk: Union[int, list][int] | None,
     ) -> torch.Tensor:
         chunk_size_train_eff, left_chunk_train_eff = self._chunk_size_selection(
             chunk_size, left_chunk
@@ -547,11 +547,11 @@ class TransformerEncoderBase(abc.ABC, nn.Module):
         xs_pad: torch.Tensor,
         masks: torch.Tensor,
         chunk_size_nc: None = None,
-        left_chunk_nc: int | list[int] | None = None,
+        left_chunk_nc: Union[int, list][int] | None = None,
     ) -> tuple[
         torch.Tensor,
-        torch.Tensor | None,
-        torch.Tensor | None,
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
         torch.Tensor,
         torch.Tensor,
     ]: ...
@@ -561,12 +561,12 @@ class TransformerEncoderBase(abc.ABC, nn.Module):
         self,
         xs_pad: torch.Tensor,
         masks: torch.Tensor,
-        chunk_size_nc: int | list[int],
-        left_chunk_nc: int | list[int] | None = None,
+        chunk_size_nc: Union[int, list][int],
+        left_chunk_nc: Union[int, list][int] | None = None,
     ) -> tuple[
         torch.Tensor,
-        torch.Tensor | None,
-        torch.Tensor | None,
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
         torch.Tensor,
         torch.Tensor,
         torch.Tensor,
@@ -576,24 +576,23 @@ class TransformerEncoderBase(abc.ABC, nn.Module):
         self,
         xs_pad: torch.Tensor,
         masks: torch.Tensor,
-        chunk_size_nc: int | list[int] | None = None,
-        left_chunk_nc: int | list[int] | None = None,
+        chunk_size_nc: Union[int, list][int] | None = None,
+        left_chunk_nc: Union[int, list][int] | None = None,
     ) -> (
-        tuple[
+        Union[tuple[
             torch.Tensor,
-            torch.Tensor | None,
-            torch.Tensor | None,
-            torch.Tensor,
-            torch.Tensor,
-        ]
-        | tuple[
-            torch.Tensor,
-            torch.Tensor | None,
-            torch.Tensor | None,
+            torch.Optional[Tensor],
+            torch.Optional[Tensor],
             torch.Tensor,
             torch.Tensor,
+        ], tuple[
             torch.Tensor,
-        ]
+            torch.Optional[Tensor],
+            torch.Optional[Tensor],
+            torch.Tensor,
+            torch.Tensor,
+            torch.Tensor,
+        ]]
     ):
         """Forwarding the inputs through the top embedding layers
 
@@ -840,9 +839,9 @@ class ConformerEncoder(TransformerEncoderBase):
     def __init__(  # pylint: disable-all
         self,
         input_size: int,
-        chunk_size: int | list[int],
-        left_chunk: int | list[int],
-        num_lang: int | None = None,
+        chunk_size: Union[int, list][int],
+        left_chunk: Union[int, list][int],
+        num_lang: Optional[int] = None,
         attention_dim: int = 256,
         attention_heads: int = 4,
         linear_units: int = 2048,
@@ -945,13 +944,13 @@ class ConformerEncoder(TransformerEncoderBase):
 
     def init_relative_attention_bias(
         self, input_tensor: torch.Tensor
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if self.relative_attention_bias_layer:
             return self.relative_attention_bias_layer(input_tensor)
         return None
 
     def calculate_hs_mask(
-        self, xs_pad: torch.Tensor, device: torch.device, mask: torch.Tensor | None
+        self, xs_pad: torch.Tensor, device: torch.device, mask: torch.Optional[Tensor]
     ) -> torch.Tensor:
         max_audio_length = xs_pad.shape[1]
         batch_size = xs_pad.shape[0]
@@ -1104,9 +1103,9 @@ class WindowQformer(nn.Module):
     def forward(
         self,
         audio_embed: torch.Tensor,
-        mask: torch.Tensor | None,
-        embed_len: int | None = None,
-    ) -> tuple[torch.Tensor, int | None]:
+        mask: torch.Optional[Tensor],
+        embed_len: Optional[int] = None,
+    ) -> tuple[torch.Tensor, Optional[int]]:
         """forward decoder"""
         # audio_embed: N x T x D => N x D x T
 
@@ -1186,7 +1185,7 @@ class AudioEmbedding(nn.Module):
         if kwargs.get("use_qformer", False):
             qformer_config = kwargs.get("qformer_config", {})
             qformer_config["attention_dim"] = audio_dim_out
-            self.qformer: WindowQformer | None = WindowQformer(**qformer_config)
+            self.qformer: Optional[WindowQformer] = WindowQformer(**qformer_config)
         else:
             self.qformer = None
 
@@ -1213,7 +1212,7 @@ class AudioEmbedding(nn.Module):
                         "{i} should be specified outside of the NeMo dictionary"
                     )
 
-            self.conv_ds: NemoConvSubsampling | None = NemoConvSubsampling(
+            self.conv_ds: Optional[NemoConvSubsampling] = NemoConvSubsampling(
                 **default_nemo_conv_settings,
             )
         else:
@@ -1262,7 +1261,7 @@ class AudioEmbedding(nn.Module):
     def get_audio_features(
         self,
         input_embeds: torch.Tensor,
-        audio_attention_mask: torch.Tensor | None = None,
+        audio_attention_mask: torch.Optional[Tensor] = None,
         audio_projection_mode: str = "speech",
     ) -> torch.Tensor:
         """
@@ -1316,7 +1315,7 @@ class AudioEmbedding(nn.Module):
     def forward(
         self,
         audio_features: torch.Tensor,
-        audio_attention_mask: torch.Tensor | None = None,
+        audio_attention_mask: torch.Optional[Tensor] = None,
         audio_projection_mode: str = "speech",
     ) -> torch.Tensor:
         """

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from enum import Enum, EnumMeta
-from typing import Any, Literal, get_args
+from typing import Optional, Any, Literal, get_args
 
 from pydantic import field_validator
 
@@ -49,7 +49,7 @@ class MambaConfig:
     generation. 0 uses the Triton default. Higher values improve randomness
     quality at the cost of compute."""
 
-    ssu_algorithm: MambaSSUAlgorithm | None = None
+    ssu_algorithm: Optional[MambaSSUAlgorithm] = None
     """Selective state update algorithm to use with the FlashInfer backend.
     None defaults to FlashInfer's "auto" algorithm. Forced algorithms must
     be supported by FlashInfer for the active GPU, state dtype, and decoding

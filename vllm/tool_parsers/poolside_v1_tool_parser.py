@@ -13,7 +13,7 @@ streaming experience for long content.
 
 import json
 from collections.abc import Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 import partial_json_parser.core.complete
 import regex as re
@@ -94,8 +94,8 @@ class PoolsideV1ToolParser(ToolParser):
 
         # Streaming state for incremental tool-call streaming
         self._in_tool_call: bool = False
-        self._current_tool_name: str | None = None
-        self._pending_key: str | None = None
+        self._current_tool_name: Optional[str] = None
+        self._pending_key: Optional[str] = None
         self._streaming_string_value: bool = False
         self._tool_call_ids: list[str] = []
         self._args_started: list[bool] = []
@@ -161,8 +161,8 @@ class PoolsideV1ToolParser(ToolParser):
             return False
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         """Adjust request parameters for tool call token handling.
 
         For required/named tool_choice, skip super().adjust_request() so it
@@ -232,7 +232,7 @@ class PoolsideV1ToolParser(ToolParser):
             )
         else:
             if len(tool_calls) > 0:
-                content: str | None = model_output[
+                content: Optional[str] = model_output[
                     : model_output.find(self.tool_calls_start_token)
                 ]
                 # Normalize empty/whitespace-only content to None
@@ -254,14 +254,14 @@ class PoolsideV1ToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         if not self._tools_enabled(request):
             return DeltaMessage(content=delta_text) if delta_text else None
 
         self._buffer += delta_text
 
         pending_deltas: dict[int, DeltaToolCall] = {}
-        content: str | None = None
+        content: Optional[str] = None
 
         while True:
             if not self._in_tool_call:
@@ -528,7 +528,7 @@ class PoolsideV1ToolParser(ToolParser):
     def _complete_json_prefix(
         json_prefix: str,
         allowed_partial_types: Allow,
-    ) -> dict | None:
+    ) -> Optional[dict]:
         """Complete a partial JSON prefix into a valid JSON object.
 
         Returns (formatted_prefix, parsed_dict) or None on failure.
@@ -569,7 +569,7 @@ class PoolsideV1ToolParser(ToolParser):
         *,
         key: str,
         raw_val: str,
-    ) -> str | None:
+    ) -> Optional[str]:
         key = key.strip()
         if not key:
             return None
@@ -593,7 +593,7 @@ class PoolsideV1ToolParser(ToolParser):
         self.streamed_args_for_tool[self.current_tool_id] += fragment
         return fragment
 
-    def _close_args_if_needed(self) -> str | None:
+    def _close_args_if_needed(self) -> Optional[str]:
         if self._args_closed[self.current_tool_id]:
             return None
         self._args_closed[self.current_tool_id] = True

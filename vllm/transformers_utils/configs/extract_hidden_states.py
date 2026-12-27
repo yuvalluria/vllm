@@ -15,8 +15,8 @@ class ExtractHiddenStatesConfig(PretrainedConfig):
 
     def __init__(
         self,
-        model: PretrainedConfig | dict | None = None,
-        method: str | None = "extract_hidden_states",
+        model: Union[PretrainedConfig, Optional][dict] = None,
+        method: Optional[str] = "extract_hidden_states",
         **kwargs,
     ):
         assert method == "extract_hidden_states"
@@ -50,7 +50,7 @@ class ExtractHiddenStatesConfig(PretrainedConfig):
     @classmethod
     def from_pretrained(
         cls,
-        pretrained_model_name_or_path: str | os.PathLike,
+        pretrained_model_name_or_path: Union[str, os].PathLike,
         **kwargs,
     ) -> "ExtractHiddenStatesConfig":
         config_dict, kwargs = cls.get_config_dict(

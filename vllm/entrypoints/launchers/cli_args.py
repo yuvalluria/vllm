@@ -10,7 +10,7 @@ import json
 import ssl
 from collections.abc import Sequence
 from dataclasses import field
-from typing import Any, Literal
+from typing import Optional, Union, Any, Literal
 
 import vllm.envs as envs
 from vllm.config import config
@@ -34,8 +34,8 @@ class LoRAParserAction(argparse.Action):
         self,
         parser: argparse.ArgumentParser,
         namespace: argparse.Namespace,
-        values: str | Sequence[str] | None,
-        option_string: str | None = None,
+        values: Union[str, Sequence][str] | None,
+        option_string: Optional[str] = None,
     ):
         if values is None:
             values = []
@@ -77,7 +77,7 @@ class BaseFrontendArgs:
     or JSON list format. Example (old format): `'name=path'` Example (new
     format): `{\"name\": \"name\", \"path\": \"lora_path\",
     \"base_model_name\": \"id\"}`"""
-    chat_template: str | None = None
+    chat_template: Optional[str] = None
     """The file path to the chat template, or the template in single-line form
     for the specified model."""
     chat_template_content_format: ChatTemplateContentFormatOption = "auto"
@@ -108,7 +108,7 @@ class BaseFrontendArgs:
     exclude_tools_when_tool_choice_none: bool = False
     """If specified, exclude tool definitions in prompts when
     tool_choice='none'."""
-    tool_call_parser: str | None = None
+    tool_call_parser: Optional[str] = None
     """Select the tool call parser depending on the model that you're using.
     This is used to parse the model-generated tool call into OpenAI API format.
     Required for `--enable-auto-tool-choice`. You can choose any option from
@@ -117,16 +117,16 @@ class BaseFrontendArgs:
     """Special the tool parser plugin write to parse the model-generated tool
     into OpenAI API format, the name register in this plugin can be used in
     `--tool-call-parser`."""
-    tool_server: str | None = None
+    tool_server: Optional[str] = None
     """Comma-separated list of host:port pairs (IPv4, IPv6, or hostname).
     Examples: 127.0.0.1:8000, [::1]:8000, localhost:1234. Or `demo` for
     built-in demo tools (browser and Python code interpreter). WARNING:
     The `demo` Python tool executes model-generated code in Docker without
     network isolation by default. See the security guide for more
     information."""
-    log_config_file: str | None = envs.VLLM_LOGGING_CONFIG_PATH
+    log_config_file: Optional[str] = envs.VLLM_LOGGING_CONFIG_PATH
     """Path to logging config JSON file for both vllm and uvicorn"""
-    max_log_len: int | None = None
+    max_log_len: Optional[int] = None
     """Max number of prompt characters or prompt ID numbers being printed in
     log. The default of None means unlimited."""
     enable_prompt_tokens_details: bool = False
@@ -191,7 +191,7 @@ class BaseFrontendArgs:
     - ``custom``: emits the literal string from ``--fingerprint-value``.
     - ``none``: the field is omitted (serialized as ``null``).
     """
-    fingerprint_value: str | None = None
+    fingerprint_value: Optional[str] = None
     """Literal fingerprint string used when ``--fingerprint-mode=custom``."""
 
     @classmethod
@@ -250,7 +250,7 @@ class BaseFrontendArgs:
 class FrontendArgs(BaseFrontendArgs):
     """Arguments for the OpenAI-compatible frontend server."""
 
-    host: str | None = None
+    host: Optional[str] = None
     """Host name."""
     port: int = 8000
     """Port number."""
@@ -265,7 +265,7 @@ class FrontendArgs(BaseFrontendArgs):
     dp_supervisor_probe_failure_threshold: int = 3
     """Number of consecutive connection-error retries before a child health
     probe is declared failed in multi-port external LB mode."""
-    uds: str | None = None
+    uds: Optional[str] = None
     """Unix domain socket path. If set, host and port arguments are ignored."""
     uvicorn_log_level: Literal[
         "critical", "error", "warning", "info", "debug", "trace"
@@ -273,7 +273,7 @@ class FrontendArgs(BaseFrontendArgs):
     """Log level for uvicorn."""
     disable_uvicorn_access_log: bool = False
     """Disable uvicorn access log."""
-    disable_access_log_for_endpoints: str | None = None
+    disable_access_log_for_endpoints: Optional[str] = None
     """Comma-separated list of endpoint paths to exclude from uvicorn access
     logs. This is useful to reduce log noise from high-frequency endpoints
     like health checks. Example: "/health,/metrics,/ping".
@@ -298,20 +298,20 @@ class FrontendArgs(BaseFrontendArgs):
     see
     https://docs.vllm.ai/en/latest/usage/security.html#api-key-authentication-limitations
     for what it does and does not protect."""
-    ssl_keyfile: str | None = None
+    ssl_keyfile: Optional[str] = None
     """The file path to the SSL key file."""
-    ssl_certfile: str | None = None
+    ssl_certfile: Optional[str] = None
     """The file path to the SSL cert file."""
-    ssl_ca_certs: str | None = None
+    ssl_ca_certs: Optional[str] = None
     """The CA certificates file."""
     enable_ssl_refresh: bool = False
     """Refresh SSL Context when SSL certificate files change"""
     ssl_cert_reqs: int = int(ssl.CERT_NONE)
     """Whether client certificate is required (see stdlib ssl module's)."""
-    ssl_ciphers: str | None = None
+    ssl_ciphers: Optional[str] = None
     """SSL cipher suites for HTTPS (TLS 1.2 and below only).
     Example: 'ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-CHACHA20-POLY1305'"""
-    root_path: str | None = None
+    root_path: Optional[str] = None
     """FastAPI root_path when app is behind a path based routing proxy."""
     middleware: list[str] = field(default_factory=lambda: [])
     """Additional ASGI middleware to apply to the app. We accept multiple

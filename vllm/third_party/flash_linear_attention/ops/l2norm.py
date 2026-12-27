@@ -93,7 +93,7 @@ def l2norm_fwd_kernel2(
 
 
 def l2norm_fwd(
-    x: torch.Tensor, eps: float = 1e-6, output_dtype: torch.dtype | None = None
+    x: torch.Tensor, eps: float = 1e-6, output_dtype: torch.Optional[dtype] = None
 ):
     x_shape_og = x.shape
     x = x.view(-1, x.shape[-1])

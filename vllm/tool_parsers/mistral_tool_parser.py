@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from vllm.parser.engine.registered_adapters import MistralParserToolAdapter
 
@@ -31,14 +31,14 @@ class MistralToolParser(MistralParserToolAdapter):  # type: ignore[valid-type, m
         return self._parser_engine.bot_token
 
     @property
-    def bot_token_id(self) -> int | None:
+    def bot_token_id(self) -> Optional[int]:
         """Return the token id for :attr:`bot_token`."""
         return self._parser_engine.bot_token_id
 
     def adjust_request(
         self,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         # Skip the base ToolParser tool_choice -> structured_outputs
         # conversion. Mistral enforces tool_choice via the grammar ``mode``
         # (auto/none/required/named); forwarding a tool-derived json_schema

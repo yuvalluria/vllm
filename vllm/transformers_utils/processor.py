@@ -4,7 +4,7 @@
 import importlib
 import inspect
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any, cast, get_args, get_type_hints
+from typing import Optional, Union, TYPE_CHECKING, Any, cast, get_args, get_type_hints
 
 from transformers import (
     AutoFeatureExtractor,
@@ -99,7 +99,7 @@ class HashableList(list):
         return hash(tuple(self))
 
 
-def _get_processor_factory_fn(processor_cls: type | tuple[type, ...]):
+def _get_processor_factory_fn(processor_cls: Union[type, tuple][type, ...]):
     if isinstance(processor_cls, tuple) or processor_cls == ProcessorMixin:
         return AutoProcessor.from_pretrained
     if hasattr(processor_cls, "from_pretrained"):
@@ -110,7 +110,7 @@ def _get_processor_factory_fn(processor_cls: type | tuple[type, ...]):
 
 def _merge_mm_kwargs(
     model_config: "ModelConfig",
-    processor_cls: type | tuple[type, ...],
+    processor_cls: Union[type, tuple][type, ...],
     /,
     **kwargs,
 ):
@@ -138,7 +138,7 @@ def _merge_mm_kwargs(
 
 def get_processor_config(
     processor_name: str,
-    revision: str | None = "main",
+    revision: Optional[str] = "main",
 ) -> dict:
     config_file = [
         "processor_config.json",
@@ -154,8 +154,8 @@ def get_processor_config(
 
 def get_processor_cls_name_from_config(
     processor_name: str,
-    revision: str | None = "main",
-) -> str | None:
+    revision: Optional[str] = "main",
+) -> Optional[str]:
     config = get_processor_config(processor_name, revision=revision)
 
     if not config:
@@ -166,8 +166,8 @@ def get_processor_cls_name_from_config(
 
 def get_video_processor_cls_name_from_config(
     processor_name: str,
-    revision: str | None = "main",
-) -> str | None:
+    revision: Optional[str] = "main",
+) -> Optional[str]:
     processor_name = convert_model_repo_to_path(processor_name)
     config_file = [
         "video_preprocessor_config.json",
@@ -196,7 +196,7 @@ _cached_get_video_processor_cls_name = lru_cache(
 
 def get_video_processor_cls_name(
     model_config: "ModelConfig",
-) -> str | None:
+) -> Optional[str]:
     model = model_config.model
     revision = model_config.revision
     return _cached_get_video_processor_cls_name(model, revision=revision)
@@ -205,9 +205,9 @@ def get_video_processor_cls_name(
 def get_processor(
     processor_name: str,
     *args: Any,
-    revision: str | None = None,
+    revision: Optional[str] = None,
     trust_remote_code: bool = False,
-    processor_cls: type[_P] | tuple[type[_P], ...] = ProcessorMixin,
+    processor_cls: Union[type[_P], tuple[type[_P]], ...] = ProcessorMixin,
     **kwargs: Any,
 ) -> _P:
     """Load a processor for the given model name via HuggingFace."""
@@ -338,15 +338,15 @@ def get_processor_kwargs_keys(
     except Exception:
         logger.exception("Failed to collect processor kwargs")
 
-    return dynamic_kwargs | modality_kwargs
+    return Union[dynamic_kwargs, modality_kwargs]
 
 
 def cached_get_processor_without_dynamic_kwargs(
     processor_name: str,
     *args: Any,
-    revision: str | None = None,
+    revision: Optional[str] = None,
     trust_remote_code: bool = False,
-    processor_cls: type[_P] | tuple[type[_P], ...] = ProcessorMixin,
+    processor_cls: Union[type[_P], tuple[type[_P]], ...] = ProcessorMixin,
     **kwargs: Any,
 ) -> _P:
     # Step 1: use default kwargs to get a temporary processor instance
@@ -379,7 +379,7 @@ def cached_get_processor_without_dynamic_kwargs(
 
 def cached_processor_from_config(
     model_config: "ModelConfig",
-    processor_cls: type[_P] | tuple[type[_P], ...] = ProcessorMixin,
+    processor_cls: Union[type[_P], tuple[type[_P]], ...] = ProcessorMixin,
     **kwargs: Any,
 ) -> _P:
     return cached_get_processor_without_dynamic_kwargs(
@@ -394,7 +394,7 @@ def cached_processor_from_config(
 def get_feature_extractor(
     processor_name: str,
     *args: Any,
-    revision: str | None = None,
+    revision: Optional[str] = None,
     trust_remote_code: bool = False,
     **kwargs: Any,
 ):
@@ -445,7 +445,7 @@ def cached_feature_extractor_from_config(
 def get_image_processor(
     processor_name: str,
     *args: Any,
-    revision: str | None = None,
+    revision: Optional[str] = None,
     trust_remote_code: bool = False,
     processor_cls_overrides: type[_I] | None = None,
     **kwargs: Any,
@@ -498,7 +498,7 @@ def cached_image_processor_from_config(
 def get_video_processor(
     processor_name: str,
     *args: Any,
-    revision: str | None = None,
+    revision: Optional[str] = None,
     trust_remote_code: bool = False,
     processor_cls_overrides: type[_V] | None = None,
     **kwargs: Any,

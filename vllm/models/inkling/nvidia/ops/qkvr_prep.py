@@ -130,7 +130,7 @@ def qkvr_rel_proj(
     qkvr: torch.Tensor,
     rel_proj: torch.Tensor,
     rel_out: torch.Tensor,
-    log_scaling: torch.Tensor | None,
+    log_scaling: torch.Optional[Tensor],
     *,
     num_q_heads: int,
     num_kv_heads: int,
@@ -621,7 +621,7 @@ def _run_tiled_q(
     eps: float,
     num_q_heads: int,
     head_dim: int,
-    log_scaling: torch.Tensor | None,
+    log_scaling: torch.Optional[Tensor],
 ) -> None:
     num_rows = qkvr.shape[0] * num_q_heads
     _q_kernel[(triton.cdiv(num_rows, Q_BLOCK_ROWS),)](
@@ -733,7 +733,7 @@ def _run_fused_small(
     off_k: int,
     off_v: int,
     conv_block_size: int,
-    log_scaling: torch.Tensor | None,
+    log_scaling: torch.Optional[Tensor],
 ) -> None:
     tokens = qkvr.shape[0]
 
@@ -815,7 +815,7 @@ def fused_qkvr_prep(
     off_k: int,
     off_v: int,
     conv_block_size: int,
-    log_scaling: torch.Tensor | None = None,
+    log_scaling: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     assert d_rel == 16 and rel_proj.shape[0] == 16
     assert head_dim == 128

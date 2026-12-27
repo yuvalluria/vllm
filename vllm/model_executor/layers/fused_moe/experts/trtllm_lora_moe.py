@@ -204,9 +204,9 @@ class _TrtLlmLoRAExpertsBase(LoRAExpertsMixin, mk.FusedMoEExpertsModular):
         w1: torch.Tensor,
         w2: torch.Tensor,
         topk_ids_and_weights: tuple[torch.Tensor, torch.Tensor],
-        gemm1_lora_delta: torch.Tensor | None,
+        gemm1_lora_delta: torch.Optional[Tensor],
         global_num_experts: int,
-        a1q_scale: torch.Tensor | None,
+        a1q_scale: torch.Optional[Tensor],
         output: torch.Tensor,
     ) -> list[torch.Tensor]:
         """Call the dtype-specific trtllm_*_routed_moe and return list[Tensor].
@@ -232,12 +232,12 @@ class _TrtLlmLoRAExpertsBase(LoRAExpertsMixin, mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         lora_context = self._lora_context
@@ -512,9 +512,9 @@ class TrtLlmBf16LoRAExperts(_TrtLlmLoRAExpertsBase):
         w1: torch.Tensor,
         w2: torch.Tensor,
         topk_ids_and_weights: tuple[torch.Tensor, torch.Tensor],
-        gemm1_lora_delta: torch.Tensor | None,
+        gemm1_lora_delta: torch.Optional[Tensor],
         global_num_experts: int,
-        a1q_scale: torch.Tensor | None,
+        a1q_scale: torch.Optional[Tensor],
         output: torch.Tensor,
     ) -> list[torch.Tensor]:
         import flashinfer

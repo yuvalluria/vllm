@@ -4,7 +4,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator, Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 from vllm.config import ModelConfig, VllmConfig
 from vllm.distributed.weight_transfer.base import (
@@ -35,7 +35,7 @@ class StreamingInput:
     """
 
     prompt: EngineInput
-    sampling_params: SamplingParams | None = None
+    sampling_params: Optional[SamplingParams] = None
 
 
 class EngineClient(ABC):
@@ -63,7 +63,7 @@ class EngineClient(ABC):
     def dead_error(self) -> BaseException: ...
 
     def check_admission(  # noqa: B027
-        self, n: int = 1, request_id: str | None = None
+        self, n: int = 1, request_id: Optional[str] = None
     ) -> None:
         """Reject the request up front if it would exceed queue limits.
 
@@ -82,21 +82,19 @@ class EngineClient(ABC):
     @abstractmethod
     def generate(
         self,
-        prompt: EngineCoreRequest
-        | PromptType
-        | EngineInput
-        | AsyncGenerator[StreamingInput, None],
+        prompt: Union[EngineCoreRequest, PromptType]
+        | Union[EngineInput, AsyncGenerator][StreamingInput, None],
         sampling_params: SamplingParams,
         request_id: str,
         *,
-        prompt_text: str | None = None,
-        lora_request: LoRARequest | None = None,
+        prompt_text: Optional[str] = None,
+        lora_request: Optional[LoRARequest] = None,
         tokenization_kwargs: dict[str, Any] | None = None,
         trace_headers: Mapping[str, str] | None = None,
         priority: int = 0,
-        data_parallel_rank: int | None = None,
-        session_id: str | None = None,
-        reasoning_ended: bool | None = None,
+        data_parallel_rank: Optional[int] = None,
+        session_id: Optional[str] = None,
+        reasoning_ended: Optional[bool] = None,
         reasoning_parser_kwargs: dict[str, Any] | None = None,
     ) -> AsyncGenerator[RequestOutput, None]:
         """Generate outputs for a request."""
@@ -105,20 +103,20 @@ class EngineClient(ABC):
     @abstractmethod
     def encode(
         self,
-        prompt: PromptType | EngineInput,
+        prompt: Union[PromptType, EngineInput],
         pooling_params: PoolingParams,
         request_id: str,
-        lora_request: LoRARequest | None = None,
+        lora_request: Optional[LoRARequest] = None,
         trace_headers: Mapping[str, str] | None = None,
         priority: int = 0,
         tokenization_kwargs: dict[str, Any] | None = None,
-        reasoning_ended: bool | None = None,
+        reasoning_ended: Optional[bool] = None,
     ) -> AsyncGenerator[PoolingRequestOutput, None]:
         """Generate outputs for a request from a pooling model."""
         ...
 
     @abstractmethod
-    async def abort(self, request_id: str | Iterable[str]) -> None:
+    async def abort(self, request_id: Union[str, Iterable][str]) -> None:
         """Abort a request.
 
         Args:
@@ -133,7 +131,7 @@ class EngineClient(ABC):
         request_id: str,
         kv_transfer_params: dict[str, Any],
         *,
-        data_parallel_rank: int | None = None,
+        data_parallel_rank: Optional[int] = None,
     ) -> None:
         """Notify the engine that a KV-transfer request was rejected before
         engine admission, so connector-side cleanup can run (e.g. free
@@ -233,7 +231,7 @@ class EngineClient(ABC):
         ...
 
     @abstractmethod
-    def shutdown(self, timeout: float | None = None) -> None:
+    def shutdown(self, timeout: Optional[float] = None) -> None:
         """Shutdown the engine with optional timeout."""
         ...
 
@@ -246,9 +244,9 @@ class EngineClient(ABC):
     async def collective_rpc(
         self,
         method: str,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
         args: tuple = (),
-        kwargs: dict | None = None,
+        kwargs: Optional[dict] = None,
     ):
         """Perform a collective RPC call to the given path."""
         raise NotImplementedError
@@ -285,7 +283,7 @@ class EngineClient(ABC):
         """Batched weight update for RL training."""
         raise NotImplementedError
 
-    async def finish_weight_update(self, weight_version: str | None = None) -> None:
+    async def finish_weight_update(self, weight_version: Optional[str] = None) -> None:
         """Finish the weight update and set its version if provided."""
         raise NotImplementedError
 

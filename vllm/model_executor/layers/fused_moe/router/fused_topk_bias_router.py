@@ -20,7 +20,7 @@ from vllm.model_executor.layers.fused_moe.router.dsv4_topk import (
 )
 
 
-def _get_padding_mask(num_tokens: int) -> torch.Tensor | None:
+def _get_padding_mask(num_tokens: int) -> torch.Optional[Tensor]:
     if envs.VLLM_MOE_SKIP_PADDING and is_forward_context_available():
         is_padding = get_forward_context().is_padding
         return is_padding[:num_tokens] if is_padding is not None else None
@@ -33,7 +33,7 @@ def vllm_topk_softmax(
     token_expert_indices: torch.Tensor,
     gating_output: torch.Tensor,
     renormalize: bool = False,
-    e_score_correction_bias: torch.Tensor | None = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, ...]:
     ops.topk_softmax(
         topk_weights,
@@ -54,7 +54,7 @@ def vllm_topk_sigmoid(
     token_expert_indices: torch.Tensor,
     gating_output: torch.Tensor,
     renormalize: bool = False,
-    e_score_correction_bias: torch.Tensor | None = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
     routed_scaling_factor: float = 1.0,
 ) -> tuple[torch.Tensor, ...]:
     ops.topk_sigmoid(
@@ -77,11 +77,11 @@ def vllm_topk_softplus_sqrt(
     token_expert_indices: torch.Tensor,
     gating_output: torch.Tensor,
     renormalize: bool = False,
-    e_score_correction_bias: torch.Tensor | None = None,
-    input_tokens: torch.Tensor | None = None,
-    hash_indices_table: torch.Tensor | None = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
+    input_tokens: torch.Optional[Tensor] = None,
+    hash_indices_table: torch.Optional[Tensor] = None,
     routed_scaling_factor: float = 1.0,
-    bias_vl: torch.Tensor | None = None,
+    bias_vl: torch.Optional[Tensor] = None,
     image_sentinel_lo: int = 0,
 ) -> tuple[torch.Tensor, ...]:
     ops.topk_hash_softplus_sqrt(
@@ -122,11 +122,11 @@ def fused_topk_bias(
     e_score_correction_bias: torch.Tensor,
     topk: int,
     renormalize: bool,
-    indices_type: torch.dtype | None = None,
-    input_tokens: torch.Tensor | None = None,
-    hash_indices_table: torch.Tensor | None = None,
+    indices_type: torch.Optional[dtype] = None,
+    input_tokens: torch.Optional[Tensor] = None,
+    hash_indices_table: torch.Optional[Tensor] = None,
     routed_scaling_factor: float = 1.0,
-    bias_vl: torch.Tensor | None = None,
+    bias_vl: torch.Optional[Tensor] = None,
     image_sentinel_lo: int = 0,
 ):
     if (
@@ -349,16 +349,16 @@ class FusedTopKBiasRouter(BaseRouter):
         self,
         top_k: int,
         global_num_experts: int,
-        e_score_correction_bias: torch.Tensor | None = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
         renormalize: bool = True,
         routed_scaling_factor: float = 1.0,
-        eplb_state: EplbLayerState | None = None,
+        eplb_state: Optional[EplbLayerState] = None,
         *,
         scoring_func: str = "sigmoid",
-        hash_indices_table: torch.Tensor | None = None,
+        hash_indices_table: torch.Optional[Tensor] = None,
         num_fused_shared_experts: int = 0,
         shared_expert_weight: float = 1.0,
-        bias_vl: torch.Tensor | None = None,
+        bias_vl: torch.Optional[Tensor] = None,
         image_sentinel_lo: int = 0,
     ):
         super().__init__(
@@ -398,9 +398,9 @@ class FusedTopKBiasRouter(BaseRouter):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        indices_type: torch.dtype | None,
+        indices_type: torch.Optional[dtype],
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute routing using fused top-k with bias."""
         topk_weights, topk_ids = fused_topk_bias(

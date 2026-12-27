@@ -47,7 +47,7 @@ class DeepseekV4CPUFlashMLAMetadataBuilder(DeepseekV4SparseMLAMetadataBuilder):
         self,
         cm: CommonAttentionMetadata,
         req_id_per_token: torch.Tensor,
-    ) -> dict[str, torch.Tensor | None]:
+    ) -> dict[str, torch.Optional[Tensor]]:
         return {}
 
 
@@ -115,7 +115,7 @@ class DeepseekV4CPUSparseSWAMetadataBuilder(DeepseekSparseSWAMetadataBuilder):
 
     def build_tile_scheduler(
         self, num_decode_tokens: int
-    ) -> dict[str, FlashMLASchedMeta | None]:
+    ) -> dict[str, Optional[FlashMLASchedMeta]]:
         """CPU never runs the FlashMLA tile-scheduler planner (that's a CUDA
         C++ decode-path concern) -- always return the all-``None`` sentinel
         the shared base's own CPU branch returns."""

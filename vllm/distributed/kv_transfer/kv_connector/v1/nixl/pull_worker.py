@@ -3,7 +3,7 @@
 """Pull-specific (READ) worker-side logic for the NIXL connector."""
 
 import time
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import numpy as np
 
@@ -319,7 +319,7 @@ class NixlPullConnectorWorker(NixlBaseConnectorWorker):
         request_id: str,
         remote_request_id: str,
         local_xfer_side_handle: int,
-        local_dram_handle: int | None,
+        local_dram_handle: Optional[int],
         remote_xfer_side_handle: int,
         expected_consumers: int,
     ) -> bool:
@@ -494,7 +494,7 @@ class NixlPullConnectorWorker(NixlBaseConnectorWorker):
         request_id: str,
         local_block_size_key: int,
         local_device_handle: int,
-        local_dram_handle: int | None,
+        local_dram_handle: Optional[int],
         remote_xfer_side_handle: int,
         local_block_descs_ids: np.ndarray,
         remote_block_descs_ids: np.ndarray,

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -48,8 +48,8 @@ def backend_to_kernel_cls(
 
 def select_w4a8_moe_backend(
     config: FusedMoEConfig,
-    weight_key: QuantKey | None = kInt4Static,
-    activation_key: QuantKey | None = kFp8DynamicTokenSym,
+    weight_key: Optional[QuantKey] = kInt4Static,
+    activation_key: Optional[QuantKey] = kFp8DynamicTokenSym,
 ) -> tuple[W4A8MoeBackend, type["CutlassExpertsW4A8Fp8"]]:
     backend = W4A8MoeBackend.CUTLASS
 
@@ -59,7 +59,7 @@ def select_w4a8_moe_backend(
         else mk.FusedMoEActivationFormat.Standard
     )
 
-    last_reason: str | None = None
+    last_reason: Optional[str] = None
     for kernel_cls in backend_to_kernel_cls(backend):
         supported, reason = kernel_cls.is_supported_config(
             kernel_cls,

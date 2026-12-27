@@ -37,7 +37,7 @@ from vllm.triton_utils import tl, triton
 from vllm.v1.attention.backends.linear_attn import LinearAttentionMetadata
 
 
-def _build_rope_parameters(config: PretrainedConfig) -> dict | None:
+def _build_rope_parameters(config: PretrainedConfig) -> Optional[dict]:
     rope_parameters = copy.deepcopy(getattr(config, "rope_parameters", None)) or {}
     if "rope_theta" not in rope_parameters and hasattr(config, "rope_theta"):
         rope_parameters["rope_theta"] = config.rope_theta
@@ -93,7 +93,7 @@ def linear_attention_prefill_and_mix(
     block_size: int,
     decode_fn,
     prefix_fn,
-    layer_idx: int | None = None,
+    layer_idx: Optional[int] = None,
 ) -> torch.Tensor:
     hidden = []
     req_offset = getattr(attn_metadata, "num_decodes", 0)
@@ -276,9 +276,9 @@ def bailing_linear_attention_decode_spec(
     query_start_loc: torch.Tensor,
     num_accepted_tokens: torch.Tensor,
     q_start: int,
-    q_end: int | None,
+    q_end: Optional[int],
     slot_start: int,
-    slot_end: int | None,
+    slot_end: Optional[int],
     block_size: int,
 ) -> torch.Tensor:
     q_decode = q[q_start:q_end]

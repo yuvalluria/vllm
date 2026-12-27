@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from itertools import product
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -41,8 +41,8 @@ def generate_inputs() -> dict[CaseKey, tuple[Any, ...]]:
         input = torch.randn(num_tokens, hidden_size, device="cuda", dtype=in_dtype)
         result = torch.empty(input.shape, device=input.device, dtype=out_dtype)
         scale = torch.empty((num_tokens, 1), device=input.device, dtype=scale_dtype)
-        # scale_ub clamps the per-token amax of |input|. Use a non-degenerate
-        # upper bound (midway between the mean and max of |input|) so clamping is
+        # scale_ub clamps the per-token amax Union[of, input]|. Use a non-degenerate
+        # upper bound (midway between the mean and max Union[of, input]|) so clamping is
         # partially active and the baseline comparison is meaningful.
         # torch.mean(input) ~= 0 for the zero-mean input would collapse every
         # scale to the floor and saturate the output.
@@ -55,10 +55,10 @@ def generate_inputs() -> dict[CaseKey, tuple[Any, ...]]:
     return inputs
 
 
-_pick_cache: dict[tuple[int, int], CaseKey | None] = {}
+_pick_cache: dict[tuple[int, int], Optional[CaseKey]] = {}
 
 
-def pick_config(args: tuple[Any, ...], config_keys: list[CaseKey]) -> CaseKey | None:
+def pick_config(args: tuple[Any, ...], config_keys: list[CaseKey]) -> Optional[CaseKey]:
     """Pick the best pre-tuned config for the given input shape.
 
     Selection strategy:
@@ -104,7 +104,7 @@ def baseline(
     result: torch.Tensor,  # [num_tokens, hidden_size]
     input: torch.Tensor,  # [num_tokens, hidden_size]
     scale: torch.Tensor,  # [num_tokens, 1]
-    scale_ub: torch.Tensor | None = None,  # scalar tensor
+    scale_ub: torch.Optional[Tensor] = None,  # scalar tensor
 ) -> None:
     fp8_min, fp8_max = get_fp8_min_max()
     min_scaling_factor = 1.0 / (fp8_max * 512.0)
@@ -135,7 +135,7 @@ def dynamic_per_token_scaled_fp8_quant(
     result: torch.Tensor,  # [num_tokens, hidden_size]
     input: torch.Tensor,  # [num_tokens, hidden_size]
     scale: torch.Tensor,  # [num_tokens, 1]
-    scale_ub: torch.Tensor | None = None,  # scalar tensor
+    scale_ub: torch.Optional[Tensor] = None,  # scalar tensor
 ) -> None:
     # This code assumes batch_dim and num_tokens are flattened
     assert input.ndim == 2

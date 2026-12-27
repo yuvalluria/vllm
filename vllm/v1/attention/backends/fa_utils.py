@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Any
+from typing import Optional, Any
 
 import vllm.envs as envs
 from vllm.logger import init_logger
@@ -73,13 +73,13 @@ elif current_platform.is_rocm():
 
 def get_flash_attn_version(
     requires_alibi: bool = False,
-    head_size: int | None = None,
-    head_size_v: int | None = None,
+    head_size: Optional[int] = None,
+    head_size_v: Optional[int] = None,
     has_sinks: bool = False,
     requires_softcap: bool = False,
-    kv_cache_block_size: int | None = None,
+    kv_cache_block_size: Optional[int] = None,
     supports_fa4_hd256: bool = False,
-) -> int | None:
+) -> Optional[int]:
     if current_platform.is_xpu():
         return 2
     if current_platform.is_rocm():
@@ -222,7 +222,7 @@ def get_flash_attn_version(
 
 
 def uses_fa4_hd256_kernel(
-    head_size: int | None, head_size_v: int | None = None
+    head_size: Optional[int], head_size_v: Optional[int] = None
 ) -> bool:
     """Return whether FA4 uses its dedicated hd256 kernel."""
     if head_size != 256:
@@ -236,9 +236,9 @@ def uses_fa4_hd256_kernel(
 def _fa4_hd256_fallback_reason(
     has_sinks: bool,
     requires_softcap: bool,
-    kv_cache_block_size: int | None,
+    kv_cache_block_size: Optional[int],
     vllm_config: Any,
-) -> str | None:
+) -> Optional[str]:
     model_config = vllm_config.model_config if vllm_config is not None else None
     cache_config = vllm_config.cache_config if vllm_config is not None else None
     if has_sinks:
@@ -283,11 +283,11 @@ def flash_attn_supports_kv_cache_dtype(
     kv_cache_dtype: str = "fp8_e4m3",
     *,
     requires_alibi: bool = False,
-    head_size: int | None = None,
-    head_size_v: int | None = None,
+    head_size: Optional[int] = None,
+    head_size_v: Optional[int] = None,
     has_sinks: bool = False,
     requires_softcap: bool = False,
-    kv_cache_block_size: int | None = None,
+    kv_cache_block_size: Optional[int] = None,
     supports_fa4_hd256: bool = False,
 ) -> bool:
     if kv_cache_dtype == "fp8_e5m2":

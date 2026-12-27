@@ -100,8 +100,8 @@ class OpenAIServingChatBatch(OpenAIServingChat):
     async def create_batch_chat_completion(
         self,
         request: BatchChatCompletionRequest,
-        raw_request: Request | None = None,
-    ) -> ChatCompletionResponse | ErrorResponse:
+        raw_request: Optional[Request] = None,
+    ) -> Union[ChatCompletionResponse, ErrorResponse]:
         """Batch Chat Completion endpoint (/v1/chat/completions/batch).
 
         Processes N conversations from a single request concurrently and
@@ -115,7 +115,7 @@ class OpenAIServingChatBatch(OpenAIServingChat):
             for messages in request.messages
         ]
 
-        parser: Parser | None = None
+        parser: Optional[Parser] = None
         if self.parser_cls is not None:
             chat_template_kwargs = self._effective_chat_template_kwargs(
                 single_requests[0]
@@ -205,8 +205,8 @@ class OpenAIServingChatBatch(OpenAIServingChat):
         all_conversations: list[list[ConversationMessage]],
         tokenizer: TokenizerLike,
         request_metadata: RequestResponseMetadata,
-        parser: Parser | None = None,
-    ) -> ErrorResponse | ChatCompletionResponse:
+        parser: Optional[Parser] = None,
+    ) -> Union[ErrorResponse, ChatCompletionResponse]:
         """Handle batched (non-streaming) chat completions.
 
         Fans out N generators (one per conversation in the batch), collects
@@ -286,7 +286,7 @@ class OpenAIServingChatBatch(OpenAIServingChat):
 
                 if request.echo:
                     conversation = all_conversations[prompt_idx]
-                    last_msg_content: str | list[dict[str, str]] = ""
+                    last_msg_content: Union[str, list][dict[str, str]] = ""
                     if (
                         conversation
                         and "content" in conversation[-1]

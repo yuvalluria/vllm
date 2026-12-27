@@ -4,7 +4,7 @@ import contextlib
 import copy
 import queue
 from pathlib import Path
-from typing import TypeAlias, TypeVar
+from typing import Optional, Union, TypeAlias, TypeVar
 
 from transformers import AutoTokenizer, PythonBackend, TokenizersBackend
 
@@ -12,7 +12,7 @@ from vllm.transformers_utils.config import get_sentence_transformer_tokenizer_co
 
 from .protocol import TokenizerLike
 
-HfTokenizer: TypeAlias = PythonBackend | TokenizersBackend
+HfTokenizer: TypeAlias = Union[PythonBackend, TokenizersBackend]
 _T = TypeVar("_T", bound=TokenizerLike)
 
 
@@ -199,11 +199,11 @@ class CachedHfTokenizer(TokenizerLike):
     @classmethod
     def from_pretrained(
         cls,
-        path_or_repo_id: str | Path,
+        path_or_repo_id: Union[str, Path],
         *args,
         trust_remote_code: bool = False,
-        revision: str | None = None,
-        download_dir: str | None = None,
+        revision: Optional[str] = None,
+        download_dir: Optional[str] = None,
         **kwargs,
     ) -> HfTokenizer:
         try:

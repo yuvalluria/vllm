@@ -3,7 +3,7 @@
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import cloudpickle
 import torch.nn as nn
@@ -182,18 +182,18 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
         *,
         runner: RunnerOption = "auto",
         convert: ConvertOption = "auto",
-        tokenizer: str | None = None,
-        tokenizer_mode: TokenizerMode | str = "auto",
+        tokenizer: Optional[str] = None,
+        tokenizer_mode: Union[TokenizerMode, str] = "auto",
         skip_tokenizer_init: bool = False,
         trust_remote_code: bool = False,
         allowed_local_media_path: str = "",
         allowed_media_domains: list[str] | None = None,
         tensor_parallel_size: int = 1,
         dtype: ModelDType = "auto",
-        quantization: QuantizationMethods | None = None,
-        revision: str | None = None,
-        tokenizer_revision: str | None = None,
-        chat_template: Path | str | None = None,
+        quantization: Optional[QuantizationMethods] = None,
+        revision: Optional[str] = None,
+        tokenizer_revision: Optional[str] = None,
+        chat_template: Union[Path, Optional][str] = None,
         seed: int = 0,
         gpu_memory_utilization: float = 0.92,
         cpu_offload_gb: float = 0,
@@ -205,22 +205,21 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
         enable_return_routed_experts: bool = False,
         return_sampling_mask: bool = False,
         disable_custom_all_reduce: bool = False,
-        hf_token: bool | str | None = None,
-        hf_overrides: HfOverrides | None = None,
+        hf_token: Union[bool, Optional][str] = None,
+        hf_overrides: Optional[HfOverrides] = None,
         mm_processor_kwargs: dict[str, Any] | None = None,
-        pooler_config: PoolerConfig | None = None,
+        pooler_config: Optional[PoolerConfig] = None,
         structured_outputs_config: dict[str, Any]
-        | StructuredOutputsConfig
-        | None = None,
-        profiler_config: dict[str, Any] | ProfilerConfig | None = None,
-        attention_config: dict[str, Any] | AttentionConfig | None = None,
-        kv_cache_memory_bytes: int | None = None,
-        compilation_config: int | dict[str, Any] | CompilationConfig | None = None,
-        quantization_config: dict[str, Any] | QuantizationConfigArgs | None = None,
-        logits_processors: list[str | type[LogitsProcessor]] | None = None,
-        spec_method: str | None = None,
-        spec_model: str | None = None,
-        spec_tokens: int | None = None,
+        | Optional[StructuredOutputsConfig] = None,
+        profiler_config: dict[str, Any] | Optional[ProfilerConfig] = None,
+        attention_config: dict[str, Any] | Optional[AttentionConfig] = None,
+        kv_cache_memory_bytes: Optional[int] = None,
+        compilation_config: Union[int, dict][str, Any] | Optional[CompilationConfig] = None,
+        quantization_config: dict[str, Any] | Optional[QuantizationConfigArgs] = None,
+        logits_processors: list[Union[str, type][LogitsProcessor]] | None = None,
+        spec_method: Optional[str] = None,
+        spec_model: Optional[str] = None,
+        spec_tokens: Optional[int] = None,
         **kwargs: Any,
     ) -> None:
         """LLM constructor."""
@@ -377,7 +376,7 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
         PoolingOfflineMixin.__init__(self)
 
         # Cache for __repr__ to avoid repeated collective_rpc calls
-        self._cached_repr: str | None = None
+        self._cached_repr: Optional[str] = None
 
     @classmethod
     def from_engine_args(cls, engine_args: EngineArgs) -> "LLM":
@@ -417,11 +416,11 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
 
     def generate(
         self,
-        prompts: PromptType | Sequence[PromptType],
-        sampling_params: SamplingParams | Sequence[SamplingParams] | None = None,
+        prompts: Union[PromptType, Sequence][PromptType],
+        sampling_params: Union[SamplingParams, Sequence][SamplingParams] | None = None,
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-        lora_request: Sequence[LoRARequest] | LoRARequest | None = None,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+        lora_request: Sequence[LoRARequest] | Optional[LoRARequest] = None,
         priority: list[int] | None = None,
         tokenization_kwargs: dict[str, Any] | None = None,
         mm_processor_kwargs: dict[str, Any] | None = None,
@@ -482,11 +481,11 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
 
     def enqueue(
         self,
-        prompts: PromptType | Sequence[PromptType],
-        sampling_params: SamplingParams | Sequence[SamplingParams] | None = None,
-        lora_request: Sequence[LoRARequest] | LoRARequest | None = None,
+        prompts: Union[PromptType, Sequence][PromptType],
+        sampling_params: Union[SamplingParams, Sequence][SamplingParams] | None = None,
+        lora_request: Sequence[LoRARequest] | Optional[LoRARequest] = None,
         priority: list[int] | None = None,
-        use_tqdm: bool | Callable[..., tqdm] = True,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
         tokenization_kwargs: dict[str, Any] | None = None,
         mm_processor_kwargs: dict[str, Any] | None = None,
     ) -> list[str]:
@@ -529,22 +528,22 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
     def wait_for_completion(
         self,
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-    ) -> list[RequestOutput | PoolingRequestOutput]: ...
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+    ) -> list[Union[RequestOutput, PoolingRequestOutput]]: ...
 
     @overload
     def wait_for_completion(
         self,
-        output_type: type[_O] | tuple[type[_O], ...],
+        output_type: Union[type[_O], tuple[type[_O]], ...],
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
     ) -> list[_O]: ...
 
     def wait_for_completion(
         self,
-        output_type: type[Any] | tuple[type[Any], ...] | None = None,
+        output_type: Union[type[Any], tuple[type[Any]], ...] | None = None,
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
     ) -> list[Any]:
         """Wait for all enqueued requests to complete and return results.
 
@@ -566,8 +565,8 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
 
     def collective_rpc(
         self,
-        method: str | Callable[..., _R],
-        timeout: float | None = None,
+        method: Union[str, Callable][..., _R],
+        timeout: Optional[float] = None,
         args: tuple = (),
         kwargs: dict[str, Any] | None = None,
     ) -> list[_R]:
@@ -611,12 +610,11 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
 
     def chat(
         self,
-        messages: list[ChatCompletionMessageParam]
-        | Sequence[list[ChatCompletionMessageParam]],
-        sampling_params: SamplingParams | Sequence[SamplingParams] | None = None,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-        lora_request: Sequence[LoRARequest] | LoRARequest | None = None,
-        chat_template: str | None = None,
+        messages: Union[list[ChatCompletionMessageParam], Sequence[list[ChatCompletionMessageParam]]],
+        sampling_params: Union[SamplingParams, Sequence][SamplingParams] | None = None,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+        lora_request: Sequence[LoRARequest] | Optional[LoRARequest] = None,
+        chat_template: Optional[str] = None,
         chat_template_content_format: ChatTemplateContentFormatOption = "auto",
         add_generation_prompt: bool = True,
         continue_final_message: bool = False,
@@ -705,13 +703,12 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
 
     def enqueue_chat(
         self,
-        messages: list[ChatCompletionMessageParam]
-        | Sequence[list[ChatCompletionMessageParam]],
-        sampling_params: SamplingParams | Sequence[SamplingParams] | None = None,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-        lora_request: Sequence[LoRARequest] | LoRARequest | None = None,
+        messages: Union[list[ChatCompletionMessageParam], Sequence[list[ChatCompletionMessageParam]]],
+        sampling_params: Union[SamplingParams, Sequence][SamplingParams] | None = None,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+        lora_request: Sequence[LoRARequest] | Optional[LoRARequest] = None,
         priority: list[int] | None = None,
-        chat_template: str | None = None,
+        chat_template: Optional[str] = None,
         chat_template_content_format: ChatTemplateContentFormatOption = "auto",
         add_generation_prompt: bool = True,
         continue_final_message: bool = False,
@@ -780,7 +777,7 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
             mm_processor_kwargs=mm_processor_kwargs,
         )
 
-    def start_profile(self, profile_prefix: str | None = None) -> None:
+    def start_profile(self, profile_prefix: Optional[str] = None) -> None:
         """Start profiling with optional custom trace prefix.
 
         Args:
@@ -853,7 +850,7 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
         return self.llm_engine.get_metrics()
 
     def init_weight_transfer_engine(
-        self, request: WeightTransferInitRequest | dict
+        self, request: Union[WeightTransferInitRequest, dict]
     ) -> None:
         """
         Initialize weight transfer for RL training.
@@ -877,7 +874,7 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
         """Start a new weight update targeting the speculative draft model."""
         self.llm_engine.collective_rpc("start_draft_weight_update")
 
-    def update_weights(self, request: WeightTransferUpdateRequest | dict) -> None:
+    def update_weights(self, request: Union[WeightTransferUpdateRequest, dict]) -> None:
         """
         Update the weights of the model.
 
@@ -892,7 +889,7 @@ class LLM(BeamSearchOfflineMixin, PoolingOfflineMixin, OfflineInferenceMixin):
             "update_weights", kwargs={"update_info": update_info_dict}
         )
 
-    def finish_weight_update(self, weight_version: str | None = None) -> None:
+    def finish_weight_update(self, weight_version: Optional[str] = None) -> None:
         """Finish the weight update and set its version if provided."""
         self.llm_engine.collective_rpc("finish_weight_update")
         if weight_version is not None:

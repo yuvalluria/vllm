@@ -11,7 +11,7 @@ embedding fuses the token embedding with hashed embeddings of the preceding
 """
 
 from collections.abc import Iterable
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 from torch import nn
@@ -178,7 +178,7 @@ class FlashNgramModel(FlashModel):
         if num_layers is not None and hf.num_hidden_layers != num_layers:
             hf.num_hidden_layers = num_layers
         super().__init__(vllm_config=vllm_config, prefix=prefix)
-        self.ngram_embeddings: NgramEmbedding | None
+        self.ngram_embeddings: Optional[NgramEmbedding]
         if get_pp_group().is_first_rank and uses_ngram_embedding(self.config):
             self.ngram_embeddings = NgramEmbedding(self.config, self.embed_tokens)
         else:
@@ -254,15 +254,15 @@ class LongcatFlashNgramForCausalLM(nn.Module, SupportsLoRA, SupportsPP):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
         intermediate_tensors=None,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ):
         # inputs_embeds is produced by LongcatNgramModelState.prepare_inputs.
         return self.model(input_ids, positions, intermediate_tensors, inputs_embeds)
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         return self.logits_processor(self.lm_head, hidden_states)
 
     def get_expert_mapping(self):
@@ -371,7 +371,7 @@ class LongcatNgramModelState(DefaultModelState):
         max_len = int(req_lens.max().item())
         width = ctx_len + max_len
 
-        # table[r] = [context(n-1) | current tokens | pad(-1)]
+        # table[r] = [context(n-1) | current Union[tokens, pad](-1)]
         table = torch.full((num_reqs, width), -1, dtype=torch.int32, device=device)
         table[:, :ctx_len] = self.token_context[idx_mapping]
         tok_req = torch.repeat_interleave(
@@ -402,7 +402,7 @@ class LongcatNgramModelState(DefaultModelState):
             n_gram_ids,
         )
 
-        # Roll context: new context = last n-1 of [context | current] per slot.
+        # Roll context: new context = last n-1 of [Union[context, current]] per slot.
         gather = req_lens.long().unsqueeze(1) + torch.arange(
             ctx_len, device=device
         ).unsqueeze(0)

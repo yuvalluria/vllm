@@ -18,18 +18,18 @@ class MLAModules:
 
     kv_a_layernorm: torch.nn.Module
     kv_b_proj: torch.nn.Module
-    rotary_emb: torch.nn.Module | None
+    rotary_emb: torch.nn.Optional[Module]
     o_proj: torch.nn.Module
-    fused_qkv_a_proj: torch.nn.Module | None
-    kv_a_proj_with_mqa: torch.nn.Module | None
-    q_a_layernorm: torch.nn.Module | None
-    q_b_proj: torch.nn.Module | None
-    q_proj: torch.nn.Module | None
-    indexer: torch.nn.Module | None
+    fused_qkv_a_proj: torch.nn.Optional[Module]
+    kv_a_proj_with_mqa: torch.nn.Optional[Module]
+    q_a_layernorm: torch.nn.Optional[Module]
+    q_b_proj: torch.nn.Optional[Module]
+    q_proj: torch.nn.Optional[Module]
+    indexer: torch.nn.Optional[Module]
     is_sparse: bool
-    topk_indices_buffer: torch.Tensor | None
-    indexer_rotary_emb: torch.nn.Module | None = None
-    g_proj: torch.nn.Module | None = None
+    topk_indices_buffer: torch.Optional[Tensor]
+    indexer_rotary_emb: torch.nn.Optional[Module] = None
+    g_proj: torch.nn.Optional[Module] = None
 
 
 # --8<-- [start:multi_head_latent_attention]
@@ -61,11 +61,11 @@ class MultiHeadLatentAttentionWrapper(PluggableLayer):
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
         v_head_dim: int,
-        q_lora_rank: int | None,
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         mla_modules: MLAModules,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         skip_topk: bool = False,
         non_causal_multi_token_decode: bool = False,
@@ -156,7 +156,7 @@ class MultiHeadLatentAttentionWrapper(PluggableLayer):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        llama_4_scaling: torch.Tensor | None = None,
+        llama_4_scaling: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         q_c = None
         kv_lora = None

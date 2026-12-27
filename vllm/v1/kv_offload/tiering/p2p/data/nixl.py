@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Iterable
-from typing import Any, NamedTuple
+from typing import Optional, Any, NamedTuple
 
 import numpy as np
 
@@ -52,7 +52,7 @@ class NixlTransport(DataTransport):
         self,
         agent_name: str,
         view: memoryview,
-        config_fields: dict | None = None,
+        config_fields: Optional[dict] = None,
         backends: list[str] | None = None,
         num_threads: int = 4,
     ) -> None:
@@ -155,7 +155,7 @@ class NixlTransport(DataTransport):
         peer_id: str,
         local_idxs: list[int],
         remote_idxs: list[int],
-    ) -> int | None:
+    ) -> Optional[int]:
         """Submit a WRITE transfer to *peer_id*.
 
         Returns a transfer ID, or None if the peer is not registered.
@@ -189,7 +189,7 @@ class NixlTransport(DataTransport):
         self._inflight[transfer_id] = _Inflight(peer_id, handle)
         return transfer_id
 
-    def poll(self, peer_id: str | None = None) -> PollResult:
+    def poll(self, peer_id: Optional[str] = None) -> PollResult:
         """Poll inflight transfers.
 
         When *peer_id* is given, only transfers submitted for that peer_id are

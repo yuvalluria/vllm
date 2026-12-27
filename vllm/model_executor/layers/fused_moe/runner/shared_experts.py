@@ -52,7 +52,7 @@ class SharedExperts(torch.nn.Module):
         # DBO ubatch id to handle this case.  If DBO is not enabled, the
         # index is always 0 and the second output list element is ignored.
         self.enable_dbo = enable_dbo
-        self._output: list[torch.Tensor | None] = [None, None]
+        self._output: list[torch.Optional[Tensor]] = [None, None]
         self._layer = layer
         self._moe_config = moe_config
 

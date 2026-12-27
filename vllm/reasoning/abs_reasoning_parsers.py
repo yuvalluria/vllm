@@ -5,7 +5,7 @@ import importlib
 from abc import abstractmethod
 from collections.abc import Callable, Iterable, Sequence
 from functools import cached_property
-from typing import TYPE_CHECKING, cast
+from typing import Optional, Union, TYPE_CHECKING, cast
 
 from vllm.entrypoints.mcp.tool_server import ToolServer
 from vllm.logger import init_logger
@@ -36,7 +36,7 @@ class ReasoningParser:
         self.model_tokenizer = tokenizer
         # Optional vLLM ModelConfig from the server. Use get (not pop) so composite
         # parsers can forward **kwargs to nested parsers.
-        self._model_config: ModelConfig | None = kwargs.get("model_config")
+        self._model_config: Optional[ModelConfig] = kwargs.get("model_config")
 
     @cached_property
     def vocab(self) -> dict[str, int]:
@@ -45,14 +45,14 @@ class ReasoningParser:
         return self.model_tokenizer.get_vocab()
 
     @property
-    def reasoning_start_str(self) -> str | None:
+    def reasoning_start_str(self) -> Optional[str]:
         """Set `reasoning_start_str` to the strings that delimit
         the reasoning block (e.g. `""<seed:think>""` and `"<think>"`).
         """
         return None
 
     @property
-    def reasoning_end_str(self) -> str | None:
+    def reasoning_end_str(self) -> Optional[str]:
         """Set `reasoning_end_str` to the strings that delimit
         the reasoning block (e.g. `""</seed:think>""` and `"</think>"`).
         """
@@ -146,8 +146,8 @@ class ReasoningParser:
     def extract_reasoning(
         self,
         model_output: str,
-        request: "ChatCompletionRequest | ResponsesRequest",
-    ) -> tuple[str | None, str | None]:
+        request: "Union[ChatCompletionRequest, ResponsesRequest]",
+    ) -> tuple[Optional[str], Optional[str]]:
         """
         Extract reasoning content from a complete model-generated string.
 
@@ -171,7 +171,7 @@ class ReasoningParser:
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> "DeltaMessage | None":
+    ) -> "Optional[DeltaMessage]":
         """
         Instance method that should be implemented for extracting reasoning
         from an incomplete response; for use when handling reasoning calls and
@@ -181,8 +181,8 @@ class ReasoningParser:
         """
 
     def adjust_request(
-        self, request: "ChatCompletionRequest | ResponsesRequest"
-    ) -> "ChatCompletionRequest | ResponsesRequest":
+        self, request: "Union[ChatCompletionRequest, ResponsesRequest]"
+    ) -> "Union[ChatCompletionRequest, ResponsesRequest]":
         """Adjust request parameters; override in subclasses as needed."""
         return request
 
@@ -200,9 +200,9 @@ class ReasoningParser:
 
     def prepare_structured_tag(
         self,
-        original_tag: str | None,
-        tool_server: ToolServer | None,
-    ) -> str | None:
+        original_tag: Optional[str],
+        tool_server: Optional[ToolServer],
+    ) -> Optional[str]:
         """
         Instance method that is implemented for preparing the structured tag
         """
@@ -277,7 +277,7 @@ class ReasoningParserManager:
     def _register_module(
         cls,
         module: type[ReasoningParser],
-        module_name: str | list[str] | None = None,
+        module_name: Union[str, list][str] | None = None,
         force: bool = True,
     ) -> None:
         """Register a ReasoningParser class immediately."""
@@ -318,11 +318,11 @@ class ReasoningParserManager:
     @classmethod
     def register_module(
         cls,
-        name: str | list[str] | None = None,
+        name: Union[str, list][str] | None = None,
         force: bool = True,
         module: type[ReasoningParser] | None = None,
     ) -> (
-        type[ReasoningParser] | Callable[[type[ReasoningParser]], type[ReasoningParser]]
+        Union[type[ReasoningParser], Callable[[type[ReasoningParser]]], type[ReasoningParser]]
     ):
         """
         Register module with the given name or name list. it can be used as a

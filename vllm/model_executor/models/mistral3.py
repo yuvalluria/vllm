@@ -3,7 +3,7 @@
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Literal
+from typing import Optional, Union, Annotated, Literal
 
 import torch
 import torch.nn as nn
@@ -71,7 +71,7 @@ class Mistral3ImagePixelInputs(TensorSchema):
     # Note that `height` or `width` may be different per batch and image,
     # in which case the data is passed as a list instead of a batched tensor.
     pixel_values: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", 3, "h", "w", dynamic_dims={"h", "w"}),
     ]
 
@@ -135,7 +135,7 @@ class Mistral3MultiModalProjector(nn.Module):
         patch_size: int,
         projector_hidden_act: str,
         multimodal_projector_bias: bool,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -222,7 +222,7 @@ class Mistral3ProcessingInfo(BaseProcessingInfo):
         size = processor.image_processor.size
         merged_kwargs = self.ctx.get_merged_mm_kwargs(mm_processor_kwargs or {})
         if override_size := merged_kwargs.get("size"):
-            size = size | override_size
+            size = Union[size, override_size]
 
         image_size = size["longest_edge"]
         return Mistral3HFEncoderInfo(self.get_hf_config(), image_size)
@@ -230,7 +230,7 @@ class Mistral3ProcessingInfo(BaseProcessingInfo):
     def get_hf_processor(self, **kwargs: object):
         return self.ctx.get_hf_processor(PixtralProcessor, **kwargs)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_num_image_tokens(
@@ -381,9 +381,9 @@ def _get_num_hidden_layers(hf_config: Mistral3Config) -> int:
 
 def init_vision_tower_for_mistral3(
     hf_config: Mistral3Config,
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
     *,
-    require_post_norm: bool | None = None,
+    require_post_norm: Optional[bool] = None,
     prefix: str = "",
 ) -> PixtralHFVisionModel:
     vision_config = hf_config.vision_config
@@ -441,7 +441,7 @@ class Mistral3ForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return None
 
@@ -496,7 +496,7 @@ class Mistral3ForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Mistral3ImagePixelInputs | None:
+    ) -> Optional[Mistral3ImagePixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
 
@@ -511,7 +511,7 @@ class Mistral3ForConditionalGeneration(
     def _process_image_input(
         self,
         image_input: Mistral3ImagePixelInputs,
-    ) -> torch.Tensor | tuple[torch.Tensor, ...]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, ...]:
         if image_input["type"] == "image_embeds":
             return image_input["data"]
 
@@ -549,12 +549,12 @@ class Mistral3ForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for Mistral3.
 
         One key thing to understand is the `input_ids` already accounts for the
@@ -604,7 +604,7 @@ class Mistral3ForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

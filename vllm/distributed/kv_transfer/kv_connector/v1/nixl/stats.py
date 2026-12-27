@@ -4,7 +4,7 @@
 
 import copy
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Union, TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -32,7 +32,7 @@ class NixlKVConnectorStats(KVConnectorStats):
 
     def reset(self):
         # Must be serializable
-        self.data: dict[str, list[float | int]] = {
+        self.data: dict[str, list[Union[float, int]]] = {
             "transfer_duration": [],
             "post_duration": [],
             "bytes_transferred": [],
@@ -83,7 +83,7 @@ class NixlKVConnectorStats(KVConnectorStats):
                 accumulator.extend(v)
         return self
 
-    def reduce(self) -> dict[str, int | float]:
+    def reduce(self) -> dict[str, Union[int, float]]:
         # Compute compact representative stats suitable for CLI logging
         if self.num_successful_transfers == 0:
             # CLI logging only reports successful transfers stats. If all requests in

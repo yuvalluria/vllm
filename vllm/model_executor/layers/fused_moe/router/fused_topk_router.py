@@ -16,7 +16,7 @@ from vllm.model_executor.layers.fused_moe.config import (
 from vllm.model_executor.layers.fused_moe.router.base_router import BaseRouter
 
 
-def _get_padding_mask(num_tokens: int) -> torch.Tensor | None:
+def _get_padding_mask(num_tokens: int) -> torch.Optional[Tensor]:
     if envs.VLLM_MOE_SKIP_PADDING and is_forward_context_available():
         is_padding = get_forward_context().is_padding
         return is_padding[:num_tokens] if is_padding is not None else None
@@ -82,7 +82,7 @@ def fused_topk(
     gating_output: torch.Tensor,
     topk: int,
     renormalize: bool,
-    indices_type: torch.dtype | None = None,
+    indices_type: torch.Optional[dtype] = None,
     scoring_func: str = "softmax",
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     assert hidden_states.size(0) == gating_output.size(0), "Number of tokens mismatch"
@@ -133,7 +133,7 @@ class FusedTopKRouter(BaseRouter):
         global_num_experts: int,
         scoring_func: str = "softmax",
         renormalize: bool = True,
-        eplb_state: EplbLayerState | None = None,
+        eplb_state: Optional[EplbLayerState] = None,
     ):
         super().__init__(
             top_k=top_k,
@@ -157,9 +157,9 @@ class FusedTopKRouter(BaseRouter):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        indices_type: torch.dtype | None,
+        indices_type: torch.Optional[dtype],
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute routing using standard fused top-k."""
         topk_weights, topk_ids, token_expert_indices = fused_topk(

@@ -11,10 +11,10 @@ class ConfigParserBase(ABC):
     @abstractmethod
     def parse(
         self,
-        model: str | Path,
+        model: Union[str, Path],
         trust_remote_code: bool,
-        revision: str | None = None,
-        code_revision: str | None = None,
+        revision: Optional[str] = None,
+        code_revision: Optional[str] = None,
         **kwargs,
     ) -> tuple[dict, PretrainedConfig]:
         raise NotImplementedError

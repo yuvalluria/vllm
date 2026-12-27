@@ -7,7 +7,7 @@ import types
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, TYPE_CHECKING, ClassVar
 
 from torch import fx, nn
 
@@ -43,7 +43,7 @@ class BaseFuser(ABC):
 
     @classmethod
     @abstractmethod
-    def match(cls, graph: fx.Graph, module: nn.Module) -> "BaseFuser | None":
+    def match(cls, graph: fx.Graph, module: nn.Module) -> "Optional[BaseFuser]":
         """Match the pattern in `graph`, returning a fuser if found."""
 
     @abstractmethod

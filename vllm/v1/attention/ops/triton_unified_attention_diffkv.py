@@ -22,7 +22,7 @@ Both 2D and 3D launches are supported:
     for decode-only batches whose 2D grid would under-fill the GPU.
 """
 
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -398,11 +398,11 @@ def unified_attention_diffkv(
     use_alibi_sqrt=False,
     # 3D / split-KV softmax buffers.  When all four are provided and the
     # batch is decode-only with few sequences, the 3D path is taken.
-    seq_threshold_3D: int | None = None,
-    num_par_softmax_segments: int | None = None,
-    softmax_segm_output: torch.Tensor | None = None,
-    softmax_segm_max: torch.Tensor | None = None,
-    softmax_segm_expsum: torch.Tensor | None = None,
+    seq_threshold_3D: Optional[int] = None,
+    num_par_softmax_segments: Optional[int] = None,
+    softmax_segm_output: torch.Optional[Tensor] = None,
+    softmax_segm_max: torch.Optional[Tensor] = None,
+    softmax_segm_expsum: torch.Optional[Tensor] = None,
 ):
     assert causal, "Only causal attention is supported"
 

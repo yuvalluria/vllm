@@ -5,7 +5,7 @@
 import copy
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -70,7 +70,7 @@ def set_weight_attrs(
 def replace_parameter(
     layer: torch.nn.Module,
     param_name: str,
-    new_tensor: torch.Tensor | None,
+    new_tensor: torch.Optional[Tensor],
     prefer_copy: bool = False,
 ):
     """
@@ -105,7 +105,7 @@ def replace_parameter(
         setattr(layer, param_name, None)
         return
 
-    old_param: torch.nn.Parameter | None = getattr(layer, param_name, None)
+    old_param: torch.nn.Optional[Parameter] = getattr(layer, param_name, None)
 
     new_tensor_attrs = dict(new_tensor.__dict__)
 

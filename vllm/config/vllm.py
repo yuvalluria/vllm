@@ -15,7 +15,7 @@ from datetime import datetime
 from enum import IntEnum
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, TypeVar, get_args
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal, TypeVar, get_args
 
 import torch
 from pydantic import ConfigDict, Field, model_validator
@@ -372,19 +372,19 @@ class VllmConfig:
     """Model weight offloading configuration."""
     attention_config: AttentionConfig = Field(default_factory=AttentionConfig)
     """Attention configuration."""
-    engram_config: EngramConfig | None = None
+    engram_config: Optional[EngramConfig] = None
     """Optional Engram configuration, only valid for supported PLE models."""
     mamba_config: MambaConfig = Field(default_factory=MambaConfig)
     """Mamba configuration."""
     kernel_config: KernelConfig = Field(default_factory=KernelConfig)
     """Kernel configuration."""
-    lora_config: LoRAConfig | None = None
+    lora_config: Optional[LoRAConfig] = None
     """LoRA configuration."""
-    speculative_config: SpeculativeConfig | None = None
+    speculative_config: Optional[SpeculativeConfig] = None
     """Speculative decoding configuration."""
-    watermark_config: WatermarkConfig | None = None
+    watermark_config: Optional[WatermarkConfig] = None
     """Text watermarking configuration."""
-    diffusion_config: DiffusionConfig | None = None
+    diffusion_config: Optional[DiffusionConfig] = None
     """Diffusion LLM (dLLM) configuration."""
 
     structured_outputs_config: StructuredOutputsConfig = Field(
@@ -395,7 +395,7 @@ class VllmConfig:
         default_factory=ObservabilityConfig
     )
     """Observability configuration."""
-    quant_config: QuantizationConfig | None = None
+    quant_config: Optional[QuantizationConfig] = None
     """Quantization configuration."""
     compilation_config: CompilationConfig = Field(default_factory=CompilationConfig)
     """`torch.compile` and cudagraph capture configuration for the model.
@@ -408,22 +408,22 @@ class VllmConfig:
     """
     profiler_config: ProfilerConfig = Field(default_factory=ProfilerConfig)
     """Profiling configuration."""
-    kv_transfer_config: KVTransferConfig | None = None
+    kv_transfer_config: Optional[KVTransferConfig] = None
     """The configurations for distributed KV cache transfer."""
-    kv_events_config: KVEventsConfig | None = None
+    kv_events_config: Optional[KVEventsConfig] = None
     """The configurations for event publishing."""
-    ec_transfer_config: ECTransferConfig | None = None
+    ec_transfer_config: Optional[ECTransferConfig] = None
     """The configurations for distributed EC cache transfer."""
     ec_manager_config: EncoderCacheManagerConfig = Field(
         default_factory=EncoderCacheManagerConfig
     )
     """The configurations for custom encoder cache manager."""
-    reasoning_config: ReasoningConfig | None = None
+    reasoning_config: Optional[ReasoningConfig] = None
     """The configurations for reasoning model."""
     # some opaque config, only used to provide additional information
     # for the hash computation, mainly used for testing, debugging or out of
     # tree config registration.
-    additional_config: dict | SupportsHash = Field(default_factory=dict)
+    additional_config: Union[dict, SupportsHash] = Field(default_factory=dict)
     """Additional config for specified platform. Different platforms may
     support different configs. Make sure the configs are valid for the platform
     you are using. Contents must be hashable."""
@@ -442,7 +442,7 @@ class VllmConfig:
     'throughput' favors aggregate tokens/sec at high concurrency (larger CUDA
     graphs, more aggressive batching, throughput-oriented kernels)."""
 
-    weight_transfer_config: WeightTransferConfig | None = None
+    weight_transfer_config: Optional[WeightTransferConfig] = None
     """The configurations for weight transfer during RL training."""
 
     shutdown_timeout: int = Field(default=0, ge=0)
@@ -805,7 +805,7 @@ class VllmConfig:
     @staticmethod
     def _get_quantization_config(
         model_config: ModelConfig, load_config: LoadConfig
-    ) -> QuantizationConfig | None:
+    ) -> Optional[QuantizationConfig]:
         """Get the quantization config."""
         from vllm.platforms import current_platform
 
@@ -842,7 +842,7 @@ class VllmConfig:
     @staticmethod
     def get_quantization_config(
         model_config: ModelConfig, load_config: LoadConfig
-    ) -> QuantizationConfig | None:
+    ) -> Optional[QuantizationConfig]:
         import copy
 
         # For some reason, the _ version of this modifies the model_config
@@ -2298,7 +2298,7 @@ class VllmConfig:
             tp_size = self.parallel_config.tensor_parallel_size
             from vllm._aiter_ops import rocm_aiter_ops
 
-            max_size: int | None = None
+            max_size: Optional[int] = None
             if rocm_aiter_ops.is_custom_all_reduce_enabled():
                 from vllm.distributed.device_communicators.aiter_custom_all_reduce import (  # noqa: E501
                     AiterCustomAllreduce,
@@ -2453,7 +2453,7 @@ class VllmConfig:
                     f"Model: {self.model_config.model}"
                 )
 
-    def compile_debug_dump_path(self) -> Path | None:
+    def compile_debug_dump_path(self) -> Optional[Path]:
         """Returns a rank-aware path for dumping
         torch.compile debug information.
         """
@@ -3042,13 +3042,13 @@ class VllmConfig:
         return self
 
 
-_current_vllm_config: VllmConfig | None = None
-_current_prefix: str | None = None
+_current_vllm_config: Optional[VllmConfig] = None
+_current_prefix: Optional[str] = None
 
 
 @contextmanager
 def set_current_vllm_config(
-    vllm_config: VllmConfig, check_compile=False, prefix: str | None = None
+    vllm_config: VllmConfig, check_compile=False, prefix: Optional[str] = None
 ):
     """
     Temporarily set the current vLLM config.
@@ -3120,7 +3120,7 @@ def get_current_vllm_config() -> VllmConfig:
     return _current_vllm_config
 
 
-def get_current_vllm_config_or_none() -> VllmConfig | None:
+def get_current_vllm_config_or_none() -> Optional[VllmConfig]:
     return _current_vllm_config
 
 

@@ -57,7 +57,7 @@ def _aiter_w4a16_silu_via_a8w4(
     unpadded_K_w2,
 ) -> torch.Tensor:
     """
-    MXFP4 w4a16 MoE with a SILU (concatenated ``[gate | up]``) activation.
+    MXFP4 w4a16 MoE with a SILU (concatenated ``[Union[gate, up]]``) activation.
     """
     from aiter.ops.triton.fusions.fused_clamp_act_mul import fused_clamp_act_mul
     from aiter.ops.triton.quant import dynamic_mxfp8_quant
@@ -137,19 +137,19 @@ def aiter_triton_kernel_w4a16_moe_forward(
     topk: int,
     renormalize: bool,
     activation: MoEActivation = MoEActivation.SWIGLUOAI,
-    quant_config: FusedMoEQuantConfig | None = None,
+    quant_config: Optional[FusedMoEQuantConfig] = None,
     apply_router_weight_on_input: bool = False,
     global_num_experts: int = -1,
-    expert_map: torch.Tensor | None = None,
+    expert_map: torch.Optional[Tensor] = None,
     unpadded_N_w1=None,
     unpadded_K_w1=None,
     unpadded_N_w2=None,
     unpadded_K_w2=None,
-    num_expert_group: int | None = None,
-    topk_group: int | None = None,
-    e_score_correction_bias: torch.Tensor | None = None,
-    routed_scaling_factor: float | None = None,
-    score_mode: str | None = None,
+    num_expert_group: Optional[int] = None,
+    topk_group: Optional[int] = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
+    routed_scaling_factor: Optional[float] = None,
+    score_mode: Optional[str] = None,
 ):
     assert quant_config is not None and rocm_aiter_ops.is_enabled()
     from vllm.model_executor.layers.quantization.utils.mxfp4_utils import (
@@ -324,8 +324,8 @@ class AiterW4A16ExpertsMonolithic(mk.FusedMoEExpertsMonolithic):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return (weight_key, activation_key) == (kMxfp4Static, None)
 
@@ -346,8 +346,8 @@ class AiterW4A16ExpertsMonolithic(mk.FusedMoEExpertsMonolithic):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return routing_method in [
             RoutingMethodType.Renormalize,
@@ -357,7 +357,7 @@ class AiterW4A16ExpertsMonolithic(mk.FusedMoEExpertsMonolithic):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         return True
@@ -374,13 +374,13 @@ class AiterW4A16ExpertsMonolithic(mk.FusedMoEExpertsMonolithic):
         router_logits: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
-        num_expert_group: int | None = None,
-        e_score_correction_bias: torch.Tensor | None = None,
-        routed_scaling_factor: float | None = None,
-        topk_group: int | None = None,
+        num_expert_group: Optional[int] = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
+        routed_scaling_factor: Optional[float] = None,
+        topk_group: Optional[int] = None,
     ) -> torch.Tensor:
         score_mode = (
             "sqrtsoftplus"

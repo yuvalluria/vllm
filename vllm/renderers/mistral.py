@@ -24,7 +24,7 @@ def safe_apply_chat_template(
     tokenizer: MistralTokenizer,
     messages: list[ChatCompletionMessageParam],
     **kwargs,
-) -> str | list[int]:
+) -> Union[str, list][int]:
     from mistral_common.exceptions import MistralCommonException
 
     try:
@@ -51,7 +51,7 @@ class MistralRenderer(BaseRenderer[MistralTokenizer]):
     def __init__(
         self,
         config: VllmConfig,
-        tokenizer: MistralTokenizer | None,
+        tokenizer: Optional[MistralTokenizer],
     ) -> None:
         super().__init__(config, tokenizer)
 

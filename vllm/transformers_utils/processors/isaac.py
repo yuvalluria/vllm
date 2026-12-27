@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import math
-from typing import Any, TypedDict
+from typing import Optional, Union, Any, TypedDict
 
 import numpy as np
 import torch
@@ -61,7 +61,7 @@ def get_image_size_for_max_num_patches(
     image_width: int,
     patch_size: int,
     max_num_patches: int,
-    min_num_patches: int | None = None,
+    min_num_patches: Optional[int] = None,
     eps: float = 1e-5,
     pixel_shuffle_scale: int = 1,
 ) -> tuple[int, int]:
@@ -238,7 +238,7 @@ def process_vision_for_patches(
     images: torch.Tensor,
     patch_size: int,
     max_num_patches: int,
-    min_num_patches: int | None = None,
+    min_num_patches: Optional[int] = None,
     pixel_shuffle_scale: int = 1,
 ) -> tuple[torch.Tensor, list[int]]:
     r"""Resize, normalize, and patchify RGB images for the vision encoder.
@@ -344,8 +344,8 @@ class IsaacImageProcessor(ImageProcessingMixin):
 
     def __call__(
         self,
-        images: Image.Image | list[Image.Image],
-        return_tensors: str | TensorType | None = None,
+        images: Image.Union[Image, list][Image.Image],
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs: Unpack[IsaacImagesKwargs],
     ) -> BatchFeature:
         """Preprocess images into format compatible with vLLM input processing."""
@@ -419,9 +419,9 @@ class IsaacProcessor(ProcessorMixin):
 
     def __call__(
         self,
-        text: str | list[str] | None = None,
-        images: Image.Image | list[Image.Image] | None = None,
-        return_tensors: str | TensorType | None = None,
+        text: Union[str, list][str] | None = None,
+        images: Image.Union[Image, list][Image.Image] | None = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs: Unpack[IsaacProcessorKwargs],  # type: ignore[misc]
     ) -> BatchFeature:
         output_kwargs = self._merge_kwargs(

@@ -45,9 +45,9 @@ USE_FP32_REDUCE_DEFAULT = True
 #  without runtime zero-point. We support common cases, i.e. AWQ and GPTQ.
 #  TODO: we may want to move this into the C++ so its closer to the actual impl
 def query_marlin_supported_quant_types(
-    has_zp: bool | None = None,
+    has_zp: Optional[bool] = None,
     include_fp_type: bool = True,
-    device_capability: int | None = None,
+    device_capability: Optional[int] = None,
 ):
     if current_platform.is_cpu():
         return _query_cpu_marlin_supported_quant_types(has_zp, include_fp_type)
@@ -89,7 +89,7 @@ def query_marlin_supported_quant_types(
 
 
 def _query_cpu_marlin_supported_quant_types(
-    has_zp: bool | None = None,
+    has_zp: Optional[bool] = None,
     include_fp_type: bool = True,
 ):
     # - has_zp is True: return quant_types that has zero points
@@ -117,10 +117,10 @@ def _query_cpu_marlin_supported_quant_types(
 
 def _check_marlin_supported(
     quant_type: ScalarType,
-    group_size: int | None,
+    group_size: Optional[int],
     has_zp: bool,
-    device_capability: int | None = None,
-) -> tuple[bool, str | None]:
+    device_capability: Optional[int] = None,
+) -> tuple[bool, Optional[str]]:
     if device_capability is None:
         capability_tuple = current_platform.get_device_capability()
         device_capability = (
@@ -154,7 +154,7 @@ def check_marlin_supported(
     quant_type: ScalarType,
     group_size: int,
     has_zp: bool = False,
-    device_capability: int | None = None,
+    device_capability: Optional[int] = None,
 ) -> bool:
     cond, _ = _check_marlin_supported(quant_type, group_size, has_zp, device_capability)
     return cond
@@ -208,7 +208,7 @@ def check_marlin_supports_shape(
     input_size_per_partition: int,
     input_size: int,
     group_size: int,
-) -> tuple[bool, str | None]:
+) -> tuple[bool, Optional[str]]:
     try:
         verify_marlin_supports_shape(
             output_size_per_partition, input_size_per_partition, input_size, group_size
@@ -408,7 +408,7 @@ def marlin_moe_intermediate_size(w1_packed: torch.Tensor, w2_packed: torch.Tenso
 def marlin_make_workspace_new(
     device: torch.device,
     max_blocks_per_sm: int = 1,
-    existing: torch.Tensor | None = None,
+    existing: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     # In the new marlin kernel, we use the num of threadblocks as workspace
     # size. The num of threadblocks is sms_count * max_blocks_per_sm.
@@ -640,7 +640,7 @@ def should_use_atomic_add_reduce(
     return True
 
 
-_quant_fp8_method: QuantFP8 | None = None
+_quant_fp8_method: Optional[QuantFP8] = None
 
 
 def get__quant_fp8_method() -> QuantFP8:
@@ -650,7 +650,7 @@ def get__quant_fp8_method() -> QuantFP8:
     return _quant_fp8_method
 
 
-def get_marlin_input_dtype(prefix: str | None = None):
+def get_marlin_input_dtype(prefix: Optional[str] = None):
     if envs.VLLM_MARLIN_INPUT_DTYPE is None:
         return
     elif envs.VLLM_MARLIN_INPUT_DTYPE.lower() == "int8":
@@ -691,10 +691,10 @@ def apply_gptq_marlin_linear(
     wtype: ScalarType,
     output_size_per_partition: int,
     input_size_per_partition: int,
-    input_global_scale: torch.Tensor | None = None,
-    bias: torch.Tensor | None = None,
+    input_global_scale: torch.Optional[Tensor] = None,
+    bias: torch.Optional[Tensor] = None,
     use_fp32_reduce: bool = USE_FP32_REDUCE_DEFAULT,
-    input_dtype: torch.dtype | None = None,
+    input_dtype: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     reshaped_x = input.reshape(-1, input.shape[-1])
     out_shape = input.shape[:-1] + (output_size_per_partition,)

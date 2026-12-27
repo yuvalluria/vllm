@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
     import torch
@@ -46,7 +46,7 @@ class INCScheme(ABC):
         layer: "torch.nn.Module",
         prefix: str,
         layer_config: "INCLayerConfig",
-    ) -> "FusedMoEMethodBase | None":
+    ) -> "Optional[FusedMoEMethodBase]":
         """Optional. Override if this scheme supports MoE.
         Default raises NotImplementedError."""
         raise NotImplementedError(
@@ -83,6 +83,6 @@ class INCLinearScheme(ABC):
         self,
         layer: "torch.nn.Module",
         x: "torch.Tensor",
-        bias: "torch.Tensor | None" = None,
+        bias: "torch.Optional[Tensor]" = None,
     ) -> "torch.Tensor":
         raise NotImplementedError

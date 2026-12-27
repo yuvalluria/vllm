@@ -39,10 +39,10 @@ class QuantFP8(CustomOp):
         self,
         static: bool,
         group_shape: GroupShape,
-        num_token_padding: int | None = None,
+        num_token_padding: Optional[int] = None,
         column_major_scales: bool = False,
         tma_aligned_scales: bool = False,
-        use_ue8m0: bool | None = None,  # for Torch compile
+        use_ue8m0: Optional[bool] = None,  # for Torch compile
         compile_native: bool = True,
     ):
         """
@@ -84,8 +84,8 @@ class QuantFP8(CustomOp):
     def forward_cuda(
         self,
         x: torch.Tensor,
-        scale: torch.Tensor | None = None,
-        scale_ub: torch.Tensor | None = None,
+        scale: torch.Optional[Tensor] = None,
+        scale_ub: torch.Optional[Tensor] = None,
         use_triton: bool = False,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         from vllm.model_executor.layers.quantization.utils import fp8_utils
@@ -137,8 +137,8 @@ class QuantFP8(CustomOp):
     def forward_hip(
         self,
         x: torch.Tensor,
-        scale: torch.Tensor | None = None,
-        scale_ub: torch.Tensor | None = None,
+        scale: torch.Optional[Tensor] = None,
+        scale_ub: torch.Optional[Tensor] = None,
         use_triton: bool = False,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         use_aiter_quant = self.use_aiter and scale_ub is None and x.is_contiguous()
@@ -162,8 +162,8 @@ class QuantFP8(CustomOp):
     def forward_xpu(
         self,
         x: torch.Tensor,
-        scale: torch.Tensor | None = None,
-        scale_ub: torch.Tensor | None = None,
+        scale: torch.Optional[Tensor] = None,
+        scale_ub: torch.Optional[Tensor] = None,
         use_triton: bool = False,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if self.is_group_quant and not self.static:
@@ -181,8 +181,8 @@ class QuantFP8(CustomOp):
     def forward_native(
         self,
         x: torch.Tensor,
-        scale: torch.Tensor | None = None,
-        scale_ub: torch.Tensor | None = None,
+        scale: torch.Optional[Tensor] = None,
+        scale_ub: torch.Optional[Tensor] = None,
         use_triton: bool = False,
     ):
         if self.is_group_quant and not self.static:

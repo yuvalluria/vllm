@@ -20,7 +20,7 @@ from multiprocessing.connection import Connection
 from multiprocessing.process import BaseProcess
 from multiprocessing.synchronize import Lock as LockType
 from threading import Thread
-from typing import Any, cast
+from typing import Optional, Union, Any, cast
 
 import cloudpickle
 import torch
@@ -120,7 +120,7 @@ class MultiprocExecutor(Executor):
         # and ensure workers will be terminated.
         self._finalizer = weakref.finalize(self, self.shutdown)
         self.is_failed = False
-        self.failure_callback: FailureCallback | None = None
+        self.failure_callback: Optional[FailureCallback] = None
 
         tp_size, pp_size, pcp_size = self._get_parallel_sizes()
         assert self.world_size == tp_size * pp_size * pcp_size, (
@@ -141,8 +141,8 @@ class MultiprocExecutor(Executor):
             )
         else:
             distributed_init_method = get_file_store_init_method()
-        self.rpc_broadcast_mq: MessageQueue | None = None
-        scheduler_output_handle: Handle | None = None
+        self.rpc_broadcast_mq: Optional[MessageQueue] = None
+        scheduler_output_handle: Optional[Handle] = None
         # Initialize worker and set up message queues for SchedulerOutputs
         # and ModelRunnerOutputs
         if self.parallel_config.node_rank_within_dp == 0:
@@ -339,7 +339,7 @@ class MultiprocExecutor(Executor):
 
     def execute_model(  # type: ignore[override]
         self, scheduler_output: SchedulerOutput, non_block: bool = False
-    ) -> ModelRunnerOutput | None | Future[ModelRunnerOutput | None]:
+    ) -> Optional[ModelRunnerOutput] | Future[Optional[ModelRunnerOutput]]:
         return self.collective_rpc(
             "execute_model",
             args=(scheduler_output,),
@@ -351,8 +351,8 @@ class MultiprocExecutor(Executor):
         )
 
     def sample_tokens(  # type: ignore[override]
-        self, grammar_output: GrammarOutput | None, non_block: bool = False
-    ) -> ModelRunnerOutput | Future[ModelRunnerOutput]:
+        self, grammar_output: Optional[GrammarOutput], non_block: bool = False
+    ) -> Union[ModelRunnerOutput, Future][ModelRunnerOutput]:
         return self.collective_rpc(
             "sample_tokens",
             args=(grammar_output,),
@@ -366,7 +366,7 @@ class MultiprocExecutor(Executor):
     def execute_dummy_batch(self) -> None:
         self.collective_rpc("execute_dummy_batch", unique_reply_rank=self.output_rank)
 
-    def take_draft_token_ids(self) -> DraftTokenIds | None:
+    def take_draft_token_ids(self) -> Optional[DraftTokenIds]:
         # OPTIMIZATION: Get output only from a single worker (output_rank)
         return self.collective_rpc(
             "take_draft_token_ids", unique_reply_rank=self.output_rank
@@ -374,14 +374,14 @@ class MultiprocExecutor(Executor):
 
     def collective_rpc(  # type: ignore[override]
         self,
-        method: str | Callable,
-        timeout: float | None = None,
+        method: Union[str, Callable],
+        timeout: Optional[float] = None,
         args: tuple = (),
-        kwargs: dict | None = None,
+        kwargs: Optional[dict] = None,
         non_block: bool = False,
-        unique_reply_rank: int | None = None,
-        kv_output_aggregator: KVOutputAggregator | None = None,
-        ec_output_aggregator: ECOutputAggregator | None = None,
+        unique_reply_rank: Optional[int] = None,
+        kv_output_aggregator: Optional[KVOutputAggregator] = None,
+        ec_output_aggregator: Optional[ECOutputAggregator] = None,
     ) -> Any:
         """Returns single result if unique_reply_rank and/or an output
         aggregator is provided, otherwise list."""
@@ -566,7 +566,7 @@ class UnreadyWorkerProcHandle:
     proc: BaseProcess
     rank: int
     ready_pipe: Connection
-    death_writer: Connection | None = None
+    death_writer: Optional[Connection] = None
 
 
 @dataclass
@@ -574,19 +574,19 @@ class WorkerProcHandle:
     proc: BaseProcess
     rank: int
     # The worker process writes to this MQ in single-node mode
-    worker_response_mq: MessageQueue | None
+    worker_response_mq: Optional[MessageQueue]
     # This is only non empty on driver node,
     # the peer worker process i writes to MQ
     # `peer_worker_response_mqs[i]`
-    peer_worker_response_mqs: list[MessageQueue | None]
-    death_writer: Connection | None = None
+    peer_worker_response_mqs: list[Optional[MessageQueue]]
+    death_writer: Optional[Connection] = None
 
     @classmethod
     def from_unready_handle(
         cls,
         unready_handle: UnreadyWorkerProcHandle,
-        worker_response_mq: MessageQueue | None,
-        peer_worker_response_mqs: list[MessageQueue | None],
+        worker_response_mq: Optional[MessageQueue],
+        peer_worker_response_mqs: list[Optional[MessageQueue]],
     ) -> "WorkerProcHandle":
         return cls(
             proc=unready_handle.proc,
@@ -601,8 +601,8 @@ class WorkerProc:
     """Wrapper that runs one Worker in a separate process."""
 
     READY_STR = "READY"
-    rpc_broadcast_mq: MessageQueue | None
-    worker_response_mq: MessageQueue | None
+    rpc_broadcast_mq: Optional[MessageQueue]
+    worker_response_mq: Optional[MessageQueue]
 
     def _init_message_queues(
         self, input_shm_handle: Handle, vllm_config: VllmConfig
@@ -759,7 +759,7 @@ class WorkerProc:
         handles: dict[str, Any], proc_handle: UnreadyWorkerProcHandle
     ) -> WorkerProcHandle:
         response_handle = handles["handle"]
-        worker_response_mq: MessageQueue | None = None
+        worker_response_mq: Optional[MessageQueue] = None
         if len(response_handle.local_reader_ranks) > 0:
             worker_response_mq = MessageQueue.create_from_handle(response_handle, 0)
         peer_response_handles = handles["peer_response_handles"]
@@ -785,7 +785,7 @@ class WorkerProc:
         )
 
         pipes = {handle.ready_pipe: handle for handle in unready_proc_handles}
-        ready_proc_handles: list[WorkerProcHandle | None] = [None] * len(
+        ready_proc_handles: list[Optional[WorkerProcHandle]] = [None] * len(
             unready_proc_handles
         )
         while pipes:
@@ -1034,7 +1034,7 @@ class WorkerProc:
 
     def _execute_worker_rpc(
         self,
-        rpc_request: tuple[str | bytes, tuple[Any, ...], dict[str, Any], int | None],
+        rpc_request: tuple[Union[str, bytes], tuple[Any, ...], dict[str, Any], Optional[int]],
     ) -> None:
         """Execute one RPC in a separate frame from the dequeue loop."""
         method, args, kwargs, output_rank = rpc_request

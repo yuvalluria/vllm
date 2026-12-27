@@ -4,7 +4,7 @@
 
 import typing
 from collections.abc import Callable, Iterable
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 from torch import nn
@@ -76,7 +76,7 @@ class FP32ReplicatedLinear(ReplicatedLinear):
     def forward(
         self,
         x: torch.Tensor,
-    ) -> torch.Tensor | tuple[torch.Tensor, Parameter | None]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, Optional[Parameter]]:
         assert self.params_dtype == torch.float32
         return super().forward(x.to(torch.float32))
 
@@ -88,7 +88,7 @@ class Step3p5MLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
     ) -> None:
@@ -140,22 +140,22 @@ class Step3p5Attention(nn.Module):
         num_heads: int,
         num_kv_heads: int,
         max_position: int = 4096 * 32,
-        head_dim: int | None = None,
+        head_dim: Optional[int] = None,
         rms_norm_eps: float = 1e-06,
         qkv_bias: bool = False,
-        rope_theta: float | list[float] | None = 10000,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        rope_theta: Union[float, list][float] | None = 10000,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         rope_scaling: dict[str, Any] | None = None,
         prefix: str = "",
         attn_type: str = AttentionType.DECODER,
         # Step3p5 specific args
-        sliding_window: int | None = None,
+        sliding_window: Optional[int] = None,
         use_head_wise_attn_gate: bool = False,
         layer_types: list[str] | None = None,
         use_rope_layers: list[bool] | None = None,
         yarn_only_types: list[str] | None = None,
-        swa_num_attention_heads: int | None = None,
+        swa_num_attention_heads: Optional[int] = None,
         partial_rotary_factor: float = 1.0,
     ):
         super().__init__()
@@ -587,8 +587,8 @@ class Step3p5Model(nn.Module):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
@@ -615,7 +615,7 @@ class Step3p5Model(nn.Module):
         config = self.config
         assert config.num_attention_groups > 1, "Only support GQA"
         qkv_params_mapping: list[tuple[str, str, float, float]] = []
-        stacked_params_mapping: list[tuple[str, str, str | int]] = [
+        stacked_params_mapping: list[tuple[str, str, Union[str, int]]] = [
             # (param_name, shard_name, shard_id)
             ("qkv_proj", "q_proj", "q"),
             ("qkv_proj", "k_proj", "k"),
@@ -917,7 +917,7 @@ class Step3p5ForCausalLM(nn.Module, SupportsPP, MixtureOfExperts):
 
         # Set MoE hyperparameters
         self.moe_layers: list[MoERunner] = []
-        example_layer: FusedMoEBlock | None = None
+        example_layer: Optional[FusedMoEBlock] = None
         for layer in self.model.layers:
             if isinstance(layer, PPMissingLayer):
                 continue
@@ -941,8 +941,8 @@ class Step3p5ForCausalLM(nn.Module, SupportsPP, MixtureOfExperts):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ):
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds

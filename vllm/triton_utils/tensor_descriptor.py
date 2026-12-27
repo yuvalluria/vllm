@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 
-def use_tensor_descriptor(override: bool | None = None) -> bool:
+def use_tensor_descriptor(override: Optional[bool] = None) -> bool:
     """Tri-state VLLM_TRITON_USE_TD: unset=auto (on for XPU), 1/0=force on/off."""
     from vllm import envs
     from vllm.platforms import current_platform

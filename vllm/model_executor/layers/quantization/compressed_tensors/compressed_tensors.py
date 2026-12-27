@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from functools import partial
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal, cast
 
 import torch
 from compressed_tensors.config import CompressionFormat, SparsityCompressionConfig
@@ -89,8 +89,8 @@ class CompressedTensorsConfig(QuantizationConfig):
         kv_cache_scheme: dict[str, Any] | None = None,
         config: dict[str, Any] | None = None,
         transform_config: dict[str, Any] | None = None,
-        total_num_heads: int | None = None,
-        total_num_kv_heads: int | None = None,
+        total_num_heads: Optional[int] = None,
+        total_num_kv_heads: Optional[int] = None,
     ):
         super().__init__()
         self.ignore = ignore
@@ -134,7 +134,7 @@ class CompressedTensorsConfig(QuantizationConfig):
         - Regex patterns: "re:.*proj" -> preserved (starts with "re:")
         """
 
-        def _map_target(target: str) -> str | None:
+        def _map_target(target: str) -> Optional[str]:
             is_layer_path = "." in target and not target.startswith("re:")
             if is_layer_path:
                 return hf_to_vllm_mapper._map_name(target)
@@ -155,7 +155,7 @@ class CompressedTensorsConfig(QuantizationConfig):
         self,
         layer: torch.nn.Module,
         prefix: str,
-    ) -> "QuantizeMethodBase | None":
+    ) -> "Optional[QuantizeMethodBase]":
         if isinstance(layer, LinearBase):
             # collect schemes
             quant_scheme = self.get_scheme(layer=layer, layer_name=prefix)
@@ -661,9 +661,9 @@ class CompressedTensorsConfig(QuantizationConfig):
     @staticmethod
     def _is_wNa8o8_int(
         weight_quant: QuantizationArgs,
-        input_quant: QuantizationArgs | None,
-        output_quant: QuantizationArgs | None,
-        format: str | None,
+        input_quant: Optional[QuantizationArgs],
+        output_quant: Optional[QuantizationArgs],
+        format: Optional[str],
     ) -> bool:
         """Weight N-bit INT (pack-quantized for sub-byte, int-quantized for 8-bit)
         with static per-tensor INT8 input/output activation quant, applied as a float
@@ -699,8 +699,8 @@ class CompressedTensorsConfig(QuantizationConfig):
     @staticmethod
     def _is_wNaM_int(
         weight_quant: QuantizationArgs,
-        input_quant: QuantizationArgs | None,
-        format: str | None,
+        input_quant: Optional[QuantizationArgs],
+        format: Optional[str],
     ) -> bool:
         """Weight N-bit INT with symmetric dynamic INT activation quant
         via Humming kernel."""
@@ -735,9 +735,9 @@ class CompressedTensorsConfig(QuantizationConfig):
         self,
         weight_quant: QuantizationArgs,
         input_quant: QuantizationArgs,
-        output_quant: QuantizationArgs | None = None,
-        format: str | None = None,
-        layer_name: str | None = None,
+        output_quant: Optional[QuantizationArgs] = None,
+        format: Optional[str] = None,
+        layer_name: Optional[str] = None,
     ) -> "CompressedTensorsScheme":
         # use the per-layer format if defined, otherwise, use global format
         format = format if format is not None else self.quant_format
@@ -893,8 +893,8 @@ class CompressedTensorsConfig(QuantizationConfig):
         )
 
     def get_scheme(
-        self, layer: torch.nn.Module, layer_name: str | None = None
-    ) -> "CompressedTensorsScheme | None":
+        self, layer: torch.nn.Module, layer_name: Optional[str] = None
+    ) -> "Optional[CompressedTensorsScheme]":
         """
         compressed-tensors supports non uniform in the following way:
 
@@ -942,16 +942,16 @@ class CompressedTensorsConfig(QuantizationConfig):
         return scheme
 
     def get_scheme_dict(
-        self, layer: torch.nn.Module, layer_name: str | None = None
-    ) -> dict[str, QuantizationArgs | str | None] | None:
+        self, layer: torch.nn.Module, layer_name: Optional[str] = None
+    ) -> dict[str, Union[QuantizationArgs, Optional][str]] | None:
         """
         Extract the QuantizationArgs for a given layer.
 
         Returns:
             dict with {
                 "weights": QuantizationArgs,
-                "input_activations": QuantizationArgs | None,
-                "format": str | None
+                "input_activations": Optional[QuantizationArgs],
+                "format": Optional[str]
             } | None
         """
         # TODO (@kylesayrs): support ignore module names with ct matching utils
@@ -1024,7 +1024,7 @@ class CompressedTensorsLinearMethod(LinearMethodBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ):
         """
         Use the output of create_weights and the CompressedTensorsScheme

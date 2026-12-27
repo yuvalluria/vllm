@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Any
+from typing import Optional, Any
 
 from transformers import PretrainedConfig, Qwen3Config
 from transformers.models.whisper.configuration_whisper import WhisperConfig
@@ -16,11 +16,11 @@ class MossTranscribeDiarizeConfig(PretrainedConfig):
 
     def __init__(
         self,
-        text_config: dict[str, Any] | Qwen3Config | None = None,
-        audio_config: dict[str, Any] | WhisperConfig | None = None,
+        text_config: dict[str, Any] | Optional[Qwen3Config] = None,
+        audio_config: dict[str, Any] | Optional[WhisperConfig] = None,
         audio_token_id: int = 151671,
         audio_merge_size: int = 4,
-        adaptor_input_dim: int | None = None,
+        adaptor_input_dim: Optional[int] = None,
         tie_word_embeddings: bool = True,
         **kwargs: Any,
     ) -> None:

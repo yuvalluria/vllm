@@ -9,7 +9,7 @@ sparse engine does not have to subclass the dense one.
 """
 
 from dataclasses import asdict, dataclass, field
-from typing import TYPE_CHECKING, Protocol
+from typing import Optional, Union, TYPE_CHECKING, Protocol
 
 import pybase64 as base64
 import torch
@@ -30,11 +30,11 @@ from vllm.distributed.weight_transfer.packed_tensor import (
 
 def decode_nccl_unique_id(
     *,
-    master_address: str | None,
-    master_port: int | None,
-    nccl_unique_id_b64: str | None,
+    master_address: Optional[str],
+    master_port: Optional[int],
+    nccl_unique_id_b64: Optional[str],
     ctx: str,
-) -> bytes | None:
+) -> Optional[bytes]:
     """Validate the rendezvous mode and decode a pre-shared unique id."""
     has_uid = bool(nccl_unique_id_b64)
     has_addr = master_address is not None
@@ -92,11 +92,11 @@ class NCCLWeightTransferInitInfo(WeightTransferInitInfo):
     other collective or all ranks deadlock.
     """
 
-    master_address: str | None = None
-    master_port: int | None = None
+    master_address: Optional[str] = None
+    master_port: Optional[int] = None
     rank_offset: int
     world_size: int
-    nccl_unique_id_b64: str | None = field(default=None, repr=False)
+    nccl_unique_id_b64: Optional[str] = field(default=None, repr=False)
     packed: bool = False
     packed_buffer_size_bytes: int = DEFAULT_PACKED_BUFFER_SIZE_BYTES
     packed_num_buffers: int = DEFAULT_PACKED_NUM_BUFFERS
@@ -105,7 +105,7 @@ class NCCLWeightTransferInitInfo(WeightTransferInitInfo):
         _ = self.nccl_unique_id_bytes
 
     @property
-    def nccl_unique_id_bytes(self) -> bytes | None:
+    def nccl_unique_id_bytes(self) -> Optional[bytes]:
         return decode_nccl_unique_id(
             master_address=self.master_address,
             master_port=self.master_port,
@@ -220,7 +220,7 @@ def worker_init_process_group(
 
 
 def trainer_init(
-    init_info: NCCLRendezvous | dict,
+    init_info: Union[NCCLRendezvous, dict],
 ) -> "PyNcclCommunicator":
     """
     Initialize NCCL process group for trainer-side weight transfer.

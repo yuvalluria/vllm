@@ -40,10 +40,10 @@ class MoriPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
     def num_dispatchers(self):
         return self.num_dispatchers_
 
-    def max_num_tokens_per_rank(self) -> int | None:
+    def max_num_tokens_per_rank(self) -> Optional[int]:
         return self.max_tokens_per_rank
 
-    def topk_indices_dtype(self) -> torch.dtype | None:
+    def topk_indices_dtype(self) -> torch.Optional[dtype]:
         return torch.int32
 
     def supports_async(self) -> bool:
@@ -55,7 +55,7 @@ class MoriPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         quant_config: FusedMoEQuantConfig,
         defer_input_quant: bool = False,

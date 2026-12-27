@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """Rotary Positional Embeddings."""
 
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -35,7 +35,7 @@ def get_rope(
     max_position: int,
     is_neox_style: bool = True,
     rope_parameters: dict[str, Any] | None = None,
-    dtype: torch.dtype | None = None,
+    dtype: torch.Optional[dtype] = None,
     dual_chunk_attention_config: dict[str, Any] | None = None,
 ) -> RotaryEmbedding:
     if dtype is None:

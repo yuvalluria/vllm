@@ -30,7 +30,7 @@ compatible with HuggingFace weights."""
 import math
 from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from functools import partial
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 import torch
@@ -173,7 +173,7 @@ class Glm4vImageEmbeddingInputs(TensorSchema):
     image_grid_thw: Annotated[torch.Tensor, TensorShape("n", 3)]
 
 
-Glm4vImageInputs: TypeAlias = Glm4vImagePixelInputs | Glm4vImageEmbeddingInputs
+Glm4vImageInputs: TypeAlias = Union[Glm4vImagePixelInputs, Glm4vImageEmbeddingInputs]
 
 
 class Glm4vVideoPixelInputs(TensorSchema):
@@ -209,7 +209,7 @@ class Glm4vVideoEmbeddingInputs(TensorSchema):
     video_grid_thw: Annotated[torch.Tensor, TensorShape("f", 3)]
 
 
-Glm4vVideoInputs: TypeAlias = Glm4vVideoPixelInputs | Glm4vVideoEmbeddingInputs
+Glm4vVideoInputs: TypeAlias = Union[Glm4vVideoPixelInputs, Glm4vVideoEmbeddingInputs]
 
 # ==== Vision Encoder ==== #
 
@@ -220,7 +220,7 @@ class Glm4vVisionMLP(nn.Module):
         in_features: int,
         hidden_features: int,
         bias: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -277,7 +277,7 @@ class Glm4vVisionAttention(nn.Module):
         embed_dim: int,
         num_heads: int,
         projection_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -350,7 +350,7 @@ class Glm4vVisionAttention(nn.Module):
         cu_seqlens: torch.Tensor,
         rotary_pos_emb_cos: torch.Tensor,
         rotary_pos_emb_sin: torch.Tensor,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
     ) -> torch.Tensor:
         # [s, b, c] --> [s, b, head * 3 * head_dim]
         x, _ = self.qkv(x)
@@ -389,7 +389,7 @@ class Glm4vVisionBlock(nn.Module):
         num_heads: int,
         mlp_hidden_dim: int,
         norm_layer: Callable[[int], nn.Module] | None = None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -418,7 +418,7 @@ class Glm4vVisionBlock(nn.Module):
         cu_seqlens: torch.Tensor,
         rotary_pos_emb_cos: torch.Tensor,
         rotary_pos_emb_sin: torch.Tensor,
-        max_seqlen: int | None = None,  # Only used for Flash Attention
+        max_seqlen: Optional[int] = None,  # Only used for Flash Attention
     ) -> torch.Tensor:
         x_attn = self.attn(
             self.norm1(x),
@@ -467,7 +467,7 @@ class Glm4vPatchMerger(nn.Module):
         self,
         d_model: int,
         context_dim: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         bias: bool = False,
         prefix: str = "",
     ) -> None:
@@ -622,7 +622,7 @@ class Glm4vVisionTransformer(nn.Module):
         text_config: Glm4vTextConfig,
         vision_config: Glm4vVisionConfig,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -748,7 +748,7 @@ class Glm4vVisionTransformer(nn.Module):
     def compute_attn_mask_seqlen(
         self,
         cu_seqlens: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         max_seqlen = None
         if self.attn_backend in {
             AttentionBackendEnum.FLASH_ATTN,
@@ -827,11 +827,11 @@ class Glm4vVisionTransformer(nn.Module):
         self,
         grid_thw_list: list[list[int]],
         *,
-        max_batch_size: int | None = None,
-        max_frames_per_batch: int | None = None,
-        max_seqlen_override: int | None = None,
-        device: torch.device | None = None,
-    ) -> dict[str, torch.Tensor | None]:
+        max_batch_size: Optional[int] = None,
+        max_frames_per_batch: Optional[int] = None,
+        max_seqlen_override: Optional[int] = None,
+        device: torch.Optional[device] = None,
+    ) -> dict[str, torch.Optional[Tensor]]:
         """Compute encoder metadata from grid_thw_list.
 
         Shared by the eager forward path, CUDA graph capture, and
@@ -853,7 +853,7 @@ class Glm4vVisionTransformer(nn.Module):
         if device is None:
             device = self.device
 
-        metadata: dict[str, torch.Tensor | None] = {}
+        metadata: dict[str, torch.Optional[Tensor]] = {}
 
         # Positional embeddings
         metadata["pos_embeds"] = self.pos_embeds_interpolate(grid_thw_list)
@@ -921,7 +921,7 @@ class Glm4vVisionTransformer(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        grid_thw: torch.Tensor | list[list[int]],
+        grid_thw: torch.Union[Tensor, list][list[int]],
         *,
         encoder_metadata: dict[str, torch.Tensor] | None = None,
     ) -> torch.Tensor:
@@ -965,7 +965,7 @@ class Glm4vVisionTransformer(nn.Module):
 
 
 class Glm4vProcessingInfo(BaseProcessingInfo):
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": 1}
 
     def get_image_processor(self, **kwargs: object) -> Glm4vImageProcessor:
@@ -974,7 +974,7 @@ class Glm4vProcessingInfo(BaseProcessingInfo):
     def get_video_processor(self, **kwargs: object) -> Glm4vVideoProcessor:
         return self.get_hf_processor(**kwargs).video_processor
 
-    def _get_processor_class_name(self) -> str | None:
+    def _get_processor_class_name(self) -> Optional[str]:
         return get_processor_cls_name_from_config(
             convert_model_repo_to_path(self.ctx.model_config.model),
             revision=self.ctx.model_config.revision,
@@ -1103,7 +1103,7 @@ class Glm4vProcessingInfo(BaseProcessingInfo):
             )
         size = image_processor_config["size"]
         if override_size := mm_kwargs.get("size"):
-            size = size | override_size
+            size = Union[size, override_size]
 
         return self._get_longest_edge(size, "GLM4V image processor size")
 
@@ -1118,7 +1118,7 @@ class Glm4vProcessingInfo(BaseProcessingInfo):
         )
         size = video_processor_config["size"]
         if override_size := mm_kwargs.get("size"):
-            size = size | override_size
+            size = Union[size, override_size]
 
         return self._get_longest_edge(size, "GLM4V video processor size")
 
@@ -1510,7 +1510,7 @@ class Glm4vDummyInputsBuilder(BaseDummyInputsBuilder[Glm4vProcessingInfo]):
         height: int,
         num_frames: int,
         num_videos: int,
-        overrides: VideoDummyOptions | None = None,
+        overrides: Optional[VideoDummyOptions] = None,
     ) -> list[VideoItem]:
         # GLM 4.6V requires at least 2 frames
         num_frames = max(num_frames, 2)
@@ -1782,7 +1782,7 @@ class Glm4vForConditionalGeneration(
     supports_tower_connector_lora = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|begin_of_image|><|image|><|end_of_image|>"
         if modality.startswith("video"):
@@ -1835,7 +1835,7 @@ class Glm4vForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Glm4vImageInputs | None:
+    ) -> Optional[Glm4vImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -1860,7 +1860,7 @@ class Glm4vForConditionalGeneration(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> Glm4vVideoInputs | None:
+    ) -> Optional[Glm4vVideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_embeds = kwargs.pop("video_embeds", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)
@@ -2197,7 +2197,7 @@ class Glm4vForConditionalGeneration(
         return self.visual(pixel_values, grid_thw)
 
     def _parse_and_validate_multimodal_inputs(self, **kwargs: object) -> dict:
-        mm_input_by_modality: dict[str, Glm4vImageInputs | Glm4vVideoInputs | None] = {}
+        mm_input_by_modality: dict[str, Union[Glm4vImageInputs, Optional][Glm4vVideoInputs]] = {}
 
         # Preserve the order of modalities if there are multiple of them
         # from the order of kwargs.
@@ -2218,7 +2218,7 @@ class Glm4vForConditionalGeneration(
                 )
         return mm_input_by_modality
 
-    def embed_multimodal(self, **kwargs: object) -> MultiModalEmbeddings | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[MultiModalEmbeddings]:
         mm_input_by_modality = self._parse_and_validate_multimodal_inputs(**kwargs)
         if not mm_input_by_modality:
             return None
@@ -2326,12 +2326,12 @@ class Glm4vForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for GLM-4V.
 
         Args:
@@ -2361,7 +2361,7 @@ class Glm4vForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

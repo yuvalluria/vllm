@@ -4,7 +4,7 @@
 import os
 import socket
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Literal, overload
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal, overload
 
 import regex as re
 import torch
@@ -89,7 +89,7 @@ class EPLBConfig:
     policy: EPLBPolicyOption = "default"
     """The policy type for expert parallel load balancing (EPLB)."""
 
-    communicator: EPLBCommunicatorBackend | None = None
+    communicator: Optional[EPLBCommunicatorBackend] = None
     """
     Backend for EPLB expert weight communication:
     - "torch_nccl": Use torch.distributed on the device process group
@@ -136,7 +136,7 @@ class ParallelConfig:
     data_parallel_rank: int = Field(default=0, ge=0)
     """Rank of the data parallel group. The runtime check at
     ``__post_init__`` further bounds this by ``data_parallel_size``."""
-    data_parallel_rank_local: int | None = None
+    data_parallel_rank_local: Optional[int] = None
     """Local rank of the data parallel group, set only in SPMD mode."""
     data_parallel_master_ip: str = "127.0.0.1"
     """IP of the data parallel master."""
@@ -162,11 +162,11 @@ class ParallelConfig:
     between local data parallel ranks, but an external LB balances
     between vLLM nodes/replicas. Set explicitly in conjunction with
     --data-parallel-start-rank."""
-    is_moe_model: bool | None = None
+    is_moe_model: Optional[bool] = None
     """Whether the deployed model is MoE (if known)."""
     enable_expert_parallel: bool = False
     """Use expert parallelism instead of tensor parallelism for MoE layers."""
-    enable_batch_sharded_sampling: bool | None = None
+    enable_batch_sharded_sampling: Optional[bool] = None
     """Use sharded sampling across tensor parallel ranks. Each rank samples
     a slice of the batch instead of every rank sampling all of it. Currently
     defaults to False if not set. Enabling it explicitly raises when the config
@@ -206,7 +206,7 @@ class ParallelConfig:
     - "flashinfer_nvlink_one_sided": Use flashinfer high-throughput a2a kernels
     - "flashinfer_nvlink_two_sided": Use flashinfer two-sided kernels for mnnvl"""
 
-    max_parallel_loading_workers: int | None = Field(default=None, ge=1)
+    max_parallel_loading_workers: Optional[int] = Field(default=None, ge=1)
     """Maximum number of parallel loading workers when loading model
     sequentially in multiple batches. To avoid RAM OOM when using tensor
     parallel and large models."""
@@ -233,7 +233,7 @@ class ParallelConfig:
     threshold, microbatching will be used. Otherwise, the request will be
     processed in a single batch."""
 
-    disable_nccl_for_dp_synchronization: bool | None = None
+    disable_nccl_for_dp_synchronization: Optional[bool] = None
     """Forces the dp synchronization logic in vllm/v1/worker/dp_utils.py 
     to use Gloo instead of NCCL for its all reduce.
 
@@ -243,14 +243,14 @@ class ParallelConfig:
     ray_workers_use_nsight: bool = False
     """Whether to profile Ray workers with nsight, see https://docs.ray.io/en/latest/ray-observability/user-guides/profiling.html#profiling-nsight-profiler."""
 
-    ray_runtime_env: RuntimeEnv | None = None
+    ray_runtime_env: Optional[RuntimeEnv] = None
     """Ray runtime environment to pass to distributed workers."""
 
-    placement_group: PlacementGroup | None = None
+    placement_group: Optional[PlacementGroup] = None
     """ray distributed model workers placement group."""
 
     distributed_executor_backend: (
-        str | DistributedExecutorBackend | type[Executor] | None
+        Union[str, DistributedExecutorBackend] | type[Executor] | None
     ) = None
     """
     Backend to use for distributed model workers, either "ray" or "mp"
@@ -323,13 +323,13 @@ class ParallelConfig:
     checks, and final CUDA device selection when needed. When None,
     logical IDs map to visible device IDs in order."""
 
-    distributed_timeout_seconds: int | None = None
+    distributed_timeout_seconds: Optional[int] = None
     """Timeout in seconds for distributed operations (e.g., init_process_group).
     If set, this value is passed to torch.distributed.init_process_group as the
     timeout parameter. If None, PyTorch's default timeout is used (600s for NCCL).
     Increase this for multi-node setups where model downloads may be slow."""
 
-    cpu_distributed_timeout_seconds: int | None = None
+    cpu_distributed_timeout_seconds: Optional[int] = None
     """Timeout (in seconds) for cpu communication groups. If None, PyTorch's
     default timeout is used (1800s for gloo)."""
 
@@ -360,7 +360,7 @@ class ParallelConfig:
     and will be deprecated when PCP is fully supported.
 
     """
-    dcp_comm_backend: DCPCommBackend | None = None
+    dcp_comm_backend: Optional[DCPCommBackend] = None
     """Communication backend for Decode Context Parallel (DCP).
     - "ag_rs": AllGather + ReduceScatter (existing behavior)
     - "a2a": All-to-All exchange of partial outputs + LSE, then
@@ -371,7 +371,7 @@ class ParallelConfig:
     overrides it via [`set_dcp_defaults`][vllm.config.ParallelConfig.set_dcp_defaults].
     """
 
-    dcp_q_replicate: bool | None = None
+    dcp_q_replicate: Optional[bool] = None
     """Replicate the MLA query projection within each DCP group so decode can skip the
     query all-gather.
 
@@ -614,7 +614,7 @@ class ParallelConfig:
 
         return answer
 
-    def _pick_stateless_dp_port(self) -> tuple[int, socket.socket | None]:
+    def _pick_stateless_dp_port(self) -> tuple[int, socket.Optional[socket]]:
         """Return ``(port, listen_socket)`` for DP group init.
 
         With a coord store, rank 0 binds a socket and publishes the port;
@@ -651,7 +651,7 @@ class ParallelConfig:
     ) -> tuple[ProcessGroup, Store]: ...
     def stateless_init_dp_group(
         self, return_store: bool = False
-    ) -> ProcessGroup | tuple[ProcessGroup, Store]:
+    ) -> Union[ProcessGroup, tuple][ProcessGroup, Store]:
         # NOTE: In high-concurrency scenarios multiple processes
         # can pick the same (currently free) port through a race
         # condition when calling `get_open_port()`. When the first
@@ -666,7 +666,7 @@ class ParallelConfig:
         )
 
         max_retries = 5
-        last_exc: Exception | None = None
+        last_exc: Optional[Exception] = None
         for _ in range(max_retries):
             try:
                 port, listen_socket = self._pick_stateless_dp_port()

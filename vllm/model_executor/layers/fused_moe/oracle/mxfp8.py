@@ -87,7 +87,7 @@ def _select_kernel_cls(
         if config.moe_parallel_config.use_batched_activation_format
         else mk.FusedMoEActivationFormat.Standard
     )
-    last_reason: str | None = None
+    last_reason: Optional[str] = None
     for cls in _mxfp8_backend_to_kernel_cls(backend):
         supported, reason = cls.is_supported_config(
             cls,

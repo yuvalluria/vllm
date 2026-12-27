@@ -80,8 +80,8 @@ class Step3p7ForConditionalGeneration(Step3VLForConditionalGeneration):
         )
 
     def _get_vision_model_output(
-        self, input_tensor: torch.Tensor | None
-    ) -> torch.Tensor | None:
+        self, input_tensor: torch.Optional[Tensor]
+    ) -> torch.Optional[Tensor]:
         if input_tensor is None:
             return None
         if self.use_data_parallel:

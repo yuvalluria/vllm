@@ -11,7 +11,7 @@ import importlib
 import os
 from collections.abc import Callable
 from enum import Enum
-from typing import Any, NoReturn
+from typing import Optional, Any, NoReturn
 
 import torch
 
@@ -35,7 +35,7 @@ _DEEPGEMM_BLACKWELL_EXCLUDED_MODEL_TYPES: set[str] = {
 PAGED_MQA_PAGE_SIZES = (32, 64)
 
 
-def should_auto_disable_deep_gemm(model_type: str | None) -> bool:
+def should_auto_disable_deep_gemm(model_type: Optional[str]) -> bool:
     """Check if DeepGemm should be auto-disabled for this model on Blackwell.
 
     Returns True if the model is known to have accuracy degradation with
@@ -337,8 +337,8 @@ def get_mk_alignment_for_contiguous_layout() -> list[int]:
 
 
 def get_theoretical_mk_alignment_for_contiguous_layout(
-    expected_m: int | None = None,
-    num_groups: int | None = None,
+    expected_m: Optional[int] = None,
+    num_groups: Optional[int] = None,
 ) -> int:
     """Per-call optimal M alignment for grouped contiguous GEMMs.
 
@@ -513,7 +513,7 @@ def transform_sf_into_required_layout(*args, **kwargs):
 
 
 def fp8_fp4_mqa_logits(
-    q: tuple[torch.Tensor, torch.Tensor | None],
+    q: tuple[torch.Tensor, torch.Optional[Tensor]],
     kv: tuple[torch.Tensor, torch.Tensor],
     weights: torch.Tensor,
     cu_seqlen_ks: torch.Tensor,
@@ -584,7 +584,7 @@ def get_paged_mqa_logits_metadata(
     context_lens: torch.Tensor,
     block_size: int,
     num_sms: int,
-    indices: torch.Tensor | None = None,
+    indices: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Build scheduling metadata for paged MQA logits.
 
@@ -611,7 +611,7 @@ def get_paged_mqa_logits_metadata(
 
 
 def fp8_fp4_paged_mqa_logits(
-    q: tuple[torch.Tensor, torch.Tensor | None],
+    q: tuple[torch.Tensor, torch.Optional[Tensor]],
     kv_cache: torch.Tensor,
     weights: torch.Tensor,
     context_lens: torch.Tensor,
@@ -619,7 +619,7 @@ def fp8_fp4_paged_mqa_logits(
     schedule_metadata: torch.Tensor,
     max_model_len: int,
     clean_logits: bool,
-    indices: torch.Tensor | None = None,
+    indices: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Compute MQA logits using a paged KV-cache.
 
@@ -759,7 +759,7 @@ def calc_diff(x: torch.Tensor, y: torch.Tensor):
 def should_use_deepgemm_for_fp8_linear(
     output_dtype: torch.dtype,
     weight_shape: tuple[int, int],
-    supports_deep_gemm: bool | None = None,
+    supports_deep_gemm: Optional[bool] = None,
 ):
     if supports_deep_gemm is None:
         supports_deep_gemm = is_deep_gemm_supported()

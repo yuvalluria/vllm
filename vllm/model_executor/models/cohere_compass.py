@@ -27,7 +27,7 @@ import math
 from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from functools import lru_cache, partial
 from itertools import islice
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import einops
 import numpy as np
@@ -394,7 +394,7 @@ class Cohere_VLImageEmbeddingInputs(TensorSchema):
 
 
 Cohere_VLImageInputs: TypeAlias = (
-    Cohere_VLImagePixelInputs | Cohere_VLImageEmbeddingInputs
+    Union[Cohere_VLImagePixelInputs, Cohere_VLImageEmbeddingInputs]
 )
 
 
@@ -404,7 +404,7 @@ class Cohere_VisionAttention(nn.Module):
         embed_dim: int,
         num_heads: int,
         projection_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -459,7 +459,7 @@ class Cohere_VisionAttention(nn.Module):
         rotary_pos_emb_sin: torch.Tensor,
         max_seqlen: torch.Tensor,  # Only used for Flash Attention
         # Only used for FlashInfer CuDNN backend.
-        sequence_lengths: torch.Tensor | None,
+        sequence_lengths: torch.Optional[Tensor],
     ) -> torch.Tensor:
         # [s, b, c] --> [s, b, head * 3 * head_dim]
         x, _ = self.qkv(x)
@@ -548,7 +548,7 @@ class Cohere_VisionMLP(nn.Module):
         hidden_features: int,
         bias: bool = False,
         act_fn: Callable[[torch.Tensor], torch.Tensor] = F.silu,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -586,7 +586,7 @@ class Cohere_VisionBlock(nn.Module):
         mlp_hidden_dim: int,
         act_fn: Callable[[torch.Tensor], torch.Tensor] = F.silu,
         norm_layer: Callable[[int], nn.Module] | None = None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -640,7 +640,7 @@ class Cohere_VisionPatchMerger(nn.Module):
         norm_layer: Callable[[int], nn.Module] | None = None,
         spatial_merge_size: int = 2,
         use_postshuffle_norm: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -697,7 +697,7 @@ class Cohere_VisionTransformer(nn.Module):
         self,
         vision_config: CohereCompassVisionConfig,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -873,11 +873,11 @@ class Cohere_VisionTransformer(nn.Module):
         self,
         grid_thw_list: list[list[int]],
         *,
-        max_batch_size: int | None = None,
-        max_frames_per_batch: int | None = None,
-        max_seqlen_override: int | None = None,
-        device: torch.device | None = None,
-    ) -> dict[str, torch.Tensor | None]:
+        max_batch_size: Optional[int] = None,
+        max_frames_per_batch: Optional[int] = None,
+        max_seqlen_override: Optional[int] = None,
+        device: torch.Optional[device] = None,
+    ) -> dict[str, torch.Optional[Tensor]]:
         """Compute encoder metadata from grid_thw_list.
 
         Shared by the eager forward path, CUDA graph capture, and
@@ -899,7 +899,7 @@ class Cohere_VisionTransformer(nn.Module):
         if device is None:
             device = self.device
 
-        metadata: dict[str, torch.Tensor | None] = {}
+        metadata: dict[str, torch.Optional[Tensor]] = {}
 
         # Positional embeddings
         metadata["pos_embeds"] = self.fast_pos_embed_interpolate(grid_thw_list)
@@ -968,7 +968,7 @@ class Cohere_VisionTransformer(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        grid_thw: torch.Tensor | list[list[int]],
+        grid_thw: torch.Union[Tensor, list][list[int]],
         *,
         encoder_metadata: dict[str, torch.Tensor] | None = None,
     ) -> torch.Tensor:
@@ -1048,7 +1048,7 @@ class CohereCompassMultiModalDataParser(MultiModalDataParser):
 
     def _parse_image_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[ImageItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[ImageItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             return DictEmbeddingItems(
@@ -1064,7 +1064,7 @@ class CohereCompassMultiModalDataParser(MultiModalDataParser):
 
 
 class CohereCompassProcessingInfo(BaseProcessingInfo):
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_mm_max_tokens_per_item(
@@ -1093,7 +1093,7 @@ class CohereCompassProcessingInfo(BaseProcessingInfo):
         return num_image_tokens
 
     def get_image_size_with_most_features(
-        self, max_pixels: int | None = None
+        self, max_pixels: Optional[int] = None
     ) -> ImageSize:
         # NOTE: Simply processing a huge size with _get_vision_info might not give a
         # size that maximizes the number of features, i.e., the number of (merged)
@@ -1119,7 +1119,7 @@ class CohereCompassProcessingInfo(BaseProcessingInfo):
             mm_kwargs = self.ctx.get_merged_mm_kwargs({})
             size = image_processor.size
             if override_size := mm_kwargs.get("size"):
-                size = size | override_size
+                size = Union[size, override_size]
             if (override_min_pixels := mm_kwargs.get("min_pixels")) is not None:
                 size = size | {"shortest_edge": override_min_pixels}
             if (override_max_pixels := mm_kwargs.get("max_pixels")) is not None:
@@ -1194,7 +1194,7 @@ class CohereCompassProcessingInfo(BaseProcessingInfo):
         mm_kwargs = self.ctx.get_merged_mm_kwargs(mm_kwargs)
         size = image_processor.size
         if override_size := mm_kwargs.get("size"):
-            size = size | override_size
+            size = Union[size, override_size]
         if (override_min_pixels := mm_kwargs.get("min_pixels")) is not None:
             size = size | {"shortest_edge": override_min_pixels}
         if (override_max_pixels := mm_kwargs.get("max_pixels")) is not None:
@@ -1338,7 +1338,7 @@ class CohereCompassForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|VISION_START|><|IMAGE_PAD|><|VISION_END|>"
         raise ValueError("Only image modality is supported")
@@ -1416,7 +1416,7 @@ class CohereCompassForConditionalGeneration(
     def _get_deepstack_input_embeds(
         self,
         num_tokens: int,
-    ) -> IntermediateTensors | None:
+    ) -> Optional[IntermediateTensors]:
         if not getattr(self, "deepstack_input_embeds", None):
             return None  # If vision tower is skipped
         if num_tokens > self.deepstack_input_embeds[0].size(0):
@@ -1694,7 +1694,7 @@ class CohereCompassForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Cohere_VLImageInputs | None:
+    ) -> Optional[Cohere_VLImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -1915,7 +1915,7 @@ class CohereCompassForConditionalGeneration(
 
         return tuple(mm_embeddings_out), positions, mrope_positions_delta
 
-    def embed_multimodal(self, **kwargs: object) -> MultiModalEmbeddings | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[MultiModalEmbeddings]:
         mm_input_by_modality = self._parse_and_validate_multimodal_inputs(**kwargs)
         if not mm_input_by_modality:
             return None
@@ -1982,9 +1982,9 @@ class CohereCompassForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self._embed_text_input_ids(
             input_ids,
@@ -2022,12 +2022,12 @@ class CohereCompassForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for Cohere Compass.
 
         Args:
@@ -2075,7 +2075,7 @@ class CohereCompassForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
@@ -2121,9 +2121,9 @@ class CohereCompassAttention(nn.Module):
     def __init__(
         self,
         config,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        max_position_embeddings: int | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        max_position_embeddings: Optional[int] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -2204,9 +2204,9 @@ class CohereCompassDecoderLayer(nn.Module):
     def __init__(
         self,
         config,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        max_position_embeddings: int | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        max_position_embeddings: Optional[int] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -2232,7 +2232,7 @@ class CohereCompassDecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         residual = hidden_states
         hidden_states, residual = self.input_layernorm(hidden_states, residual)
@@ -2291,12 +2291,12 @@ class CohereCompassTextModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        deepstack_input_embeds: IntermediateTensors | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        deepstack_input_embeds: Optional[IntermediateTensors] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             hidden_states = (
                 inputs_embeds

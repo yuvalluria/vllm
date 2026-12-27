@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING, ClassVar, cast
+from typing import Optional, TYPE_CHECKING, ClassVar, cast
 
 import torch
 
@@ -132,10 +132,10 @@ class DeepseekV4FlashMLAAttention(DeepseekV4Attention):
 
         assert isinstance(attn_metadata, dict)
         flashmla_metadata = cast(
-            DeepseekV4FlashMLAMetadata | None, attn_metadata.get(self.prefix)
+            Optional[DeepseekV4FlashMLAMetadata], attn_metadata.get(self.prefix)
         )
         swa_metadata = cast(
-            "DeepseekSparseSWAMetadata | None",
+            "Optional[DeepseekSparseSWAMetadata]",
             attn_metadata.get(self.swa_cache_layer.prefix),
         )
         assert swa_metadata is not None
@@ -174,9 +174,9 @@ class DeepseekV4FlashMLAAttention(DeepseekV4Attention):
     def _forward_decode(
         self,
         q: torch.Tensor,
-        kv_cache: torch.Tensor | None,  # Only used when compress_ratio > 1
+        kv_cache: torch.Optional[Tensor],  # Only used when compress_ratio > 1
         swa_metadata: "DeepseekSparseSWAMetadata",
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_only: bool,
         output: torch.Tensor,
     ) -> None:
@@ -267,10 +267,10 @@ class DeepseekV4FlashMLAAttention(DeepseekV4Attention):
         self,
         q: torch.Tensor,
         positions: torch.Tensor,
-        compressed_k_cache: torch.Tensor | None,  # Only used when compress_ratio > 1
+        compressed_k_cache: torch.Optional[Tensor],  # Only used when compress_ratio > 1
         swa_k_cache: torch.Tensor,
         output: torch.Tensor,
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_metadata: "DeepseekSparseSWAMetadata",
     ) -> None:
         swa_only = attn_metadata is None

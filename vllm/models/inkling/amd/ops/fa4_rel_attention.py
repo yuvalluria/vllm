@@ -11,7 +11,7 @@ are processed together and KV pages are gathered through vLLM's block table.
 from __future__ import annotations
 
 import os
-from typing import cast
+from typing import Optional, cast
 
 import torch
 
@@ -296,8 +296,8 @@ def inkling_fa4_rel_attention(
     rel_extent: int,
     rel_logits: torch.Tensor,
     num_splits: int = 32,
-    max_kv_len: int | None = None,
-    out: torch.Tensor | None = None,
+    max_kv_len: Optional[int] = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Paged varlen attention with Inkling's relative score modification."""
     del num_splits

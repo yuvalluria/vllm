@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import dataclass
-from typing import Any, ClassVar, cast
+from typing import Optional, Union, Any, ClassVar, cast
 
 import torch
 from torch import nn
@@ -42,7 +42,7 @@ def _prefer_two_stage_compressor() -> bool:
     return current_platform.is_rocm()
 
 
-def _get_c128_boundary(metadata: CommonAttentionMetadata) -> bool | None:
+def _get_c128_boundary(metadata: CommonAttentionMetadata) -> Optional[bool]:
     starts = metadata._num_computed_tokens_cpu
     if starts is None:
         return None
@@ -64,7 +64,7 @@ class CompressorBackend(AttentionBackend):
         return "CompressorBackend"
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(1)]
 
     @classmethod
@@ -82,9 +82,9 @@ class CompressorMetadata:
     slot_mapping: torch.Tensor
     block_size: int
 
-    token_to_req_indices: torch.Tensor | None = None  # [num_tokens]
-    num_decode_tokens: int | None = None
-    c128_boundary: bool | None = None
+    token_to_req_indices: torch.Optional[Tensor] = None  # [num_tokens]
+    num_decode_tokens: Optional[int] = None
+    c128_boundary: Optional[bool] = None
 
 
 class CompressorMetadataBuilder(AttentionMetadataBuilder):
@@ -92,8 +92,8 @@ class CompressorMetadataBuilder(AttentionMetadataBuilder):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        assert isinstance(self.kv_cache_spec, SlidingWindowMLASpec | MLAAttentionSpec)
-        mla_spec = cast(SlidingWindowMLASpec | MLAAttentionSpec, self.kv_cache_spec)
+        assert isinstance(self.kv_cache_spec, Union[SlidingWindowMLASpec, MLAAttentionSpec])
+        mla_spec = cast(Union[SlidingWindowMLASpec, MLAAttentionSpec], self.kv_cache_spec)
         self.block_size = mla_spec.block_size
 
         self.token_to_req_indices = torch.zeros(
@@ -242,7 +242,7 @@ class DeepseekCompressor(nn.Module):
         self.max_num_batched_tokens = (
             vllm_config.scheduler_config.max_num_batched_tokens
         )
-        self._compress_scratch: torch.Tensor | None = None
+        self._compress_scratch: torch.Optional[Tensor] = None
         if self._use_two_stage_fused_compressor:
             self._compress_scratch = torch.empty(
                 self.max_num_batched_tokens,

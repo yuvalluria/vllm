@@ -26,8 +26,8 @@ logger = init_logger(__name__)
 class ZentorchInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cpu():
             return False, "requires CPU."
         if not current_platform.is_zen_cpu():
@@ -40,7 +40,7 @@ class ZentorchInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, c: Int8ScaledMMLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: Int8ScaledMMLinearLayerConfig) -> tuple[bool, Optional[str]]:
         if c.is_static_input_scheme:
             return False, "requires dynamic activation quantization."
         if not c.input_symmetric:
@@ -86,7 +86,7 @@ class ZentorchInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         w_q_name, w_s_name, _, _, _ = self.layer_param_names
         return torch.ops.zentorch.zentorch_dynamic_qlinear(

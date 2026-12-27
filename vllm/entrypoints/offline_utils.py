@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 from tqdm import tqdm
 from typing_extensions import TypeVar
@@ -38,11 +38,11 @@ from vllm.v1.engine.llm_engine import LLMEngine
 logger = init_logger(__name__)
 
 
-_P = TypeVar("_P", bound=SamplingParams | PoolingParams | None)
+_P = TypeVar("_P", bound=Union[SamplingParams, Optional][PoolingParams])
 _O = TypeVar(
     "_O",
-    bound=RequestOutput | PoolingRequestOutput,
-    default=RequestOutput | PoolingRequestOutput,
+    bound=Union[RequestOutput, PoolingRequestOutput],
+    default=Union[RequestOutput, PoolingRequestOutput],
 )
 _R = TypeVar("_R", default=Any)
 
@@ -58,8 +58,8 @@ class OfflineInferenceMixin:
     def _resolve_mm_lora(
         self,
         prompt: EngineInput,
-        lora_request: LoRARequest | None,
-    ) -> LoRARequest | None:
+        lora_request: Optional[LoRARequest],
+    ) -> Optional[LoRARequest]:
         if prompt["type"] != "multimodal":
             return lora_request
 
@@ -159,7 +159,7 @@ class OfflineInferenceMixin:
     def _preprocess_chat(
         self,
         conversations: Sequence[list[ChatCompletionMessageParam]],
-        chat_template: str | None = None,
+        chat_template: Optional[str] = None,
         chat_template_content_format: ChatTemplateContentFormatOption = "auto",
         chat_template_kwargs: dict[str, Any] | None = None,
         add_generation_prompt: bool = True,
@@ -224,7 +224,7 @@ class OfflineInferenceMixin:
     def _preprocess_chat_one(
         self,
         conversation: list[ChatCompletionMessageParam],
-        chat_template: str | None = None,
+        chat_template: Optional[str] = None,
         chat_template_content_format: ChatTemplateContentFormatOption = "auto",
         chat_template_kwargs: dict[str, Any] | None = None,
         add_generation_prompt: bool = True,
@@ -249,7 +249,7 @@ class OfflineInferenceMixin:
 
     def _params_to_seq(
         self,
-        params: _P | Sequence[_P],
+        params: Union[_P, Sequence][_P],
         num_requests: int,
     ) -> Sequence[_P]:
         if isinstance(params, Sequence):
@@ -265,9 +265,9 @@ class OfflineInferenceMixin:
 
     def _lora_request_to_seq(
         self,
-        lora_request: LoRARequest | None | Sequence[LoRARequest | None],
+        lora_request: Optional[LoRARequest] | Sequence[Optional[LoRARequest]],
         num_requests: int,
-    ) -> Sequence[LoRARequest | None]:
+    ) -> Sequence[Optional[LoRARequest]]:
         if isinstance(lora_request, Sequence):
             if len(lora_request) != num_requests:
                 raise VLLMValidationError(
@@ -297,13 +297,12 @@ class OfflineInferenceMixin:
 
     def _add_completion_requests(
         self,
-        prompts: PromptType | Sequence[PromptType],
-        params: SamplingParams
-        | PoolingParams
-        | Sequence[SamplingParams | PoolingParams],
+        prompts: Union[PromptType, Sequence][PromptType],
+        params: Union[SamplingParams, PoolingParams]
+        | Sequence[Union[SamplingParams, PoolingParams]],
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-        lora_request: Sequence[LoRARequest] | LoRARequest | None = None,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+        lora_request: Sequence[LoRARequest] | Optional[LoRARequest] = None,
         priority: list[int] | None = None,
         tokenization_kwargs: dict[str, Any] | None = None,
         mm_processor_kwargs: dict[str, Any] | None = None,
@@ -333,14 +332,13 @@ class OfflineInferenceMixin:
 
     def _run_completion(
         self,
-        prompts: PromptType | Sequence[PromptType],
-        params: SamplingParams
-        | PoolingParams
-        | Sequence[SamplingParams | PoolingParams],
+        prompts: Union[PromptType, Sequence][PromptType],
+        params: Union[SamplingParams, PoolingParams]
+        | Sequence[Union[SamplingParams, PoolingParams]],
         output_type: type[_O],
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-        lora_request: Sequence[LoRARequest] | LoRARequest | None = None,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+        lora_request: Sequence[LoRARequest] | Optional[LoRARequest] = None,
         priority: list[int] | None = None,
         tokenization_kwargs: dict[str, Any] | None = None,
         mm_processor_kwargs: dict[str, Any] | None = None,
@@ -358,16 +356,14 @@ class OfflineInferenceMixin:
 
     def _run_chat(
         self,
-        messages: list[ChatCompletionMessageParam]
-        | Sequence[list[ChatCompletionMessageParam]],
-        params: SamplingParams
-        | PoolingParams
-        | Sequence[SamplingParams | PoolingParams],
+        messages: Union[list[ChatCompletionMessageParam], Sequence[list[ChatCompletionMessageParam]]],
+        params: Union[SamplingParams, PoolingParams]
+        | Sequence[Union[SamplingParams, PoolingParams]],
         output_type: type[_O],
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-        lora_request: Sequence[LoRARequest] | LoRARequest | None = None,
-        chat_template: str | None = None,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+        lora_request: Sequence[LoRARequest] | Optional[LoRARequest] = None,
+        chat_template: Optional[str] = None,
         chat_template_content_format: ChatTemplateContentFormatOption = "auto",
         add_generation_prompt: bool = True,
         continue_final_message: bool = False,
@@ -394,16 +390,14 @@ class OfflineInferenceMixin:
 
     def _add_chat_requests(
         self,
-        messages: list[ChatCompletionMessageParam]
-        | Sequence[list[ChatCompletionMessageParam]],
-        params: SamplingParams
-        | PoolingParams
-        | Sequence[SamplingParams | PoolingParams],
+        messages: Union[list[ChatCompletionMessageParam], Sequence[list[ChatCompletionMessageParam]]],
+        params: Union[SamplingParams, PoolingParams]
+        | Sequence[Union[SamplingParams, PoolingParams]],
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-        lora_request: Sequence[LoRARequest] | LoRARequest | None = None,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+        lora_request: Sequence[LoRARequest] | Optional[LoRARequest] = None,
         priority: list[int] | None = None,
-        chat_template: str | None = None,
+        chat_template: Optional[str] = None,
         chat_template_content_format: ChatTemplateContentFormatOption = "auto",
         add_generation_prompt: bool = True,
         continue_final_message: bool = False,
@@ -453,7 +447,7 @@ class OfflineInferenceMixin:
         )
 
     def _adjust_params_for_parsing(
-        self, params: Sequence[SamplingParams | PoolingParams]
+        self, params: Sequence[Union[SamplingParams, PoolingParams]]
     ) -> None:
         """Set ``skip_special_tokens=False`` when the model encodes
         structured output syntax as special tokens.
@@ -502,12 +496,12 @@ class OfflineInferenceMixin:
     def _render_and_run_requests(
         self,
         prompts: Iterable[EngineInput],
-        params: Sequence[SamplingParams | PoolingParams],
+        params: Sequence[Union[SamplingParams, PoolingParams]],
         output_type: type[_O],
         *,
-        lora_requests: Sequence[LoRARequest | None] | None = None,
+        lora_requests: Sequence[Optional[LoRARequest]] | None = None,
         priorities: Sequence[int] | None = None,
-        use_tqdm: bool | Callable[..., tqdm] = True,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
     ):
         if isinstance(prompts, (list, tuple)):
             logger.warning_once(
@@ -531,9 +525,9 @@ class OfflineInferenceMixin:
     def _render_and_add_requests(
         self,
         prompts: Iterable[EngineInput],
-        params: Sequence[SamplingParams | PoolingParams],
+        params: Sequence[Union[SamplingParams, PoolingParams]],
         *,
-        lora_requests: Sequence[LoRARequest | None] | None = None,
+        lora_requests: Sequence[Optional[LoRARequest]] | None = None,
         priorities: Sequence[int] | None = None,
     ) -> list[str]:
         added_request_ids: list[str] = []
@@ -560,8 +554,8 @@ class OfflineInferenceMixin:
     def _add_request(
         self,
         prompt: EngineInput,
-        params: SamplingParams | PoolingParams,
-        lora_request: LoRARequest | None = None,
+        params: Union[SamplingParams, PoolingParams],
+        lora_request: Optional[LoRARequest] = None,
         priority: int = 0,
     ) -> str:
         if isinstance(params, SamplingParams):
@@ -580,9 +574,9 @@ class OfflineInferenceMixin:
 
     def _run_engine(
         self,
-        output_type: type[_O] | tuple[type[_O], ...],
+        output_type: Union[type[_O], tuple[type[_O]], ...],
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
     ) -> list[_O]:
         # Initialize tqdm.
         if use_tqdm:

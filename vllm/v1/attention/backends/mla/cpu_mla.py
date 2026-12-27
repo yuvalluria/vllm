@@ -26,7 +26,7 @@ Key design points:
   forces ``block_size=16`` for MLA models.
 """
 
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 
@@ -64,11 +64,11 @@ class CPUMLABackend(MLACommonBackend):
         return [576]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [16]
 
     @classmethod
-    def supports_block_size(cls, block_size: int | None) -> bool:
+    def supports_block_size(cls, block_size: Optional[int]) -> bool:
         return block_size is None or block_size == 16
 
     @staticmethod
@@ -100,11 +100,11 @@ class CPUMLAImpl(MLACommonImpl[MLACommonMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA-specific arguments (forwarded from `MLAAttention`).
         **mla_args,
     ) -> None:
@@ -155,11 +155,11 @@ class CPUMLAImpl(MLACommonImpl[MLACommonMetadata]):
     # ------------------------------------------------------------------
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: MLACommonMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         assert attn_metadata.decode is not None
         # The parent hands us either a tuple (q_nope, q_pe) or a single
         # tensor already concatenated. CPU decode kernel wants a single

@@ -12,7 +12,7 @@ import importlib.util
 import os
 import shutil
 from collections.abc import Callable
-from typing import Any, NoReturn
+from typing import Optional, Any, NoReturn
 
 import requests
 import torch
@@ -29,7 +29,7 @@ logger = init_logger(__name__)
 def flashinfer_bf16_mm(
     a: torch.Tensor,
     b: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     pdl: bool,
     backend: str,
 ) -> torch.Tensor:
@@ -96,7 +96,7 @@ def has_flashinfer_bf16_gemm() -> bool:
 @functools.cache
 def is_flashinfer_bf16_gemm_supported(
     backend: str,
-    compute_capability: int | None = None,
+    compute_capability: Optional[int] = None,
 ) -> bool:
     """Return whether an exact FlashInfer BF16 backend is available."""
     if not current_platform.is_cuda() or not has_flashinfer_bf16_gemm():
@@ -152,7 +152,7 @@ def _missing_sparse_mla(*_: Any, **__: Any) -> NoReturn:
     )
 
 
-def _get_submodule(module_name: str) -> Any | None:
+def _get_submodule(module_name: str) -> Optional[Any]:
     """Safely import a submodule and return it, or None if not available."""
     try:
         return importlib.import_module(module_name)
@@ -588,7 +588,7 @@ def supports_trtllm_attention(is_prefill: bool = False) -> bool:
     return current_platform.is_device_capability_family(100)
 
 
-def force_use_trtllm_attention() -> bool | None:
+def force_use_trtllm_attention() -> Optional[bool]:
     """
     This function should only be called during initialization stage when vllm config
     is set.
@@ -623,7 +623,7 @@ def use_trtllm_attention(
     q_dtype: torch.dtype,
     is_prefill: bool,
     # None means auto-detection, True means force on, False means force off
-    force_use_trtllm: bool | None = None,
+    force_use_trtllm: Optional[bool] = None,
     has_sinks: bool = False,
     has_spec: bool = False,
 ) -> bool:
@@ -1000,7 +1000,7 @@ def flashinfer_scaled_fp4_mm(
     b: torch.Tensor,
     block_scale_a: torch.Tensor,
     block_scale_b: torch.Tensor,
-    alpha: torch.Tensor | None,
+    alpha: torch.Optional[Tensor],
     out_dtype: torch.dtype,
     backend: str,
     block_size: int = 16,
@@ -1041,7 +1041,7 @@ def flashinfer_scaled_fp4_mm_out(
     block_scale_b: torch.Tensor,
     alpha: torch.Tensor,
     out: torch.Tensor,
-    out_dtype: torch.dtype | None,
+    out_dtype: torch.Optional[dtype],
     use_8x4_sf_layout: bool,
     backend: str,
 ) -> torch.Tensor:
@@ -1081,7 +1081,7 @@ def flashinfer_scaled_fp8_mm(
     scale_a: torch.Tensor,
     scale_b: torch.Tensor,
     out_dtype: torch.dtype,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     assert a.ndim == 2 and b.ndim == 2
     assert a.shape[1] == b.shape[0]
@@ -1111,7 +1111,7 @@ def flashinfer_scaled_fp8_mm_out(
     scale_a: torch.Tensor,
     scale_b: torch.Tensor,
     out: torch.Tensor,
-    out_dtype: torch.dtype | None = None,
+    out_dtype: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     assert a.ndim == 2 and b.ndim == 2 and out.ndim == 2
     assert a.shape[1] == b.shape[0]

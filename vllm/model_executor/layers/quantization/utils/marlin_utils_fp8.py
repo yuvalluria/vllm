@@ -53,8 +53,8 @@ def apply_fp8_marlin_linear(
     workspace: torch.Tensor,
     size_n: int,
     size_k: int,
-    bias: torch.Tensor | None,
-    input_dtype: torch.dtype | None = None,
+    bias: torch.Optional[Tensor],
+    input_dtype: torch.Optional[dtype] = None,
     use_fp32_reduce: bool = USE_FP32_REDUCE_DEFAULT,
 ) -> torch.Tensor:
     # For GPUs that lack FP8 hardware support, we can leverage the
@@ -105,7 +105,7 @@ def apply_fp8_marlin_linear(
 def prepare_fp8_layer_for_marlin(
     layer: torch.nn.Module,
     size_k_first: bool = True,
-    input_dtype: torch.dtype | None = None,
+    input_dtype: torch.Optional[dtype] = None,
 ) -> None:
     logger.warning_once(
         "Your GPU does not have native support for FP8 computation but "
@@ -403,7 +403,7 @@ def apply_mxfp8_marlin_linear(
     workspace: torch.Tensor,
     size_n: int,
     size_k: int,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
     use_fp32_reduce: bool = USE_FP32_REDUCE_DEFAULT,
 ) -> torch.Tensor:
     reshaped_x = input.reshape(-1, input.shape[-1])

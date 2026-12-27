@@ -4,7 +4,7 @@
 
 import math
 import sys
-from typing import cast
+from typing import Optional, cast
 
 import torch
 
@@ -85,7 +85,7 @@ class CPUUnquantizedExperts(mk.FusedMoEExpertsModular):
     def _supports_grouped_gemm(
         cls,
         moe_config: FusedMoEConfig,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         intermediate_size = cls._padded_intermediate_size(moe_config)
         if (
             moe_config.hidden_dim % cls.output_alignment != 0
@@ -121,10 +121,10 @@ class CPUUnquantizedExperts(mk.FusedMoEExpertsModular):
     def is_supported_config(
         cls: type[mk.FusedMoEExperts],
         moe_config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         supported, reason = mk.FusedMoEExperts.is_supported_config(
             cls, moe_config, weight_key, activation_key, activation_format
         )
@@ -150,8 +150,8 @@ class CPUUnquantizedExperts(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return (weight_key, activation_key) == (None, None)
 
@@ -164,8 +164,8 @@ class CPUUnquantizedExperts(mk.FusedMoEExpertsModular):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         # Routing runs in the CPURouter, which covers every routing method a
         # layer can be configured with, including custom routing functions.
@@ -173,7 +173,7 @@ class CPUUnquantizedExperts(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         return True
@@ -230,7 +230,7 @@ class CPUUnquantizedExperts(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # cpu_fused_moe manages its own scratch space.
@@ -249,12 +249,12 @@ class CPUUnquantizedExperts(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ) -> None:
         # apply_router_weight_on_input (topk=1 only) is already applied to
@@ -307,10 +307,10 @@ class X86CPUUnquantizedExperts(CPUUnquantizedExperts):
     def is_supported_config(
         cls: type[mk.FusedMoEExperts],
         moe_config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         supported, reason = mk.FusedMoEExperts.is_supported_config(
             cls, moe_config, weight_key, activation_key, activation_format
         )
@@ -341,10 +341,10 @@ class ArmCPUUnquantizedExperts(CPUUnquantizedExperts):
     def is_supported_config(
         cls: type[mk.FusedMoEExperts],
         moe_config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         supported, reason = mk.FusedMoEExperts.is_supported_config(
             cls, moe_config, weight_key, activation_key, activation_format
         )
@@ -374,10 +374,10 @@ class PowerCPUUnquantizedExperts(CPUUnquantizedExperts):
     def is_supported_config(
         cls: type[mk.FusedMoEExperts],
         moe_config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         supported, reason = mk.FusedMoEExperts.is_supported_config(
             cls, moe_config, weight_key, activation_key, activation_format
         )
@@ -449,8 +449,8 @@ class CPUExpertsFp8(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kFp8Static128BlockSym, kFp8Dynamic128Sym),
@@ -460,8 +460,8 @@ class CPUExpertsFp8(mk.FusedMoEExpertsModular):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return routing_method in [
             RoutingMethodType.Default,
@@ -472,7 +472,7 @@ class CPUExpertsFp8(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         return True
@@ -485,7 +485,7 @@ class CPUExpertsFp8(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # fused_experts_cpu manages its own scratch space.
@@ -504,12 +504,12 @@ class CPUExpertsFp8(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ) -> None:
         if apply_router_weight_on_input:
@@ -615,8 +615,8 @@ class CPUExpertsMxfp4(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kMxfp4Static, None),
@@ -626,8 +626,8 @@ class CPUExpertsMxfp4(mk.FusedMoEExpertsModular):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return routing_method in [
             RoutingMethodType.Default,
@@ -638,7 +638,7 @@ class CPUExpertsMxfp4(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         return True
@@ -651,7 +651,7 @@ class CPUExpertsMxfp4(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # fused_experts_cpu manages its own scratch space.
@@ -670,12 +670,12 @@ class CPUExpertsMxfp4(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ) -> None:
         if apply_router_weight_on_input:
@@ -724,8 +724,8 @@ def prepare_int4_moe_layer_for_cpu(
     w13_scale: torch.Tensor,
     w2_scale: torch.Tensor,
     quant_algo: CPUQuantAlgo = CPUQuantAlgo.GPTQ,
-    w13_zeros: torch.Tensor | None = None,
-    w2_zeros: torch.Tensor | None = None,
+    w13_zeros: torch.Optional[Tensor] = None,
+    w2_zeros: torch.Optional[Tensor] = None,
 ) -> tuple[
     torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor
 ]:
@@ -790,8 +790,8 @@ class CPUExpertsInt4(mk.FusedMoEExpertsModular):
         self,
         moe_config: FusedMoEConfig,
         quant_config: FusedMoEQuantConfig,
-        max_num_tokens: int | None = None,
-        num_dispatchers: int | None = None,
+        max_num_tokens: Optional[int] = None,
+        num_dispatchers: Optional[int] = None,
     ):
         super().__init__(
             moe_config,
@@ -830,8 +830,8 @@ class CPUExpertsInt4(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kInt4Static, None),
@@ -841,8 +841,8 @@ class CPUExpertsInt4(mk.FusedMoEExpertsModular):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return routing_method in [
             RoutingMethodType.Default,
@@ -852,7 +852,7 @@ class CPUExpertsInt4(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         return True
@@ -889,7 +889,7 @@ class CPUExpertsInt4(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # fused_experts_cpu manages its own scratch space.
@@ -908,12 +908,12 @@ class CPUExpertsInt4(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ) -> None:
         if apply_router_weight_on_input:
@@ -982,10 +982,10 @@ class CPUExpertsInt8(mk.FusedMoEExpertsModular):
     def is_supported_config(
         cls: type[mk.FusedMoEExperts],
         moe_config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         supported, reason = mk.FusedMoEExperts.is_supported_config(
             cls,
             moe_config,
@@ -1022,8 +1022,8 @@ class CPUExpertsInt8(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kInt8StaticChannelSym, kInt8DynamicTokenSym),
@@ -1033,8 +1033,8 @@ class CPUExpertsInt8(mk.FusedMoEExpertsModular):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return routing_method in [
             RoutingMethodType.Default,
@@ -1044,7 +1044,7 @@ class CPUExpertsInt8(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         return True
@@ -1068,7 +1068,7 @@ class CPUExpertsInt8(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # fused_experts_cpu manages its own scratch space.
@@ -1087,12 +1087,12 @@ class CPUExpertsInt8(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ) -> None:
         if apply_router_weight_on_input:
@@ -1139,10 +1139,10 @@ class ArmCPUExpertsInt8(mk.FusedMoEExpertsModular):
     def is_supported_config(
         cls: type[mk.FusedMoEExperts],
         moe_config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         supported, reason = mk.FusedMoEExperts.is_supported_config(
             cls,
             moe_config,
@@ -1193,8 +1193,8 @@ class ArmCPUExpertsInt8(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return (weight_key, activation_key) == (
             kInt8StaticChannelSym,
@@ -1204,8 +1204,8 @@ class ArmCPUExpertsInt8(mk.FusedMoEExpertsModular):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return routing_method in [
             RoutingMethodType.Default,
@@ -1215,7 +1215,7 @@ class ArmCPUExpertsInt8(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         return True
@@ -1234,7 +1234,7 @@ class ArmCPUExpertsInt8(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # cpu_fused_moe_int8 manages its own scratch space.
@@ -1253,12 +1253,12 @@ class ArmCPUExpertsInt8(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ) -> None:
         # apply_router_weight_on_input (topk=1 only) is already applied to
@@ -1349,8 +1349,8 @@ class ZenCPUExpertsInt8(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return (weight_key, activation_key) == (
             kInt8StaticChannelSym,
@@ -1360,8 +1360,8 @@ class ZenCPUExpertsInt8(mk.FusedMoEExpertsModular):
     @staticmethod
     def _supports_routing_method(
         routing_method: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return routing_method in [
             RoutingMethodType.Default,
@@ -1371,7 +1371,7 @@ class ZenCPUExpertsInt8(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         return True
@@ -1387,7 +1387,7 @@ class ZenCPUExpertsInt8(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # zentorch_fused_moe manages its own scratch space.
@@ -1406,12 +1406,12 @@ class ZenCPUExpertsInt8(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ) -> None:
         if apply_router_weight_on_input:

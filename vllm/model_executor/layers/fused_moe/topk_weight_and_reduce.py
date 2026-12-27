@@ -29,7 +29,7 @@ class TopKWeightAndReduceDelegate(mk.TopKWeightAndReduce):
 
     def apply(
         self,
-        output: torch.Tensor | None,
+        output: torch.Optional[Tensor],
         fused_expert_output: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
@@ -52,7 +52,7 @@ class TopKWeightAndReduceNoOP(mk.TopKWeightAndReduce):
 
     def apply(
         self,
-        output: torch.Tensor | None,
+        output: torch.Optional[Tensor],
         fused_expert_output: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
@@ -88,7 +88,7 @@ class TopKWeightAndReduceContiguous(mk.TopKWeightAndReduce):
 
     def apply(
         self,
-        output: torch.Tensor | None,
+        output: torch.Optional[Tensor],
         fused_expert_output: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
@@ -137,7 +137,7 @@ class TopKWeightAndReduceNaiveBatched(mk.TopKWeightAndReduce):
 
     def apply(
         self,
-        output: torch.Tensor | None,
+        output: torch.Optional[Tensor],
         fused_expert_output: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,

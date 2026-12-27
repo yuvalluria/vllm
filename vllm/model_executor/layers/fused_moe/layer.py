@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Callable
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -41,9 +41,9 @@ logger = init_logger(__name__)
 
 
 def make_parallel_config(
-    tp_size: int | None,
-    dp_size: int | None,
-    pcp_size: int | None,
+    tp_size: Optional[int],
+    dp_size: Optional[int],
+    pcp_size: Optional[int],
     is_sequence_parallel: bool,
     parallel_config: ParallelConfig,
 ) -> FusedMoEParallelConfig:
@@ -72,7 +72,7 @@ def make_parallel_config(
 def determine_expert_counts(
     num_experts: int,
     num_redundant_experts: int,
-    n_shared_experts: int | None,
+    n_shared_experts: Optional[int],
     fuse_shared_experts: bool,
 ) -> tuple[int, int, int]:
     global_num_experts = num_experts + num_redundant_experts
@@ -90,27 +90,27 @@ def FusedMoEFactory(
     top_k: int,
     hidden_size: int,
     intermediate_size: int,
-    intermediate_pad: int | None = None,
-    params_dtype: torch.dtype | None = None,
+    intermediate_pad: Optional[int] = None,
+    params_dtype: torch.Optional[dtype] = None,
     renormalize: bool = True,
     use_grouped_topk: bool = False,
-    num_expert_group: int | None = None,
-    topk_group: int | None = None,
-    quant_config: QuantizationConfig | None = None,
-    tp_size: int | None = None,
-    dp_size: int | None = None,
-    pcp_size: int | None = None,
+    num_expert_group: Optional[int] = None,
+    topk_group: Optional[int] = None,
+    quant_config: Optional[QuantizationConfig] = None,
+    tp_size: Optional[int] = None,
+    dp_size: Optional[int] = None,
+    pcp_size: Optional[int] = None,
     prefix: str = "",
-    custom_routing_function: Callable | None = None,
-    router: FusedMoERouter | None = None,
+    custom_routing_function: Optional[Callable] = None,
+    router: Optional[FusedMoERouter] = None,
     scoring_func: str = "softmax",
     routed_scaling_factor: float = 1.0,
-    swiglu_limit: float | None = None,
-    swiglu_alpha: float | None = None,
-    swiglu_beta: float | None = None,
-    activation_situ_beta: float | None = None,
-    activation_situ_linear_beta: float | None = None,
-    e_score_correction_bias: torch.Tensor | None = None,
+    swiglu_limit: Optional[float] = None,
+    swiglu_alpha: Optional[float] = None,
+    swiglu_beta: Optional[float] = None,
+    activation_situ_beta: Optional[float] = None,
+    activation_situ_linear_beta: Optional[float] = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
     apply_router_weight_on_input: bool = False,
     activation: str = "silu",
     enable_eplb: bool = False,
@@ -120,18 +120,18 @@ def FusedMoEFactory(
     reduce_results: bool = True,
     ckpt_names: tuple[str, str, str] = ("gate_proj", "down_proj", "up_proj"),
     is_fused_checkpoint_transposed: bool = False,
-    n_shared_experts: int | None = None,
+    n_shared_experts: Optional[int] = None,
     fuse_shared_experts: bool = False,
-    router_logits_dtype: torch.dtype | None = None,
-    gate: torch.nn.Module | None = None,
-    shared_experts: torch.nn.Module | None = None,
-    shared_expert_gate: torch.nn.Module | None = None,
-    routed_input_transform: torch.nn.Module | None = None,
-    routed_output_transform: torch.nn.Module | None = None,
+    router_logits_dtype: torch.Optional[dtype] = None,
+    gate: torch.nn.Optional[Module] = None,
+    shared_experts: torch.nn.Optional[Module] = None,
+    shared_expert_gate: torch.nn.Optional[Module] = None,
+    routed_input_transform: torch.nn.Optional[Module] = None,
+    routed_output_transform: torch.nn.Optional[Module] = None,
     apply_routed_scale_to_output: bool = False,
-    zero_expert_type: str | None = None,
-    hash_indices_table: torch.Tensor | None = None,
-    bias_vl: torch.Tensor | None = None,
+    zero_expert_type: Optional[str] = None,
+    hash_indices_table: torch.Optional[Tensor] = None,
+    bias_vl: torch.Optional[Tensor] = None,
     image_sentinel_lo: int = 0,
     runner_cls: type[MoERunner] | None = None,
     runner_args: dict[str, Any] | None = None,
@@ -245,7 +245,7 @@ def FusedMoEFactory(
     )
 
     # Initialize EPLB manager (or None?)
-    eplb_state: EplbLayerState | None = None
+    eplb_state: Optional[EplbLayerState] = None
     if enable_eplb:
         use_ep = moe_parallel_config.use_ep
         ep_size = moe_parallel_config.ep_size

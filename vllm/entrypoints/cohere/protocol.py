@@ -25,7 +25,7 @@ See https://docs.cohere.com/reference/chat for the upstream spec.
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Optional, Union, Annotated, Any, Literal
 
 from cohere import types as _sdk
 from cohere.types import (
@@ -100,7 +100,7 @@ class CohereError(BaseModel):
     """
 
     message: str
-    id: str | None = None
+    id: Optional[str] = None
 
 
 # ---------------------------------------------------------------------------
@@ -138,39 +138,39 @@ class CohereChatV2Request(BaseModel):
 
     model: str
     messages: list[ChatMessageV2]
-    stream: bool | None = False
+    stream: Optional[bool] = False
 
     # Tooling
     tools: list[ToolV2] | None = None
-    strict_tools: bool | None = None
-    tool_choice: CohereToolChoice | None = None
+    strict_tools: Optional[bool] = None
+    tool_choice: Optional[CohereToolChoice] = None
 
     # Grounding
-    documents: list[str | Document] | None = None
-    citation_options: CitationOptions | None = None
+    documents: list[Union[str, Document]] | None = None
+    citation_options: Optional[CitationOptions] = None
 
     # Output
-    response_format: ResponseFormatV2 | None = None
-    safety_mode: ChatRequestSafetyMode | None = None
-    max_tokens: int | None = None
+    response_format: Optional[ResponseFormatV2] = None
+    safety_mode: Optional[ChatRequestSafetyMode] = None
+    max_tokens: Optional[int] = None
     stop_sequences: (
         Annotated[list[str], Field(max_length=envs.VLLM_MAX_STOP_STRINGS)] | None
     ) = None
 
     # Sampling
-    temperature: float | None = None
-    seed: int | None = None
-    frequency_penalty: float | None = None
-    presence_penalty: float | None = None
-    k: int | None = None
-    p: float | None = None
-    logprobs: bool | None = None
+    temperature: Optional[float] = None
+    seed: Optional[int] = None
+    frequency_penalty: Optional[float] = None
+    presence_penalty: Optional[float] = None
+    k: Optional[int] = None
+    p: Optional[float] = None
+    logprobs: Optional[bool] = None
 
     # Reasoning
-    thinking: Thinking | None = None
+    thinking: Optional[Thinking] = None
 
     # Scheduling
-    priority: int | None = Field(default=None, ge=-(2**63), le=2**63 - 1)
+    priority: Optional[int] = Field(default=None, ge=-(2**63), le=2**63 - 1)
 
     # vLLM-specific extensions (not in Cohere spec). These mirror what the
     # Anthropic and OpenAI surfaces already expose so V2 callers can reach
@@ -196,7 +196,7 @@ class CohereChatV2Request(BaseModel):
 
     @field_validator("max_tokens")
     @classmethod
-    def _validate_max_tokens(cls, v: int | None) -> int | None:
+    def _validate_max_tokens(cls, v: Optional[int]) -> Optional[int]:
         if v is not None and v < 0:
             raise VLLMValidationError(
                 "max_tokens must be non-negative",
@@ -258,25 +258,25 @@ class CohereChatV2Request(BaseModel):
 
 
 class CohereUsageBilledUnits(BaseModel):
-    input_tokens: float | None = None
-    output_tokens: float | None = None
-    search_units: float | None = None
-    classifications: float | None = None
+    input_tokens: Optional[float] = None
+    output_tokens: Optional[float] = None
+    search_units: Optional[float] = None
+    classifications: Optional[float] = None
 
 
 class CohereUsageTokens(BaseModel):
-    input_tokens: float | None = None
-    output_tokens: float | None = None
+    input_tokens: Optional[float] = None
+    output_tokens: Optional[float] = None
 
 
 class CohereUsage(BaseModel):
-    billed_units: CohereUsageBilledUnits | None = None
-    tokens: CohereUsageTokens | None = None
-    cached_tokens: float | None = None
+    billed_units: Optional[CohereUsageBilledUnits] = None
+    tokens: Optional[CohereUsageTokens] = None
+    cached_tokens: Optional[float] = None
 
 
 class CohereLogprobItem(BaseModel):
-    text: str | None = None
+    text: Optional[str] = None
     token_ids: list[int]
     logprobs: list[float] | None = None
 
@@ -300,7 +300,7 @@ class CohereChatV2Response(BaseModel):
     id: str
     finish_reason: CohereFinishReason
     message: AssistantMessageResponse
-    usage: CohereUsage | None = None
+    usage: Optional[CohereUsage] = None
     logprobs: list[CohereLogprobItem] | None = None
 
     # vLLM-specific extension.

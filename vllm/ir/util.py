@@ -6,10 +6,10 @@ import inspect
 import types
 import weakref
 from pathlib import Path
-from typing import Any
+from typing import Optional, Union, Any
 
 
-def hash_source(*srcs: str | Any) -> str:
+def hash_source(*srcs: Union[str, Any]) -> str:
     """
     Utility method to hash the sources of functions or objects.
     Args:
@@ -33,7 +33,7 @@ def hash_source(*srcs: str | Any) -> str:
     return hasher.hexdigest()
 
 
-def weak_lru_cache(maxsize: int | None = 128, typed: bool = False):
+def weak_lru_cache(maxsize: Optional[int] = 128, typed: bool = False):
     """
     LRU Cache decorator that keeps a weak reference to 'self'.
     This avoids memory leakage, which happens when functools.lru_cache

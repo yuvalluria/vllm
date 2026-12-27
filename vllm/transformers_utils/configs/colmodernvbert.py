@@ -19,8 +19,8 @@ class ColModernVBertConfig(PretrainedConfig):
         embedding_dim: int = 128,
         image_token_id: int = 50407,
         pixel_shuffle_factor: int = 4,
-        text_config: dict | None = None,
-        vision_config: dict | None = None,
+        text_config: Optional[dict] = None,
+        vision_config: Optional[dict] = None,
         **kwargs,
     ):
         self.embedding_dim = embedding_dim

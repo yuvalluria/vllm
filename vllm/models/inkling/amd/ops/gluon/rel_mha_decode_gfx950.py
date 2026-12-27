@@ -24,7 +24,7 @@
 """rel_mha decode Gluon kernel for AMD GFX950."""
 
 import math
-from typing import NamedTuple
+from typing import Optional, NamedTuple
 
 import torch
 
@@ -759,7 +759,7 @@ def get_config(
     k_cache: torch.Tensor,
     max_seqlen_k: int,
     window_left: int,
-    softmax_scale: float | None,
+    softmax_scale: Optional[float],
 ) -> LaunchConfig:
     head_dim = q.shape[2]
     page_size = k_cache.shape[1]
@@ -813,11 +813,11 @@ def gluon_rel_mha_decode_gfx950(
     cu_seqlens_q: torch.Tensor,
     max_seqlen_q: int = 1,
     window_left: int = -1,
-    softmax_scale: float | None = None,
-    q_scale: torch.Tensor | None = None,
-    k_scale: torch.Tensor | None = None,
-    v_scale: torch.Tensor | None = None,
-    out: torch.Tensor | None = None,
+    softmax_scale: Optional[float] = None,
+    q_scale: torch.Optional[Tensor] = None,
+    k_scale: torch.Optional[Tensor] = None,
+    v_scale: torch.Optional[Tensor] = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     total_q = q.shape[0]
 

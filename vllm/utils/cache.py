@@ -3,7 +3,7 @@
 from collections import UserDict
 from collections.abc import Callable, Hashable, Iterator, KeysView, Mapping
 from types import MappingProxyType
-from typing import NamedTuple, TypeVar, cast, overload
+from typing import Optional, Union, NamedTuple, TypeVar, cast, overload
 
 import cachetools
 
@@ -122,13 +122,13 @@ class LRUCache(cachetools.LRUCache[_K, _V]):
             self._LRUCache__order.move_to_end(key)  # type: ignore
 
     @overload
-    def get(self, key: _K, /) -> _V | None: ...
+    def get(self, key: _K, /) -> Optional[_V]: ...
 
     @overload
-    def get(self, key: _K, /, default: _V | _T) -> _V | _T: ...
+    def get(self, key: _K, /, default: Union[_V, _T]) -> Union[_V, _T]: ...
 
-    def get(self, key: _K, /, default: _V | _T | None = None) -> _V | _T | None:
-        value: _V | _T | None
+    def get(self, key: _K, /, default: Union[_V, Optional][_T] = None) -> Union[_V, Optional][_T]:
+        value: Union[_V, Optional][_T]
         if key in self:
             value = self.__getitem__(key, update_info=False)  # type: ignore[call-arg]
 
@@ -143,10 +143,10 @@ class LRUCache(cachetools.LRUCache[_K, _V]):
     def pop(self, key: _K) -> _V: ...
 
     @overload
-    def pop(self, key: _K, default: _V | _T) -> _V | _T: ...
+    def pop(self, key: _K, default: Union[_V, _T]) -> Union[_V, _T]: ...
 
-    def pop(self, key: _K, default: _V | _T | None = None) -> _V | _T | None:
-        value: _V | _T | None
+    def pop(self, key: _K, default: Union[_V, Optional][_T] = None) -> Union[_V, Optional][_T]:
+        value: Union[_V, Optional][_T]
         if key not in self:
             return default
 
@@ -190,7 +190,7 @@ class LRUCache(cachetools.LRUCache[_K, _V]):
         """
         self.pinned_items.remove(key)
 
-    def _on_remove(self, key: _K, value: _V | None) -> None:
+    def _on_remove(self, key: _K, value: Optional[_V]) -> None:
         pass
 
     def remove_oldest(self, *, remove_pinned: bool = False) -> None:

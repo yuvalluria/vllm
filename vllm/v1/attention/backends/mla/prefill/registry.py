@@ -8,7 +8,7 @@ and utilities for loading and registering them.
 
 from collections.abc import Callable
 from enum import Enum, EnumMeta
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.utils.import_utils import resolve_obj_by_qualname
 
@@ -102,7 +102,7 @@ _MLA_PREFILL_OVERRIDES: dict[MLAPrefillBackendEnum, str] = {}
 
 def register_mla_prefill_backend(
     backend: MLAPrefillBackendEnum,
-    class_path: str | None = None,
+    class_path: Optional[str] = None,
 ) -> Callable[[type], type]:
     """Register or override an MLA prefill backend implementation.
 

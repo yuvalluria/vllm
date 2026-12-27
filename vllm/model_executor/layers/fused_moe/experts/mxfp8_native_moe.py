@@ -181,8 +181,8 @@ def _grouped_gemm_mxfp8(
     block_m: int,
     out_dtype: torch.dtype,
     a_div: int,
-    mul_weight_by: torch.Tensor | None = None,
-    expert_map: torch.Tensor | None = None,
+    mul_weight_by: torch.Optional[Tensor] = None,
+    expert_map: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     M_routed = num_valid_tokens
     E, N, K = w.shape
@@ -252,9 +252,9 @@ def fused_moe_mxfp8_native(
     *,
     alpha: float,
     beta: float,
-    limit: float | None,
+    limit: Optional[float],
     global_num_experts: int,
-    expert_map: torch.Tensor | None,
+    expert_map: torch.Optional[Tensor],
 ) -> torch.Tensor:
     T, H = hidden_states.shape
     top_k = topk_ids.shape[1]
@@ -328,7 +328,7 @@ class Mxfp8NativeTritonExperts(Mxfp8TritonExpertsBase):
     """Native MXFP8 MoE (CDNA4 ``dot_scaled``) on gfx950."""
 
     @property
-    def quant_dtype(self) -> torch.dtype | str | None:
+    def quant_dtype(self) -> torch.Union[dtype, Optional][str]:
         return self.quant_config.quant_dtype
 
     @property
@@ -354,12 +354,12 @@ class Mxfp8NativeTritonExperts(Mxfp8TritonExpertsBase):
         topk_ids: torch.Tensor,
         activation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         activation_config = self.activation_config

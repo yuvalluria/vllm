@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Union, Any
 
 from transformers.configuration_utils import PretrainedConfig
 
@@ -151,8 +151,8 @@ class Step3VLConfig(PretrainedConfig):
 
     def __init__(
         self,
-        vision_config: dict | Step3VisionEncoderConfig | None = None,
-        text_config: dict | Step3TextConfig | None = None,
+        vision_config: Union[dict, Optional][Step3VisionEncoderConfig] = None,
+        text_config: Union[dict, Optional][Step3TextConfig] = None,
         understand_projector_stride: int = 1,
         projector_bias: bool = True,
         image_token_id: int = 128001,

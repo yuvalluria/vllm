@@ -162,9 +162,9 @@ class Gemma4MTPAttention(nn.Module):
         num_kv_heads: int,
         head_dim: int,
         max_position_embeddings: int,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        attn_logits_soft_cap: float | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        attn_logits_soft_cap: Optional[float] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -264,8 +264,8 @@ class Gemma4MTPDecoderLayer(nn.Module):
     def __init__(
         self,
         config,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -315,7 +315,7 @@ class Gemma4MTPDecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
         **kwargs,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         residual = hidden_states
@@ -414,8 +414,8 @@ class Gemma4MultiTokenPredictor(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Returns (draft_hidden_states, backbone_hidden_states).
@@ -475,7 +475,7 @@ class Gemma4MTP(nn.Module):
         text_config = _get_text_config(config)
         self.quant_config = get_draft_quant_config(vllm_config)
         self.config = config
-        self._stable_full_lm_head_weight: torch.Tensor | None = None
+        self._stable_full_lm_head_weight: torch.Optional[Tensor] = None
 
         self.model = Gemma4MultiTokenPredictor(
             vllm_config=vllm_config,
@@ -500,7 +500,7 @@ class Gemma4MTP(nn.Module):
             soft_cap=getattr(text_config, "final_logit_softcapping", None),
         )
 
-        self.masked_embedding: Gemma4MTPMaskedEmbedder | None
+        self.masked_embedding: Optional[Gemma4MTPMaskedEmbedder]
         if getattr(config, "use_ordered_embeddings", False):
             num_centroids = getattr(config, "num_centroids", 2048)
             top_k = getattr(config, "centroid_intermediate_top_k", 32)
@@ -527,18 +527,18 @@ class Gemma4MTP(nn.Module):
         # Materialized on-device in load_weights: compute_logits runs under CUDA
         # graph capture in the V2 speculator, where indexing with a Python list
         # would issue an unpinned H2D copy (illegal during capture).
-        self._suppress_idx: torch.Tensor | None = None
+        self._suppress_idx: torch.Optional[Tensor] = None
 
     def embed_input_ids(self, input_ids: torch.Tensor) -> torch.Tensor:
         return self.model.embed_input_ids(input_ids)
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
         **kwargs: object,
     ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -572,7 +572,7 @@ class Gemma4MTP(nn.Module):
         self,
         hidden_states: torch.Tensor,
         spec_step_idx: int = 0,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if self.masked_embedding is not None:
             logits = self.masked_embedding(
                 hidden_states,

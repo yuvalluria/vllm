@@ -13,20 +13,20 @@ from vllm.v1.sample.thinking_budget_state import ThinkingBudgetStateHolder
 
 @dataclass
 class SamplingMetadata:
-    temperature: torch.Tensor | None
+    temperature: torch.Optional[Tensor]
     all_greedy: bool
     all_random: bool
 
-    top_p: torch.Tensor | None
-    top_k: torch.Tensor | None
+    top_p: torch.Optional[Tensor]
+    top_k: torch.Optional[Tensor]
 
     generators: dict[int, torch.Generator]
 
     # None means no logprobs, 0 means sampled token logprobs only
-    max_num_logprobs: int | None
+    max_num_logprobs: Optional[int]
 
     no_penalties: bool
-    prompt_token_ids: torch.Tensor | None
+    prompt_token_ids: torch.Optional[Tensor]
     frequency_penalties: torch.Tensor
     presence_penalties: torch.Tensor
     repetition_penalties: torch.Tensor
@@ -35,7 +35,7 @@ class SamplingMetadata:
 
     # `allowed_token_ids_mask` is a 2D bool tensor of shape (max batch size,
     # vocab size).
-    allowed_token_ids_mask: torch.Tensor | None
+    allowed_token_ids_mask: torch.Optional[Tensor]
 
     # req_index -> bad_words_token_ids
     bad_words_token_ids: dict[int, list[list[int]]]
@@ -52,4 +52,4 @@ class SamplingMetadata:
     spec_token_ids: list[list[int]] | None = None
     # When non-None, use ``holder.has_tracked_requests()`` to see if this batch applies
     # thinking-token-budget logits (holder may exist with an empty tracking set).
-    thinking_budget_state_holder: ThinkingBudgetStateHolder | None = None
+    thinking_budget_state_holder: Optional[ThinkingBudgetStateHolder] = None

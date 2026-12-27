@@ -78,7 +78,7 @@ class _Glm5NextMergedColumnParallelLinear(MergedColumnParallelLinear):
         self,
         param: nn.Parameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: tuple[int, ...] | int | None = None,
+        loaded_shard_id: tuple[int, ...] | Optional[int] = None,
     ) -> None:
         tp_rank = self.tp_rank
         param_tp_rank = getattr(param, "tp_rank", None)
@@ -97,7 +97,7 @@ class _Glm5NextMergedColumnParallelLinear(MergedColumnParallelLinear):
         self,
         param: nn.Parameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: tuple[int, ...] | int | None = None,
+        loaded_shard_id: tuple[int, ...] | Optional[int] = None,
     ) -> None:
         tp_rank = self.tp_rank
         param_tp_rank = getattr(param, "tp_rank", None)
@@ -236,9 +236,9 @@ class Glm5NextLinearAttention(GatedDeltaNetAttention):
         self.q_conv1d.weight.data = self.q_conv1d.weight.data.unsqueeze(1)
         self.k_conv1d.weight.data = self.k_conv1d.weight.data.unsqueeze(1)
         self.v_conv1d.weight.data = self.v_conv1d.weight.data.unsqueeze(1)
-        # Lazily-built merged q|k|v conv weight (built on first forward, after
+        # Lazily-built merged Union[q, k]|v conv weight (built on first forward, after
         # weights are loaded). See _forward.
-        self._merged_conv_weight: torch.Tensor | None = None
+        self._merged_conv_weight: torch.Optional[Tensor] = None
 
         self.A_log = nn.Parameter(
             torch.empty(1, 1, self.local_num_heads, 1, dtype=torch.float32)
@@ -381,12 +381,12 @@ class Glm5NextLinearAttention(GatedDeltaNetAttention):
         if not self._conv_state_dim_first:
             conv_state = conv_state.transpose(-1, -2)
 
-        # One merged short-conv over q|k|v instead of three separate calls. The
+        # One merged short-conv over Union[q, k]|v instead of three separate calls. The
         # 1D conv is independent per channel, so concatenating q/k/v along the
         # channel dim and running a single causal_conv1d is bit-identical to
-        # three calls. The merged weight is q|k|v conv weights concatenated;
+        # three calls. The merged weight is Union[q, k]|v conv weights concatenated;
         # built once and cached (params are fixed after load). conv_state is
-        # already stored as the merged q|k|v state, so it is used directly.
+        # already stored as the merged Union[q, k]|v state, so it is used directly.
         if self._merged_conv_weight is None:
 
             def _w(m):

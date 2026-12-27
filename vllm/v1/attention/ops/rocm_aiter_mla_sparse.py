@@ -68,7 +68,7 @@ def _get_aiter_top_k_kernel(
     is_prefill: bool,
     compress_ratio: int,
     num_rows: int,
-    max_valid_seq_len: int | None = None,
+    max_valid_seq_len: Optional[int] = None,
     on_gfx950: bool = _ON_GFX950,
 ) -> Callable[..., None] | None:
     if compress_ratio <= 1 or not on_gfx950:
@@ -824,15 +824,15 @@ def rocm_aiter_sparse_attn_indexer_fake(
     k_cache_prefix: LayerNameType,
     kv_cache: torch.Tensor,
     q_fp8: torch.Tensor,
-    k: torch.Tensor | None,
+    k: torch.Optional[Tensor],
     weights: torch.Tensor,
     quant_block_size: int,
-    scale_fmt: str | None,
+    scale_fmt: Optional[str],
     topk_tokens: int,
     head_dim: int,
     max_model_len: int,
     total_seq_lens: int,
-    topk_indices_buffer: torch.Tensor | None,
+    topk_indices_buffer: torch.Optional[Tensor],
     skip_k_cache_insert: bool = False,
     compress_ratio: int = 1,
 ) -> torch.Tensor:
@@ -845,15 +845,15 @@ def rocm_aiter_sparse_attn_indexer(
     k_cache_prefix: LayerNameType,
     kv_cache: torch.Tensor,
     q_fp8: torch.Tensor,
-    k: torch.Tensor | None,
+    k: torch.Optional[Tensor],
     weights: torch.Tensor,
     quant_block_size: int,
-    scale_fmt: str | None,
+    scale_fmt: Optional[str],
     topk_tokens: int,
     head_dim: int,
     max_model_len: int,
     total_seq_lens: int,
-    topk_indices_buffer: torch.Tensor | None,
+    topk_indices_buffer: torch.Optional[Tensor],
     skip_k_cache_insert: bool = False,
     compress_ratio: int = 1,
 ) -> torch.Tensor:
@@ -1119,7 +1119,7 @@ def _inverse_rope_gptj_kernel(
     o_ptr,  # [T, H, D] input
     out_ptr,  # [T, H, D] bf16 output
     pos_ptr,  # [T] positions
-    cos_sin_ptr,  # [P, rope_dim] fp32 (cos[:half] | sin[half:])
+    cos_sin_ptr,  # [P, rope_dim] fp32 (Union[cos[:half], sin[half:]])
     s_t,
     s_h,  # input row strides (last dim contiguous)
     os_t,
@@ -1178,7 +1178,7 @@ def _fused_inverse_rope_gptj(
     )
     assert cos_sin_cache.shape[-1] == rope_head_dim, (
         "_fused_inverse_rope_gptj expects cos_sin_cache laid out as "
-        f"[P, {rope_head_dim}] = cos | sin, got {tuple(cos_sin_cache.shape)}"
+        f"[P, {rope_head_dim}] = Union[cos, sin], got {tuple(cos_sin_cache.shape)}"
     )
     num_tokens, num_heads, head_dim = o.shape
     out = torch.empty(
@@ -2596,7 +2596,7 @@ def _rocm_sparse_attn_prefill_ragged_triton(
     indices: torch.Tensor,
     indptr: torch.Tensor,
     scale: float,
-    attn_sink: torch.Tensor | None,
+    attn_sink: torch.Optional[Tensor],
     nope_head_dim: int,
     rope_head_dim: int,
 ) -> torch.Tensor:
@@ -2663,10 +2663,10 @@ def _rocm_sparse_attn_prefill_triton(
     kv: torch.Tensor,
     indices: torch.Tensor,
     scale: float,
-    attn_sink: torch.Tensor | None,
+    attn_sink: torch.Optional[Tensor],
     nope_head_dim: int,
     rope_head_dim: int,
-    topk_length: torch.Tensor | None = None,
+    topk_length: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     ragged_indices, ragged_indptr = build_ragged_indices_from_dense(
         indices,
@@ -2690,7 +2690,7 @@ def _rocm_sparse_attn_prefill_triton(
 def _can_use_aiter_sparse_prefill_opus(
     q: torch.Tensor,
     kv: torch.Tensor,
-    attn_sink: torch.Tensor | None,
+    attn_sink: torch.Optional[Tensor],
     output: torch.Tensor,
     on_gfx950: bool = _ON_GFX950,
 ) -> bool:
@@ -2891,13 +2891,13 @@ def _rocm_sparse_attn_decode_ragged_triton(
     main_indices: torch.Tensor,
     main_indptr: torch.Tensor,
     scale: float,
-    attn_sink: torch.Tensor | None,
+    attn_sink: torch.Optional[Tensor],
     nope_head_dim: int,
     rope_head_dim: int,
-    extra_cache: torch.Tensor | None = None,
-    extra_indices: torch.Tensor | None = None,
-    extra_indptr: torch.Tensor | None = None,
-    out: torch.Tensor | None = None,
+    extra_cache: torch.Optional[Tensor] = None,
+    extra_indices: torch.Optional[Tensor] = None,
+    extra_indptr: torch.Optional[Tensor] = None,
+    out: torch.Optional[Tensor] = None,
     extra_cache_nan_free: bool = False,
     adaptive_splits: bool = False,
 ) -> torch.Tensor:
@@ -3172,18 +3172,18 @@ def _rocm_sparse_attn_decode_triton(
     main_cache: torch.Tensor,
     main_indices: torch.Tensor,
     scale: float,
-    attn_sink: torch.Tensor | None,
+    attn_sink: torch.Optional[Tensor],
     nope_head_dim: int,
     rope_head_dim: int,
-    extra_cache: torch.Tensor | None = None,
-    extra_indices: torch.Tensor | None = None,
-    main_lengths: torch.Tensor | None = None,
-    extra_lengths: torch.Tensor | None = None,
-    main_ragged_indices: torch.Tensor | None = None,
-    main_ragged_indptr: torch.Tensor | None = None,
-    extra_ragged_indices: torch.Tensor | None = None,
-    extra_ragged_indptr: torch.Tensor | None = None,
-    out: torch.Tensor | None = None,
+    extra_cache: torch.Optional[Tensor] = None,
+    extra_indices: torch.Optional[Tensor] = None,
+    main_lengths: torch.Optional[Tensor] = None,
+    extra_lengths: torch.Optional[Tensor] = None,
+    main_ragged_indices: torch.Optional[Tensor] = None,
+    main_ragged_indptr: torch.Optional[Tensor] = None,
+    extra_ragged_indices: torch.Optional[Tensor] = None,
+    extra_ragged_indptr: torch.Optional[Tensor] = None,
+    out: torch.Optional[Tensor] = None,
     extra_cache_nan_free: bool = False,
     adaptive_splits: bool = False,
 ) -> torch.Tensor:
@@ -3230,16 +3230,16 @@ def _rocm_sparse_attn_decode_triton(
 def rocm_sparse_attn_prefill(
     q: torch.Tensor,
     kv: torch.Tensor,
-    indices: torch.Tensor | None,
-    topk_length: torch.Tensor | None,
+    indices: torch.Optional[Tensor],
+    topk_length: torch.Optional[Tensor],
     scale: float,
     head_dim: int,
     nope_head_dim: int,
     rope_head_dim: int,
-    attn_sink: torch.Tensor | None,
+    attn_sink: torch.Optional[Tensor],
     output: torch.Tensor,
-    ragged_indices: torch.Tensor | None = None,
-    ragged_indptr: torch.Tensor | None = None,
+    ragged_indices: torch.Optional[Tensor] = None,
+    ragged_indptr: torch.Optional[Tensor] = None,
 ) -> None:
     assert kv.ndim == 3 and kv.shape[1] == 1, (
         f"ROCm Triton sparse prefill expects kv=[skv,1,d], got {kv.shape}"
@@ -3306,18 +3306,18 @@ def rocm_sparse_attn_prefill(
 
 def rocm_sparse_attn_decode(
     q: torch.Tensor,
-    kv_cache: torch.Tensor | None,
+    kv_cache: torch.Optional[Tensor],
     swa_k_cache: torch.Tensor,
     swa_only: bool,
-    topk_indices: torch.Tensor | None,
-    topk_lens: torch.Tensor | None,
+    topk_indices: torch.Optional[Tensor],
+    topk_lens: torch.Optional[Tensor],
     swa_indices: torch.Tensor,
     swa_lens: torch.Tensor,
-    swa_ragged_indices: torch.Tensor | None,
-    swa_ragged_indptr: torch.Tensor | None,
-    topk_ragged_indices: torch.Tensor | None,
-    topk_ragged_indptr: torch.Tensor | None,
-    attn_sink: torch.Tensor | None,
+    swa_ragged_indices: torch.Optional[Tensor],
+    swa_ragged_indptr: torch.Optional[Tensor],
+    topk_ragged_indices: torch.Optional[Tensor],
+    topk_ragged_indptr: torch.Optional[Tensor],
+    attn_sink: torch.Optional[Tensor],
     scale: float,
     head_dim: int,
     nope_head_dim: int,

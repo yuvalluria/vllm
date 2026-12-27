@@ -5,7 +5,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import product as iprod
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import torch
@@ -270,7 +270,7 @@ class AttentionGroup:
         self,
         vllm_config,
         device,
-        kernel_block_size: int | None = None,
+        kernel_block_size: Optional[int] = None,
         num_metadata_builders: int = 1,
     ):
         if kernel_block_size is None:
@@ -677,7 +677,7 @@ def copy_kv_cache_blocks_inplace(
         return
 
     indices_np = np.array(kv_cache_block_copies, dtype=np.int64)
-    indices: torch.Tensor | None = None
+    indices: torch.Optional[Tensor] = None
     seen: set[tuple[torch.device, int]] = set()
     copied_storages: set[tuple[torch.device, int]] = set()
     for cache in kv_caches:
@@ -728,7 +728,7 @@ def is_uniform_query_len(num_reqs: int, num_tokens: int, max_query_len: int) -> 
 
 def get_uniform_decode_token_count(
     num_reqs: int, num_tokens: int, max_query_len: int, has_prefill: bool
-) -> int | None:
+) -> Optional[int]:
     """Per-request token count of a uniform decode batch, or None."""
     if not has_prefill and is_uniform_query_len(num_reqs, num_tokens, max_query_len):
         return max_query_len
@@ -774,7 +774,7 @@ class EncoderTimingStats:
     num_encoder_calls: int = 0
     """Number of times encoder was called for this request."""
 
-    def to_dict(self) -> dict[str, float | int]:
+    def to_dict(self) -> dict[str, Union[float, int]]:
         return {
             "encoder_forward_secs": self.encoder_forward_secs,
             "num_encoder_calls": self.num_encoder_calls,

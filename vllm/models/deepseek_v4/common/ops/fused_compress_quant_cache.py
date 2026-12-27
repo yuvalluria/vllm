@@ -22,7 +22,7 @@ and N_QUANT_BLOCKS ue8m0 bytes.
 from dataclasses import dataclass
 from functools import lru_cache
 from types import SimpleNamespace
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -1118,11 +1118,11 @@ class FusedKVCompressNormRopeInsertIndexerTritonKernel(
         compress_ratio: int,
         cache_block_size: int,
         cache_alignment: int,
-        runtime_state_width: int | None = None,
-        runtime_quant_block: int | None = None,
-        runtime_token_stride: int | None = None,
-        runtime_scale_dim: int | None = None,
-        runtime_kv_block_stride: int | None = None,
+        runtime_state_width: Optional[int] = None,
+        runtime_quant_block: Optional[int] = None,
+        runtime_token_stride: Optional[int] = None,
+        runtime_scale_dim: Optional[int] = None,
+        runtime_kv_block_stride: Optional[int] = None,
     ) -> CompileKey:
         overlap = compress_ratio == 4
         default_quant_block = 32 if use_fp4_cache else 128

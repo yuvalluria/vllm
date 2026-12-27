@@ -12,7 +12,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Any, TypeVar
+from typing import Optional, Union, Any, TypeVar
 
 import einops
 import numpy as np
@@ -61,8 +61,8 @@ def calculate_timestamps(
 def _bicubic_resize_and_normalize(
     tensor: torch.Tensor,
     size: tuple[int, int] | None = None,
-    norm_mean: torch.Tensor | None = None,
-    norm_std: torch.Tensor | None = None,
+    norm_mean: torch.Optional[Tensor] = None,
+    norm_std: torch.Optional[Tensor] = None,
     dtype: torch.dtype = torch.float32,
 ) -> torch.Tensor:
     """Permute NHWC→NCHW, optional bicubic resize, rescale + normalize.
@@ -97,8 +97,8 @@ def dynamic_preprocess(
     image_size: int = 512,
     max_num_tiles: int = 12,
     use_thumbnail: bool = True,
-    norm_mean: torch.Tensor | None = None,
-    norm_std: torch.Tensor | None = None,
+    norm_mean: torch.Optional[Tensor] = None,
+    norm_std: torch.Optional[Tensor] = None,
     dtype: torch.dtype = torch.float32,
 ) -> torch.Tensor:
     orig_width, orig_height = image.size
@@ -219,12 +219,12 @@ def video_to_pixel_values(
     video: npt.NDArray,
     *,
     input_size: int,
-    video_target_num_patches: int | None = None,
+    video_target_num_patches: Optional[int] = None,
     video_maintain_aspect_ratio: bool = False,
     patch_size: int = 16,
     downsample_ratio: float = 0.5,
-    norm_mean: torch.Tensor | None = None,
-    norm_std: torch.Tensor | None = None,
+    norm_mean: torch.Optional[Tensor] = None,
+    norm_std: torch.Optional[Tensor] = None,
     dtype: torch.dtype = torch.float32,
 ) -> torch.Tensor:
     """Convert video ndarray (T, H, W, C) to normalized pixel tensor (T, C, H, W)."""
@@ -585,7 +585,7 @@ class BaseNanoNemotronVLProcessor(ABC):
         tokenizer: HfTokenizer,
         *args,
         max_model_len: int,
-        max_num_tiles: int | None = None,
+        max_num_tiles: Optional[int] = None,
         **kwargs,
     ) -> None:
         super().__init__()
@@ -606,7 +606,7 @@ class BaseNanoNemotronVLProcessor(ABC):
         self.norm_mean = torch.Tensor(config.norm_mean).reshape(1, 3, 1, 1)
         self.norm_std = torch.Tensor(config.norm_std).reshape(1, 3, 1, 1)
 
-        self.dynamic_tiler: DynamicResolutionImageTiler | None = None
+        self.dynamic_tiler: Optional[DynamicResolutionImageTiler] = None
         if self.use_dynamic_resolution(config):
             self.dynamic_tiler = DynamicResolutionImageTiler(
                 max_model_len=max_model_len,
@@ -632,7 +632,7 @@ class BaseNanoNemotronVLProcessor(ABC):
     def get_image_repl(
         self,
         feature_size: int,
-        num_patches: int | None,
+        num_patches: Optional[int],
     ) -> PromptUpdateDetails:
         raise NotImplementedError
 
@@ -740,7 +740,7 @@ class BaseNanoNemotronVLProcessor(ABC):
 
         return text, image_inputs
 
-    def _make_batch_input(self, input_item: _T | list[_T] | None = None) -> list[_T]:
+    def _make_batch_input(self, input_item: Union[_T, list][_T] | None = None) -> list[_T]:
         if input_item is None:
             input_item = []
         if not isinstance(input_item, list):
@@ -750,11 +750,11 @@ class BaseNanoNemotronVLProcessor(ABC):
     @abstractmethod
     def __call__(
         self,
-        text: str | list[str] | None = None,
-        images: Image.Image | list[Image.Image] | None = None,
+        text: Union[str, list][str] | None = None,
+        images: Image.Union[Image, list][Image.Image] | None = None,
         *,
-        return_tensors: str | TensorType | None = None,
-        max_num_tiles: int | None = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
+        max_num_tiles: Optional[int] = None,
         **kwargs,
     ) -> BatchFeature:
         raise NotImplementedError
@@ -773,9 +773,9 @@ class NanoNemotronVLProcessor(BaseNanoNemotronVLProcessor):
         tokenizer: HfTokenizer,
         *,
         max_model_len: int,
-        max_num_tiles: int | None = None,
-        video_token: str | None = None,
-        video_pruning_rate: float | None = None,
+        max_num_tiles: Optional[int] = None,
+        video_token: Optional[str] = None,
+        video_pruning_rate: Optional[float] = None,
         use_audio_in_video: bool = False,
     ) -> None:
         super().__init__(
@@ -809,14 +809,14 @@ class NanoNemotronVLProcessor(BaseNanoNemotronVLProcessor):
                 "video_target_img_size must be set, got both"
             )
         if target_num_patches is not None:
-            self.video_target_num_patches: int | None = target_num_patches
+            self.video_target_num_patches: Optional[int] = target_num_patches
         elif target_img_size is not None:
             base_patches = math.ceil(target_img_size / config.patch_size)
             self.video_target_num_patches = base_patches * base_patches
         else:
             self.video_target_num_patches = None
 
-        self.audio_extractor: ParakeetExtractor | None = None
+        self.audio_extractor: Optional[ParakeetExtractor] = None
         raw_sound_config = getattr(config, "sound_config", None)
         if raw_sound_config is not None:
             self.audio_extractor = ParakeetExtractor(raw_sound_config)
@@ -1018,15 +1018,15 @@ class NanoNemotronVLProcessor(BaseNanoNemotronVLProcessor):
 
     def __call__(
         self,
-        text: str | list[str] | None = None,
-        images: Image.Image | list[Image.Image] | None = None,
+        text: Union[str, list][str] | None = None,
+        images: Image.Union[Image, list][Image.Image] | None = None,
         videos: tuple[npt.NDArray, dict[str, Any]]
         | list[tuple[npt.NDArray, dict[str, Any]]]
         | None = None,
-        audios: AudioItem | list[AudioItem] | None = None,
+        audios: Union[AudioItem, list][AudioItem] | None = None,
         *,
-        return_tensors: str | TensorType | None = None,
-        max_num_tiles: int | None = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
+        max_num_tiles: Optional[int] = None,
         **kwargs,
     ) -> BatchFeature:
         # Use default if not provided
@@ -1086,7 +1086,7 @@ class NanoNemotronVLProcessor(BaseNanoNemotronVLProcessor):
     def get_image_repl(
         self,
         feature_size: int,
-        num_patches: int | None,
+        num_patches: Optional[int],
     ) -> PromptUpdateDetails:
         repl_features = IMG_CONTEXT * feature_size
         repl_full = IMG_START + repl_features + IMG_END

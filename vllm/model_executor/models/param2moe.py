@@ -95,15 +95,15 @@ class Param2MoEAttention(nn.Module):
       * The checkpoint fuses Q, K, V into a single ``query_key_value`` weight.
         vLLM receives it already renamed to ``qkv_proj`` by the weight-name
         translator and loads it directly; ``QKVParallelLinear`` splits the
-        fused ``[Q|K|V]`` tensor internally.
+        fused ``[Union[Q, K]|V]`` tensor internally.
       * Optional per-head RMS norms on Q and K (``use_qk_norm=True``).
     """
 
     def __init__(
         self,
         config,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -221,7 +221,7 @@ class Param2MoEMLP(nn.Module):
         self,
         intermediate_size: int,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
     ) -> None:
@@ -267,7 +267,7 @@ class Param2MoEMoEBlock(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -282,8 +282,8 @@ class Param2MoEMoEBlock(nn.Module):
             config, "routed_scaling_factor", 1.0
         )
 
-        self.n_group: int | None = getattr(config, "n_group", None)
-        self.topk_group: int | None = getattr(config, "topk_group", None)
+        self.n_group: Optional[int] = getattr(config, "n_group", None)
+        self.topk_group: Optional[int] = getattr(config, "topk_group", None)
         self.use_grouped_topk: bool = (
             self.n_group is not None and self.topk_group is not None
         )
@@ -423,7 +423,7 @@ class Param2MoEDecoderLayer(nn.Module):
         self,
         hidden_states: torch.Tensor,
         positions: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         # Pre-norm + attention
         if residual is None:
@@ -448,7 +448,7 @@ class Param2MoEModel(nn.Module):
         orig_to_new_substr={
             "word_embeddings.": "embed_tokens.",
             # Fused query_key_value is renamed to qkv_proj and loaded directly;
-            # QKVParallelLinear splits the fused [Q|K|V] tensor internally.
+            # QKVParallelLinear splits the fused [Union[Q, K]|V] tensor internally.
             ".attention.query_key_value.": ".self_attn.qkv_proj.",
             ".attention.dense.": ".self_attn.o_proj.",
             ".attention.query_layernorm.": ".self_attn.q_layernorm.",
@@ -520,9 +520,9 @@ class Param2MoEModel(nn.Module):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -563,7 +563,7 @@ class Param2MoEMixtureOfExperts(MixtureOfExperts):
 
     moe_mlp_layers: list[Param2MoEMoEBlock]
 
-    def extract_moe_parameters(self, example_moe: Param2MoEMoEBlock | None) -> None:
+    def extract_moe_parameters(self, example_moe: Optional[Param2MoEMoEBlock]) -> None:
         if example_moe is None:
             raise RuntimeError(
                 "No Param2MoEMoEBlock found in model.layers. "
@@ -673,7 +673,7 @@ class Param2MoEForCausalLM(
         self.moe_layers: list = []
         self.moe_mlp_layers: list = []
 
-        example_moe: Param2MoEMoEBlock | None = None
+        example_moe: Optional[Param2MoEMoEBlock] = None
         for layer in self.model.layers:
             if isinstance(layer, PPMissingLayer):
                 continue
@@ -693,9 +693,9 @@ class Param2MoEForCausalLM(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         return self.model(
             input_ids=input_ids,
             positions=positions,
@@ -706,7 +706,7 @@ class Param2MoEForCausalLM(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if not get_pp_group().is_last_rank:
             return None
         return self.logits_processor(self.lm_head, hidden_states)

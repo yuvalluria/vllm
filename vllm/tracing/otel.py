@@ -8,7 +8,7 @@ import os
 import traceback
 from collections.abc import Mapping
 from contextlib import contextmanager
-from typing import Any
+from typing import Optional, Any
 
 from vllm.logger import init_logger
 from vllm.tracing.utils import TRACE_HEADERS, LoadingSpanAttributes
@@ -124,7 +124,7 @@ def init_otel_worker_tracer(
     return init_otel_tracer(instrumenting_module_name, otlp_endpoint, extra_attrs)
 
 
-def extract_trace_context(headers: Mapping[str, str] | None) -> Context | None:
+def extract_trace_context(headers: Mapping[str, str] | None) -> Optional[Context]:
     """Extracts context from HTTP headers."""
     if _IS_OTEL_AVAILABLE and headers:
         return TraceContextTextMapPropagator().extract(headers)
@@ -183,9 +183,9 @@ def instrument_otel(func, span_name, attributes, record_exception):
 def manual_instrument_otel(
     span_name: str,
     start_time: int,
-    end_time: int | None = None,
+    end_time: Optional[int] = None,
     attributes: dict[str, Any] | None = None,
-    context: Context | None = None,
+    context: Optional[Context] = None,
     kind: Any = None,  # SpanKind, but typed as Any for when OTEL unavailable
 ):
     """Manually create and end a span with explicit timestamps."""
@@ -213,7 +213,7 @@ def manual_instrument_otel(
         span.end()
 
 
-def _get_smart_context() -> Context | None:
+def _get_smart_context() -> Optional[Context]:
     """
     Determines the parent context.
     1. If a Span is already active in this process, use it.

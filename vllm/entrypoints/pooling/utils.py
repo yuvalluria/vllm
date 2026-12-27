@@ -7,7 +7,7 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache, partial
-from typing import Any, Literal, cast
+from typing import Optional, Union, Any, Literal, cast
 
 import pybase64
 import torch
@@ -30,8 +30,8 @@ logger = init_logger(__name__)
 
 JsonEncodingFormat = Literal["float", "base64"]
 BytesEncodingFormat = Literal["bytes", "bytes_only"]
-FloatEncodedPoolingOutput = list[float] | list[list[float]]
-JsonEncodedPoolingOutput = FloatEncodedPoolingOutput | str
+FloatEncodedPoolingOutput = Union[list[float], list[list[float]]]
+JsonEncodedPoolingOutput = Union[FloatEncodedPoolingOutput, str]
 
 
 @dataclass
@@ -231,7 +231,7 @@ def get_json_response_cls() -> type[JSONResponse]:
 
 def enable_scoring_api(
     supported_tasks: tuple["SupportedTask", ...],
-    model_config: ModelConfig | None = None,
+    model_config: Optional[ModelConfig] = None,
 ) -> bool:
     if model_config is None:
         return False

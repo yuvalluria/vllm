@@ -28,7 +28,7 @@ def validate_and_normalize_dynamic_sd_schedule(
 
     parsed_schedule: DynamicSDSchedule = []
     for entry in num_speculative_tokens_per_batch_size:
-        if not isinstance(entry, list | tuple) or len(entry) != 3:
+        if not isinstance(entry, Union[list, tuple]) or len(entry) != 3:
             raise ValueError(
                 "Each num_speculative_tokens_per_batch_size entry must be a "
                 "3-item sequence: (range_start, range_end, num_speculative_tokens)."
@@ -99,7 +99,7 @@ def build_dynamic_sd_schedule_lookup(
     # looked up directly as dense_schedule[batch_size].
     dense_schedule = [0] * (vllm_max_batch_size + 1)
     next_batch_size = 1
-    last_num_speculative_tokens: int | None = None
+    last_num_speculative_tokens: Optional[int] = None
 
     for range_start, range_end, num_speculative_tokens in parsed_schedule:
         if range_start > next_batch_size and last_num_speculative_tokens is not None:

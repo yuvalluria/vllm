@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Optional, cast
 
 import torch
 from torch import nn
@@ -86,7 +86,7 @@ class QSAIndexer(nn.Module):
         config: Qwen4ExpTextConfig,
         layer_id: int,
         rotary_emb: nn.Module,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -261,7 +261,7 @@ class QSAIndexer(nn.Module):
         self,
         q: torch.Tensor,
         metadata: QSAForwardMetadata,
-        out: torch.Tensor | None,
+        out: torch.Optional[Tensor],
     ) -> torch.Tensor:
         from .ops.qsa import qsa_select_paged_tokens
 
@@ -281,7 +281,7 @@ class QSAIndexer(nn.Module):
         self,
         hidden_states: torch.Tensor,
         positions: torch.Tensor,
-        out: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Return fixed-width request-relative token indices padded with ``-1``."""
 

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -164,12 +164,12 @@ def maybe_roundup_layer_hidden_size(
 
 def maybe_make_prepare_finalize(
     moe: FusedMoEConfig,
-    quant_config: FusedMoEQuantConfig | None,
+    quant_config: Optional[FusedMoEQuantConfig],
     routing_tables: tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None = None,
     allow_new_interface: bool = False,
     use_monolithic: bool = False,
     eep_stage: bool = False,
-) -> FusedMoEPrepareAndFinalize | None:
+) -> Optional[FusedMoEPrepareAndFinalize]:
     if not moe.moe_parallel_config.use_all2all_kernels:
         if not allow_new_interface:
             return None
@@ -201,7 +201,7 @@ def maybe_make_prepare_finalize(
 
     all2all_manager = get_ep_all2all_manager(eep_stage)
 
-    prepare_finalize: FusedMoEPrepareAndFinalize | None = None
+    prepare_finalize: Optional[FusedMoEPrepareAndFinalize] = None
 
     if moe.use_deepep_ht_kernels:
         assert moe.dp_size == all2all_manager.dp_world_size

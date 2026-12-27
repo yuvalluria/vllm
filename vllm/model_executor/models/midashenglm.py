@@ -26,7 +26,7 @@
 import collections
 import collections.abc
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Annotated, TypeAlias, cast
+from typing import Optional, Union, Annotated, TypeAlias, cast
 
 import numpy as np
 import torch
@@ -68,7 +68,7 @@ from vllm.utils.tensor_schema import TensorSchema, TensorShape
 from .interfaces import MultiModalEmbeddings, SupportsMultiModal, SupportsPP
 from .utils import AutoWeightsLoader, init_vllm_registered_model, maybe_prefix
 
-_Tuple2: TypeAlias = int | tuple[int, int] | Sequence[int]
+_Tuple2: TypeAlias = Union[int, Union][tuple[int, int], Sequence[int]]
 
 
 def _resolve_tuple2(x: _Tuple2) -> tuple[int, int]:
@@ -107,7 +107,7 @@ class AudioPatchEmbed(nn.Module):
         patch_stride: _Tuple2 = 16,
         in_chans: int = 1,
         embed_dim: int = 768,
-        norm_layer: Callable | None = None,
+        norm_layer: Optional[Callable] = None,
         flatten: bool = False,
     ):
         super().__init__()
@@ -153,9 +153,9 @@ class DashengMlp(nn.Module):
     def __init__(
         self,
         in_features: int,
-        hidden_features: int | None = None,
-        out_features: int | None = None,
-        quant_config: QuantizationConfig | None = None,
+        hidden_features: Optional[int] = None,
+        out_features: Optional[int] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -188,7 +188,7 @@ class DashengAttention(nn.Module):
         dim: int,
         num_heads: int = 8,
         qkv_bias: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -228,7 +228,7 @@ class DashengAttention(nn.Module):
             prefix=f"{prefix}.proj",
         )
 
-    def forward(self, x: torch.Tensor, mask: torch.Tensor | None = None):
+    def forward(self, x: torch.Tensor, mask: torch.Optional[Tensor] = None):
         B, N, _ = x.shape
 
         qkv, _ = self.qkv(x)
@@ -255,8 +255,8 @@ class DashengBlock(nn.Module):
         num_heads: int,
         mlp_ratio: float = 4.0,
         qkv_bias: bool = False,
-        init_values: float | None = None,
-        quant_config: QuantizationConfig | None = None,
+        init_values: Optional[float] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -287,7 +287,7 @@ class DashengBlock(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        mask: torch.Tensor | None = None,
+        mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         x = x + self.ls1(self.attn(self.norm1(x), mask))
         x = x + self.ls2(self.mlp(self.norm2(x)))
@@ -351,7 +351,7 @@ class DashengAudioTransformer(nn.Module):
     def __init__(
         self,
         config: DashengConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -395,7 +395,7 @@ class DashengAudioTransformer(nn.Module):
     def forward_features(
         self,
         x: torch.Tensor,
-        mask: torch.Tensor | None = None,
+        mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         t = x.shape[-1]
         x = x + self.time_pos_embed[:, :, :, :t]
@@ -420,8 +420,8 @@ class DashengAudioTransformer(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        x_length: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        x_length: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         x = self.front_end(x)
         x = x.to(self.time_pos_embed.dtype)
         target_length_in_patches = self.target_length // 4
@@ -464,8 +464,8 @@ class AudioProjectorSubsample(nn.Module):
         in_dim: int,
         out_dim: int,
         downsample_rate=5,
-        dtype: torch.dtype | None = None,
-        quant_config: QuantizationConfig | None = None,
+        dtype: torch.Optional[dtype] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -539,7 +539,7 @@ class MiDashengLMProcessingInfo(BaseProcessingInfo):
             expected_hidden_size=self._get_expected_hidden_size(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": None}
 
     def get_min_audio_len(self):
@@ -693,7 +693,7 @@ class MiDashengLMModel(nn.Module, SupportsMultiModal, SupportsPP):
     }
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("audio"):
             return "<|audio_bos|><|AUDIO|><|audio_eos|>"
 
@@ -734,7 +734,7 @@ class MiDashengLMModel(nn.Module, SupportsMultiModal, SupportsPP):
 
     def _parse_and_validate_audio_input(
         self, **kwargs: object
-    ) -> MiDashengLMAudioInputs | None:
+    ) -> Optional[MiDashengLMAudioInputs]:
         input_values = kwargs.pop("input_values", None)
         audio_length = kwargs.pop("audio_length", None)
 
@@ -793,12 +793,12 @@ class MiDashengLMModel(nn.Module, SupportsMultiModal, SupportsPP):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -812,7 +812,7 @@ class MiDashengLMModel(nn.Module, SupportsMultiModal, SupportsPP):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.decoder.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -48,12 +48,12 @@ def generate_silu_mul_fp8_inputs() -> dict[CaseKey, tuple[Any, ...]]:
     return inputs
 
 
-_pick_cache: dict[tuple[int, int], CaseKey | None] = {}
+_pick_cache: dict[tuple[int, int], Optional[CaseKey]] = {}
 
 
 def pick_silu_mul_fp8_config(
     args: tuple[Any, ...], config_keys: list[CaseKey]
-) -> CaseKey | None:
+) -> Optional[CaseKey]:
     """Pick the best pre-tuned config for the given input shape.
 
     Selection strategy:

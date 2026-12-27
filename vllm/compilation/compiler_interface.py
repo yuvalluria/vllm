@@ -5,7 +5,7 @@ import copy
 import os
 from collections.abc import Callable
 from contextlib import ExitStack
-from typing import Any, Literal
+from typing import Optional, Any, Literal
 from unittest.mock import patch
 
 import torch
@@ -69,8 +69,8 @@ class CompilerInterface:
         example_inputs: list[Any],
         compiler_config: dict[str, Any],
         compile_range: Range,
-        key: str | None = None,
-    ) -> tuple[Callable[..., Any] | None, Any | None]:
+        key: Optional[str] = None,
+    ) -> tuple[Callable[..., Any] | None, Optional[Any]]:
         """
         Compile the graph with the given example inputs and compiler config,
         with a range. The `compile_range` specifies the range of the inputs,
@@ -283,8 +283,8 @@ class InductorStandaloneAdaptor(CompilerInterface):
         example_inputs: list[Any],
         compiler_config: dict[str, Any],
         compile_range: Range,
-        key: str | None = None,
-    ) -> tuple[Callable[..., Any] | None, Any | None]:
+        key: Optional[str] = None,
+    ) -> tuple[Callable[..., Any] | None, Optional[Any]]:
         _apply_constrain_to_fx_strides_patch()
         compilation_counter.num_inductor_compiles += 1
         current_config = {}
@@ -485,8 +485,8 @@ class InductorAdaptor(CompilerInterface):
         example_inputs: list[Any],
         compiler_config: dict[str, Any],
         compile_range: Range,
-        key: str | None = None,
-    ) -> tuple[Callable[..., Any] | None, Any | None]:
+        key: Optional[str] = None,
+    ) -> tuple[Callable[..., Any] | None, Optional[Any]]:
         _apply_constrain_to_fx_strides_patch()
         compilation_counter.num_inductor_compiles += 1
         from torch._inductor.compile_fx import compile_fx
@@ -765,7 +765,7 @@ def set_functorch_config() -> None:
         setattr(torch._functorch.config, k, v)
 
 
-def trigger_inductor_lazy_init(device: torch.device | None = None) -> None:
+def trigger_inductor_lazy_init(device: torch.Optional[device] = None) -> None:
     """Eagerly trigger inductor's once-per-process lazy inits (SFDP pattern
     matcher, pad_mm, misc patterns).
 
@@ -802,8 +802,8 @@ class EagerAdaptor(CompilerInterface):
         example_inputs: list[Any],
         compiler_config: dict[str, Any],
         compile_range: Range,
-        key: str | None = None,
-    ) -> tuple[Callable[..., Any] | None, Any | None]:
+        key: Optional[str] = None,
+    ) -> tuple[Callable[..., Any] | None, Optional[Any]]:
         compilation_counter.num_eager_compiles += 1
         # we don't need to compile the graph, just return the graph itself.
         # It does not support caching, return None for the handle.

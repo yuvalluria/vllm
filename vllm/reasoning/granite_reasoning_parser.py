@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import regex as re
 from transformers import PreTrainedTokenizerBase
@@ -29,8 +29,8 @@ class GraniteReasoningParser(ReasoningParser):
         # NOTE: There have been some observed occurrences of quantized
         # instances of the current models using "Here's" instead of "Here is",
         # so to be safe, we match on both.
-        self.think_start_expr = r"(?:Here's|Here is) my thought process:"
-        self.response_start_expr = r"(?:Here's|Here is) my response:"
+        self.think_start_expr = r"(?:Here'Union[s, Here] is) my thought process:"
+        self.response_start_expr = r"(?:Here'Union[s, Here] is) my response:"
 
         self.reasoning_regex = re.compile(
             rf"{self.think_start_expr}(.*?){self.response_start_expr}(.*)", re.DOTALL
@@ -52,8 +52,8 @@ class GraniteReasoningParser(ReasoningParser):
         )
 
     def extract_reasoning(
-        self, model_output: str, request: "ChatCompletionRequest | ResponsesRequest"
-    ) -> tuple[str | None, str | None]:
+        self, model_output: str, request: "Union[ChatCompletionRequest, ResponsesRequest]"
+    ) -> tuple[Optional[str], Optional[str]]:
         """Extract the reasoning content & content sections, respectively.
         If the sequence doesn't match what we expect, i.e., the model generates
         something else, all content is considered non-reasoning content.
@@ -82,7 +82,7 @@ class GraniteReasoningParser(ReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """Extract the reasoning content / content emitted by granite models;
         If the sequence doesn't match what we expect, i.e., the model generates
         something else, all content is considered non-reasoning content.
@@ -318,7 +318,7 @@ class GraniteReasoningParser(ReasoningParser):
 
     def _get_content_sections(
         self, current_text: str
-    ) -> tuple[str | None, int | None, str | None]:
+    ) -> tuple[Optional[str], Optional[int], Optional[str]]:
         """Parse the text to extract the reasoning content / content
         if we have them.
 

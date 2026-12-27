@@ -174,10 +174,10 @@ class Llama4Attention(nn.Module):
         num_heads: int,
         num_kv_heads: int,
         max_position_embeddings: int = 8192,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         bias: bool = False,
         bias_o_proj: bool = False,
-        cache_config: CacheConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -314,7 +314,7 @@ class Llama4DecoderLayer(nn.Module):
         self,
         vllm_config: VllmConfig,
         prefix: str = "",
-        config: Llama4TextConfig | None = None,
+        config: Optional[Llama4TextConfig] = None,
     ) -> None:
         super().__init__()
 
@@ -366,7 +366,7 @@ class Llama4DecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         # Self Attention
         if residual is None:

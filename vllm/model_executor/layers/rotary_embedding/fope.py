@@ -135,9 +135,9 @@ class FourierRotaryEmbedding(RotaryEmbedding):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         # update cos/sin cache in the first forward
         if self.update_cache:
             cache = self._compute_cos_sin_cache().to(self.dtype)

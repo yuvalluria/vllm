@@ -4,7 +4,7 @@
 import math
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import torch
@@ -29,9 +29,9 @@ logger = init_logger(__name__)
 def get_block_table_width(
     max_num_blocks: int,
     block_size: int,
-    kernel_block_size: int | None = None,
+    kernel_block_size: Optional[int] = None,
     *,
-    token_alignment: int | None = 128,
+    token_alignment: Optional[int] = 128,
 ) -> int:
     """Return the width after optional alignment and virtual block splitting."""
     if kernel_block_size is None:
@@ -278,7 +278,7 @@ class BlockTable:
         return self.block_table.np
 
     def _make_buffer(
-        self, *size: int | torch.SymInt, dtype: torch.dtype
+        self, *size: Union[int, torch].SymInt, dtype: torch.dtype
     ) -> CpuGpuBuffer:
         return CpuGpuBuffer(
             *size, dtype=dtype, device=self.device, pin_memory=self.pin_memory

@@ -4,7 +4,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Generic, TypeVar
+from typing import Optional, Union, Generic, TypeVar
 
 import torch
 
@@ -41,15 +41,15 @@ class FP8ScaledMMLinearLayerConfig(MMLinearLayerConfig):
 _FP8ParamsT = tuple[
     torch.Tensor,  # weight
     torch.Tensor,  # weight_scale
-    torch.Tensor | None,  # input_scale,
-    torch.Tensor | None,  # input_scale_ub,
+    torch.Optional[Tensor],  # input_scale,
+    torch.Optional[Tensor],  # input_scale_ub,
 ]
 _Int8ParamsT = tuple[
     torch.Tensor,  # weight
     torch.Tensor,  # weight_scale
-    torch.Tensor | None,  # input_scale,
-    torch.Tensor | None,  # input_zp
-    torch.Tensor | None,  # azp_adj
+    torch.Optional[Tensor],  # input_scale,
+    torch.Optional[Tensor],  # input_zp
+    torch.Optional[Tensor],  # azp_adj
 ]
 
 _ParamsT = TypeVar("_ParamsT", _Int8ParamsT, _FP8ParamsT)
@@ -60,13 +60,13 @@ class ScaledMMLinearKernel(Generic[_ConfigT, _ParamsT], ABC):
     @classmethod
     @abstractmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         raise NotImplementedError
 
     @classmethod
     @abstractmethod
-    def can_implement(cls, c: _ConfigT) -> tuple[bool, str | None]:
+    def can_implement(cls, c: _ConfigT) -> tuple[bool, Optional[str]]:
         raise NotImplementedError
 
     def __init__(self, c: _ConfigT, layer_param_names: Sequence[str]) -> None:
@@ -75,7 +75,7 @@ class ScaledMMLinearKernel(Generic[_ConfigT, _ParamsT], ABC):
         self.config = c
         self.layer_param_names = layer_param_names
 
-    def input_quant_key(self) -> QuantKey | None:
+    def input_quant_key(self) -> Optional[QuantKey]:
         """The activation quant key this kernel can consume pre-quantized.
 
         Manual fusion uses this to decide whether to hoist activation
@@ -95,7 +95,7 @@ class ScaledMMLinearKernel(Generic[_ConfigT, _ParamsT], ABC):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         raise NotImplementedError
 
@@ -135,8 +135,8 @@ class FP8ScaledMMLinearKernel(
     def apply_weights(
         self,
         layer: torch.nn.Module,
-        x: torch.Tensor | QuantizedActivation,
-        bias: torch.Tensor | None = None,
+        x: torch.Union[Tensor, QuantizedActivation],
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         fp8_dtype = self.fp8_dtype
         maybe_out_dtype = self.config.out_dtype
@@ -178,12 +178,12 @@ class FP8ScaledMMLinearKernel(
         out_dtype: torch.dtype,
         As: torch.Tensor,
         Bs: torch.Tensor,
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
         output_shape: list,
     ) -> torch.Tensor:
         raise NotImplementedError
 
-    def get_output_padding(self) -> int | None:
+    def get_output_padding(self) -> Optional[int]:
         return None
 
 

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 from einops import rearrange
@@ -117,7 +117,7 @@ class _KimiGDNMergedColumnParallelLinear(MergedColumnParallelLinear):
         self,
         param: Parameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: tuple[int, ...] | int | None = None,
+        loaded_shard_id: tuple[int, ...] | Optional[int] = None,
     ) -> None:
         tp_rank = self.tp_rank
         param_tp_rank = getattr(param, "tp_rank", None)
@@ -136,7 +136,7 @@ class _KimiGDNMergedColumnParallelLinear(MergedColumnParallelLinear):
         self,
         param: BasevLLMParameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: tuple[int, ...] | int | None = None,
+        loaded_shard_id: tuple[int, ...] | Optional[int] = None,
     ) -> None:
         tp_rank = self.tp_rank
         param_tp_rank = getattr(param, "tp_rank", None)
@@ -267,7 +267,7 @@ class KimiGatedDeltaNetAttention(GatedDeltaNetAttention):
         )
         set_weight_attrs(self.A_log, {"weight_loader": a_log_weight_loader(0)})
 
-        self.gate_lower_bound: float | None = kda_config.get("gate_lower_bound", None)
+        self.gate_lower_bound: Optional[float] = kda_config.get("gate_lower_bound", None)
         if self.gate_lower_bound is not None:
             assert _KDA_GATE_LOGBOUND_MIN <= self.gate_lower_bound < 0, (
                 "KDA gate lower bound must be in "

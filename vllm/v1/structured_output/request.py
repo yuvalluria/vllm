@@ -5,7 +5,7 @@ import functools
 import json
 from concurrent.futures import Future
 from concurrent.futures._base import TimeoutError
-from typing import TYPE_CHECKING, Any, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, cast
 
 from vllm.sampling_params import SamplingParams, StructuredOutputsParams
 from vllm.v1.structured_output.backend_types import (
@@ -22,24 +22,24 @@ if TYPE_CHECKING:
 class StructuredOutputRequest:
     params: StructuredOutputsParams
     _grammar: (
-        Future[StructuredOutputGrammar] | StructuredOutputGrammar | Exception | None
+        Future[StructuredOutputGrammar] | Union[StructuredOutputGrammar, Optional][Exception]
     ) = None
-    reasoning_ended: bool | None = None
+    reasoning_ended: Optional[bool] = None
     # Absolute index into the request's all_token_ids of the last reasoning
     # token (the reasoning-end marker). Tokens at or before this index are
     # reasoning content and must never be fed to the grammar. Only set when
     # reasoning ends in a step whose tokens the scheduler advances immediately
     # (structural tags + speculative decoding, see #42452).
-    reasoning_end_token_index: int | None = None
+    reasoning_end_token_index: Optional[int] = None
     reasoning_parser_kwargs: dict[str, Any] | None = None
     # Cached per request; do not share reasoning parsers across requests because
     # their behavior can depend on reasoning_parser_kwargs.
-    reasoner: "ReasoningParser | None" = None
+    reasoner: "Optional[ReasoningParser]" = None
 
     @staticmethod
     def from_sampling_params(
-        sampling_params: SamplingParams | None,
-    ) -> "StructuredOutputRequest | None":
+        sampling_params: Optional[SamplingParams],
+    ) -> "Optional[StructuredOutputRequest]":
         if sampling_params is None:
             return None
         params = sampling_params.structured_outputs
@@ -63,14 +63,14 @@ class StructuredOutputRequest:
         return self._check_grammar_completion()
 
     @property
-    def grammar(self) -> StructuredOutputGrammar | Exception | None:
+    def grammar(self) -> Union[StructuredOutputGrammar, Optional][Exception]:
         if not self._check_grammar_completion():
             return None
-        return cast(StructuredOutputGrammar | Exception | None, self._grammar)
+        return cast(Union[StructuredOutputGrammar, Optional][Exception], self._grammar)
 
     @grammar.setter
     def grammar(
-        self, grammar: StructuredOutputGrammar | Future[StructuredOutputGrammar]
+        self, grammar: Union[StructuredOutputGrammar, Future][StructuredOutputGrammar]
     ) -> None:
         self._grammar = grammar
 

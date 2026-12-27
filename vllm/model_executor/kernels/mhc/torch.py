@@ -13,8 +13,8 @@ def mhc_pre_delayed_torch(
     hc_sinkhorn_eps: float,
     hc_post_mult_value: float,
     sinkhorn_repeat: int,
-    pre_mix: torch.Tensor | None = None,
-    x: torch.Tensor | None = None,
+    pre_mix: torch.Optional[Tensor] = None,
+    x: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Reference for mHC pre using coefficients from the previous sublayer."""
     hc_mult = residual.shape[1]

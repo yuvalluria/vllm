@@ -8,7 +8,7 @@ import os
 import random
 import time
 import warnings
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 import uvloop
@@ -90,9 +90,9 @@ def _run_vllm_requests(
 ) -> tuple[float, list[RequestOutput] | None]:
     from vllm import SamplingParams
 
-    prompts: list[TextPrompt | TokensPrompt] = []
+    prompts: list[Union[TextPrompt, TokensPrompt]] = []
     sampling_params: list[SamplingParams] = []
-    lora_requests: list[LoRARequest | None] | None = [] if enable_lora else None
+    lora_requests: list[Optional[LoRARequest]] | None = [] if enable_lora else None
     for request in requests:
         if isinstance(request.prompt, dict) and "prompt_token_ids" in request.prompt:
             prompt_token_ids = request.prompt["prompt_token_ids"]
@@ -151,7 +151,7 @@ def _run_vllm_requests(
         end = time.perf_counter()
     else:
         assert lora_requests is None, "BeamSearch API does not support LoRA"
-        beam_prompts: list[TextPrompt | TokensPrompt] = []
+        beam_prompts: list[Union[TextPrompt, TokensPrompt]] = []
         for request in requests:
             if isinstance(request.prompt, str):
                 beam_prompts.append(TextPrompt(prompt=request.prompt))
@@ -355,9 +355,9 @@ async def _run_vllm_async_requests(
 ) -> tuple[float, None]:
     from vllm import SamplingParams
 
-    prompts: list[TextPrompt | TokensPrompt] = []
+    prompts: list[Union[TextPrompt, TokensPrompt]] = []
     sampling_params: list[SamplingParams] = []
-    lora_requests: list[LoRARequest | None] = []
+    lora_requests: list[Optional[LoRARequest]] = []
     for request in requests:
         if isinstance(request.prompt, dict) and "prompt_token_ids" in request.prompt:
             prompt_token_ids = request.prompt["prompt_token_ids"]
@@ -412,7 +412,7 @@ def run_hf(
     max_batch_size: int,
     trust_remote_code: bool,
     disable_detokenize: bool = False,
-    dtype: torch.dtype | None = torch.float16,
+    dtype: torch.Optional[dtype] = torch.float16,
     enable_torch_compile: bool = False,
     warmup_requests: list[SampleRequest] | None = None,
 ) -> float:

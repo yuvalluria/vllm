@@ -9,7 +9,7 @@ This is similar in concept to the `collections` module.
 import math
 from collections import defaultdict
 from collections.abc import Callable, Generator, Hashable, Iterable, Mapping, Sequence
-from typing import Generic, Literal, TypeVar
+from typing import Union, Generic, Literal, TypeVar
 
 from typing_extensions import TypeIs, assert_never, overload
 
@@ -54,7 +54,7 @@ def as_list(maybe_list: Iterable[T]) -> list[T]:
 
 def is_list_of(
     value: object,
-    typ: type[T] | tuple[type[T], ...],
+    typ: Union[type[T], tuple[type[T]], ...],
     *,
     check: Literal["first", "all"] = "first",
 ) -> TypeIs[list[T]]:

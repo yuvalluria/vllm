@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, overload
+from typing import Optional, Union, TYPE_CHECKING, overload
 
 import torch
 import torch.nn as nn
@@ -47,25 +47,25 @@ class BaseLayerWithLoRA(nn.Module):
 
     @overload
     def slice_lora_a(
-        self, lora_a: list[torch.Tensor | None]
-    ) -> list[torch.Tensor | None]: ...
+        self, lora_a: list[torch.Optional[Tensor]]
+    ) -> list[torch.Optional[Tensor]]: ...
     @overload
     def slice_lora_a(self, lora_a: torch.Tensor) -> torch.Tensor: ...
     def slice_lora_a(
-        self, lora_a: torch.Tensor | list[torch.Tensor | None]
-    ) -> torch.Tensor | list[torch.Tensor | None]:
+        self, lora_a: torch.Union[Tensor, list][torch.Optional[Tensor]]
+    ) -> torch.Union[Tensor, list][torch.Optional[Tensor]]:
         """Slice lora a if splitting for tensor parallelism."""
         ...
 
     @overload
     def slice_lora_b(
-        self, lora_b: list[torch.Tensor | None]
-    ) -> list[torch.Tensor | None]: ...
+        self, lora_b: list[torch.Optional[Tensor]]
+    ) -> list[torch.Optional[Tensor]]: ...
     @overload
     def slice_lora_b(self, lora_b: torch.Tensor) -> torch.Tensor: ...
     def slice_lora_b(
-        self, lora_b: torch.Tensor | list[torch.Tensor | None]
-    ) -> torch.Tensor | list[torch.Tensor | None]:
+        self, lora_b: torch.Union[Tensor, list][torch.Optional[Tensor]]
+    ) -> torch.Union[Tensor, list][torch.Optional[Tensor]]:
         """Slice lora b if splitting with tensor parallelism."""
         ...
 
@@ -73,7 +73,7 @@ class BaseLayerWithLoRA(nn.Module):
         self,
         max_loras: int,
         lora_config: LoRAConfig,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> None:
         """Initializes lora matrices."""
         ...
@@ -85,8 +85,8 @@ class BaseLayerWithLoRA(nn.Module):
     def set_lora(
         self,
         index: int,
-        lora_a: torch.Tensor | list[torch.Tensor],
-        lora_b: torch.Tensor | list[torch.Tensor],
+        lora_a: torch.Union[Tensor, list][torch.Tensor],
+        lora_b: torch.Union[Tensor, list][torch.Tensor],
     ):
         """Overwrites lora tensors at index."""
         ...
@@ -103,7 +103,7 @@ class BaseLayerWithLoRA(nn.Module):
         source_layer: nn.Module,
         lora_config: LoRAConfig,
         packed_modules_list: list,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> bool:
         """Returns True if the layer can be replaced by this LoRA layer."""
         raise NotImplementedError

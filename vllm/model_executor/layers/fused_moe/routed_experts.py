@@ -3,7 +3,7 @@
 
 from collections.abc import Callable, Iterable
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Literal, cast, overload
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal, cast, overload
 
 import torch
 
@@ -58,7 +58,7 @@ class RoutedExperts(PluggableLayer):
         layer_name: str,
         params_dtype: torch.dtype,
         moe_config: FusedMoEConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         expert_map_manager: ExpertMapManager,
         ckpt_gate_proj_name: str = "gate_proj",
         ckpt_down_proj_name: str = "down_proj",
@@ -71,15 +71,15 @@ class RoutedExperts(PluggableLayer):
         #
         renormalize: bool = True,
         use_grouped_topk: bool = False,
-        num_expert_group: int | None = None,
-        topk_group: int | None = None,
-        custom_routing_function: Callable | None = None,
+        num_expert_group: Optional[int] = None,
+        topk_group: Optional[int] = None,
+        custom_routing_function: Optional[Callable] = None,
         scoring_func: str = "softmax",
         routed_scaling_factor: float = 1.0,
-        swiglu_limit: float | None = None,
-        swiglu_alpha: float | None = None,
-        swiglu_beta: float | None = None,
-        e_score_correction_bias: torch.Tensor | None = None,
+        swiglu_limit: Optional[float] = None,
+        swiglu_alpha: Optional[float] = None,
+        swiglu_beta: Optional[float] = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
         apply_router_weight_on_input: bool = False,
     ):
         super().__init__()
@@ -185,7 +185,7 @@ class RoutedExperts(PluggableLayer):
     def _get_quant_method(
         self,
         prefix: str,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         moe_config: FusedMoEConfig,
     ) -> FusedMoEMethodBase:
         """
@@ -213,7 +213,7 @@ class RoutedExperts(PluggableLayer):
         return self.moe_config.moe_parallel_config.use_ep
 
     @property
-    def expert_map(self) -> torch.Tensor | None:
+    def expert_map(self) -> torch.Optional[Tensor]:
         # AITER fused-MoE kernels consume the 0/1 expert_mask; every other
         # backend consumes the canonical -1/local-slot map. Ask the active
         # experts kernel which it wants (only AITER sets consumes_expert_mask)
@@ -427,7 +427,7 @@ class RoutedExperts(PluggableLayer):
         expert_data: torch.Tensor,
         loaded_weight: torch.Tensor,
         hidden_dim: int,
-        shard_dim: int | None = None,
+        shard_dim: Optional[int] = None,
     ) -> torch.Tensor:
         """Narrow expert_data to match loaded_weight for padded dimensions.
 
@@ -580,7 +580,7 @@ class RoutedExperts(PluggableLayer):
         shard_id: str,
         expert_id: int,
         return_success: bool = False,
-    ) -> bool | None:
+    ) -> Optional[bool]:
         quant_config_name = self.quant_config and self.quant_config.get_name()
         if quant_config_name == "gpt_oss_mxfp4":
             # (FIXME) for gpt-oss all experts are combined
@@ -927,9 +927,9 @@ class RoutedExperts(PluggableLayer):
 
     def get_expert_mapping(
         self,
-        ckpt_gate_proj_name: str | None = None,
-        ckpt_down_proj_name: str | None = None,
-        ckpt_up_proj_name: str | None = None,
+        ckpt_gate_proj_name: Optional[str] = None,
+        ckpt_down_proj_name: Optional[str] = None,
+        ckpt_up_proj_name: Optional[str] = None,
         include_fused: bool = False,
     ) -> list[tuple[str, str, int, str]]:
         moe_config = self.moe_config
@@ -1175,8 +1175,8 @@ class RoutedExperts(PluggableLayer):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: "SharedExperts | None" = None,
-        shared_experts_input: torch.Tensor | None = None,
+        shared_experts: "Optional[SharedExperts]" = None,
+        shared_experts_input: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """
         Execute routed experts using the quantization method's apply function.
@@ -1210,9 +1210,9 @@ class RoutedExperts(PluggableLayer):
     def forward_monolithic(
         self,
         x: torch.Tensor,
-        router_logits: torch.Tensor | None = None,
-        input_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        router_logits: torch.Optional[Tensor] = None,
+        input_ids: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         """
         Execute routed experts using the quantization method's apply function.
 

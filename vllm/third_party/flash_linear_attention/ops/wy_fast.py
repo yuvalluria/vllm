@@ -122,8 +122,8 @@ def recompute_w_u_fwd(
     beta: torch.Tensor,
     g_cumsum: torch.Tensor,
     A: torch.Tensor,
-    cu_seqlens: torch.Tensor | None,
-    chunk_indices: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor],
+    chunk_indices: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     B, T, Hg, K, V = *k.shape, v.shape[-1]
     H = v.shape[-2]

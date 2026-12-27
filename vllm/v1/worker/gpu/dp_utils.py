@@ -31,7 +31,7 @@ class DPSyncState:
     num_tokens_across_dp: torch.Tensor
     # Agreed uniform decode length. None means the ranks disagreed, which is an
     # answer, not "unknown".
-    uniform_token_count: int | None
+    uniform_token_count: Optional[int]
     # Whether the ranks agreed to run eager. A dispatch reusing this must run
     # eager too; no shape was agreed, so picking a graph per rank would diverge.
     eager: bool
@@ -41,19 +41,19 @@ class DPSyncState:
 
 
 def sync_cudagraph_and_dp_padding(
-    cudagraph_manager: CudaGraphManager | None,
+    cudagraph_manager: Optional[CudaGraphManager],
     desired_batch_desc: BatchExecutionDescriptor,
     num_tokens: int,
     num_reqs: int,
-    uniform_token_count: int | None,
+    uniform_token_count: Optional[int],
     dp_size: int,
     dp_rank: int,
-    max_query_len: int | None = None,
+    max_query_len: Optional[int] = None,
     num_active_loras: int = 0,
-    parallel_config: ParallelConfig | None = None,
+    parallel_config: Optional[ParallelConfig] = None,
     allow_ubatching: bool = False,
     uniform_decode: bool = False,
-) -> tuple[BatchExecutionDescriptor, DPSyncState | None]:
+) -> tuple[BatchExecutionDescriptor, Optional[DPSyncState]]:
     """
     Coordinates the batch descriptor and DP padding across all ranks.
 
@@ -81,7 +81,7 @@ def sync_cudagraph_and_dp_padding(
     num_reqs_across_dp = tensor[5]
 
     # If ranks disagree on the uniform token count, or its 0 (means None) set to None
-    synced_uniform_token_count: int | None = int(uniform_token_counts_across_dp[0])
+    synced_uniform_token_count: Optional[int] = int(uniform_token_counts_across_dp[0])
     if synced_uniform_token_count == 0 or not torch.all(
         uniform_token_counts_across_dp == synced_uniform_token_count
     ):
@@ -154,7 +154,7 @@ def sync_cudagraph_and_dp_padding(
 
     # Varlen decode graphs are selected by the query-length bound, so ranks must agree
     # on it or they pad to different token counts below.
-    synced_max_query_len: int | None = None
+    synced_max_query_len: Optional[int] = None
     if bool(torch.all(max_query_lens_across_dp != -1).item()):
         synced_max_query_len = int(max_query_lens_across_dp.max().item())
 
@@ -186,20 +186,20 @@ def sync_cudagraph_and_dp_padding(
 
 
 def dispatch_cg_and_sync_dp(
-    cudagraph_manager: CudaGraphManager | None,
+    cudagraph_manager: Optional[CudaGraphManager],
     num_reqs: int,
     num_tokens: int,
-    uniform_token_count: int | None,
+    uniform_token_count: Optional[int],
     dp_size: int,
     dp_rank: int,
-    max_query_len: int | None = None,
+    max_query_len: Optional[int] = None,
     need_eager: bool = False,
     num_active_loras: int = 0,
-    parallel_config: ParallelConfig | None = None,
+    parallel_config: Optional[ParallelConfig] = None,
     allow_ubatching: bool = False,
     uniform_decode: bool = False,
-    dp_sync: DPSyncState | None = None,
-) -> tuple[BatchExecutionDescriptor, DPSyncState | None]:
+    dp_sync: Optional[DPSyncState] = None,
+) -> tuple[BatchExecutionDescriptor, Optional[DPSyncState]]:
     """Pick a cudagraph descriptor for this batch, agreeing it across DP ranks.
 
     Runs a collective when dp_size > 1 so every rank dispatches to the same

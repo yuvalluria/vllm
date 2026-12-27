@@ -4,7 +4,7 @@ import math
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, fields
-from typing import (
+from typing import Optional, Union, (
     TYPE_CHECKING,
     Any,
     Protocol,
@@ -57,7 +57,7 @@ def compute_mm_prefix_range_tensor(
     mm_prefix_range: dict[int, list[tuple[int, int]]] | None,
     num_seqs: int,
     device: torch.device,
-) -> torch.Tensor | None:
+) -> torch.Optional[Tensor]:
     """Convert mm_prefix_range dict to padded tensor for Triton kernel.
 
     Returns shape: (num_seqs, max_ranges, 2) with 0-padding for empty ranges.
@@ -318,12 +318,12 @@ class PerLayerParameters:
     """
 
     window_left: int
-    logits_soft_cap: float | None
+    logits_soft_cap: Optional[float]
     sm_scale: float
     has_sinks: bool = False
     # has same params for all layers
-    has_same_window_lefts: bool | None = field(default=None, compare=False)
-    has_same_all_params: bool | None = field(default=None, compare=False)
+    has_same_window_lefts: Optional[bool] = field(default=None, compare=False)
+    has_same_all_params: Optional[bool] = field(default=None, compare=False)
 
 
 def get_per_layer_parameters(
@@ -361,7 +361,7 @@ def get_per_layer_parameters(
 
 def get_num_attention_heads_from_layers(
     vllm_config: VllmConfig, layer_names: list[str]
-) -> int | None:
+) -> Optional[int]:
     """Per-TP-rank ``num_heads`` shared by the named Attention layers.
 
     Use in metadata builders whose plan-time allocations depend on the
@@ -431,20 +431,20 @@ def infer_global_hyperparameters(
 #   batch idx: 0 (q_seqlens = 4, kv_seqlens = 6)
 #        k_toks >   0 1 2 3 4 5
 #        q_toks v  _____________
-#               0 | 1 1 1
-#               1 | 1 1 1 1
-#               2 | 1 1 1 1 1
-#               3 | 1 1 1 1 1 1
+#               Union[0, 1] 1 1
+#               Union[1, 1] 1 1 1
+#               Union[2, 1] 1 1 1 1
+#               Union[3, 1] 1 1 1 1 1
 #
 # for local attention (with attn_chunk_size = 4) we would compute with an
 #  attention mask like:
 #   batch idx: 0  (q_seqlens = 4, kv_seqlens = 6, attn_chunk_size = 4)
 #        k_toks >   0 1 2 3 4 5
 #        q_toks v  _____________
-#               0 | 1 1 1
-#               1 | 1 1 1 1
-#               2 |         1
-#               3 |         1 1
+#               Union[0, 1] 1 1
+#               Union[1, 1] 1 1 1
+#               Union[2, 1]
+#               Union[3, 1] 1
 #
 # We can simulate this mask using standard flash-attention by breaking the
 #  sequences into local ("virtual") batches, where each local batch item is a
@@ -453,13 +453,13 @@ def infer_global_hyperparameters(
 #   local-batch idx: 0 (q_seqlens = 2, kv_seqlens = 4)  (batch 0)
 #        k_toks >   0 1 2 3
 #        q_toks v  _____________
-#               0 | 1 1 1
-#               1 | 1 1 1 1
+#               Union[0, 1] 1 1
+#               Union[1, 1] 1 1 1
 #   local-batch idx: 1 (q_seqlens = 2, kv_seqlens = 2) (batch 0)
 #        k_toks >   4 5
 #        q_toks v  _____________
-#               2 | 1
-#               3 | 1 1
+#               Union[2, 1]
+#               Union[3, 1] 1
 #
 # e.g. if we have:
 #   attn_chunk_size = 4
@@ -977,8 +977,8 @@ def reshape_attn_output_for_spec_decode(attn_output: torch.Tensor) -> torch.Tens
 
 @runtime_checkable
 class KVSharingFastPrefillMetadata(Protocol):
-    logits_indices_padded: torch.Tensor | None = None
-    num_logits_indices: int | None = None
+    logits_indices_padded: torch.Optional[Tensor] = None
+    num_logits_indices: Optional[int] = None
 
 
 def create_fast_prefill_custom_backend(
@@ -1078,7 +1078,7 @@ def compute_causal_conv1d_metadata(
 def get_dcp_local_seq_lens(
     seq_lens: torch.Tensor,
     dcp_size: int = 1,
-    dcp_rank: int | None = None,
+    dcp_rank: Optional[int] = None,
     cp_kv_cache_interleave_size: int = 1,
 ) -> torch.Tensor:
     """While using dcp, kv_cache size stored on each rank may be different,

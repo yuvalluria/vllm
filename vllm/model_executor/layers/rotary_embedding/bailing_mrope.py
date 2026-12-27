@@ -259,7 +259,7 @@ class BailingMRotaryEmbedding(MRotaryEmbedding):
     def select_cos_sin(
         self,
         positions: torch.Tensor,
-        cos_sin_cache: torch.Tensor | None = None,
+        cos_sin_cache: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         _validate_bailing_positions(positions)
         if cos_sin_cache is None:
@@ -291,9 +291,9 @@ class BailingMRotaryEmbedding(MRotaryEmbedding):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if key is None:
             raise ValueError("Bailing M-RoPE requires key states")
 
@@ -323,9 +323,9 @@ class BailingMRotaryEmbedding(MRotaryEmbedding):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if positions.ndim == 2 and not self.is_neox_style:
             if key is None:
                 raise ValueError("Bailing M-RoPE requires key states")
@@ -345,7 +345,7 @@ class BailingMRotaryEmbedding(MRotaryEmbedding):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         return self.forward_native(positions, query, key, offsets)

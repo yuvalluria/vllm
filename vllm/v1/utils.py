@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from multiprocessing import connection
 from multiprocessing.process import BaseProcess
 from multiprocessing.queues import Queue
-from typing import (
+from typing import Optional, Union, (
     TYPE_CHECKING,
     Any,
     Generic,
@@ -67,7 +67,7 @@ class ConstantList(Generic[T], Sequence):
     def clear(self):
         raise TypeError("Cannot clear a constant list")
 
-    def index(self, item: T, start: int = 0, stop: int | None = None) -> int:
+    def index(self, item: T, start: int = 0, stop: Optional[int] = None) -> int:
         return self._x.index(item, start, stop if stop is not None else len(self._x))
 
     @overload
@@ -76,7 +76,7 @@ class ConstantList(Generic[T], Sequence):
     @overload
     def __getitem__(self, s: slice, /) -> list[T]: ...
 
-    def __getitem__(self, item: int | slice) -> T | list[T]:
+    def __getitem__(self, item: Union[int, slice]) -> Union[T, list][T]:
         return self._x[item]
 
     @overload
@@ -85,7 +85,7 @@ class ConstantList(Generic[T], Sequence):
     @overload
     def __setitem__(self, s: slice, value: T, /): ...
 
-    def __setitem__(self, item: int | slice, value: T | list[T]):
+    def __setitem__(self, item: Union[int, slice], value: Union[T, list][T]):
         raise TypeError("Cannot set item in a constant list")
 
     def __delitem__(self, item):
@@ -112,7 +112,7 @@ class CpuGpuBuffer:
 
     def __init__(
         self,
-        *size: int | torch.SymInt,
+        *size: Union[int, torch].SymInt,
         dtype: torch.dtype,
         device: torch.device,
         pin_memory: bool = PIN_MEMORY,
@@ -136,12 +136,12 @@ class CpuGpuBuffer:
                 )
             self.np = self.cpu.numpy()
 
-    def copy_to_gpu(self, n: int | None = None) -> torch.Tensor:
+    def copy_to_gpu(self, n: Optional[int] = None) -> torch.Tensor:
         if n is None:
             return self.gpu.copy_(self.cpu, non_blocking=True)
         return self.gpu[:n].copy_(self.cpu[:n], non_blocking=True)
 
-    def copy_to_cpu(self, n: int | None = None) -> torch.Tensor:
+    def copy_to_cpu(self, n: Optional[int] = None) -> torch.Tensor:
         """NOTE: Because this method is non-blocking, explicit synchronization
         is needed to ensure the data is copied to CPU."""
         if n is None:
@@ -178,9 +178,9 @@ class APIServerProcessManager:
         num_servers: int,
         input_addresses: list[str],
         output_addresses: list[str],
-        target_server_fn: Callable | None = None,
-        stats_update_address: str | None = None,
-        tensor_queue: Queue | None = None,
+        target_server_fn: Optional[Callable] = None,
+        stats_update_address: Optional[str] = None,
+        tensor_queue: Optional[Queue] = None,
     ):
         """Initialize and start API server worker processes.
 
@@ -252,8 +252,8 @@ class APIServerProcessManager:
         ``client_index``. Raises ``RuntimeError`` on timeout or premature
         child exit."""
         n = len(self._address_pipes)
-        inputs: list[str | None] = [None] * n
-        outputs: list[str | None] = [None] * n
+        inputs: list[Optional[str]] = [None] * n
+        outputs: list[Optional[str]] = [None] * n
         pending: dict[connection.Connection, int] = {
             pipe: i for i, pipe in enumerate(self._address_pipes)
         }
@@ -311,7 +311,7 @@ class APIServerProcessManager:
 
         return inputs, outputs  # type: ignore[return-value]
 
-    def shutdown(self, timeout: float | None = None) -> None:
+    def shutdown(self, timeout: Optional[float] = None) -> None:
         """Shutdown API server processes with configurable timeout"""
         for pipe in self._address_pipes:
             with contextlib.suppress(Exception):
@@ -340,7 +340,7 @@ class RustFrontendProcessManager:
         engine_start_index: int,
         engine_count: int,
         data_parallel_size: int,
-        stats_update_address: str | None = None,
+        stats_update_address: Optional[str] = None,
     ):
         import os
         import subprocess
@@ -404,7 +404,7 @@ class RustFrontendProcessManager:
 
         self._finalizer = weakref.finalize(self, _shutdown_subprocesses, self.processes)
 
-    def shutdown(self, timeout: float | None = None) -> None:
+    def shutdown(self, timeout: Optional[float] = None) -> None:
         if self._finalizer.detach() is not None:
             _shutdown_subprocesses(self.processes, timeout=timeout)
 
@@ -417,8 +417,8 @@ class _SubprocessWrapper:
         self._proc = proc
         self.name = name
         self.pid = proc.pid
-        self._sentinel_conn: connection.Connection | None = None
-        self._sentinel_send: connection.Connection | None = None
+        self._sentinel_conn: connection.Optional[Connection] = None
+        self._sentinel_send: connection.Optional[Connection] = None
 
         # Use a Pipe-based sentinel so subprocess monitoring works uniformly
         # across platforms with multiprocessing.connection.wait().
@@ -442,7 +442,7 @@ class _SubprocessWrapper:
         return self._sentinel_conn
 
     @property
-    def exitcode(self) -> int | None:
+    def exitcode(self) -> Optional[int]:
         return self._proc.returncode if self._proc.poll() is not None else None
 
     def is_alive(self) -> bool:
@@ -464,7 +464,7 @@ class _SubprocessWrapper:
 
 
 def _shutdown_subprocesses(
-    procs: list[_SubprocessWrapper], timeout: float | None = None
+    procs: list[_SubprocessWrapper], timeout: Optional[float] = None
 ) -> None:
     """Shutdown subprocess wrappers (mirrors the shutdown() function)."""
     if timeout is None:
@@ -523,10 +523,10 @@ def run_api_server_worker_proc(
 
 
 def wait_for_completion_or_failure(
-    api_server_manager: "APIServerProcessManager | RustFrontendProcessManager",
+    api_server_manager: "Union[APIServerProcessManager, RustFrontendProcessManager]",
     engine_manager: Union["CoreEngineProcManager", "CoreEngineActorManager"]
     | None = None,
-    coordinator: "DPCoordinator | None" = None,
+    coordinator: "Optional[DPCoordinator]" = None,
 ) -> None:
     """Wait for all processes to complete or detect if any fail.
 
@@ -544,7 +544,7 @@ def wait_for_completion_or_failure(
         logger.info("Waiting for API servers to complete ...")
         # Create a mapping of sentinels to their corresponding processes
         # for efficient lookup
-        sentinel_to_proc: dict[Any, BaseProcess | _SubprocessWrapper | None] = {
+        sentinel_to_proc: dict[Any, Union[BaseProcess, Optional][_SubprocessWrapper]] = {
             proc.sentinel: proc for proc in api_server_manager.processes
         }
 
@@ -595,7 +595,7 @@ def wait_for_completion_or_failure(
 
 # Note(rob): shutdown function cannot be a bound method,
 # else the gc cannot collect the object.
-def shutdown(procs: list[BaseProcess], timeout: float | None = None) -> None:
+def shutdown(procs: list[BaseProcess], timeout: Optional[float] = None) -> None:
     """Shutdown processes with timeout.
 
     Args:

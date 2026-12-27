@@ -33,7 +33,7 @@ class OpenAIServingTranscription(SpeechToTextBaseServing):
         engine_client: EngineClient,
         models: OpenAIServingModels,
         *,
-        request_logger: RequestLogger | None,
+        request_logger: Optional[RequestLogger],
         return_tokens_as_token_ids: bool = False,
         enable_force_include_usage: bool = False,
     ):
@@ -50,12 +50,10 @@ class OpenAIServingTranscription(SpeechToTextBaseServing):
         self,
         audio_data: bytes,
         request: TranscriptionRequest,
-        raw_request: Request | None = None,
+        raw_request: Optional[Request] = None,
     ) -> (
-        TranscriptionResponse
-        | TranscriptionResponseVerbose
-        | TranscriptionResponseDiarized
-        | AsyncGenerator[str, None]
+        Union[TranscriptionResponse, TranscriptionResponseVerbose]
+        | Union[TranscriptionResponseDiarized, AsyncGenerator][str, None]
         | ErrorResponse
     ):
         """Transcription API similar to OpenAI's API.

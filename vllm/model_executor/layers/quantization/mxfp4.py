@@ -84,7 +84,7 @@ class Mxfp4Config(QuantizationConfig):
 
     def get_quant_method(
         self, layer: torch.nn.Module, prefix: str
-    ) -> "QuantizeMethodBase | None":
+    ) -> "Optional[QuantizeMethodBase]":
         if isinstance(layer, LinearBase):
             if self.ignored_layers and is_layer_skipped(
                 prefix=prefix,
@@ -122,7 +122,7 @@ class GptOssMxfp4Config(Mxfp4Config):
     @classmethod
     def override_quantization_method(
         cls, hf_quant_cfg, user_quant, hf_config=None
-    ) -> QuantizationMethods | None:
+    ) -> Optional[QuantizationMethods]:
         # Match both "mxfp4" (original checkpoint value) and "gpt_oss_mxfp4"
         # (already normalized by verify_and_update_model_config) so that
         # explicit --quantization mxfp4 from the user doesn't cause a mismatch.
@@ -154,7 +154,7 @@ class GptOssMxfp4MoEMethod(FusedMoEMethodBase):
         self.max_capture_size = moe.max_capture_size
 
         self._cache_permute_indices: dict[torch.Size, torch.Tensor] = {}
-        self.moe_kernel: mk.FusedMoEKernel | None = None
+        self.moe_kernel: mk.Optional[FusedMoEKernel] = None
 
         # Used for triton kernel precision configs
         self.w13_precision_config = None
@@ -292,8 +292,8 @@ class GptOssMxfp4MoEMethod(FusedMoEMethodBase):
         w2: torch.Tensor,
         w13_scale: torch.Tensor,
         w2_scale: torch.Tensor,
-        w13_bias: torch.Tensor | None = None,
-        w2_bias: torch.Tensor | None = None,
+        w13_bias: torch.Optional[Tensor] = None,
+        w2_bias: torch.Optional[Tensor] = None,
     ) -> None:
         num_experts = self.num_experts
         intermediate_size = self.intermediate_size
@@ -398,7 +398,7 @@ class GptOssMxfp4MoEMethod(FusedMoEMethodBase):
 
     def get_fused_moe_quant_config(
         self, layer: RoutedExperts
-    ) -> FusedMoEQuantConfig | None:
+    ) -> Optional[FusedMoEQuantConfig]:
         w1_bias = getattr(layer, "w13_bias", None)
         w2_bias = getattr(layer, "w2_bias", None)
 
@@ -431,8 +431,8 @@ class GptOssMxfp4MoEMethod(FusedMoEMethodBase):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert not self.is_monolithic
         assert self.moe_kernel is not None
@@ -455,8 +455,8 @@ class GptOssMxfp4MoEMethod(FusedMoEMethodBase):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        input_ids: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         assert self.is_monolithic
         assert self.moe_kernel is not None
         return self.moe_kernel.apply_monolithic(
@@ -489,7 +489,7 @@ class Mxfp4MoEMethod(FusedMoEMethodBase):
         self.max_capture_size = moe.max_capture_size
 
         self._cache_permute_indices: dict[torch.Size, torch.Tensor] = {}
-        self.moe_kernel: mk.FusedMoEKernel | None = None
+        self.moe_kernel: mk.Optional[FusedMoEKernel] = None
 
         # Used for triton kernel precision configs
         self.w13_precision_config = None
@@ -552,7 +552,7 @@ class Mxfp4MoEMethod(FusedMoEMethodBase):
             shard_id: str,
             expert_id: int,
             return_success: bool = False,
-        ) -> bool | None:
+        ) -> Optional[bool]:
             loaded_weight = Mxfp4MoEMethod._encode_mxfp4_weight_scale(loaded_weight)
             return weight_loader(
                 param,
@@ -674,8 +674,8 @@ class Mxfp4MoEMethod(FusedMoEMethodBase):
         w2: torch.Tensor,
         w13_scale: torch.Tensor,
         w2_scale: torch.Tensor,
-        w13_bias: torch.Tensor | None = None,
-        w2_bias: torch.Tensor | None = None,
+        w13_bias: torch.Optional[Tensor] = None,
+        w2_bias: torch.Optional[Tensor] = None,
     ) -> None:
         num_experts = self.num_experts
         intermediate_size = self.intermediate_size
@@ -806,7 +806,7 @@ class Mxfp4MoEMethod(FusedMoEMethodBase):
     def get_fused_moe_quant_config(
         self,
         layer: RoutedExperts,
-    ) -> FusedMoEQuantConfig | None:
+    ) -> Optional[FusedMoEQuantConfig]:
         w1_bias = getattr(layer, "w13_bias", None)
         w2_bias = getattr(layer, "w2_bias", None)
         swiglu_limit = getattr(layer, "swiglu_limit", None)
@@ -858,8 +858,8 @@ class Mxfp4MoEMethod(FusedMoEMethodBase):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         assert not self.is_monolithic
         assert self.moe_kernel is not None
@@ -882,8 +882,8 @@ class Mxfp4MoEMethod(FusedMoEMethodBase):
         layer: RoutedExperts,
         x: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        input_ids: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         assert self.is_monolithic
         assert self.moe_kernel is not None
         return self.moe_kernel.apply_monolithic(

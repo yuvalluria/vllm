@@ -8,7 +8,7 @@ import logging
 from abc import ABC, abstractmethod
 from contextlib import AsyncExitStack
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Final, Union
+from typing import Optional, TYPE_CHECKING, Any, Final, Union
 
 from openai.types.responses import ResponseFunctionToolCall, ResponseOutputItem
 from openai.types.responses.response_function_tool_call_output_item import (
@@ -101,7 +101,7 @@ class TurnMetrics:
 
 
 class ConversationContext(ABC):
-    response_parser: Parser | None = None
+    response_parser: Optional[Parser] = None
 
     @abstractmethod
     def append_output(self, output: RequestOutput) -> None:
@@ -126,7 +126,7 @@ class ConversationContext(ABC):
     @abstractmethod
     async def init_tool_sessions(
         self,
-        tool_server: ToolServer | None,
+        tool_server: Optional[ToolServer],
         exit_stack: AsyncExitStack,
         request_id: str,
         mcp_tools: dict[str, Mcp],
@@ -166,10 +166,10 @@ class SimpleContext(ConversationContext):
     def __init__(
         self,
         *,
-        response_parser: Parser | None = None,
+        response_parser: Optional[Parser] = None,
         parser_cls: type[Parser] | None = None,
-        tokenizer: TokenizerLike | None = None,
-        request: ResponsesRequest | None = None,
+        tokenizer: Optional[TokenizerLike] = None,
+        request: Optional[ResponsesRequest] = None,
         chat_template_kwargs: dict[str, Any] | None = None,
     ):
         self.last_output = None
@@ -246,7 +246,7 @@ class SimpleContext(ConversationContext):
         ]
 
     @property
-    def final_output(self) -> RequestOutput | None:
+    def final_output(self) -> Optional[RequestOutput]:
         """Return the final output, with complete text/token_ids/logprobs."""
         if self.last_output is not None and self.last_output.outputs:
             assert isinstance(self.last_output, RequestOutput)
@@ -274,7 +274,7 @@ class SimpleContext(ConversationContext):
 
     async def init_tool_sessions(
         self,
-        tool_server: ToolServer | None,
+        tool_server: Optional[ToolServer],
         exit_stack: AsyncExitStack,
         request_id: str,
         mcp_tools: dict[str, Mcp],
@@ -294,9 +294,9 @@ class ParsableContext(ConversationContext):
         parser_cls: type[Parser] | None,
         request: ResponsesRequest,
         available_tools: list[str] | None,
-        chat_template: str | None,
+        chat_template: Optional[str],
         chat_template_content_format: ChatTemplateContentFormatOption,
-        response_parser: Parser | None = None,
+        response_parser: Optional[Parser] = None,
         enable_auto_tools: bool = False,
     ):
         self.num_prompt_tokens = 0
@@ -308,7 +308,7 @@ class ParsableContext(ConversationContext):
 
         self.response_messages: list[ResponseInputOutputItem] = response_messages
         self.num_init_messages = len(response_messages)
-        self.finish_reason: str | None = None
+        self.finish_reason: Optional[str] = None
         self.enable_auto_tools = enable_auto_tools
 
         self.response_parser = response_parser or (
@@ -318,7 +318,7 @@ class ParsableContext(ConversationContext):
         self.request = request
 
         self.available_tools = available_tools or []
-        self._tool_sessions: dict[str, ClientSession | Tool] = {}
+        self._tool_sessions: dict[str, Union[ClientSession, Tool]] = {}
         self.called_tools: set[str] = set()
 
         self.tool_dicts = construct_tool_dicts(request.tools, request.tool_choice)
@@ -559,7 +559,7 @@ class ParsableContext(ConversationContext):
 
     async def init_tool_sessions(
         self,
-        tool_server: ToolServer | None,
+        tool_server: Optional[ToolServer],
         exit_stack: AsyncExitStack,
         request_id: str,
         mcp_tools: dict[str, Mcp],
@@ -604,7 +604,7 @@ class HarmonyContext(ConversationContext):
         messages: list,
         available_tools: list[str],
         function_tool_names: frozenset[str],
-        response_parser: Parser | None = None,
+        response_parser: Optional[Parser] = None,
     ):
         from vllm.parser.harmony import HarmonyParser, Segment
 
@@ -612,10 +612,10 @@ class HarmonyContext(ConversationContext):
 
         self._messages = messages
         self.response_parser: HarmonyParser = response_parser
-        self.finish_reason: str | None = None
+        self.finish_reason: Optional[str] = None
         self.available_tools = available_tools
         self.function_tool_names = function_tool_names
-        self._tool_sessions: dict[str, ClientSession | Tool] = {}
+        self._tool_sessions: dict[str, Union[ClientSession, Tool]] = {}
         self.called_tools: set[str] = set()
 
         self.num_init_messages = len(messages)
@@ -857,7 +857,7 @@ class HarmonyContext(ConversationContext):
 
     async def init_tool_sessions(
         self,
-        tool_server: ToolServer | None,
+        tool_server: Optional[ToolServer],
         exit_stack: AsyncExitStack,
         request_id: str,
         mcp_tools: dict[str, Mcp],

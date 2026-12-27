@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.distributed.ec_transfer.ec_connector.base import (
     ECConnectorBase,
@@ -11,7 +11,7 @@ from vllm.distributed.ec_transfer.ec_connector.factory import ECConnectorFactory
 if TYPE_CHECKING:
     from vllm.config import VllmConfig
 
-_EC_CONNECTOR_AGENT: ECConnectorBase | None = None
+_EC_CONNECTOR_AGENT: Optional[ECConnectorBase] = None
 
 
 def get_ec_transfer() -> ECConnectorBase:

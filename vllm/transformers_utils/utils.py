@@ -7,7 +7,7 @@ import struct
 from functools import cache
 from os import PathLike
 from pathlib import Path
-from typing import Any
+from typing import Optional, Union, Any
 
 import vllm.envs as envs
 from vllm.logger import init_logger
@@ -40,8 +40,8 @@ def without_trust_remote_code(kwargs: dict[str, Any]) -> dict[str, Any]:
 
 def modelscope_list_repo_files(
     repo_id: str,
-    revision: str | None = None,
-    token: str | bool | None = None,
+    revision: Optional[str] = None,
+    token: Union[str, Optional][bool] = None,
 ) -> list[str]:
     """List files in a modelscope repo."""
     from modelscope.hub.api import HubApi
@@ -58,7 +58,7 @@ def modelscope_list_repo_files(
     ]
 
 
-def _maybe_json_dict(path: str | PathLike) -> dict[str, str]:
+def _maybe_json_dict(path: Union[str, PathLike]) -> dict[str, str]:
     with open(path) as f:
         try:
             return json.loads(f.read())
@@ -66,7 +66,7 @@ def _maybe_json_dict(path: str | PathLike) -> dict[str, str]:
             return dict[str, str]()
 
 
-def _maybe_space_split_dict(path: str | PathLike) -> dict[str, str]:
+def _maybe_space_split_dict(path: Union[str, PathLike]) -> dict[str, str]:
     parsed_dict = dict[str, str]()
     with open(path) as f:
         for line in f.readlines():
@@ -108,7 +108,7 @@ def maybe_model_redirect(model: str) -> str:
     return model
 
 
-def parse_safetensors_file_metadata(path: str | PathLike) -> dict[str, Any]:
+def parse_safetensors_file_metadata(path: Union[str, PathLike]) -> dict[str, Any]:
     with open(path, "rb") as f:
         length_of_metadata = struct.unpack("<Q", f.read(8))[0]
         metadata = json.loads(f.read(length_of_metadata).decode("utf-8"))

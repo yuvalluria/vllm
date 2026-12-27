@@ -5,7 +5,7 @@ import enum
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Optional, Union, Any, Literal
 
 import msgspec
 import numpy as np
@@ -80,7 +80,7 @@ class EngineCoreReadyResponse:
     max_model_len: int
     num_gpu_blocks: int
     block_size: int
-    dp_stats_address: str | None
+    dp_stats_address: Optional[str]
     dtype: str
     vllm_version: str
     world_size: int
@@ -94,12 +94,12 @@ class EngineCoreReadyResponse:
     instance_id: str
     supports_lora: bool
     max_loras: int
-    mamba_block_size: int | None = None
+    mamba_block_size: Optional[int] = None
     # KV cache capacity (None for encoder-only/attention-free models).
-    kv_cache_size_tokens: int | None = None
-    kv_cache_max_concurrency: float | None = None
-    kv_events_config: KVEventsConfig | None = None
-    weight_transfer_backend: str | None = None
+    kv_cache_size_tokens: Optional[int] = None
+    kv_cache_max_concurrency: Optional[float] = None
+    kv_events_config: Optional[KVEventsConfig] = None
+    weight_transfer_backend: Optional[str] = None
     enable_sleep_mode: bool = False
     supports_draft_weight_updates: bool = False
 
@@ -113,13 +113,13 @@ class EngineCoreRequest(
     request_id: str
     prompt_token_ids: list[int] | None
     mm_features: list[MultiModalFeatureSpec] | None
-    sampling_params: SamplingParams | None
-    pooling_params: PoolingParams | None
+    sampling_params: Optional[SamplingParams]
+    pooling_params: Optional[PoolingParams]
     arrival_time: float
-    lora_request: LoRARequest | None
-    cache_salt: str | None
-    data_parallel_rank: int | None
-    prompt_embeds: torch.Tensor | None = None
+    lora_request: Optional[LoRARequest]
+    cache_salt: Optional[str]
+    data_parallel_rank: Optional[int]
+    prompt_embeds: torch.Optional[Tensor] = None
 
     # Per-position mask for mixed-mode inputs (e.g chat completion with
     # prompt_embeds content parts). `True` means the position is a real
@@ -144,9 +144,9 @@ class EngineCoreRequest(
     # copied from the provided request_id that's originally assigned
     # to the request_id field, see InputProcessor.assign_request_id().
     # Used in outputs and to support abort(req_id, internal=False).
-    external_req_id: str | None = None
+    external_req_id: Optional[str] = None
 
-    reasoning_ended: bool | None = None
+    reasoning_ended: Optional[bool] = None
     reasoning_parser_kwargs: dict[str, Any] | None = None
 
     # If True, the request should be added to the scheduler's waiting queue
@@ -155,10 +155,10 @@ class EngineCoreRequest(
     # KV-transfer request is rejected on the D node before engine admission.
     abort_immediately: bool = False
 
-    session_id: str | None = None
+    session_id: Optional[str] = None
 
     @property
-    def params(self) -> SamplingParams | PoolingParams:
+    def params(self) -> Union[SamplingParams, PoolingParams]:
         """Return the processed params (sampling or pooling)."""
         if self.sampling_params is not None:
             return self.sampling_params
@@ -187,7 +187,7 @@ class EngineCoreEvent(msgspec.Struct):
 
     @classmethod
     def new_event(
-        cls, event_type: EngineCoreEventType, timestamp: float | None = None
+        cls, event_type: EngineCoreEventType, timestamp: Optional[float] = None
     ) -> "EngineCoreEvent":
         timestamp = time.monotonic() if timestamp is None else timestamp
         return cls(event_type, timestamp)
@@ -202,22 +202,22 @@ class EngineCoreOutput(
     request_id: str
     new_token_ids: list[int]
 
-    new_logprobs: LogprobsLists | None = None
-    new_prompt_logprobs_tensors: LogprobsTensors | None = None
+    new_logprobs: Optional[LogprobsLists] = None
+    new_prompt_logprobs_tensors: Optional[LogprobsTensors] = None
 
-    pooling_output: torch.Tensor | None = None
+    pooling_output: torch.Optional[Tensor] = None
 
-    finish_reason: FinishReason | None = None
-    stop_reason: int | str | None = None
+    finish_reason: Optional[FinishReason] = None
+    stop_reason: Union[int, Optional][str] = None
     events: list[EngineCoreEvent] | None = None
     kv_transfer_params: dict[str, Any] | None = None
     ec_transfer_params: dict[str, Any] | None = None
 
     trace_headers: Mapping[str, str] | None = None
 
-    prefill_stats: PrefillStats | None = None
+    prefill_stats: Optional[PrefillStats] = None
 
-    routed_experts: np.ndarray | None = None
+    routed_experts: np.Optional[ndarray] = None
     # The number of NaNs in logits.
     # A value greater than 0 indicates that the output is corrupted.
     num_nans_in_logits: int = 0
@@ -227,11 +227,11 @@ class EngineCoreOutput(
     # so `array_like` positional serialization stays backward compatible.
     mm_cache_miss_hashes: list[str] | None = None
 
-    new_sampling_mask: SamplingMaskLists | None = None
+    new_sampling_mask: Optional[SamplingMaskLists] = None
 
     # Per-request spec-decode acceptance; attached only on the final output.
     # Appended last so `array_like` positional serialization stays compatible.
-    spec_decode_metrics: RequestSpecDecodeMetrics | None = None
+    spec_decode_metrics: Optional[RequestSpecDecodeMetrics] = None
 
     @property
     def finished(self) -> bool:
@@ -246,8 +246,8 @@ class UtilityOutput(
     call_id: int
 
     # Non-None implies the call failed, result should be None.
-    failure_message: str | None = None
-    result: UtilityResult | None = None
+    failure_message: Optional[str] = None
+    result: Optional[UtilityResult] = None
 
 
 class EngineCoreOutputs(
@@ -263,18 +263,18 @@ class EngineCoreOutputs(
 
     # [num_reqs]
     outputs: list[EngineCoreOutput] = []
-    scheduler_stats: SchedulerStats | None = None
+    scheduler_stats: Optional[SchedulerStats] = None
     timestamp: float = 0.0
 
-    utility_output: UtilityOutput | None = None
+    utility_output: Optional[UtilityOutput] = None
     finished_requests: set[str] | None = None
 
     # In DP case, used to signal that the current wave of requests
     # has finished and the engines are paused.
-    wave_complete: int | None = None
+    wave_complete: Optional[int] = None
     # In DP case, used to signal that a request was received for an
     # "old" wave, so the next wave needs to be started in other engines.
-    start_wave: int | None = None
+    start_wave: Optional[int] = None
 
     def __post_init__(self):
         if self.timestamp == 0.0:

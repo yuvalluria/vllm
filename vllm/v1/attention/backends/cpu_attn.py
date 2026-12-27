@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import functools
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, Union, TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
     from vllm.config.cache import CacheDType
@@ -57,7 +57,7 @@ class CPUAttentionBackend(AttentionBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(32)]
 
     @classmethod
@@ -114,17 +114,17 @@ class CPUAttentionMetadata:
     seq_lens: torch.Tensor
     block_table: torch.Tensor
     slot_mapping: torch.Tensor
-    scheduler_metadata: torch.Tensor | None
+    scheduler_metadata: torch.Optional[Tensor]
     causal: bool = True
-    dynamic_causal: torch.Tensor | None = None
+    dynamic_causal: torch.Optional[Tensor] = None
 
     # can be removed after deprecate sdpa
     use_sdpa_prefill: bool = False
     num_decode_tokens: int = 0
-    sdpa_attn_masks: list[torch.Tensor | None] | None = None
-    sdpa_start_loc: torch.Tensor | None = None
+    sdpa_attn_masks: list[torch.Optional[Tensor]] | None = None
+    sdpa_start_loc: torch.Optional[Tensor] = None
 
-    encoder_cache: torch.Tensor | None = None
+    encoder_cache: torch.Optional[Tensor] = None
 
 
 class CPUAttentionMetadataBuilder(AttentionMetadataBuilder[CPUAttentionMetadata]):
@@ -290,12 +290,12 @@ class CPUAttentionBackendImpl(AttentionImpl):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None = None,
+        logits_soft_cap: Optional[float] = None,
         attn_type: str = AttentionType.DECODER,
-        kv_sharing_target_layer_name: str | None = None,
-        sinks: torch.Tensor | None = None,
+        kv_sharing_target_layer_name: Optional[str] = None,
+        sinks: torch.Optional[Tensor] = None,
     ) -> None:
         self.kv_sharing_target_layer_name = kv_sharing_target_layer_name
         self.num_heads = num_heads
@@ -341,10 +341,10 @@ class CPUAttentionBackendImpl(AttentionImpl):
         key: torch.Tensor,
         value: torch.Tensor,
         kv_cache: torch.Tensor,
-        attn_metadata: CPUAttentionMetadata | None,
+        attn_metadata: Optional[CPUAttentionMetadata],
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Forward pass for CPU attention backend.
 
@@ -481,8 +481,8 @@ def _riscv_supports_rvv() -> bool:
 def _get_attn_isa(
     dtype: torch.dtype,
     block_size: int,
-    head_size: int | None = None,
-    kv_cache_dtype: str | None = None,
+    head_size: Optional[int] = None,
+    kv_cache_dtype: Optional[str] = None,
 ) -> str:
     fp8_kv = is_quantized_kv_cache(kv_cache_dtype) if kv_cache_dtype else False
     if head_size is not None and head_size % 32 != 0 and head_size % 16 == 0:

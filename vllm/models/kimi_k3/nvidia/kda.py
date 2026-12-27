@@ -111,7 +111,7 @@ class _KimiGDNMergedColumnParallelLinear(MergedColumnParallelLinear):
         self,
         param: Parameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: tuple[int, ...] | int | None = None,
+        loaded_shard_id: tuple[int, ...] | Optional[int] = None,
     ) -> None:
         tp_rank = self.tp_rank
         param_tp_rank = getattr(param, "tp_rank", None)
@@ -134,7 +134,7 @@ class _KimiGDNMergedColumnParallelLinear(MergedColumnParallelLinear):
         self,
         param: BasevLLMParameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: tuple[int, ...] | int | None = None,
+        loaded_shard_id: tuple[int, ...] | Optional[int] = None,
     ) -> None:
         tp_rank = self.tp_rank
         param_tp_rank = getattr(param, "tp_rank", None)
@@ -271,7 +271,7 @@ def is_flashkda_supported(
     head_dim: int,
     input_dtype: torch.dtype,
     recurrent_state_dtype: torch.dtype,
-    lower_bound: float | None,
+    lower_bound: Optional[float],
 ) -> bool:
     if not current_platform.is_cuda():
         return False
@@ -290,7 +290,7 @@ def is_flashinfer_recurrent_kda_prefill_supported(
     head_dim: int,
     input_dtype: torch.dtype,
     recurrent_state_dtype: torch.dtype,
-    lower_bound: float | None,
+    lower_bound: Optional[float],
 ) -> bool:
     if not current_platform.is_cuda() or not has_flashinfer_recurrent_kda():
         return False
@@ -321,8 +321,8 @@ def _flashkda_prefill(
     out: torch.Tensor,
     final_state: torch.Tensor,
     workspace: torch.Tensor,
-    checkpoint_state: torch.Tensor | None = None,
-    checkpoint_offsets: torch.Tensor | None = None,
+    checkpoint_state: torch.Optional[Tensor] = None,
+    checkpoint_offsets: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     import vllm._flashkda_C  # noqa: F401
 
@@ -363,8 +363,8 @@ def _flashinfer_kda_prefill(
     initial_state: torch.Tensor,
     cu_seqlens: torch.Tensor,
     out: torch.Tensor,
-    seq_order: torch.Tensor | None = None,
-    prefill_workspace: object | None = None,
+    seq_order: torch.Optional[Tensor] = None,
+    prefill_workspace: Optional[object] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     output, _ = flashinfer_recurrent_kda(
         q=q.contiguous(),
@@ -457,7 +457,7 @@ def resolve_kda_prefill_backend(
     head_dim: int,
     input_dtype: torch.dtype,
     recurrent_state_dtype: torch.dtype,
-    lower_bound: float | None,
+    lower_bound: Optional[float],
 ) -> str:
     if backend not in ("auto", "triton", "flashkda", "flashinfer"):
         raise ValueError(f"Unsupported KDA prefill backend: {backend}")
@@ -498,7 +498,7 @@ def _make_decode_conv1d_weight_loader(
     dims: list[int],
     tp_size: int,
     tp_rank: int,
-    decode_conv1d_weight: torch.Tensor | None,
+    decode_conv1d_weight: torch.Optional[Tensor],
 ) -> Callable[..., None]:
     sharded_dims = [dim // tp_size for dim in dims]
 
@@ -578,7 +578,7 @@ class KimiK3DeltaAttention(GatedDeltaNetAttention):
         config: KimiLinearConfig,
         vllm_config: VllmConfig,
         prefix: str = "",
-        aux_stream: torch.cuda.Stream | None = None,
+        aux_stream: torch.cuda.Optional[Stream] = None,
         run_gemm_rs_ar: bool = False,
     ) -> None:
         super().__init__(config, vllm_config, prefix)
@@ -709,7 +709,7 @@ class KimiK3DeltaAttention(GatedDeltaNetAttention):
         )
         set_weight_attrs(self.A_log, {"weight_loader": a_log_weight_loader(0)})
 
-        self.gate_lower_bound: float | None = kda_config.get("gate_lower_bound", None)
+        self.gate_lower_bound: Optional[float] = kda_config.get("gate_lower_bound", None)
         if self.gate_lower_bound is not None:
             assert _KDA_GATE_LOGBOUND_MIN <= self.gate_lower_bound < 0, (
                 "KDA gate lower bound must be in "

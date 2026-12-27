@@ -11,7 +11,7 @@ from enum import Enum, auto
 from multiprocessing import connection
 from multiprocessing.process import BaseProcess
 from multiprocessing.queues import Queue
-from typing import TYPE_CHECKING, cast
+from typing import Optional, Union, TYPE_CHECKING, cast
 
 import msgspec
 import zmq
@@ -44,9 +44,9 @@ ROCM_ENGINE_PROCESS_SHUTDOWN_TIMEOUT_S = 15.0
 
 
 def get_engine_process_shutdown_timeout(
-    request_timeout: float | None,
-    process_timeout: float | None,
-) -> float | None:
+    request_timeout: Optional[float],
+    process_timeout: Optional[float],
+) -> Optional[float]:
     """Return the EngineCore process-manager shutdown timeout.
 
     ``VllmConfig.shutdown_timeout`` controls how long in-flight requests may
@@ -89,13 +89,13 @@ class EngineZmqAddresses:
     # ZMQ output socket addresses for each front-end client (responses)
     outputs: list[str]
     # ZMQ input socket address of DP coordinator if applicable
-    coordinator_input: str | None = None
+    coordinator_input: Optional[str] = None
     # ZMQ output socket address of DP coordinator if applicable
-    coordinator_output: str | None = None
+    coordinator_output: Optional[str] = None
     # ZMQ socket for front-end to connect to DP coordinator.
     # Not used by engine, just relayed to front-end in handshake response.
     # Only required for external DP LB case.
-    frontend_stats_publish_address: str | None = None
+    frontend_stats_publish_address: Optional[str] = None
 
 
 @dataclass
@@ -106,7 +106,7 @@ class EngineHandshakeMetadata:
     """
 
     addresses: EngineZmqAddresses
-    parallel_config: dict[str, int | str | list[int]]
+    parallel_config: dict[str, Union[int, str] | list[int]]
 
 
 def _make_control_bundle(node_ip: str) -> dict[str, float]:
@@ -124,7 +124,7 @@ def _get_bundle_node_ip(bundle: dict[str, float]) -> str:
     raise ValueError(f"Missing node affinity in placement bundle: {bundle}")
 
 
-def _node_ip_from_resources(node_resources: dict) -> str | None:
+def _node_ip_from_resources(node_resources: dict) -> Optional[str]:
     """Return the node IP encoded in a Ray per-node resource dict, or None.
 
     Ray advertises each node's IP as a ``node:<ip>`` resource key. The head node
@@ -157,8 +157,8 @@ class CoreEngineProcManager:
         handshake_address: str,
         executor_class: type[Executor],
         log_stats: bool,
-        client_handshake_address: str | None = None,
-        tensor_queue: Queue | None = None,
+        client_handshake_address: Optional[str] = None,
+        tensor_queue: Optional[Queue] = None,
     ):
         self._request_shutdown_timeout = vllm_config.shutdown_timeout
         context = get_mp_context()
@@ -197,7 +197,7 @@ class CoreEngineProcManager:
 
         self._finalizer = weakref.finalize(self, shutdown, self.processes)
         self.manager_stopped = threading.Event()
-        self.failed_proc_name: str | None = None
+        self.failed_proc_name: Optional[str] = None
 
         # All ranks share this config object: capture the user-provided
         # --device-ids list before the per-rank shard overwrites it. Mutating
@@ -238,7 +238,7 @@ class CoreEngineProcManager:
             if self.finished_procs():
                 self.shutdown()
 
-    def shutdown(self, timeout: float | None = None) -> None:
+    def shutdown(self, timeout: Optional[float] = None) -> None:
         """Shutdown engine core processes with configurable timeout."""
         self.manager_stopped.set()
         if self._finalizer.detach() is not None:
@@ -342,7 +342,7 @@ def get_physical_gpu_ids_for_local_dp_rank(
     device_control_env_var: str,
     local_dp_rank: int,
     world_size: int,
-    local_world_size: int | None = None,
+    local_world_size: Optional[int] = None,
     user_assigned_gpu_ids: list[int] | None = None,
 ) -> list[int]:
     """
@@ -449,7 +449,7 @@ class CoreEngineActorManager:
         local_engine_count = vllm_config.parallel_config.data_parallel_size_local
         world_size = vllm_config.parallel_config.world_size
         self.manager_stopped = threading.Event()
-        self.failed_proc_name: str | None = None
+        self.failed_proc_name: Optional[str] = None
 
         if ray.is_initialized():
             logger.info("Ray is already initialized. Skipping Ray initialization.")
@@ -1026,7 +1026,7 @@ class CoreEngineActorManager:
 
         self.shutdown()
 
-    def shutdown(self, timeout: float | None = None) -> None:
+    def shutdown(self, timeout: Optional[float] = None) -> None:
         import ray
 
         self.manager_stopped.set()
@@ -1084,17 +1084,17 @@ def get_engine_zmq_addresses(
     )
 
 
-FrontendProcess = BaseProcess | _SubprocessWrapper
+FrontendProcess = Union[BaseProcess, _SubprocessWrapper]
 
 
 @dataclass
 class CoreEngineLaunch:
     """Resources and startup barrier for launched engine processes."""
 
-    engine_manager: CoreEngineProcManager | CoreEngineActorManager | None
-    coordinator: DPCoordinator | None
+    engine_manager: Union[CoreEngineProcManager, Optional][CoreEngineActorManager]
+    coordinator: Optional[DPCoordinator]
     addresses: EngineZmqAddresses
-    tensor_queue: Queue | None
+    tensor_queue: Optional[Queue]
     # Frontend processes to watch during engine startup; may be assigned by
     # the caller before the startup barrier runs on context manager exit.
     watched_frontend_processes: Sequence[FrontendProcess] = ()
@@ -1122,7 +1122,7 @@ def launch_core_engines(
     # Create a single tensor IPC queue for sharing multimodal tensors between
     # API servers and engine core. Returns a single queue since we only support
     # DP=1 for this data flow.
-    tensor_queue: Queue | None = None
+    tensor_queue: Optional[Queue] = None
     multimodal_config = vllm_config.model_config.multimodal_config
     if multimodal_config is not None and multimodal_config.mm_tensor_ipc == "torch_shm":
         tensor_queue = get_mp_context().Queue()

@@ -4,7 +4,7 @@
 from collections.abc import Callable
 from dataclasses import InitVar, field
 from functools import cached_property
-from typing import TYPE_CHECKING, Any, Literal, cast, get_args
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal, cast, get_args
 
 import torch
 from pydantic import ConfigDict, Field, field_validator, model_validator
@@ -105,7 +105,7 @@ PROCESSED_LOGPROBS_MODES: tuple[LogprobsMode, ...] = (
     "processed_logits",
     "processed_logprobs",
 )
-HfOverrides = dict[str, Any] | Callable[[PretrainedConfig], PretrainedConfig]
+HfOverrides = Union[dict[str, Any], Callable[[PretrainedConfig]], PretrainedConfig]
 ModelImpl = Literal["auto", "vllm", "transformers", "terratorch"]
 LayerBlockType = Literal["attention", "linear_attention", "mamba"]
 
@@ -142,7 +142,7 @@ class ModelConfig:
     tokenizer: str = None  # type: ignore[assignment]
     """Name or path of the Hugging Face tokenizer to use. If unspecified, model
     name or path will be used."""
-    tokenizer_mode: TokenizerMode | str = "auto"
+    tokenizer_mode: Union[TokenizerMode, str] = "auto"
     """Tokenizer mode:
 
     - "auto" will use the tokenizer from `mistral_common` for Mistral models
@@ -167,7 +167,7 @@ class ModelConfig:
     trust_remote_code: bool = False
     """Trust remote code (e.g., from HuggingFace) when downloading the model
     and tokenizer."""
-    dtype: ModelDType | torch.dtype = "auto"
+    dtype: Union[ModelDType, torch].dtype = "auto"
     """Data type for model weights and activations:
 
     - "auto" will use FP16 precision for FP32 and FP16 models, and BF16
@@ -191,7 +191,7 @@ class ModelConfig:
     """Whether `tie_word_embeddings` was overridden to `False` because the checkpoint
     contains an `lm_head` of its own. The two may still turn out to be identical, in
     which case they are re-tied once the weights have been loaded."""
-    hf_config_path: str | None = None
+    hf_config_path: Optional[str] = None
     """Name or path of the Hugging Face config to use. If unspecified, model
     name or path will be used."""
     allowed_local_media_path: str = ""
@@ -201,14 +201,14 @@ class ModelConfig:
     allowed_media_domains: list[str] | None = None
     """If set, only media URLs that belong to this domain can be used for
     multi-modal inputs. """
-    revision: str | None = None
+    revision: Optional[str] = None
     """The specific model version to use. It can be a branch name, a tag name,
     or a commit id. If unspecified, will use the default version."""
-    code_revision: str | None = None
+    code_revision: Optional[str] = None
     """The specific revision to use for the model code on the Hugging Face Hub.
     It can be a branch name, a tag name, or a commit id. If unspecified, will
     use the default version."""
-    tokenizer_revision: str | None = None
+    tokenizer_revision: Optional[str] = None
     """The specific revision to use for the tokenizer on the Hugging Face Hub.
     It can be a branch name, a tag name, or a commit id. If unspecified, will
     use the default version."""
@@ -225,14 +225,14 @@ class ModelConfig:
     - -1 or 'auto' -> Automatically choose the maximum model length that fits in
       GPU memory. This will use the model's maximum context length if it fits,
       otherwise it will find the largest length that can be accommodated."""
-    spec_target_max_model_len: int | None = None
+    spec_target_max_model_len: Optional[int] = None
     """Specify the maximum length for spec decoding draft models."""
-    quantization: QuantizationMethods | str | None = None
+    quantization: Union[QuantizationMethods, Optional][str] = None
     """Method used to quantize the weights. If `None`, we first check the
     `quantization_config` attribute in the model config file. If that is
     `None`, we assume the model weights are not quantized and use `dtype` to
     determine the data type of the weights."""
-    quantization_config: dict[str, Any] | QuantizationConfigArgs | None = None
+    quantization_config: dict[str, Any] | Optional[QuantizationConfigArgs] = None
     """User-facing quantization configuration. Carries per-layer-kind specs
     (linear, moe) and ignore patterns; see :class:`QuantizationConfigArgs`.
     Auto-populated from the matching online shorthand when `quantization` is
@@ -298,7 +298,7 @@ class ModelConfig:
 
     WARNING: The vLLM engine may crash if incorrect shape of embeddings is passed.
     Only enable this flag for trusted users!"""
-    served_model_name: str | list[str] | None = None
+    served_model_name: Union[str, list][str] | None = None
     """The model name(s) used in the API. If multiple names are provided, the
     server will respond to any of the provided names. The model name in the
     model field of a response will be the first name in this list. If not
@@ -306,14 +306,14 @@ class ModelConfig:
     that this name(s) will also be used in `model_name` tag content of
     prometheus metrics, if multiple names provided, metrics tag will take the
     first one."""
-    config_format: str | ConfigFormat = "auto"
+    config_format: Union[str, ConfigFormat] = "auto"
     """The format of the model config to load:
 
     - "auto" will try to load the config in hf format if available after trying
       to load in mistral format.
     - "hf" will load the config in hf format.
     - "mistral" will load the config in mistral format."""
-    hf_token: bool | str | None = None
+    hf_token: Union[bool, Optional][str] = None
     """The token to use as HTTP bearer authorization for remote files . If
     `True`, will use the token generated when running `hf auth login`
     (stored in `~/.cache/huggingface/token`)."""
@@ -358,7 +358,7 @@ class ModelConfig:
     Sleep mode automatically enables this allocator. Only cuda and hip
     platforms are supported.
     """
-    model_impl: str | ModelImpl = "auto"
+    model_impl: Union[str, ModelImpl] = "auto"
     """Which implementation of the model to use:
 
     - "auto" will try to use the vLLM implementation, if it exists, and fall back to the
@@ -367,10 +367,10 @@ class ModelConfig:
     - "transformers" will use the Transformers model implementation.
     - "terratorch" will use the TerraTorch model implementation.
     """
-    logits_processors: list[str | type[LogitsProcessor]] | None = None
+    logits_processors: list[Union[str, type][LogitsProcessor]] | None = None
     """One or more logits processors' fully-qualified class names or class
     definitions"""
-    io_processor_plugin: str | None = None
+    io_processor_plugin: Optional[str] = None
     """IOProcessor plugin name to load at model startup"""
     renderer_num_workers: int = 1
     """Number of worker threads in the renderer thread pool. The pool is
@@ -384,38 +384,38 @@ class ModelConfig:
     this setting has no effect there."""
 
     # Pooler config
-    pooler_config: PoolerConfig | None = None
+    pooler_config: Optional[PoolerConfig] = None
     """Pooler config which controls the behaviour of output pooling in pooling
     models."""
 
     # Multimodal config and init vars
-    multimodal_config: MultiModalConfig | None = None
+    multimodal_config: Optional[MultiModalConfig] = None
     """Configuration for multimodal model. If `None`, this will be inferred
     from the architecture of `self.model`."""
     language_model_only: InitVar[bool] = False
-    limit_mm_per_prompt: InitVar[dict[str, int | dict[str, int]] | None] = None
-    enable_mm_embeds: InitVar[bool | None] = None
+    limit_mm_per_prompt: InitVar[dict[str, Union[int, dict][str, int]] | None] = None
+    enable_mm_embeds: InitVar[Optional[bool]] = None
     media_io_kwargs: InitVar[dict[str, dict[str, Any]] | None] = None
     mm_processor_kwargs: InitVar[dict[str, Any] | None] = None
-    mm_processor_cache_gb: InitVar[float | None] = None
-    mm_processor_cache_type: InitVar[MMCacheType | None] = None
-    mm_hasher_algorithm: InitVar[MMHasherAlgorithm | None] = None
-    mm_shm_cache_max_object_size_mb: InitVar[int | None] = None
-    mm_encoder_only: InitVar[bool | None] = None
-    mm_encoder_tp_mode: InitVar[MMEncoderTPMode | None] = None
-    mm_encoder_attn_backend: InitVar[AttentionBackendEnum | str | None] = None
-    mm_encoder_attn_dtype: InitVar[str | None] = None
-    mm_encoder_fp8_scale_path: InitVar[str | None] = None
-    mm_encoder_fp8_scale_save_path: InitVar[str | None] = None
-    mm_encoder_fp8_scale_save_margin: InitVar[float | None] = None
-    interleave_mm_strings: InitVar[bool | None] = None
-    skip_mm_profiling: InitVar[bool | None] = None
-    video_pruning_rate: InitVar[float | None] = None
-    video_pruning_method: InitVar[str | None] = None
+    mm_processor_cache_gb: InitVar[Optional[float]] = None
+    mm_processor_cache_type: InitVar[Optional[MMCacheType]] = None
+    mm_hasher_algorithm: InitVar[Optional[MMHasherAlgorithm]] = None
+    mm_shm_cache_max_object_size_mb: InitVar[Optional[int]] = None
+    mm_encoder_only: InitVar[Optional[bool]] = None
+    mm_encoder_tp_mode: InitVar[Optional[MMEncoderTPMode]] = None
+    mm_encoder_attn_backend: InitVar[Union[AttentionBackendEnum, Optional][str]] = None
+    mm_encoder_attn_dtype: InitVar[Optional[str]] = None
+    mm_encoder_fp8_scale_path: InitVar[Optional[str]] = None
+    mm_encoder_fp8_scale_save_path: InitVar[Optional[str]] = None
+    mm_encoder_fp8_scale_save_margin: InitVar[Optional[float]] = None
+    interleave_mm_strings: InitVar[Optional[bool]] = None
+    skip_mm_profiling: InitVar[Optional[bool]] = None
+    video_pruning_rate: InitVar[Optional[float]] = None
+    video_pruning_method: InitVar[Optional[str]] = None
     mm_tensor_ipc: InitVar[MMTensorIPC] = None
-    mm_ipc_gpu_memory_gb: InitVar[float | None] = None
-    mm_device_do_normalize: InitVar[bool | None] = None
-    mm_processor_device: InitVar[MMProcessorDevice | None] = None
+    mm_ipc_gpu_memory_gb: InitVar[Optional[float]] = None
+    mm_device_do_normalize: InitVar[Optional[bool]] = None
+    mm_processor_device: InitVar[Optional[MMProcessorDevice]] = None
 
     def compute_hash(self) -> str:
         """
@@ -479,7 +479,7 @@ class ModelConfig:
 
     def _update_nested(
         self,
-        target: PretrainedConfig | dict[str, Any],
+        target: Union[PretrainedConfig, dict][str, Any],
         updates: dict[str, Any],
     ) -> None:
         """Recursively updates a config or dict with nested updates."""
@@ -526,29 +526,29 @@ class ModelConfig:
         self,
         # Multimodal config init vars
         language_model_only: bool,
-        limit_mm_per_prompt: dict[str, int | dict[str, int]] | None,
-        enable_mm_embeds: bool | None,
+        limit_mm_per_prompt: dict[str, Union[int, dict][str, int]] | None,
+        enable_mm_embeds: Optional[bool],
         media_io_kwargs: dict[str, dict[str, Any]] | None,
         mm_processor_kwargs: dict[str, Any] | None,
-        mm_processor_cache_gb: float | None,
-        mm_processor_cache_type: MMCacheType | None,
-        mm_hasher_algorithm: MMHasherAlgorithm | None,
-        mm_shm_cache_max_object_size_mb: int | None,
-        mm_encoder_only: bool | None,
-        mm_encoder_tp_mode: MMEncoderTPMode | None,
-        mm_encoder_attn_backend: AttentionBackendEnum | str | None,
-        mm_encoder_attn_dtype: str | None,
-        mm_encoder_fp8_scale_path: str | None,
-        mm_encoder_fp8_scale_save_path: str | None,
-        mm_encoder_fp8_scale_save_margin: float | None,
-        interleave_mm_strings: bool | None,
-        skip_mm_profiling: bool | None,
-        video_pruning_rate: float | None,
-        video_pruning_method: str | None,
+        mm_processor_cache_gb: Optional[float],
+        mm_processor_cache_type: Optional[MMCacheType],
+        mm_hasher_algorithm: Optional[MMHasherAlgorithm],
+        mm_shm_cache_max_object_size_mb: Optional[int],
+        mm_encoder_only: Optional[bool],
+        mm_encoder_tp_mode: Optional[MMEncoderTPMode],
+        mm_encoder_attn_backend: Union[AttentionBackendEnum, Optional][str],
+        mm_encoder_attn_dtype: Optional[str],
+        mm_encoder_fp8_scale_path: Optional[str],
+        mm_encoder_fp8_scale_save_path: Optional[str],
+        mm_encoder_fp8_scale_save_margin: Optional[float],
+        interleave_mm_strings: Optional[bool],
+        skip_mm_profiling: Optional[bool],
+        video_pruning_rate: Optional[float],
+        video_pruning_method: Optional[str],
         mm_tensor_ipc: MMTensorIPC,
-        mm_ipc_gpu_memory_gb: float | None,
-        mm_device_do_normalize: bool | None,
-        mm_processor_device: MMProcessorDevice | None,
+        mm_ipc_gpu_memory_gb: Optional[float],
+        mm_device_do_normalize: Optional[bool],
+        mm_processor_device: Optional[MMProcessorDevice],
     ) -> None:
         # Keep set served_model_name before maybe_model_redirect(self.model)
         self.served_model_name = get_served_model_name(
@@ -960,7 +960,7 @@ class ModelConfig:
         return self
 
     def _resolve_mm_device_do_normalize(
-        self, mm_device_do_normalize: bool | None
+        self, mm_device_do_normalize: Optional[bool]
     ) -> bool:
         if mm_device_do_normalize is None:
             if envs.VLLM_USE_RUST_FRONTEND:
@@ -1489,7 +1489,7 @@ class ModelConfig:
                 "or pipeline_parallel_size > 1."
             )
 
-    def get_sliding_window(self) -> int | None:
+    def get_sliding_window(self) -> Optional[int]:
         """Get the sliding window size from the HF text config if present."""
         return getattr(self.hf_text_config, "sliding_window", None)
 
@@ -1517,7 +1517,7 @@ class ModelConfig:
         return self.model_arch_config.is_mm_prefix_lm
 
     @property
-    def rswa_window(self) -> int | None:
+    def rswa_window(self) -> Optional[int]:
         return self.model_arch_config.rswa_window
 
     def get_head_size(self) -> int:
@@ -1530,7 +1530,7 @@ class ModelConfig:
     def get_num_kv_heads(
         self,
         parallel_config: ParallelConfig,
-        arch_config: ModelArchitectureConfig | None = None,
+        arch_config: Optional[ModelArchitectureConfig] = None,
     ) -> int:
         """Returns the number of KV heads per GPU.
 
@@ -1552,7 +1552,7 @@ class ModelConfig:
     def get_num_attention_heads(
         self,
         parallel_config: ParallelConfig,
-        arch_config: ModelArchitectureConfig | None = None,
+        arch_config: Optional[ModelArchitectureConfig] = None,
     ) -> int:
         """Returns the number of attention heads per GPU.
 
@@ -1782,7 +1782,7 @@ class ModelConfig:
 
     def get_pooling_task(
         self, supported_tasks: tuple[SupportedTask, ...]
-    ) -> PoolingTask | None:
+    ) -> Optional[PoolingTask]:
         if self.pooler_config is None:
             return None
 
@@ -2173,7 +2173,7 @@ class ModelConfig:
         )
 
 
-def get_served_model_name(model: str, served_model_name: str | list[str] | None):
+def get_served_model_name(model: str, served_model_name: Union[str, list][str] | None):
     """
     If the input is a non-empty list, the first model_name in
     `served_model_name` is taken.
@@ -2218,8 +2218,8 @@ def iter_architecture_defaults():
 def try_match_architecture_defaults(
     architecture: str,
     *,
-    runner_type: RunnerType | None = None,
-    convert_type: ConvertType | None = None,
+    runner_type: Optional[RunnerType] = None,
+    convert_type: Optional[ConvertType] = None,
 ) -> tuple[str, tuple[RunnerType, ConvertType]] | None:
     for suffix, (
         default_runner_type,
@@ -2321,11 +2321,11 @@ def _resolve_auto_dtype(
 def _get_and_verify_dtype(
     model_id: str,
     config: PretrainedConfig,
-    dtype: str | torch.dtype,
+    dtype: Union[str, torch].dtype,
     *,
     is_pooling_model: bool,
-    revision: str | None = None,
-    config_format: str | ConfigFormat = "hf",
+    revision: Optional[str] = None,
+    config_format: Union[str, ConfigFormat] = "hf",
 ) -> torch.dtype:
     config_dtype = ModelArchConfigConvertorBase.get_torch_dtype(
         config, model_id, revision=revision, config_format=config_format
@@ -2369,7 +2369,7 @@ def _get_and_verify_dtype(
 def _get_head_dtype(
     config: PretrainedConfig, dtype: torch.dtype, runner_type: str
 ) -> torch.dtype:
-    head_dtype: str | torch.dtype | None = getattr(config, "head_dtype", None)
+    head_dtype: Union[str, torch].Optional[dtype] = getattr(config, "head_dtype", None)
 
     if head_dtype == "model":
         return dtype
@@ -2393,11 +2393,11 @@ def _get_head_dtype(
 def _get_and_verify_max_len(
     hf_config: PretrainedConfig,
     model_arch_config: ModelArchitectureConfig,
-    tokenizer_config: dict | None,
-    max_model_len: int | None,
+    tokenizer_config: Optional[dict],
+    max_model_len: Optional[int],
     disable_sliding_window: bool,
-    sliding_window: int | None,
-    spec_target_max_model_len: int | None = None,
+    sliding_window: Optional[int],
+    spec_target_max_model_len: Optional[int] = None,
     encoder_config: dict[str, Any] | None = None,
 ) -> int:
     """Get and verify the model's maximum length."""

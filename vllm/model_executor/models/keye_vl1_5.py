@@ -3,7 +3,7 @@
 import itertools
 from collections.abc import Iterator, Mapping, Sequence
 from functools import partial
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 import torch
@@ -155,7 +155,7 @@ class KeyeVL1_5ImageEmbeddingInputs(TensorSchema):
 
 
 KeyeVL1_5ImageInputs: TypeAlias = (
-    KeyeVL1_5ImagePixelInputs | KeyeVL1_5ImageEmbeddingInputs
+    Union[KeyeVL1_5ImagePixelInputs, KeyeVL1_5ImageEmbeddingInputs]
 )
 
 
@@ -195,7 +195,7 @@ class KeyeVL1_5VideoEmbeddingInputs(TensorSchema):
 
 
 KeyeVL1_5VideoInputs: TypeAlias = (
-    KeyeVL1_5VideoPixelInputs | KeyeVL1_5VideoEmbeddingInputs
+    Union[KeyeVL1_5VideoPixelInputs, KeyeVL1_5VideoEmbeddingInputs]
 )
 
 
@@ -204,7 +204,7 @@ class KeyeVL1_5Projector(nn.Module):
         self,
         text_config: PretrainedConfig,
         vision_config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -238,9 +238,9 @@ class KeyeVL1_5Projector(nn.Module):
 
     def forward(
         self,
-        image_features: torch.Tensor | tuple[torch.Tensor] | list[torch.Tensor],
+        image_features: torch.Union[Tensor, Union][tuple[torch.Tensor], list[torch.Tensor]],
         image_grid_thw: list[tuple[int, int, int]],
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         m1, m2 = self.merge_kernel_size
         if isinstance(image_features, (list, tuple)):
             processed_features = list()
@@ -330,7 +330,7 @@ class KeyeVL1_5MultiModalDataParser(MultiModalDataParser):
 
     def _parse_image_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[ImageItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[ImageItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             required, optional = self.embedding_field_sets("image")
@@ -346,7 +346,7 @@ class KeyeVL1_5MultiModalDataParser(MultiModalDataParser):
 
     def _parse_video_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[VideoItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[VideoItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             required, optional = self.embedding_field_sets("video")
@@ -373,7 +373,7 @@ class KeyeVL1_5ProcessingInfo(KeyeProcessingInfo):
 
     def get_supported_mm_limits(
         self,
-    ) -> Mapping[str, int | None]:
+    ) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": 1}
 
 
@@ -516,7 +516,7 @@ class KeyeVL1_5ForConditionalGeneration(
         self,
         text_config: PretrainedConfig,
         vision_config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         return KeyeVL1_5Projector(text_config, vision_config, quant_config, prefix)
@@ -528,7 +528,7 @@ class KeyeVL1_5ForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> KeyeVL1_5ImageInputs | None:
+    ) -> Optional[KeyeVL1_5ImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -552,7 +552,7 @@ class KeyeVL1_5ForConditionalGeneration(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> KeyeVL1_5VideoInputs | None:
+    ) -> Optional[KeyeVL1_5VideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_embeds = kwargs.pop("video_embeds", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)

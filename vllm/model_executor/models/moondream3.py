@@ -138,7 +138,7 @@ class Moondream3VisionMLP(nn.Module):
         self,
         hidden_size: int,
         intermediate_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -172,7 +172,7 @@ class Moondream3VisionAttention(nn.Module):
         self,
         hidden_size: int,
         num_heads: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -222,7 +222,7 @@ class Moondream3VisionBlock(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         num_heads: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -253,7 +253,7 @@ class Moondream3VisionEncoder(nn.Module):
     def __init__(
         self,
         config: Moondream3VisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -346,7 +346,7 @@ class Moondream3VisionProjection(nn.Module):
         input_dim: int,
         inner_dim: int,
         output_dim: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -386,7 +386,7 @@ class Moondream3TextMLP(nn.Module):
         self,
         hidden_size: int,
         intermediate_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -435,7 +435,7 @@ class Moondream3TextMoE(nn.Module):
         expert_inner_dim: int,
         num_experts: int,
         experts_per_token: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -593,7 +593,7 @@ class Moondream3Attention(nn.Module):
         config: Moondream3TextConfig,
         layer_idx: int,
         cache_config=None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -762,7 +762,7 @@ class Moondream3DecoderLayer(nn.Module):
         self,
         config: Moondream3TextConfig,
         cache_config=None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -817,7 +817,7 @@ class Moondream3TextModel(nn.Module):
         self,
         config: Moondream3TextConfig,
         cache_config=None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -851,11 +851,11 @@ class Moondream3TextModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         pp_group = get_pp_group()
         if pp_group.is_first_rank:
             if inputs_embeds is not None:
@@ -901,7 +901,7 @@ class Moondream3ProcessingInfo(BaseProcessingInfo):
     def get_hf_processor(self, **kwargs: object):
         return self.ctx.get_hf_processor(Moondream3Processor, **kwargs)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": 1}
 
     def get_num_image_tokens(
@@ -1096,7 +1096,7 @@ class Moondream3ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
         )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality == "image":
             return "<image>"
         return None
@@ -1288,12 +1288,12 @@ class Moondream3ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.text(
             input_ids=input_ids,
             positions=positions,
@@ -1305,7 +1305,7 @@ class Moondream3ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         if logits is not None:
             logits[:, self._answer_id] = float("-inf")

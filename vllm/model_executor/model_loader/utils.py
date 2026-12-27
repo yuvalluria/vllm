@@ -5,7 +5,7 @@
 import inspect
 import warnings
 from contextlib import contextmanager, nullcontext
-from typing import Any
+from typing import Optional, Any
 
 import torch
 from torch import nn
@@ -41,7 +41,7 @@ def initialize_model(
     *,
     prefix: str = "",
     model_class: type[nn.Module] | None = None,
-    model_config: ModelConfig | None = None,
+    model_config: Optional[ModelConfig] = None,
 ) -> nn.Module:
     """Initialize a model with the given configurations."""
     if model_config is None:

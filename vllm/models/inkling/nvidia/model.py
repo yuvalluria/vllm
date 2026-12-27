@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any, TypeAlias
+from typing import Optional, Union, Any, TypeAlias
 
 import regex as re
 import torch
@@ -57,10 +57,10 @@ from .ops.norm import add_rmsnorm, embed_rmsnorm
 from .sconv_swa_attn import _ATTN, _MLP, InklingConvState, InklingSconvMetadata
 from .short_conv import InklingShortConv
 
-InklingDelta: TypeAlias = torch.Tensor | tuple[torch.Tensor, torch.Tensor]
+InklingDelta: TypeAlias = torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]
 
 
-def _layer_id(name: str) -> int | None:
+def _layer_id(name: str) -> Optional[int]:
     m = re.search(r"\.layers\.(\d+)\.", name)
     return int(m.group(1)) if m else None
 
@@ -69,9 +69,9 @@ def _sconv_add_norm(
     delta: InklingDelta,
     hidden: torch.Tensor,
     sconv: InklingShortConv,
-    norm: InklingRMSNorm | None,
+    norm: Optional[InklingRMSNorm],
     positions: torch.Tensor,
-) -> tuple[torch.Tensor | None, torch.Tensor]:
+) -> tuple[torch.Optional[Tensor], torch.Tensor]:
     """``h = hidden + sconv(TP-sum(delta)); y = rmsnorm(h)``.
 
     The Lamport path performs reduce-scatter + shard sconv + all-gather +
@@ -129,7 +129,7 @@ class InklingDecoderLayer(nn.Module):
         config: InklingModelConfig,
         layer_id: int,
         is_local: bool,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
         force_dense_mlp: bool = False,
     ) -> None:
@@ -205,10 +205,10 @@ class InklingDecoderLayer(nn.Module):
         hidden_states: torch.Tensor,
         pending: tuple[InklingDelta, InklingShortConv] | None = None,
         defer_mlp_add: bool = False,
-        attn_in: torch.Tensor | None = None,
-        log_scaling: torch.Tensor | None = None,
+        attn_in: torch.Optional[Tensor] = None,
+        log_scaling: torch.Optional[Tensor] = None,
     ) -> (
-        torch.Tensor | tuple[torch.Tensor, tuple[torch.Tensor | None, InklingShortConv]]
+        torch.Union[Tensor, tuple][torch.Tensor, tuple[torch.Optional[Tensor], InklingShortConv]]
     ):
         # The previous sublayer's (pre-reduce, pre-sconv) delta is folded in
         # fused with its RS/sconv/AG and this layer's pre-attention rmsnorm.
@@ -266,7 +266,7 @@ class InklingModel(nn.Module):
         self,
         *,
         config: InklingModelConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
     ) -> None:
         super().__init__()
@@ -307,12 +307,12 @@ class InklingModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
-        attn_in0: torch.Tensor | None = None
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
+        attn_in0: torch.Optional[Tensor] = None
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 # embed_norm was already applied when producing inputs_embeds.
@@ -458,12 +458,12 @@ class _TmlForCausalLMBase(nn.Module, SupportsPP, SupportsLoRA):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         return self.model(
             input_ids,
             positions,
@@ -471,7 +471,7 @@ class _TmlForCausalLMBase(nn.Module, SupportsPP, SupportsLoRA):
             inputs_embeds,
         )
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         return self.logits_processor(self.lm_head, hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
@@ -501,7 +501,7 @@ class InklingForConditionalGeneration(_TmlForCausalLMBase, SupportsMultiModal):
     class only adds multimodal embedding + merge.
     """
 
-    hf_to_vllm_mapper = _TmlForCausalLMBase.hf_to_vllm_mapper | WeightsMapper(
+    hf_to_vllm_mapper = _TmlForCausalLMBase.Union[hf_to_vllm_mapper, WeightsMapper](
         orig_to_new_prefix={
             "model.audio.": "audio.",
             "model.visual.": "visual.vision_encoder.",
@@ -509,7 +509,7 @@ class InklingForConditionalGeneration(_TmlForCausalLMBase, SupportsMultiModal):
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|content_image|>"
         if modality.startswith("audio"):
@@ -606,9 +606,9 @@ class InklingForConditionalGeneration(_TmlForCausalLMBase, SupportsMultiModal):
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # Override the base's 1-arg embed_input_ids: the runner calls this 3-arg
         # signature for multimodal models. Text embeddings come from the shared

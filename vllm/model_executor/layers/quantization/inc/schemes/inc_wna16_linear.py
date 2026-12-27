@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 from torch.nn.parameter import Parameter
@@ -159,7 +159,7 @@ class INCWNA16LinearScheme(INCLinearScheme):
         self,
         layer: "torch.nn.Module",
         x: "torch.Tensor",
-        bias: "torch.Tensor | None" = None,
+        bias: "torch.Optional[Tensor]" = None,
     ) -> "torch.Tensor":
         return self.linear_method.apply(layer, x, bias)
 
@@ -334,7 +334,7 @@ class INCXPULinearMethod(INCXPULinearBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         out_shape = x.shape[:-1] + (layer.qweight.shape[1],)
         reshaped_x = x.reshape(-1, x.shape[-1])
@@ -444,7 +444,7 @@ class INCARKLinearMethod(INCXPULinearBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return torch.ops.vllm.inc_ark_woq_linear.default(
             x,

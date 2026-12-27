@@ -22,7 +22,7 @@ class RSWAAttention(Attention):
         super().__init__(*args, **kwargs)
         self._rswa_window = rswa_window
 
-    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> KVCacheSpec | None:
+    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> Optional[KVCacheSpec]:
         spec = super().get_kv_cache_spec(vllm_config)
         if spec is None:
             return None

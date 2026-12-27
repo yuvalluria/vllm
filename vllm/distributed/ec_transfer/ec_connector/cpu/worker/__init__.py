@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum, auto
 from itertools import chain
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import numpy as np
 import torch
@@ -83,7 +83,7 @@ class Transfer:
 
     start_event: torch.Event
     end_event: torch.Event
-    completions: list[str] | list[int]
+    completions: Union[list[str], list[int]]
     bufs: DescriptorBuffers
     stream: torch.Stream
     num_bytes: int
@@ -130,7 +130,7 @@ class ECCPUWorker:
         self._buf_pool = DescriptorBufferPool()
 
         # Active save buffer being filled during save_caches calls this step.
-        self._save_bufs: DescriptorBuffers | None = None
+        self._save_bufs: Optional[DescriptorBuffers] = None
         self._save_count: int = 0
         # Bytes accumulated into the active save buffer this step, for logging.
         self._save_bytes: int = 0
@@ -138,7 +138,7 @@ class ECCPUWorker:
         self._save_mm_hashes: list[str] = []
         # Stream the active save buffer's copy will run on, held from the moment
         # the buffer opens so `save_caches` can register its sources against it.
-        self._save_stream: torch.Stream | None = None
+        self._save_stream: torch.Optional[Stream] = None
 
         # Batched copies whose end event has not yet fired. Buffers and stream
         # stay held until the event fires; the completions are reported to the
@@ -423,7 +423,7 @@ class ECCPUWorker:
 
         current_platform.current_stream().wait_stream(stream)
 
-    def build_connector_worker_meta(self) -> ECCPUWorkerMetadata | None:
+    def build_connector_worker_meta(self) -> Optional[ECCPUWorkerMetadata]:
         """Report the GPU copies that completed on this rank this step: saved
         mm_hashes and loaded transfer ids.
 

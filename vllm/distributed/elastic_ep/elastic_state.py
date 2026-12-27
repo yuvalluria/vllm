@@ -3,7 +3,7 @@
 import enum
 import weakref
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import TYPE_CHECKING, Any, Literal, TypeAlias
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal, TypeAlias
 
 import torch.distributed
 
@@ -54,10 +54,8 @@ class ScaleDownRemovingEngineState(enum.IntEnum):
 
 
 EngineState: TypeAlias = (
-    ScaleUpExistingEngineState
-    | ScaleUpNewEngineState
-    | ScaleDownRemainingEngineState
-    | ScaleDownRemovingEngineState
+    Union[ScaleUpExistingEngineState, ScaleUpNewEngineState]
+    | Union[ScaleDownRemainingEngineState, ScaleDownRemovingEngineState]
 )
 
 
@@ -70,7 +68,7 @@ class ElasticEPScalingState:
         new_parallel_config: ParallelConfig,
         worker_type: WorkerType,
         scale_type: Literal["scale_up", "scale_down"],
-        reconfig_request: ReconfigureDistributedRequest | None = None,
+        reconfig_request: Optional[ReconfigureDistributedRequest] = None,
     ):
         self.model_executor_ref = weakref.ref(model_executor)
         self.engine_core_ref = weakref.ref(engine_core)

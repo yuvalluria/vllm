@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -96,7 +96,7 @@ class LogitsProcessor(ABC):
     @abstractmethod
     def update_state(
         self,
-        batch_update: "BatchUpdate | None",
+        batch_update: "Optional[BatchUpdate]",
     ) -> None:
         """Called when there are new output tokens, prior
         to each forward pass.

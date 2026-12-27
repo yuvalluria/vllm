@@ -88,7 +88,7 @@ class EplbCommunicator(ABC):
         communication buffers."""
         return True
 
-    def set_stream(self, cuda_stream: torch.cuda.Stream | None) -> None:
+    def set_stream(self, cuda_stream: torch.cuda.Optional[Stream]) -> None:
         self._cuda_stream = cuda_stream
 
     def _log_initialized(self) -> None:
@@ -102,7 +102,7 @@ class TorchDistNcclEplbCommunicator(EplbCommunicator):
     def __init__(
         self,
         ep_group: ProcessGroup,
-        cuda_stream: torch.cuda.Stream | None = None,
+        cuda_stream: torch.cuda.Optional[Stream] = None,
     ) -> None:
         self._ep_group = ep_group
         self._cuda_stream = cuda_stream
@@ -159,7 +159,7 @@ class TorchDistGlooStagedEplbCommunicator(EplbCommunicator):
     def __init__(
         self,
         cpu_group: ProcessGroup,
-        cuda_stream: torch.cuda.Stream | None = None,
+        cuda_stream: torch.cuda.Optional[Stream] = None,
     ) -> None:
         self._cpu_group = cpu_group
         self._cuda_stream = cuda_stream
@@ -292,7 +292,7 @@ class NixlEplbCommunicator(EplbCommunicator):
         self._xfer_entries: list[tuple[int, int, int]] = []
         # Per-rank expert_id -> physical row; set by set_transfer_context.
         self._expert_to_src_row: list[dict[int, int]] | None = None
-        self._layer_idx: int | None = None
+        self._layer_idx: Optional[int] = None
 
         nixl_agent_config = nixl_utils.nixl_agent_config
         config = (
@@ -341,7 +341,7 @@ class NixlEplbCommunicator(EplbCommunicator):
         uid = uuid.uuid4().hex[:8]
         return f"eplb-{self._rank}{pp_suffix}-{uid}"
 
-    def set_stream(self, cuda_stream: torch.cuda.Stream | None) -> None:
+    def set_stream(self, cuda_stream: torch.cuda.Optional[Stream]) -> None:
         pass
 
     def add_send(
@@ -415,7 +415,7 @@ class NixlEplbCommunicator(EplbCommunicator):
 
     def _init_remote_agents(self) -> None:
         local_metadata = self._nixl_wrapper.get_agent_metadata()
-        gathered_metadata: list[bytes | None] = [None] * self._world_size
+        gathered_metadata: list[Optional[bytes]] = [None] * self._world_size
         torch.distributed.all_gather_object(
             gathered_metadata, local_metadata, group=self._cpu_group
         )
@@ -600,7 +600,7 @@ class PyNcclEplbCommunicator(EplbCommunicator):
     def __init__(
         self,
         pynccl_comm: PyNcclCommunicator,
-        cuda_stream: torch.cuda.Stream | None = None,
+        cuda_stream: torch.cuda.Optional[Stream] = None,
     ) -> None:
         self._pynccl_comm = pynccl_comm
         self._cuda_stream = cuda_stream

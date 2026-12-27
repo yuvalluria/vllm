@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """Custom Sparse Attention Indexer layers."""
 
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -201,7 +201,7 @@ def _fill_causal_indices(rows: torch.Tensor, positions: torch.Tensor) -> None:
 
 def _fill_short_decode_causal_indices(
     topk_indices_buffer: torch.Tensor,
-    positions: torch.Tensor | None,
+    positions: torch.Optional[Tensor],
     num_decode_tokens: int,
     max_seq_len: int,
     topk_tokens: int,
@@ -262,11 +262,11 @@ def sparse_attn_indexer_kpool(
     k_cache_prefix: LayerNameType,
     kv_cache: torch.Tensor,
     q_quant: torch.Tensor,
-    q_scale: torch.Tensor | None,
+    q_scale: torch.Optional[Tensor],
     k: torch.Tensor,
     weights: torch.Tensor,
     quant_block_size: int,
-    scale_fmt: str | None,
+    scale_fmt: Optional[str],
     topk_tokens: int,
     head_dim: int,
     max_model_len: int,
@@ -276,16 +276,16 @@ def sparse_attn_indexer_kpool(
     use_fp4_cache: bool = False,
     # kpool params (Plan-A: gate is consumed at write time and read back at
     # topk time to softmax-weight the pool).
-    gate_score: torch.Tensor | None = None,
-    compress_ape: torch.Tensor | None = None,
+    gate_score: torch.Optional[Tensor] = None,
+    compress_ape: torch.Optional[Tensor] = None,
     index_kpool: int = 1,
-    positions: torch.Tensor | None = None,
+    positions: torch.Optional[Tensor] = None,
     # Paged tail cache (in-progress pool's raw K + gate score), replacing the
     # transient _DECODE_TAIL ring. tail_prefix resolves attn_metadata[tail_prefix]
     # for the tail group's token-granular slot_mapping. None on the dummy/profiling
     # path and when the tail cache is disabled.
-    tail_kv_cache: torch.Tensor | None = None,
-    tail_prefix: str | None = None,
+    tail_kv_cache: torch.Optional[Tensor] = None,
+    tail_prefix: Optional[str] = None,
 ) -> torch.Tensor:
     # careful! this will be None in dummy run
     attn_metadata = get_forward_context().attn_metadata
@@ -923,14 +923,14 @@ class SparseAttnIndexerKpool(CustomOp):
     def forward_native(
         self,
         hidden_states: torch.Tensor,
-        q_quant: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q_quant: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         k: torch.Tensor,
         weights: torch.Tensor,
         *,
-        gate_score: torch.Tensor | None = None,
-        compress_ape: torch.Tensor | None = None,
+        gate_score: torch.Optional[Tensor] = None,
+        compress_ape: torch.Optional[Tensor] = None,
         index_kpool: int = 1,
-        positions: torch.Tensor | None = None,
+        positions: torch.Optional[Tensor] = None,
     ):
         if current_platform.is_cuda() or current_platform.is_xpu():
             return self.forward_cuda(
@@ -963,14 +963,14 @@ class SparseAttnIndexerKpool(CustomOp):
     def forward_cuda(
         self,
         hidden_states: torch.Tensor,
-        q_quant: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q_quant: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         k: torch.Tensor,
         weights: torch.Tensor,
         *,
-        gate_score: torch.Tensor | None = None,
-        compress_ape: torch.Tensor | None = None,
+        gate_score: torch.Optional[Tensor] = None,
+        compress_ape: torch.Optional[Tensor] = None,
         index_kpool: int = 1,
-        positions: torch.Tensor | None = None,
+        positions: torch.Optional[Tensor] = None,
     ):
         # FP8 path: single tensor (per-token scale is folded into `weights`).
         # FP4 path: (values, scales) tuple with scales required by the kernel.
@@ -1006,14 +1006,14 @@ class SparseAttnIndexerKpool(CustomOp):
     def forward_hip(
         self,
         hidden_states: torch.Tensor,
-        q_quant: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q_quant: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         k: torch.Tensor,
         weights: torch.Tensor,
         *,
-        gate_score: torch.Tensor | None = None,
-        compress_ape: torch.Tensor | None = None,
+        gate_score: torch.Optional[Tensor] = None,
+        compress_ape: torch.Optional[Tensor] = None,
         index_kpool: int = 1,
-        positions: torch.Tensor | None = None,
+        positions: torch.Optional[Tensor] = None,
     ):
         assert not self.use_fp4_cache, "AMD platform doesn't support fp4 cache yet"
         assert isinstance(q_quant, torch.Tensor), (

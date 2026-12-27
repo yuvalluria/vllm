@@ -183,7 +183,7 @@ class _Qwen4ExpLowLatencyApply:
         self,
         layer: nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if bias is None and not envs.VLLM_BATCH_INVARIANT:
             return torch.ops.vllm.qwen4_exp_low_latency_gemm(x, layer.weight)

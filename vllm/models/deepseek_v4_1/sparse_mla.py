@@ -3,7 +3,7 @@
 """DeepSeek-V4.1 FlashMLA sparse backend, metadata, and metadata builders."""
 
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Union, Any, ClassVar
 
 import torch
 
@@ -86,7 +86,7 @@ class DeepseekV4SparseMLABackend(AttentionBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [64 if current_platform.is_device_capability_family(90) else 128]
 
     @staticmethod

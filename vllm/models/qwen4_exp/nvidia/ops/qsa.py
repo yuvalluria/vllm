@@ -454,7 +454,7 @@ def qsa_sparse_paged_attention(
     block_table: torch.Tensor,
     token_to_req: torch.Tensor,
     use_prefill_config: bool,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Run sparse GQA directly over paged BF16 K/V caches.
 
@@ -757,7 +757,7 @@ def qsa_compress_groups_with_ratio(
     logical_positions: torch.Tensor,
     compressed_slots: torch.Tensor,
     compress_ratio: int,
-    rope_cache: torch.Tensor | None = None,
+    rope_cache: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Pool completed groups from the compressor-state ring and raw token rows."""
 

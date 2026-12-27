@@ -8,7 +8,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import httpx
 import msgspec
@@ -182,7 +182,7 @@ def _compute_sender_transfer_plan(
     local_kv_block_len: int,
     remote_kv_block_len: int,
     producer_cache_replicated: bool,
-    total_num_kv_heads: int | None = None,
+    total_num_kv_heads: Optional[int] = None,
 ) -> tuple[bool, int, int, int]:
     """Plan one producer-rank to one consumer-rank copy for heterogeneous TP."""
     tp_ratio = _get_tp_ratio(local_tp_size, remote_tp_size)
@@ -251,8 +251,8 @@ def _validate_asymmetric_region_lengths(
     local_tp_size: int,
     remote_tp_size: int,
     producer_cache_replicated: bool,
-    total_num_kv_heads: int | None = None,
-) -> str | None:
+    total_num_kv_heads: Optional[int] = None,
+) -> Optional[str]:
     """Validate transfer-region metadata for a fixed producer/consumer pair.
 
     This checks registered KV regions, not per-request block counts. A region
@@ -307,7 +307,7 @@ def _validate_asymmetric_region_lengths(
 def _align_transfer_regions(
     local_regions: list[TransferRegion],
     remote_regions: list[TransferRegion],
-) -> tuple[list[TransferRegion], list[TransferRegion], str | None]:
+) -> tuple[list[TransferRegion], list[TransferRegion], Optional[str]]:
     """Align KV transfer regions by registered layer-name occurrence.
 
     PP shards own different layer subsets. Positional matching is therefore
@@ -371,7 +371,7 @@ def _align_transfer_regions(
     return aligned_local, aligned_remote, None
 
 
-def _get_tensor_dense_flag(tensor: torch.Tensor) -> bool | None:
+def _get_tensor_dense_flag(tensor: torch.Tensor) -> Optional[bool]:
     is_dense = getattr(tensor, "is_non_overlapping_and_dense", None)
     if callable(is_dense):
         return bool(is_dense())
@@ -411,7 +411,7 @@ class MooncakeXferResponse(
     status: MooncakeXferResponseStatus
     ok_reqs: list[ReqId] | None = None
     err_reqs: list[ReqId] | None = None
-    err_msg: str | None = None
+    err_msg: Optional[str] = None
 
 
 @dataclass
@@ -485,10 +485,10 @@ class MooncakeConnector(KVConnectorBase_V1, SupportsHMA):
             assert kv_cache_config is not None, (
                 "kv_cache_config is required for SCHEDULER role"
             )
-            self.connector_scheduler: MooncakeConnectorScheduler | None = (
+            self.connector_scheduler: Optional[MooncakeConnectorScheduler] = (
                 MooncakeConnectorScheduler(vllm_config, self.engine_id, kv_cache_config)
             )
-            self.connector_worker: MooncakeConnectorWorker | None = None
+            self.connector_worker: Optional[MooncakeConnectorWorker] = None
         elif role == KVConnectorRole.WORKER:
             self.connector_scheduler = None
             self.connector_worker = MooncakeConnectorWorker(
@@ -596,7 +596,7 @@ class MooncakeConnector(KVConnectorBase_V1, SupportsHMA):
     def wait_for_save(self):
         pass
 
-    def get_kv_connector_stats(self) -> KVConnectorStats | None:
+    def get_kv_connector_stats(self) -> Optional[KVConnectorStats]:
         """Return worker-local transfer stats since the last call.
 
         Note the P/D asymmetry: because Mooncake is P-push (P calls
@@ -612,7 +612,7 @@ class MooncakeConnector(KVConnectorBase_V1, SupportsHMA):
     @classmethod
     def build_kv_connector_stats(
         cls, data: dict[str, Any] | None = None
-    ) -> KVConnectorStats | None:
+    ) -> Optional[KVConnectorStats]:
         return MooncakeKVConnectorStats(data=data or {})
 
 
@@ -1440,12 +1440,12 @@ class MooncakeConnectorWorker:
         agent_meta: MooncakeXferMetadata,
         local_regions: list[TransferRegion],
         remote_regions: list[TransferRegion],
-    ) -> tuple[list[int], list[int], list[int], list[ReqId], str | None]:
+    ) -> tuple[list[int], list[int], list[int], list[ReqId], Optional[str]]:
         src_ptrs = []
         dst_ptrs = []
         lengths = []
         err_reqs: list[ReqId] = []
-        err_msg: str | None = None
+        err_msg: Optional[str] = None
         remote_session = f"{agent_meta.remote_hostname}:{agent_meta.remote_port}"
 
         for d_req_id, send_meta in ready_reqs:
@@ -1833,7 +1833,7 @@ class MooncakeConnectorWorker:
 
         return finished_sending_reqs or None, finished_recving_reqs or None
 
-    def get_kv_connector_stats(self) -> KVConnectorStats | None:
+    def get_kv_connector_stats(self) -> Optional[KVConnectorStats]:
         """Return transfer stats collected since the last call, or None
         if nothing has been recorded in this interval."""
         if self.xfer_stats.is_empty():
@@ -2067,7 +2067,7 @@ class MooncakeConnectorWorker:
 
     def _validate_head_resharding_layout(
         self, remote_tp_size: int, local_regions: list[TransferRegion]
-    ) -> str | None:
+    ) -> Optional[str]:
         """Reject unsupported layouts before splitting or gathering KV heads."""
         if self.use_mla or self.kv_cache_config.has_mamba_layers:
             return None

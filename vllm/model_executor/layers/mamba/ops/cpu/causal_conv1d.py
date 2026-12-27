@@ -13,12 +13,12 @@ from vllm.v1.attention.backends.utils import NULL_BLOCK_ID, PAD_SLOT_ID
 def causal_conv1d_fn_cpu(
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     conv_states: torch.Tensor,
     query_start_loc: torch.Tensor,
-    cache_indices: torch.Tensor | None = None,
-    has_initial_state: torch.Tensor | None = None,
-    activation: str | None = "silu",
+    cache_indices: torch.Optional[Tensor] = None,
+    has_initial_state: torch.Optional[Tensor] = None,
+    activation: Optional[str] = "silu",
     pad_slot_id: int = PAD_SLOT_ID,
     **kwargs,
 ) -> torch.Tensor:
@@ -88,11 +88,11 @@ def causal_conv1d_update_cpu(
     x: torch.Tensor,
     conv_state: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None = None,
-    activation: bool | str | None = None,
-    conv_state_indices: torch.Tensor | None = None,
-    query_start_loc: torch.Tensor | None = None,
-    pad_slot_id: int | None = None,
+    bias: torch.Optional[Tensor] = None,
+    activation: Union[bool, Optional][str] = None,
+    conv_state_indices: torch.Optional[Tensor] = None,
+    query_start_loc: torch.Optional[Tensor] = None,
+    pad_slot_id: Optional[int] = None,
     **kwargs,
 ) -> torch.Tensor:
     """CPU implementation for causal_conv1d_update."""
@@ -120,8 +120,8 @@ def causal_conv1d_update_torch(
     x: torch.Tensor,
     conv_state: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None = None,
-    activation: str | None = None,
+    bias: torch.Optional[Tensor] = None,
+    activation: Optional[str] = None,
 ) -> torch.Tensor:
     """
     Pure PyTorch fallback for causal_conv1d_update.

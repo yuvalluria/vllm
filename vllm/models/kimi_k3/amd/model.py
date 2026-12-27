@@ -3,7 +3,7 @@
 """Kimi-K3 multimodal model implementation for vLLM."""
 
 from collections.abc import Iterable
-from typing import cast
+from typing import Optional, cast
 
 import torch
 from torch import nn
@@ -75,7 +75,7 @@ class KimiK3ForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality == "image":
             return "<|kimi_image_placeholder|>"
         raise ValueError(f"Unsupported modality: {modality}")
@@ -136,15 +136,15 @@ class KimiK3ForConditionalGeneration(
         self.media_placeholder: int = self.config.media_placeholder_token_id
 
     def _maybe_ignore_quant_config(
-        self, quant_config: QuantizationConfig | None
-    ) -> QuantizationConfig | None:
+        self, quant_config: Optional[QuantizationConfig]
+    ) -> Optional[QuantizationConfig]:
         if isinstance(quant_config, compressed_tensors.CompressedTensorsConfig):
             return None
         return quant_config
 
     def _parse_and_validate_media_input(
         self, **kwargs: object
-    ) -> KimiK25MediaPixelInputs | None:
+    ) -> Optional[KimiK25MediaPixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         grid_thws = kwargs.pop("grid_thws", None)
         if pixel_values is None:
@@ -191,7 +191,7 @@ class KimiK3ForConditionalGeneration(
         )
         return media_features
 
-    def embed_multimodal(self, **kwargs: object) -> NestedTensors | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[NestedTensors]:
         media_input = self._parse_and_validate_media_input(**kwargs)
         if media_input is None:
             return None
@@ -201,8 +201,8 @@ class KimiK3ForConditionalGeneration(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> IntermediateTensors:
         if intermediate_tensors is not None:

@@ -31,7 +31,7 @@ class Dynamic4bitLinearKernel(MPLinearKernel):
         return 1
 
     @classmethod
-    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cpu():
             return False, "Only CPU is supported"
         if c.weight_type not in cls.SUPPORTED_QUANT_TYPES:
@@ -73,7 +73,7 @@ class Dynamic4bitLinearKernel(MPLinearKernel):
         c = self.config
         packed_weight = getattr(layer, self.w_q_name)
         packed_weight = packed_weight.add(8)
-        uint8_packed = (packed_weight[::, 1::2] << 4 | packed_weight[::, ::2]).to(
+        uint8_packed = (packed_weight[::, 1::2] << Union[4, packed_weight][::, ::2]).to(
             torch.uint8
         )
 
@@ -117,7 +117,7 @@ class Dynamic4bitLinearKernel(MPLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # PyTorch / KleidiAI kernels natively support the following configs:
         # - channelwise with bfloat16 / float32 activations

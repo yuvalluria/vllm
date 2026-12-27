@@ -3,7 +3,7 @@
 """Backend for GatedDeltaNet attention."""
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Optional, Literal
 
 import torch
 
@@ -48,35 +48,35 @@ class GDNAttentionMetadata:
     num_spec_decode_tokens: int
     num_actual_tokens: int
 
-    has_initial_state: torch.Tensor | None = None
+    has_initial_state: torch.Optional[Tensor] = None
 
-    spec_query_start_loc: torch.Tensor | None = None  # shape: [num_spec_decodes + 1,]
-    non_spec_query_start_loc: torch.Tensor | None = (
+    spec_query_start_loc: torch.Optional[Tensor] = None  # shape: [num_spec_decodes + 1,]
+    non_spec_query_start_loc: torch.Optional[Tensor] = (
         None  # shape: [batch - num_spec_decodes + 1,]
     )
 
-    spec_state_indices_tensor: torch.Tensor | None = None  # shape: [batch, num_spec]
-    non_spec_state_indices_tensor: torch.Tensor | None = (
+    spec_state_indices_tensor: torch.Optional[Tensor] = None  # shape: [batch, num_spec]
+    non_spec_state_indices_tensor: torch.Optional[Tensor] = (
         None  # shape: [batch - num_spec_decodes,]
     )
-    spec_sequence_masks: torch.Tensor | None = None  # shape: [batch,]
-    spec_token_indx: torch.Tensor | None = None
-    non_spec_token_indx: torch.Tensor | None = None
+    spec_sequence_masks: torch.Optional[Tensor] = None  # shape: [batch,]
+    spec_token_indx: torch.Optional[Tensor] = None
+    non_spec_token_indx: torch.Optional[Tensor] = None
 
-    num_accepted_tokens: torch.Tensor | None = None  # shape: [batch,]
+    num_accepted_tokens: torch.Optional[Tensor] = None  # shape: [batch,]
 
     # Pre-computed FLA chunk metadata (avoids GPU->CPU sync in prepare_chunk_indices)
-    chunk_indices: torch.Tensor | None = None
-    chunk_offsets: torch.Tensor | None = None
+    chunk_indices: torch.Optional[Tensor] = None
+    chunk_offsets: torch.Optional[Tensor] = None
     # Chunk-kernel inputs for prefill
-    prefill_query_start_loc: torch.Tensor | None = None
-    prefill_state_indices: torch.Tensor | None = None
-    prefill_has_initial_state: torch.Tensor | None = None
+    prefill_query_start_loc: torch.Optional[Tensor] = None
+    prefill_state_indices: torch.Optional[Tensor] = None
+    prefill_has_initial_state: torch.Optional[Tensor] = None
 
     # The following attributes are for triton implementation of causal_conv1d
-    nums_dict: dict | None = None
-    batch_ptr: torch.Tensor | None = None
-    token_chunk_offset_ptr: torch.Tensor | None = None
+    nums_dict: Optional[dict] = None
+    batch_ptr: torch.Optional[Tensor] = None
+    token_chunk_offset_ptr: torch.Optional[Tensor] = None
 
 
 class GDNAttentionMetadataBuilder(AttentionMetadataBuilder[GDNAttentionMetadata]):
@@ -210,8 +210,8 @@ class GDNAttentionMetadataBuilder(AttentionMetadataBuilder[GDNAttentionMetadata]
         self,
         common_prefix_len: int,
         common_attn_metadata: CommonAttentionMetadata,
-        num_accepted_tokens: torch.Tensor | None = None,
-        num_decode_draft_tokens_cpu: torch.Tensor | None = None,
+        num_accepted_tokens: torch.Optional[Tensor] = None,
+        num_decode_draft_tokens_cpu: torch.Optional[Tensor] = None,
         fast_build: bool = False,
     ) -> GDNAttentionMetadata:
         m = common_attn_metadata
@@ -226,7 +226,7 @@ class GDNAttentionMetadataBuilder(AttentionMetadataBuilder[GDNAttentionMetadata]
             self.vllm_config.cache_config.mamba_cache_mode,
         )
 
-        spec_sequence_masks_cpu: torch.Tensor | None = None
+        spec_sequence_masks_cpu: torch.Optional[Tensor] = None
         if not self.use_spec_decode or num_decode_draft_tokens_cpu is None:
             spec_sequence_masks = None
             num_spec_decodes = 0
@@ -364,11 +364,11 @@ class GDNAttentionMetadataBuilder(AttentionMetadataBuilder[GDNAttentionMetadata]
             assert num_accepted_tokens is not None
             num_accepted_tokens = num_accepted_tokens[spec_sequence_masks_cpu]
 
-        chunk_indices: torch.Tensor | None = None
-        chunk_offsets: torch.Tensor | None = None
-        prefill_query_start_loc: torch.Tensor | None = None
-        prefill_state_indices: torch.Tensor | None = None
-        prefill_has_initial_state: torch.Tensor | None = None
+        chunk_indices: torch.Optional[Tensor] = None
+        chunk_offsets: torch.Optional[Tensor] = None
+        prefill_query_start_loc: torch.Optional[Tensor] = None
+        prefill_state_indices: torch.Optional[Tensor] = None
+        prefill_has_initial_state: torch.Optional[Tensor] = None
         if num_prefills > 0:
             # In a mixed non-spec batch, decodes are peeled off to the recurrent
             # kernel (decode-first front slice), so build chunk metadata from the

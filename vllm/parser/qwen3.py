@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import functools
 import json
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import regex as re
 
@@ -246,14 +246,14 @@ class Qwen3Parser(ParserEngine):
             **kwargs,
         )
         vocab = self.vocab
-        self._tool_call_token_id: int | None = vocab.get(self.TOOL_START)
-        self._tool_call_end_token_id: int | None = vocab.get(self.TOOL_END)
+        self._tool_call_token_id: Optional[int] = vocab.get(self.TOOL_START)
+        self._tool_call_end_token_id: Optional[int] = vocab.get(self.TOOL_END)
 
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         if not self.thinking_enabled:
             return None, model_output
         return super().extract_reasoning(model_output, request)

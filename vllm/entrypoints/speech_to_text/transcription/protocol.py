@@ -4,7 +4,7 @@
 import json
 import time
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Literal, TypeAlias
+from typing import Optional, Union, TYPE_CHECKING, Literal, TypeAlias
 
 from fastapi import HTTPException, UploadFile
 from pydantic import (
@@ -36,8 +36,8 @@ logger = init_logger(__name__)
 
 class TranscriptionResponseStreamChoice(OpenAIBaseModel):
     delta: DeltaMessage
-    finish_reason: str | None = None
-    stop_reason: int | str | None = None
+    finish_reason: Optional[str] = None
+    stop_reason: Union[int, Optional][str] = None
 
 
 class TranscriptionStreamResponse(OpenAIBaseModel):
@@ -46,7 +46,7 @@ class TranscriptionStreamResponse(OpenAIBaseModel):
     created: int = Field(default_factory=lambda: int(time.time()))
     model: str
     choices: list[TranscriptionResponseStreamChoice]
-    usage: UsageInfo | None = Field(default=None)
+    usage: Optional[UsageInfo] = Field(default=None)
 
 
 class TranscriptionRequest(OpenAIBaseModel):
@@ -59,11 +59,11 @@ class TranscriptionRequest(OpenAIBaseModel):
     formats: flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, or webm.
     """
 
-    model: str | None = None
+    model: Optional[str] = None
     """ID of the model to use.
     """
 
-    language: str | None = None
+    language: Optional[str] = None
     """The language of the input audio.
 
     Supplying the input language in
@@ -71,7 +71,7 @@ class TranscriptionRequest(OpenAIBaseModel):
     will improve accuracy and latency.
     """
 
-    hotwords: str | None = None
+    hotwords: Optional[str] = None
     """
     hotwords refers to a list of important words or phrases that the model
     should pay extra attention to during transcription.
@@ -104,16 +104,16 @@ class TranscriptionRequest(OpenAIBaseModel):
     timestamps incurs additional latency.
     """
 
-    stream: bool | None = False
+    stream: Optional[bool] = False
     """When set, it will enable output to be streamed in a similar fashion
     as the Chat Completion endpoint.
     """
     # --8<-- [start:transcription-extra-params]
     # Flattened stream option to simplify form data.
-    stream_include_usage: bool | None = False
-    stream_continuous_usage_stats: bool | None = False
+    stream_include_usage: Optional[bool] = False
+    stream_continuous_usage_stats: Optional[bool] = False
 
-    vllm_xargs: dict[str, str | int | float | list[str | int | float]] | None = Field(
+    vllm_xargs: dict[str, Union[str, int] | Union[float, list][Union[str, int] | float]] | None = Field(
         default=None,
         description=(
             "Additional request parameters with (list of) string or "
@@ -122,7 +122,7 @@ class TranscriptionRequest(OpenAIBaseModel):
     )
     # --8<-- [end:transcription-extra-params]
 
-    to_language: str | None = None
+    to_language: Optional[str] = None
     """The language of the output audio we transcribe to.
 
     Please note that this is not currently used by supported models at this
@@ -151,32 +151,32 @@ class TranscriptionRequest(OpenAIBaseModel):
     to automatically increase the temperature until certain thresholds are hit.
     """
 
-    top_p: float | None = None
+    top_p: Optional[float] = None
     """Enables nucleus (top-p) sampling, where tokens are selected from the
     smallest possible set whose cumulative probability exceeds `p`.
     """
 
-    top_k: int | None = None
+    top_k: Optional[int] = None
     """Limits sampling to the `k` most probable tokens at each step."""
 
-    min_p: float | None = None
+    min_p: Optional[float] = None
     """Filters out tokens with a probability lower than `min_p`, ensuring a
     minimum likelihood threshold during sampling.
     """
 
-    seed: int | None = Field(None, ge=_LONG_INFO.min, le=_LONG_INFO.max)
+    seed: Optional[int] = Field(None, ge=_LONG_INFO.min, le=_LONG_INFO.max)
     """The seed to use for sampling."""
 
-    frequency_penalty: float | None = 0.0
+    frequency_penalty: Optional[float] = 0.0
     """The frequency penalty to use for sampling."""
 
-    repetition_penalty: float | None = None
+    repetition_penalty: Optional[float] = None
     """The repetition penalty to use for sampling."""
 
-    presence_penalty: float | None = 0.0
+    presence_penalty: Optional[float] = 0.0
     """The presence penalty to use for sampling."""
 
-    max_completion_tokens: int | None = None
+    max_completion_tokens: Optional[int] = None
     """The maximum number of tokens to generate."""
     # --8<-- [end:transcription-sampling-params]
 
@@ -210,7 +210,7 @@ class TranscriptionRequest(OpenAIBaseModel):
     def to_beam_search_params(
         self,
         default_max_tokens: int,
-        default_sampling_params: dict | None = None,
+        default_sampling_params: Optional[dict] = None,
     ) -> BeamSearchParams:
         if default_sampling_params is None:
             default_sampling_params = {}
@@ -231,7 +231,7 @@ class TranscriptionRequest(OpenAIBaseModel):
         )
 
     def to_sampling_params(
-        self, default_max_tokens: int, default_sampling_params: dict | None = None
+        self, default_max_tokens: int, default_sampling_params: Optional[dict] = None
     ) -> SamplingParams:
         max_tokens = default_max_tokens
 
@@ -359,7 +359,7 @@ class TranscriptionSegment(OpenAIBaseModel):
     end: float
     """End time of the segment in seconds."""
 
-    no_speech_prob: float | None = None
+    no_speech_prob: Optional[float] = None
     """Probability of no speech in the segment.
 
     If the value is higher than 1.0 and the `avg_logprob` is below -1, consider
@@ -421,5 +421,5 @@ class TranscriptionResponseDiarized(OpenAIBaseModel):
 
 
 TranscriptionResponseVariant: TypeAlias = (
-    TranscriptionResponse | TranscriptionResponseVerbose | TranscriptionResponseDiarized
+    Union[TranscriptionResponse, TranscriptionResponseVerbose] | TranscriptionResponseDiarized
 )

@@ -5,7 +5,7 @@ import functools
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -162,7 +162,7 @@ def _get_lora_b_ptr(
 
 
 @functools.lru_cache
-def load_lora_op_config(op_type: str, add_inputs: bool | None) -> dict | None:
+def load_lora_op_config(op_type: str, add_inputs: Optional[bool]) -> Optional[dict]:
     user_defined_config_folder = envs.VLLM_TUNED_CONFIG_FOLDER
     # Avoid optimizing for the batch invariant case. Use default config
     if user_defined_config_folder is not None and not is_batch_invariant:
@@ -202,9 +202,9 @@ def get_lora_op_configs(
     hidden_size: int,
     rank: int,
     num_slices: int,
-    add_inputs: bool | None = None,
-    moe_intermediate_size: int | None = None,
-) -> dict[str, int | None]:
+    add_inputs: Optional[bool] = None,
+    moe_intermediate_size: Optional[int] = None,
+) -> dict[str, Optional[int]]:
     # Add support for fused_moe_lora ops
     assert op_type in [
         "shrink",
@@ -316,7 +316,7 @@ def get_lora_op_configs(
 
 
 @lru_cache
-def supports_pdl(device: torch.device | None = None) -> bool:
+def supports_pdl(device: torch.Optional[device] = None) -> bool:
     """
     Refer to: https://github.com/triton-lang/triton/blob/v3.5.0/python/tutorials/11-programmatic-dependent-launch.py
     """
@@ -330,16 +330,16 @@ def supports_pdl(device: torch.device | None = None) -> bool:
 
 
 @lru_cache
-def supports_tma(device: torch.device | None = None) -> bool:
+def supports_tma(device: torch.Optional[device] = None) -> bool:
     # TMA requires compute capability SM90 or above
     return current_platform.is_cuda() and current_platform.has_device_capability(90)
 
 
 def _normalize_lora_config_keys(
-    config: dict[str, int | None],
-) -> dict[str, int | None]:
+    config: dict[str, Optional[int]],
+) -> dict[str, Optional[int]]:
     """Normalize Triton config dict keys to uppercase BLOCK_SIZE_* format."""
-    out: dict[str, int | None] = {}
+    out: dict[str, Optional[int]] = {}
     for key, val in config.items():
         if key.islower():
             if key.startswith("block_"):

@@ -13,8 +13,8 @@ class KimiK2ToolParser(KimiK2ParserToolAdapter):  # type: ignore[valid-type, mis
 
     def adjust_request(
         self,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         if request.tools and request.tool_choice != "none":
             request.skip_special_tokens = False
         return request

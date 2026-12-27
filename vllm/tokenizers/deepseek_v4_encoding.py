@@ -90,7 +90,7 @@ You have access to a set of tools to help answer the user's question. You can in
 
 <{dsml_token}tool_calls>
 <{dsml_token}invoke name="$TOOL_NAME">
-<{dsml_token}parameter name="$PARAMETER_NAME" string="true|false">$PARAMETER_VALUE</{dsml_token}parameter>
+<{dsml_token}parameter name="$PARAMETER_NAME" string="Union[true, false]">$PARAMETER_VALUE</{dsml_token}parameter>
 ...
 </{dsml_token}invoke>
 <{dsml_token}invoke name="$TOOL_NAME2">

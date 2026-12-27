@@ -11,7 +11,7 @@ from vllm.logger import init_logger
 logger = init_logger(__name__)
 
 # Global temporary directory for prometheus multiprocessing
-_prometheus_multiproc_dir: tempfile.TemporaryDirectory | None = None
+_prometheus_multiproc_dir: tempfile.Optional[TemporaryDirectory] = None
 
 
 def setup_multiprocess_prometheus():

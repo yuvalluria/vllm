@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property, partial
 from itertools import accumulate
-from typing import (
+from typing import Optional, Union, (
     TYPE_CHECKING,
     Any,
     Literal,
@@ -101,7 +101,7 @@ class VisionChunkImage(TypedDict):
 
     type: Literal["image"]
     image: Image
-    uuid: str | None
+    uuid: Optional[str]
 
 
 class VisionChunkVideo(TypedDict):
@@ -109,12 +109,12 @@ class VisionChunkVideo(TypedDict):
 
     type: Literal["video_chunk"]
     video_chunk: list[Image]
-    uuid: str | None
+    uuid: Optional[str]
     prompt: str
     video_idx: int
 
 
-VisionChunk: TypeAlias = VisionChunkImage | VisionChunkVideo
+VisionChunk: TypeAlias = Union[VisionChunkImage, VisionChunkVideo]
 """A vision chunk is either an image or a video chunk."""
 
 
@@ -141,7 +141,7 @@ class PlaceholderRange:
     length: int
     """The length of the placeholder."""
 
-    is_embed: "torch.Tensor | None" = None
+    is_embed: "torch.Optional[Tensor]" = None
     """
     A boolean mask of shape `(length,)` indicating which positions
     between `offset` and `offset + length` to assign embeddings to.
@@ -353,7 +353,7 @@ class MultiModalFeatureSpec:
     `MultiModalFeatureSpec` per item.
     """
 
-    data: "MultiModalKwargsItem | None"
+    data: "Optional[MultiModalKwargsItem]"
     """
     Represents multimodal data for this feature.
 
@@ -373,7 +373,7 @@ class MultiModalFeatureSpec:
     in the prompt, e.g., `PlaceholderRange(offset=2, length=336)`.
     """
 
-    mm_hash: str | None = None
+    mm_hash: Optional[str] = None
     """The hash for caching processor outputs (without LoRA prefix)."""
 
     @staticmethod
@@ -553,7 +553,7 @@ class MultiModalFlatField(BaseMultiModalField):
         [`MultiModalFieldConfig.flat_from_sizes`][vllm.multimodal.inputs.MultiModalFieldConfig.flat_from_sizes]
     """
 
-    slices: Sequence[slice] | Sequence[Sequence[slice]]
+    slices: Union[Sequence[slice], Sequence[Sequence[slice]]]
     dim: int = 0
 
     def build_elems(
@@ -697,7 +697,7 @@ class MultiModalFieldConfig:
     @staticmethod
     def flat(
         modality: str,
-        slices: Sequence[slice] | Sequence[Sequence[slice]],
+        slices: Union[Sequence[slice], Sequence[Sequence[slice]]],
         dim: int = 0,
         *,
         keep_on_cpu: bool = False,
@@ -906,7 +906,7 @@ class MultiModalKwargsItem(UserDict[str, MultiModalFieldElem]):
 _I = TypeVar(
     "_I",
     MultiModalKwargsItem,
-    MultiModalKwargsItem | None,
+    Optional[MultiModalKwargsItem],
     default=MultiModalKwargsItem,
 )
 
@@ -1042,6 +1042,5 @@ class MultiModalKwargsItems(UserDict[str, Sequence[_I]]):
 
 
 MultiModalKwargsOptionalItems: TypeAlias = (
-    MultiModalKwargsItems[MultiModalKwargsItem]
-    | MultiModalKwargsItems[MultiModalKwargsItem | None]
+    Union[MultiModalKwargsItems[MultiModalKwargsItem], MultiModalKwargsItems[Optional[MultiModalKwargsItem]]]
 )

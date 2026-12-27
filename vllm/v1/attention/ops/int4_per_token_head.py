@@ -12,7 +12,7 @@ kernel, the RHT transform, and the public ``reshape_and_cache_int4`` /
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -892,19 +892,19 @@ def unified_attention_int4(
     window_size: tuple[int, int],
     block_table: torch.Tensor,
     softcap: float,
-    sinks: torch.Tensor | None,
-    alibi_slopes: torch.Tensor | None,
+    sinks: torch.Optional[Tensor],
+    alibi_slopes: torch.Optional[Tensor],
     use_alibi_sqrt: bool,
-    qq_bias: torch.Tensor | None,
-    output_scale: torch.Tensor | None,
-    mm_prefix_range: torch.Tensor | None,
+    qq_bias: torch.Optional[Tensor],
+    output_scale: torch.Optional[Tensor],
+    mm_prefix_range: torch.Optional[Tensor],
     k_scale_cache: torch.Tensor,
     v_scale_cache: torch.Tensor,
-    seq_threshold_3D: int | None = None,
-    num_par_softmax_segments: int | None = None,
-    softmax_segm_output: torch.Tensor | None = None,
-    softmax_segm_max: torch.Tensor | None = None,
-    softmax_segm_expsum: torch.Tensor | None = None,
+    seq_threshold_3D: Optional[int] = None,
+    num_par_softmax_segments: Optional[int] = None,
+    softmax_segm_output: torch.Optional[Tensor] = None,
+    softmax_segm_max: torch.Optional[Tensor] = None,
+    softmax_segm_expsum: torch.Optional[Tensor] = None,
 ) -> None:
     """Paged attention over the INT4 packed cache, writing into *out*.
 
@@ -958,7 +958,7 @@ def unified_attention_int4(
 # Hadacore's CUDA impl is only registered when built for sm_80+, but the
 # schema def is unconditional — on ROCm ``hasattr`` is True yet dispatch
 # would crash, so we also gate on ``is_cuda()`` and the sm_80 capability.
-_HADACORE_AVAILABLE: bool | None = None
+_HADACORE_AVAILABLE: Optional[bool] = None
 
 
 def _hadacore_available() -> bool:

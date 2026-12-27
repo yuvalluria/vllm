@@ -13,8 +13,8 @@ def random_uuid() -> str:
 
 
 def length_from_prompt_token_ids_or_embeds(
-    prompt_token_ids: list[int] | torch.Tensor | None,
-    prompt_embeds: torch.Tensor | None,
+    prompt_token_ids: list[int] | torch.Optional[Tensor],
+    prompt_embeds: torch.Optional[Tensor],
 ) -> int:
     """Calculate the request length (in number of tokens) give either
     prompt_token_ids or prompt_embeds.

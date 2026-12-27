@@ -25,7 +25,7 @@ class LRUCachePolicy(CachePolicy):
         self.chunks: dict[OffloadKey, ChunkStatus] = {}
 
     @override
-    def get(self, key: OffloadKey) -> ChunkStatus | None:
+    def get(self, key: OffloadKey) -> Optional[ChunkStatus]:
         return self.chunks.get(key)
 
     @override

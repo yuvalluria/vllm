@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import socket
 import struct
-from typing import Any, Optional
+from typing import Union, Any, Optional
 
 import torch
 from torch.distributed import Backend, ProcessGroup, Store
@@ -71,11 +71,11 @@ class StatelessGroupCoordinator(GroupCoordinator):
         self,
         group_ranks: list[list[int]],
         local_rank: int,
-        torch_distributed_backend: str | Backend,
+        torch_distributed_backend: Union[str, Backend],
         use_device_communicator: bool,
         coord_store: Store,
         use_message_queue_broadcaster: bool = False,
-        group_name: str | None = None,
+        group_name: Optional[str] = None,
         host: str = "127.0.0.1",
         global_rank: int = 0,
         global_world_size: int = 1,
@@ -229,7 +229,7 @@ class StatelessGroupCoordinator(GroupCoordinator):
         return self.tcp_store_group.broadcast_obj(obj, src)
 
     def broadcast_object_list(
-        self, obj_list: list[Any], src: int = 0, group: ProcessGroup | None = None
+        self, obj_list: list[Any], src: int = 0, group: Optional[ProcessGroup] = None
     ):
         assert src < self.world_size
 
@@ -247,11 +247,11 @@ class StatelessGroupCoordinator(GroupCoordinator):
 
     def broadcast_tensor_dict(
         self,
-        tensor_dict: dict[str, torch.Tensor | Any] | None = None,
+        tensor_dict: dict[str, torch.Union[Tensor, Any]] | None = None,
         src: int = 0,
-        group: ProcessGroup | None = None,
-        metadata_group: ProcessGroup | None = None,
-    ) -> dict[str, torch.Tensor | Any] | None:
+        group: Optional[ProcessGroup] = None,
+        metadata_group: Optional[ProcessGroup] = None,
+    ) -> dict[str, torch.Union[Tensor, Any]] | None:
         if self.world_size == 1:
             return tensor_dict
 
@@ -302,11 +302,11 @@ class StatelessGroupCoordinator(GroupCoordinator):
 
     def send_tensor_dict(
         self,
-        tensor_dict: dict[str, torch.Tensor | Any],
-        dst: int | None = None,
+        tensor_dict: dict[str, torch.Union[Tensor, Any]],
+        dst: Optional[int] = None,
         all_gather_group: Optional["GroupCoordinator"] = None,
         all_gather_tensors: dict[str, bool] | None = None,
-    ) -> dict[str, torch.Tensor | Any] | None:
+    ) -> dict[str, torch.Union[Tensor, Any]] | None:
         if self.world_size == 1:
             return tensor_dict
 
@@ -329,10 +329,10 @@ class StatelessGroupCoordinator(GroupCoordinator):
 
     def recv_tensor_dict(
         self,
-        src: int | None = None,
+        src: Optional[int] = None,
         all_gather_group: Optional["GroupCoordinator"] = None,
         all_gather_tensors: dict[str, bool] | None = None,
-    ) -> dict[str, torch.Tensor | Any] | None:
+    ) -> dict[str, torch.Union[Tensor, Any]] | None:
         if self.world_size == 1:
             return None
 
@@ -362,7 +362,7 @@ class StatelessGroupCoordinator(GroupCoordinator):
 
     def gather(
         self, input_: torch.Tensor, dst: int = 0, dim: int = -1
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if self.world_size == 1:
             return input_
 

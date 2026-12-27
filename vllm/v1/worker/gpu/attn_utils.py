@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Optional, Union, Any, cast
 
 import torch
 
@@ -35,10 +35,10 @@ from vllm.v1.worker.utils import (
 @dataclass(frozen=True)
 class AttentionCGSupportInfo:
     min_cg_support: AttentionCGSupport = AttentionCGSupport.ALWAYS
-    min_cg_attn_backend: str | None = None
+    min_cg_attn_backend: Optional[str] = None
 
     def narrow(
-        self, support: AttentionCGSupport, backend: str | None
+        self, support: AttentionCGSupport, backend: Optional[str]
     ) -> "AttentionCGSupportInfo":
         """Return an info tightened by ``support`` if it is more restrictive.
 
@@ -131,7 +131,7 @@ def init_attn_backend(
     kernel_block_sizes = prepare_kernel_block_sizes(kv_cache_config, attn_groups)
 
     # Phase 3: create metadata builders and determine cudagraph support.
-    attn_backend_workspace: torch.Tensor | None = None
+    attn_backend_workspace: torch.Optional[Tensor] = None
     for kv_cache_group_id, groups in enumerate(attn_groups):
         kernel_block_size = None
         if kv_cache_group_id < len(kernel_block_sizes):
@@ -190,7 +190,7 @@ def get_attn_cg_support(
 def get_query_lens_mismatch_unsupported_backend(
     attn_groups: list[list[AttentionGroup]],
     checked_layer_names: set[str] | None = None,
-) -> str | None:
+) -> Optional[str]:
     """Name the first backend needing the CPU query lengths to be exact, if any.
 
     The attention selector already excludes these when adaptive verification is
@@ -209,13 +209,13 @@ def get_query_lens_mismatch_unsupported_backend(
 
 
 def init_kv_cache(
-    runner_kv_caches: list[torch.Tensor | list[torch.Tensor]],
+    runner_kv_caches: list[torch.Union[Tensor, list][torch.Tensor]],
     forward_context: dict[str, Any],
     kv_cache_config: KVCacheConfig,
     device: torch.device,
     kernel_block_sizes: list[int],
     vllm_config: VllmConfig,
-    kv_cache_allocation_context: AbstractContextManager | None = None,
+    kv_cache_allocation_context: Optional[AbstractContextManager] = None,
 ) -> dict[str, Any]:
     allocation_context = kv_cache_allocation_context or nullcontext()
     with allocation_context:
@@ -268,15 +268,15 @@ def build_attn_metadata(
     block_tables: Sequence[torch.Tensor],
     slot_mappings: torch.Tensor,
     kv_cache_config: KVCacheConfig,
-    seq_lens_cpu_upper_bound: torch.Tensor | None = None,
-    dcp_local_seq_lens: torch.Tensor | None = None,
-    positions: torch.Tensor | None = None,
-    is_prefilling: torch.Tensor | None = None,
+    seq_lens_cpu_upper_bound: torch.Optional[Tensor] = None,
+    dcp_local_seq_lens: torch.Optional[Tensor] = None,
+    positions: torch.Optional[Tensor] = None,
+    is_prefilling: torch.Optional[Tensor] = None,
     mm_req_doc_ranges: dict[int, list[tuple[int, int]]] | None = None,
-    model_specific_attn_metadata: ModelSpecificAttnMetadata | None = None,
+    model_specific_attn_metadata: Optional[ModelSpecificAttnMetadata] = None,
     for_cudagraph_capture: bool = False,
-    causal: bool | torch.Tensor | Mapping[int, bool] = True,
-    rswa_prefix_lens: torch.Tensor | None = None,
+    causal: Union[bool, torch].Union[Tensor, Mapping][int, bool] = True,
+    rswa_prefix_lens: torch.Optional[Tensor] = None,
     ubatch_idx: int = 0,
 ) -> dict[str, Any]:
     seq_lens = seq_lens[:num_reqs]
@@ -353,7 +353,7 @@ def build_attn_metadata(
 def compute_mm_prefix_ranges(
     req_ids: list[str],
     mm_features: dict[str, list[MultiModalFeatureSpec]],
-    sliding_window: int | None = None,
+    sliding_window: Optional[int] = None,
 ) -> dict[int, list[tuple[int, int]]]:
     """Compute PrefixLM bidirectional ranges for multimodal tokens.
 

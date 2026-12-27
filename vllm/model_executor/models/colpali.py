@@ -146,7 +146,7 @@ class ColPaliModel(
         self._proj_hidden_size = hidden_size
 
         # ColPali uses embedding_dim=128, but also check other naming variants
-        self.embed_dim: int | None = (
+        self.embed_dim: Optional[int] = (
             getattr(config, "embedding_dim", None)
             or getattr(config, "embed_dim", None)
             or getattr(config, "dim", None)
@@ -175,10 +175,10 @@ class ColPaliModel(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
         intermediate_tensors=None,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> torch.Tensor:
         return super().forward(

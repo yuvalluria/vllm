@@ -217,7 +217,7 @@ class Qwen3_5DecoderLayer(Qwen3NextDecoderLayer):
 class Qwen3_5Model(Qwen3NextModel):
     # Qwen3.5 ships the GDN in_proj checkpoints separately (qwen3-next
     # pre-fuses them); fuse them on top of the qwen3-next QKV/gate_up mapping.
-    hf_to_vllm_mapper = Qwen3NextModel.hf_to_vllm_mapper | WeightsMapper(
+    hf_to_vllm_mapper = Qwen3NextModel.Union[hf_to_vllm_mapper, WeightsMapper](
         orig_to_new_stacked={
             ".in_proj_qkv": (".in_proj_qkvz", (0, 1, 2)),
             ".in_proj_z": (".in_proj_qkvz", 3),
@@ -229,7 +229,7 @@ class Qwen3_5Model(Qwen3NextModel):
     def __init__(self, *, vllm_config: VllmConfig, prefix: str = ""):
         super(Qwen3NextModel, self).__init__()
 
-        config: Qwen3_5TextConfig | Qwen3_5MoeTextConfig = (
+        config: Union[Qwen3_5TextConfig, Qwen3_5MoeTextConfig] = (
             vllm_config.model_config.hf_text_config
         )
         parallel_config = vllm_config.parallel_config
@@ -374,8 +374,8 @@ class Qwen3_5ForCausalLMBase(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ):
         hidden_states = self.model(
@@ -426,7 +426,7 @@ class Qwen3_5ForCausalLMBase(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.logits_processor(self.lm_head, hidden_states)
 
     def compute_logits_local(
@@ -474,8 +474,7 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration, IsHybrid)
     supports_multimodal_pruning = True
 
     hf_to_vllm_mapper = (
-        Qwen3VLForConditionalGeneration.hf_to_vllm_mapper
-        | WeightsMapper(orig_to_new_prefix={"mtp.": None})
+        Qwen3VLForConditionalGeneration.Union[hf_to_vllm_mapper, WeightsMapper](orig_to_new_prefix={"mtp.": None})
     )
 
     packed_modules_mapping = Qwen3VLForConditionalGeneration.packed_modules_mapping | {
@@ -530,9 +529,9 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration, IsHybrid)
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self._embed_text_input_ids(
             input_ids,
@@ -557,10 +556,10 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration, IsHybrid)
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for Qwen3.5.
 
         Args:

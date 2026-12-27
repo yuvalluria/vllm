@@ -28,8 +28,8 @@ class HummingFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cuda():
             return False, "Humming only supported on CUDA"
 
@@ -44,7 +44,7 @@ class HummingFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
     @classmethod
     def can_implement(
         cls, config: FP8ScaledMMLinearLayerConfig
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -87,7 +87,7 @@ class HummingFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return apply_humming_linear(
             layer,
@@ -105,7 +105,7 @@ class HummingFP8ScaledMMLinearKernel(FP8ScaledMMLinearKernel):
         out_dtype: torch.dtype,
         As: torch.Tensor,
         Bs: torch.Tensor,
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
         output_shape: list,
     ) -> torch.Tensor:
         raise NotImplementedError(
@@ -118,8 +118,8 @@ class HummingInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cuda():
             return False, "Humming only supported on CUDA"
 
@@ -134,7 +134,7 @@ class HummingInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
     @classmethod
     def can_implement(
         cls, config: Int8ScaledMMLinearLayerConfig
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         return True, None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
@@ -153,7 +153,7 @@ class HummingInt8ScaledMMLinearKernel(Int8ScaledMMLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return apply_humming_linear(
             layer,

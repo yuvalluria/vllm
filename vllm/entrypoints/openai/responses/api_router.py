@@ -27,7 +27,7 @@ logger = init_logger(__name__)
 router = APIRouter()
 
 
-def responses(request: Request) -> OpenAIServingResponses | None:
+def responses(request: Request) -> Optional[OpenAIServingResponses]:
     return request.app.state.openai_serving_responses
 
 
@@ -82,8 +82,8 @@ async def create_responses(request: ResponsesRequest, raw_request: Request):
 async def retrieve_responses(
     response_id: str,
     raw_request: Request,
-    starting_after: int | None = None,
-    stream: bool | None = False,
+    starting_after: Optional[int] = None,
+    stream: Optional[bool] = False,
 ):
     handler = responses(raw_request)
     if handler is None:

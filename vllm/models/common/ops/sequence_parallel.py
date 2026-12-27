@@ -12,7 +12,7 @@ from vllm.distributed import (
 )
 
 
-def _custom_collective(name: str, x: torch.Tensor) -> torch.Tensor | None:
+def _custom_collective(name: str, x: torch.Tensor) -> torch.Optional[Tensor]:
     device_communicator = get_tp_group().device_communicator
     if device_communicator is None:
         return None
@@ -51,7 +51,7 @@ def sp_shard(x: torch.Tensor) -> torch.Tensor:
 
 
 def sp_padding_mask(
-    is_padding: torch.Tensor | None,
+    is_padding: torch.Optional[Tensor],
     hidden_states: torch.Tensor,
 ) -> torch.Tensor:
     num_tokens = hidden_states.shape[0]

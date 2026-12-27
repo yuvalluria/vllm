@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from copy import deepcopy
-from typing import Any
+from typing import Optional, Any
 
 import msgspec
 
@@ -32,7 +32,7 @@ class LateInteractionParams(
 
     mode: str
     query_key: str
-    query_uses: int | None = None
+    query_uses: Optional[int] = None
 
 
 class PoolingParams(
@@ -50,23 +50,23 @@ class PoolingParams(
     """
 
     # --8<-- [start:common-pooling-params]
-    use_activation: bool | None = None
+    use_activation: Optional[bool] = None
     # --8<-- [end:common-pooling-params]
 
     ## for embeddings models
     # --8<-- [start:embed-pooling-params]
-    dimensions: int | None = None
+    dimensions: Optional[int] = None
     # --8<-- [end:embed-pooling-params]
 
     ## for step pooling models
-    step_tag_id: int | None = None
+    step_tag_id: Optional[int] = None
     returned_token_ids: list[int] | None = None
 
     ## Internal use only
-    task: PoolingTask | None = None
+    task: Optional[PoolingTask] = None
     requires_token_ids: bool = False
-    skip_reading_prefix_cache: bool | None = None
-    late_interaction_params: LateInteractionParams | None = None
+    skip_reading_prefix_cache: Optional[bool] = None
+    late_interaction_params: Optional[LateInteractionParams] = None
     extra_kwargs: dict[str, Any] | None = None
     output_kind: RequestOutputKind = RequestOutputKind.FINAL_ONLY
 

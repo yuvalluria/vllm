@@ -4,7 +4,7 @@ import threading
 import time
 from collections.abc import Collection
 from contextlib import contextmanager
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import numpy as np
 import torch
@@ -40,7 +40,7 @@ class EncoderRunner:
         encoder_cache: EncoderCache,
         dtype: torch.dtype,
         device: torch.device,
-        cudagraph_manager: "EncoderCudaGraphManager | None" = None,
+        cudagraph_manager: "Optional[EncoderCudaGraphManager]" = None,
         enable_timing: bool = False,
     ):
         self.model = model
@@ -192,7 +192,7 @@ class EncoderRunner:
                     stats.encoder_forward_secs += per_request_time
                     stats.num_encoder_calls += 1
 
-    def get_encoder_timing_stats(self) -> dict[str, dict[str, float | int]]:
+    def get_encoder_timing_stats(self) -> dict[str, dict[str, Union[float, int]]]:
         with self._timing_lock:
             stats = {
                 req_id: stats_obj.to_dict()

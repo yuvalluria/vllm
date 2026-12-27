@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Literal, TypeAlias
 
 import torch
 import torch.nn as nn
@@ -73,7 +73,7 @@ class Blip2ImageEmbeddingInputs(TensorSchema):
     data: Annotated[torch.Tensor, TensorShape("bn", "f", "h")]
 
 
-Blip2ImageInputs: TypeAlias = Blip2ImagePixelInputs | Blip2ImageEmbeddingInputs
+Blip2ImageInputs: TypeAlias = Union[Blip2ImagePixelInputs, Blip2ImageEmbeddingInputs]
 """Alias for supported BLIP-2 image input types."""
 
 
@@ -82,8 +82,8 @@ class Blip2QFormerMultiHeadAttention(nn.Module):
         self,
         config: Blip2QFormerConfig,
         *,
-        quant_config: QuantizationConfig | None,
-        cache_config: CacheConfig | None,
+        quant_config: Optional[QuantizationConfig],
+        cache_config: Optional[CacheConfig],
         is_cross_attention: bool = False,
         prefix: str = "",
     ) -> None:
@@ -127,7 +127,7 @@ class Blip2QFormerMultiHeadAttention(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        encoder_hidden_states: torch.FloatTensor | None = None,
+        encoder_hidden_states: torch.Optional[FloatTensor] = None,
     ):
         is_cross_attention = encoder_hidden_states is not None
 
@@ -182,8 +182,8 @@ class Blip2QFormerAttention(nn.Module):
         self,
         config: Blip2QFormerConfig,
         *,
-        quant_config: QuantizationConfig | None,
-        cache_config: CacheConfig | None,
+        quant_config: Optional[QuantizationConfig],
+        cache_config: Optional[CacheConfig],
         is_cross_attention: bool = False,
         prefix: str = "",
     ) -> None:
@@ -202,7 +202,7 @@ class Blip2QFormerAttention(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        encoder_hidden_states: torch.FloatTensor | None = None,
+        encoder_hidden_states: torch.Optional[FloatTensor] = None,
     ) -> tuple[torch.Tensor]:
         self_output = self.attention(
             hidden_states,
@@ -250,8 +250,8 @@ class Blip2QFormerLayer(nn.Module):
         self,
         config: Blip2QFormerConfig,
         *,
-        quant_config: QuantizationConfig | None,
-        cache_config: CacheConfig | None,
+        quant_config: Optional[QuantizationConfig],
+        cache_config: Optional[CacheConfig],
         layer_idx: int,
         prefix: str = "",
     ) -> None:
@@ -343,8 +343,8 @@ class Blip2QFormerEncoder(nn.Module):
         self,
         config: Blip2QFormerConfig,
         *,
-        quant_config: QuantizationConfig | None,
-        cache_config: CacheConfig | None,
+        quant_config: Optional[QuantizationConfig],
+        cache_config: Optional[CacheConfig],
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -388,8 +388,8 @@ class Blip2QFormerModel(nn.Module):
         self,
         config: Blip2QFormerConfig,
         *,
-        quant_config: QuantizationConfig | None,
-        cache_config: CacheConfig | None,
+        quant_config: Optional[QuantizationConfig],
+        cache_config: Optional[CacheConfig],
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -429,7 +429,7 @@ class Blip2ProcessingInfo(BaseProcessingInfo):
     def get_hf_config(self):
         return self.ctx.get_hf_config(Blip2Config)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": 1}
 
     def get_num_image_tokens(self) -> int:
@@ -510,7 +510,7 @@ class Blip2ForConditionalGeneration(
     supports_tower_connector_lora = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return None
 
@@ -565,7 +565,7 @@ class Blip2ForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Blip2ImageInputs | None:
+    ) -> Optional[Blip2ImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
 
@@ -625,10 +625,10 @@ class Blip2ForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> IntermediateTensors:
         """Run forward pass for BLIP-2.
@@ -673,7 +673,7 @@ class Blip2ForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

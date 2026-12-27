@@ -16,7 +16,7 @@ class HummingLinearKernel(MPLinearKernel):
         return 75
 
     @classmethod
-    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cuda():
             return False, "Humming is only supported on CUDA"
         if not has_humming():
@@ -55,7 +55,7 @@ class HummingLinearKernel(MPLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         from vllm.model_executor.layers.quantization.utils.humming_utils import (
             apply_humming_linear,

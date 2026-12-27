@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Optional, Union, Any
 
 from vllm.kernels.helion.case_key import CaseKey
 from vllm.logger import init_logger
@@ -166,10 +166,10 @@ class ConfigSet:
 class ConfigManager:
     """File-level configuration management for Helion kernels (global singleton)."""
 
-    _instance: ConfigManager | None = None
-    _instance_base_dir: Path | None = None
+    _instance: Optional[ConfigManager] = None
+    _instance_base_dir: Optional[Path] = None
 
-    def __new__(cls, base_dir: str | Path | None = None) -> ConfigManager:
+    def __new__(cls, base_dir: Union[str, Optional][Path] = None) -> ConfigManager:
         resolved_base_dir = cls._resolve_base_dir(base_dir)
 
         if cls._instance is not None:
@@ -186,7 +186,7 @@ class ConfigManager:
         cls._instance_base_dir = resolved_base_dir
         return instance
 
-    def __init__(self, base_dir: str | Path | None = None):
+    def __init__(self, base_dir: Union[str, Optional][Path] = None):
         if hasattr(self, "_base_dir"):
             return
 
@@ -194,7 +194,7 @@ class ConfigManager:
         logger.debug("ConfigManager initialized with base_dir: %s", self._base_dir)
 
     @staticmethod
-    def _resolve_base_dir(base_dir: str | Path | None) -> Path:
+    def _resolve_base_dir(base_dir: Union[str, Optional][Path]) -> Path:
         if base_dir is not None:
             return Path(base_dir).resolve()
         return (Path(__file__).parent / "configs").resolve()
@@ -218,7 +218,7 @@ class ConfigManager:
         return self._base_dir / kernel_name
 
     def get_config_file_path(
-        self, kernel_name: str, platform: str | None = None
+        self, kernel_name: str, platform: Optional[str] = None
     ) -> Path:
         if platform is not None:
             return self.get_kernel_dir(kernel_name) / f"{platform}.json"

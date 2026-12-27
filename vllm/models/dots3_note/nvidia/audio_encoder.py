@@ -8,7 +8,7 @@ Upstream ``WhisperEncoder`` is exposed as :class:`DotsSpeechEncoder`.
 """
 
 import math
-from typing import Any, ClassVar
+from typing import Optional, Any, ClassVar
 
 import torch
 from torch import nn
@@ -85,7 +85,7 @@ class RotaryEmbedding(nn.Module):
     @torch.no_grad()
     def get_cos_sin(
         self, position_ids: torch.Tensor, dtype: torch.dtype, device: torch.device
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor]]:
         if self.rotary_dim == 0:
             return None, None
         seq_len = position_ids.shape[-1]
@@ -146,8 +146,8 @@ def rotate_half(x: torch.Tensor) -> torch.Tensor:
 def apply_rotary_pos_emb(
     q: torch.Tensor,
     k: torch.Tensor,
-    cos: torch.Tensor | None,
-    sin: torch.Tensor | None,
+    cos: torch.Optional[Tensor],
+    sin: torch.Optional[Tensor],
 ) -> tuple[torch.Tensor, torch.Tensor]:
     if cos is None or sin is None:
         return q, k
@@ -183,7 +183,7 @@ def apply_rotary_pos_emb(
 
 class WhisperPositionalEmbedding(nn.Embedding):
     def __init__(
-        self, num_positions: int, embedding_dim: int, padding_idx: int | None = None
+        self, num_positions: int, embedding_dim: int, padding_idx: Optional[int] = None
     ):
         super().__init__(num_positions, embedding_dim)
 
@@ -340,11 +340,11 @@ class WhisperEncoderLayer(nn.Module):
         hidden_states: torch.Tensor,
         cu_seqlens_q: torch.Tensor = None,
         cu_seqlens_kv: torch.Tensor = None,
-        max_seqlen_q: int | None = None,
-        max_seqlen_kv: int | None = None,
+        max_seqlen_q: Optional[int] = None,
+        max_seqlen_kv: Optional[int] = None,
         output_attentions: bool = False,
-        rotary_cos: torch.Tensor | None = None,
-        rotary_sin: torch.Tensor | None = None,
+        rotary_cos: torch.Optional[Tensor] = None,
+        rotary_sin: torch.Optional[Tensor] = None,
     ) -> tuple[Any, ...]:
         """
         Args:

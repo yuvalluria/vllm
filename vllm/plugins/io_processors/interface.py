@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator, Sequence
-from typing import Generic, TypeVar
+from typing import Optional, Union, Generic, TypeVar
 
 from vllm.config import VllmConfig
 from vllm.inputs import PromptType
@@ -28,13 +28,13 @@ class IOProcessor(ABC, Generic[IOProcessorInput, IOProcessorOutput]):
 
     def merge_sampling_params(
         self,
-        params: SamplingParams | None = None,
+        params: Optional[SamplingParams] = None,
     ) -> SamplingParams:
         return params or SamplingParams()
 
     def merge_pooling_params(
         self,
-        params: PoolingParams | None = None,
+        params: Optional[PoolingParams] = None,
     ) -> PoolingParams:
         return params or PoolingParams(task="plugin")
 
@@ -42,24 +42,24 @@ class IOProcessor(ABC, Generic[IOProcessorInput, IOProcessorOutput]):
     def pre_process(
         self,
         prompt: IOProcessorInput,
-        request_id: str | None = None,
+        request_id: Optional[str] = None,
         **kwargs,
-    ) -> PromptType | Sequence[PromptType]:
+    ) -> Union[PromptType, Sequence][PromptType]:
         raise NotImplementedError
 
     async def pre_process_async(
         self,
         prompt: IOProcessorInput,
-        request_id: str | None = None,
+        request_id: Optional[str] = None,
         **kwargs,
-    ) -> PromptType | Sequence[PromptType]:
+    ) -> Union[PromptType, Sequence][PromptType]:
         return self.pre_process(prompt, request_id, **kwargs)
 
     @abstractmethod
     def post_process(
         self,
         model_output: Sequence[PoolingRequestOutput],
-        request_id: str | None = None,
+        request_id: Optional[str] = None,
         **kwargs,
     ) -> IOProcessorOutput:
         raise NotImplementedError
@@ -67,7 +67,7 @@ class IOProcessor(ABC, Generic[IOProcessorInput, IOProcessorOutput]):
     async def post_process_async(
         self,
         model_output: AsyncGenerator[tuple[int, PoolingRequestOutput]],
-        request_id: str | None = None,
+        request_id: Optional[str] = None,
         **kwargs,
     ) -> IOProcessorOutput:
         # We cannot guarantee outputs are returned in the same order they were

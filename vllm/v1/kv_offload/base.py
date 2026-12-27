@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, NewType, TypeVar
+from typing import Optional, TYPE_CHECKING, Any, ClassVar, NamedTuple, NewType, TypeVar
 
 import numpy as np
 import torch
@@ -59,10 +59,10 @@ class Locality(Enum):
 
 
 class TierMatcher(NamedTuple):
-    medium: Medium | None = None
-    locality: Locality | None = None
+    medium: Optional[Medium] = None
+    locality: Optional[Locality] = None
 
-    def matches(self, medium: Medium | None, locality: Locality | None) -> bool:
+    def matches(self, medium: Optional[Medium], locality: Optional[Locality]) -> bool:
         medium_matches = self.medium is None or medium is None or self.medium == medium
         locality_matches = (
             self.locality is None or locality is None or self.locality == locality
@@ -78,7 +78,7 @@ class TierFilter:
 
     ALL: ClassVar["TierFilter"]
 
-    def allows(self, medium: Medium | None, locality: Locality | None) -> bool:
+    def allows(self, medium: Optional[Medium], locality: Optional[Locality]) -> bool:
         if self is TierFilter.ALL:
             return True
         return any(m.matches(medium, locality) for m in self.matchers)
@@ -100,7 +100,7 @@ class ReqContext:
     def set_state(self, val: Any) -> None:
         self._state[type(val)] = val
 
-    def get_state(self, cls: type[_T]) -> _T | None:
+    def get_state(self, cls: type[_T]) -> Optional[_T]:
         return self._state.get(cls)
 
 
@@ -156,9 +156,9 @@ class OffloadingEvent:
     medium: Medium
     # True if blocks are removed, False if stored
     removed: bool
-    locality: Locality | None = None
+    locality: Optional[Locality] = None
     # Secondary tier identifier that generated the event, or None for primary.
-    ownership: str | None = None
+    ownership: Optional[str] = None
     removal_expected: bool = False
 
 
@@ -285,7 +285,7 @@ class OffloadingManager(ABC):
         self,
         keys: Collection[OffloadKey],
         req_context: ReqContext,
-    ) -> PrepareStoreOutput | None:
+    ) -> Optional[PrepareStoreOutput]:
         """
         Prepare the given blocks to be offloaded.
         The given blocks will be protected from eviction until
@@ -388,7 +388,7 @@ class OffloadingManager(ABC):
         """Evict all tracked blocks and reset internal state."""
         return
 
-    def get_stats(self) -> "OffloadingConnectorStats | None":
+    def get_stats(self) -> "Optional[OffloadingConnectorStats]":
         """Return collected metrics since last call, or None if disabled."""
         return None
 
@@ -515,7 +515,7 @@ class CanonicalKVCacheRef:
     # The un-padded page size per block in bytes
     page_size_bytes: int
     # How this worker's page maps into a canonical page; None = uncertified
-    mapping: CanonicalPageMapping | None = None
+    mapping: Optional[CanonicalPageMapping] = None
 
 
 @dataclass
@@ -542,8 +542,8 @@ class CanonicalKVCaches:
 class TransferResult:
     job_id: int
     success: bool
-    transfer_size: int | None = None
-    transfer_time: float | None = None
+    transfer_size: Optional[int] = None
+    transfer_time: Optional[float] = None
 
 
 class OffloadingWorker(ABC):

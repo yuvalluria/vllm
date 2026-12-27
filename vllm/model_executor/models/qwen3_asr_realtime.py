@@ -80,7 +80,7 @@ class Qwen3ASRRealtimeBuffer:
         self._buffer[self._filled_len : put_end] = audio
         self._filled_len = put_end
 
-    def read_audio(self) -> np.ndarray | None:
+    def read_audio(self) -> np.Optional[ndarray]:
         if self._filled_len < self._segment_size:
             return None
 
@@ -93,7 +93,7 @@ class Qwen3ASRRealtimeBuffer:
         self._filled_len = remaining
         return segment
 
-    def flush(self) -> np.ndarray | None:
+    def flush(self) -> np.Optional[ndarray]:
         if self._filled_len == 0:
             return None
         audio = self._buffer[: self._filled_len].copy()
@@ -107,7 +107,7 @@ class Qwen3ASRRealtimeMultiModalProcessor(Qwen3ASRMultiModalProcessor):
         info: _I,
         dummy_inputs: BaseDummyInputsBuilder[_I],
         *,
-        cache: BaseMultiModalProcessorCache | None = None,
+        cache: Optional[BaseMultiModalProcessorCache] = None,
     ) -> None:
         super().__init__(info, dummy_inputs, cache=None)
 

@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TypeAlias
+from typing import Union, TypeAlias
 
 from prometheus_client import Counter, Gauge, Histogram
 
-PromMetric: TypeAlias = Gauge | Counter | Histogram
+PromMetric: TypeAlias = Union[Gauge, Counter] | Histogram
 
 
 def create_metric_per_engine(

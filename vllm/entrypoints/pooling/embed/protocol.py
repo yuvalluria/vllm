@@ -10,7 +10,7 @@ import builtins
 import struct
 import time
 from collections.abc import Sequence
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 import pybase64 as base64
@@ -157,10 +157,8 @@ class EmbeddingBatchChatInputRequest(EmbeddingBatchChatRequest):
 
 
 EmbeddingRequest: TypeAlias = Annotated[
-    EmbeddingCompletionRequest
-    | EmbeddingChatRequest
-    | EmbeddingBatchChatRequest
-    | EmbeddingChatInputRequest
+    Union[EmbeddingCompletionRequest, EmbeddingChatRequest]
+    | Union[EmbeddingBatchChatRequest, EmbeddingChatInputRequest]
     | EmbeddingBatchChatInputRequest,
     BeforeValidator(reject_removed_pooling_parameters),
 ]
@@ -181,7 +179,7 @@ class EmbeddingResponse(OpenAIBaseModel):
     id: str = Field(default_factory=lambda: f"embd-{random_uuid()}")
     object: str = "list"
     created: int = Field(default_factory=lambda: int(time.time()))
-    model: str | None = None
+    model: Optional[str] = None
     data: list[EmbeddingResponseData]
     usage: UsageInfo
 
@@ -207,7 +205,7 @@ CohereTruncate = Literal["NONE", "START", "END"]
 
 class CohereEmbedContent(BaseModel):
     type: Literal["text", "image_url"]
-    text: str | None = None
+    text: Optional[str] = None
     image_url: dict[str, str] | None = None
 
     @model_validator(mode="after")
@@ -227,15 +225,15 @@ class CohereEmbedInput(BaseModel):
 
 
 class CohereEmbedRequest(BaseModel):
-    model: str | None = None
-    input_type: str | None = None
+    model: Optional[str] = None
+    input_type: Optional[str] = None
     texts: list[str] | None = None
     images: list[str] | None = None
     inputs: list[CohereEmbedInput] | None = None
-    output_dimension: int | None = None
+    output_dimension: Optional[int] = None
     embedding_types: list[CohereEmbeddingType] | None = None
     truncate: CohereTruncate = "END"
-    max_tokens: int | None = None
+    max_tokens: Optional[int] = None
     priority: int = Field(default=0, ge=-(2**63), le=2**63 - 1)
 
     @model_validator(mode="after")
@@ -260,13 +258,13 @@ class CohereApiVersion(BaseModel):
 
 
 class CohereBilledUnits(BaseModel):
-    input_tokens: int | None = None
-    image_tokens: int | None = None
+    input_tokens: Optional[int] = None
+    image_tokens: Optional[int] = None
 
 
 class CohereMeta(BaseModel):
     api_version: CohereApiVersion = Field(default_factory=CohereApiVersion)
-    billed_units: CohereBilledUnits | None = None
+    billed_units: Optional[CohereBilledUnits] = None
 
 
 class CohereEmbedByTypeEmbeddings(BaseModel):
@@ -282,7 +280,7 @@ class CohereEmbedResponse(BaseModel):
     id: str = Field(default_factory=lambda: f"embd-{random_uuid()}")
     embeddings: CohereEmbedByTypeEmbeddings
     texts: list[str] | None = None
-    meta: CohereMeta | None = None
+    meta: Optional[CohereMeta] = None
     response_type: Literal["embeddings_by_type"] = "embeddings_by_type"
 
 

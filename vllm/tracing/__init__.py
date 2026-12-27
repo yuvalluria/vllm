@@ -3,7 +3,7 @@
 
 import functools
 from collections.abc import Callable
-from typing import Any, TypeAlias
+from typing import Optional, Any, TypeAlias
 
 # Import the implementation details
 from .otel import (
@@ -88,7 +88,7 @@ def maybe_init_worker_tracer(
 
 
 def instrument(
-    obj: Callable | None = None,
+    obj: Optional[Callable] = None,
     *,
     span_name: str = "",
     attributes: dict[str, str] | None = None,
@@ -121,7 +121,7 @@ def instrument(
 def instrument_manual(
     span_name: str,
     start_time: int,
-    end_time: int | None = None,
+    end_time: Optional[int] = None,
     attributes: dict[str, Any] | None = None,
     context: Any = None,
     kind: Any = None,

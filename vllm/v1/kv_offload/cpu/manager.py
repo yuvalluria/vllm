@@ -43,7 +43,7 @@ class CPUOffloadingManager(OffloadingManager):
         self,
         num_chunks: int,
         cache_policy: str = "lru",
-        cache_policy_module_path: str | None = None,
+        cache_policy_module_path: Optional[str] = None,
         enable_events: bool = False,
         store_threshold: int = 1,
         max_tracker_size: int = 64_000,
@@ -180,7 +180,7 @@ class CPUOffloadingManager(OffloadingManager):
         self,
         keys: Collection[OffloadKey],
         req_context: ReqContext,
-    ) -> PrepareStoreOutput | None:
+    ) -> Optional[PrepareStoreOutput]:
         if self.counts is not None:
             num_keys = len(keys)
             self._record_accesses(keys)
@@ -304,7 +304,7 @@ class CPUOffloadingManager(OffloadingManager):
             yield from self.events
             self.events.clear()
 
-    def get_stats(self) -> OffloadingConnectorStats | None:
+    def get_stats(self) -> Optional[OffloadingConnectorStats]:
         stats = OffloadingConnectorStats()
 
         # Compute cache usage.

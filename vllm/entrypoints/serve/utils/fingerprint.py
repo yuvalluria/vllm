@@ -20,17 +20,17 @@ of times per server); each subclass caches the returned string on
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Optional, Any, Literal
 
 FingerprintMode = Literal["full", "hash", "custom", "none"]
 
 _DEFAULT_MODE: FingerprintMode = "full"
-_CUSTOM_VALUE: str | None = None
+_CUSTOM_VALUE: Optional[str] = None
 
 
 def set_default_fingerprint_mode(
     mode: FingerprintMode,
-    custom_value: str | None = None,
+    custom_value: Optional[str] = None,
 ) -> None:
     """Configure the fingerprint mode for subsequent ``get_system_fingerprint``
     calls. Called once at server startup."""
@@ -39,7 +39,7 @@ def set_default_fingerprint_mode(
     _CUSTOM_VALUE = custom_value
 
 
-def get_system_fingerprint(vllm_config: Any) -> str | None:
+def get_system_fingerprint(vllm_config: Any) -> Optional[str]:
     """Return the fingerprint for ``vllm_config`` using the mode configured by
     ``set_default_fingerprint_mode``."""
     return build_system_fingerprint(vllm_config, _DEFAULT_MODE, _CUSTOM_VALUE)
@@ -48,8 +48,8 @@ def get_system_fingerprint(vllm_config: Any) -> str | None:
 def build_system_fingerprint(
     vllm_config: Any,
     mode: FingerprintMode = "full",
-    custom_value: str | None = None,
-) -> str | None:
+    custom_value: Optional[str] = None,
+) -> Optional[str]:
     if mode == "none":
         return None
     if mode == "custom":

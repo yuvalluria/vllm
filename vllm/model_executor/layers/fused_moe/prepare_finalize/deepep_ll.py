@@ -88,9 +88,9 @@ class DeepEPLLPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
         max_tokens_per_rank: int,
         num_dispatchers: int,
         use_fp8_dispatch: bool = False,
-        global_to_physical: torch.Tensor | None = None,
-        physical_to_global: torch.Tensor | None = None,
-        local_expert_global_ids: torch.Tensor | None = None,
+        global_to_physical: torch.Optional[Tensor] = None,
+        physical_to_global: torch.Optional[Tensor] = None,
+        local_expert_global_ids: torch.Optional[Tensor] = None,
     ):
         super().__init__()
 
@@ -100,12 +100,12 @@ class DeepEPLLPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
         # The dispatch function returns a handle that the combine function
         # requires. We store the handle here so it is available to the
         # combine function.
-        self.handles: list[tuple | None] = [None, None]
+        self.handles: list[Optional[tuple]] = [None, None]
         self.num_dispatchers_ = num_dispatchers
 
         topk_indices_dtype = self.topk_indices_dtype()
 
-        def _maybe_cast(tensor: torch.Tensor | None) -> torch.Tensor | None:
+        def _maybe_cast(tensor: torch.Optional[Tensor]) -> torch.Optional[Tensor]:
             if tensor is None or topk_indices_dtype is None:
                 return tensor
             return tensor.to(dtype=topk_indices_dtype)
@@ -146,10 +146,10 @@ class DeepEPLLPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
     def activation_format(self) -> mk.FusedMoEActivationFormat:
         return mk.FusedMoEActivationFormat.BatchedExperts
 
-    def max_num_tokens_per_rank(self) -> int | None:
+    def max_num_tokens_per_rank(self) -> Optional[int]:
         return self.max_tokens_per_rank
 
-    def topk_indices_dtype(self) -> torch.dtype | None:
+    def topk_indices_dtype(self) -> torch.Optional[dtype]:
         return torch.int64
 
     def _map_global_to_physical_ids(self, topk_ids: torch.Tensor) -> torch.Tensor:
@@ -159,10 +159,10 @@ class DeepEPLLPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
 
     def _do_quant(
         self,
-        x: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        x: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         a1_dtype: torch.dtype,
         quant_config: FusedMoEQuantConfig,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if self.use_fp8_dispatch:
             block_k = (
                 quant_config.block_shape[1]
@@ -232,7 +232,7 @@ class DeepEPLLPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         quant_config: FusedMoEQuantConfig,
         defer_input_quant: bool = False,
@@ -327,9 +327,9 @@ class DeepEPLLPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
 
     def _receiver(
         self,
-        expert_x: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        expert_x: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         expert_num_tokens: torch.Tensor,
-        a1_scale: torch.Tensor | None,
+        a1_scale: torch.Optional[Tensor],
         a1_dtype: torch.dtype,
         quant_config: FusedMoEQuantConfig,
     ) -> mk.PrepareResultType:
@@ -347,7 +347,7 @@ class DeepEPLLPrepareAndFinalize(mk.FusedMoEPrepareAndFinalizeModular):
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         num_experts: int,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         quant_config: FusedMoEQuantConfig,
         defer_input_quant: bool = False,

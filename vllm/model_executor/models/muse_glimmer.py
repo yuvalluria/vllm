@@ -34,7 +34,7 @@ adapter/projection stack.
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from itertools import islice
-from typing import Annotated, Literal
+from typing import Optional, Union, Annotated, Literal
 
 import numpy as np
 import torch
@@ -139,7 +139,7 @@ class MuseGlimmerImagePixelInputs(TensorSchema):
 
     type: Literal["image_pixels"]
     pixel_values: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", 3, "h", "w", dynamic_dims={"h", "w"}),
     ]
     feature_sizes: Annotated[torch.Tensor, TensorShape("bn")]
@@ -150,7 +150,7 @@ class MuseGlimmerVideoPixelInputs(TensorSchema):
 
     type: Literal["video_pixels"]
     pixel_values: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape(
             "bn",
             "ng",
@@ -164,7 +164,7 @@ class MuseGlimmerVideoPixelInputs(TensorSchema):
 
 
 class MuseGlimmerProcessingInfo(BaseProcessingInfo):
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         if not _muse_glimmer_has_vision(self.get_hf_config()):
             return {}
         return {"image": None, "video": None}
@@ -556,7 +556,7 @@ class MuseGlimmerRMSNorm(nn.Module):
 
     def __init__(
         self,
-        dim: int | None = None,
+        dim: Optional[int] = None,
         eps: float = 1e-6,
         with_scale: bool = True,
         weight_offset: int = 0,
@@ -635,7 +635,7 @@ class MuseGlimmerVisionAttention(nn.Module):
         rotary_pos_emb_sin: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: torch.Tensor,
-        sequence_lengths: torch.Tensor | None,
+        sequence_lengths: torch.Optional[Tensor],
     ) -> torch.Tensor:
         qkv, _ = self.qkv_proj(hidden_states)
         qkv = qkv.view(
@@ -702,7 +702,7 @@ class MuseGlimmerVisionBlock(nn.Module):
         rotary_pos_emb_sin: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: torch.Tensor,
-        sequence_lengths: torch.Tensor | None,
+        sequence_lengths: torch.Optional[Tensor],
     ) -> torch.Tensor:
         batch_size, seq_len, hidden_size = hidden_states.shape
         flattened = hidden_states.view(batch_size * seq_len, hidden_size)
@@ -901,7 +901,7 @@ class MuseGlimmerVisionEncoder(nn.Module):
         self,
         seq_lens: Sequence[int],
         device: torch.device,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
         cu_seqlens_np = np.concatenate(
             [
                 np.zeros(1, dtype=np.int32),
@@ -1083,7 +1083,7 @@ class MuseGlimmerMLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_activation: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -1119,8 +1119,8 @@ class MuseGlimmerAttention(nn.Module):
     def __init__(
         self,
         config,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -1248,8 +1248,8 @@ class MuseGlimmerDecoderLayer(nn.Module):
     def __init__(
         self,
         config,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -1285,7 +1285,7 @@ class MuseGlimmerDecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         # Gemma2-style sandwich, replicated explicitly (matches HF MuseGlimmer).
         residual = hidden_states
@@ -1338,11 +1338,11 @@ class MuseGlimmerModel(nn.Module, EagleModelMixin):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -1465,7 +1465,7 @@ class MuseGlimmerForCausalLM(
     }
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return IMAGE_TOKEN
         if modality.startswith("video"):
@@ -1489,8 +1489,8 @@ class MuseGlimmerForCausalLM(
                 prefix=maybe_prefix(prefix, "model"),
             )
 
-        self.vision_encoder: MuseGlimmerVisionEncoder | None
-        self.vision_adapter: MuseGlimmerVisionAdapter | None
+        self.vision_encoder: Optional[MuseGlimmerVisionEncoder]
+        self.vision_adapter: Optional[MuseGlimmerVisionAdapter]
         if self.has_vision:
             with self._mark_tower_model(vllm_config, {"image", "video"}):
                 self.vision_encoder = MuseGlimmerVisionEncoder(
@@ -1537,7 +1537,7 @@ class MuseGlimmerForCausalLM(
     def _parse_and_validate_image_input(
         self,
         **kwargs: object,
-    ) -> MuseGlimmerImagePixelInputs | None:
+    ) -> Optional[MuseGlimmerImagePixelInputs]:
         pixel_values = kwargs.pop("image_pixel_values", None)
         feature_sizes = kwargs.pop("image_feature_sizes", None)
         if pixel_values is None and feature_sizes is None:
@@ -1560,7 +1560,7 @@ class MuseGlimmerForCausalLM(
     def _parse_and_validate_video_input(
         self,
         **kwargs: object,
-    ) -> MuseGlimmerVideoPixelInputs | None:
+    ) -> Optional[MuseGlimmerVideoPixelInputs]:
         pixel_values = kwargs.pop("video_pixel_values", None)
         feature_sizes = kwargs.pop("video_feature_sizes", None)
         if pixel_values is None and feature_sizes is None:
@@ -1640,15 +1640,15 @@ class MuseGlimmerForCausalLM(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         return self.model(input_ids, positions, intermediate_tensors, inputs_embeds)
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         if logits is None:
             return None

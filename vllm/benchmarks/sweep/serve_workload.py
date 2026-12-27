@@ -4,7 +4,7 @@ import argparse
 import math
 from dataclasses import dataclass, fields
 from pathlib import Path
-from typing import ClassVar, Literal, get_args
+from typing import Optional, ClassVar, Literal, get_args
 
 import numpy as np
 from typing_extensions import assert_never
@@ -54,7 +54,7 @@ def _estimate_workload_avg(
 
 
 def run_comb_workload(
-    server: ServerProcess | None,
+    server: Optional[ServerProcess],
     bench_cmd: list[str],
     *,
     serve_comb: ParameterSweepItem,
@@ -86,7 +86,7 @@ def run_comb_workload(
 
 
 def explore_comb_workloads(
-    server: ServerProcess | None,
+    server: Optional[ServerProcess],
     bench_cmd: list[str],
     *,
     serve_comb: ParameterSweepItem,

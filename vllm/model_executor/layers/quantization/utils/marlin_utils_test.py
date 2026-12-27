@@ -128,7 +128,7 @@ def marlin_quantize(
     w: torch.Tensor,
     quant_type: ScalarType,
     group_size: int,
-    input_dtype: torch.dtype | None = None,
+    input_dtype: torch.Optional[dtype] = None,
 ):
     is_a_8bit = input_dtype is not None and input_dtype.itemsize == 1
 
@@ -165,7 +165,7 @@ def awq_marlin_quantize(
     w: torch.Tensor,
     quant_type: ScalarType,
     group_size: int,
-    input_dtype: torch.dtype | None = None,
+    input_dtype: torch.Optional[dtype] = None,
 ):
     is_a_8bit = input_dtype is not None and input_dtype.itemsize == 1
     size_k, size_n = w.shape

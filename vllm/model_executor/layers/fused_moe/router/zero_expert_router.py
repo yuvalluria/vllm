@@ -36,7 +36,7 @@ class ZeroExpertRouter(BaseRouter):
         scoring_func: str = "softmax",
         renormalize: bool = False,
         routed_scaling_factor: float = 1.0,
-        eplb_state: EplbLayerState | None = None,
+        eplb_state: Optional[EplbLayerState] = None,
     ):
         super().__init__(
             top_k=top_k,
@@ -49,7 +49,7 @@ class ZeroExpertRouter(BaseRouter):
         self.scoring_func = scoring_func
         self.renormalize = renormalize
         self.routed_scaling_factor = routed_scaling_factor
-        self._zero_expert_output: torch.Tensor | None = None
+        self._zero_expert_output: torch.Optional[Tensor] = None
 
     @property
     def routing_method_type(self) -> RoutingMethodType:
@@ -66,9 +66,9 @@ class ZeroExpertRouter(BaseRouter):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        indices_type: torch.dtype | None,
+        indices_type: torch.Optional[dtype],
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute routing with full bias, compute zero expert output,
         mask zero expert IDs."""
@@ -105,7 +105,7 @@ class ZeroExpertRouter(BaseRouter):
         return topk_weights, topk_ids
 
     @property
-    def zero_expert_output(self) -> torch.Tensor | None:
+    def zero_expert_output(self) -> torch.Optional[Tensor]:
         """Retrieve and clear the zero expert output."""
         output = self._zero_expert_output
         self._zero_expert_output = None

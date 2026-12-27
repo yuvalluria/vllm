@@ -21,7 +21,7 @@ import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Any, Literal, TypeVar
+from typing import Optional, Union, Any, Literal, TypeVar
 
 import regex as re
 import torch
@@ -98,7 +98,7 @@ MOONCAKE_NO_AVAILABLE_HANDLE = -200
 _T = TypeVar("_T")
 
 
-def resolve_store_tp_size(extra_config: dict[str, Any]) -> int | None:
+def resolve_store_tp_size(extra_config: dict[str, Any]) -> Optional[int]:
     """Resolve the common Store TP requested by connector config."""
     if extra_config.get("enable_store_tp_lcm") is True:
         prefill_tp_sizes = extra_config.get("prefill_tp_sizes")
@@ -239,7 +239,7 @@ def _parse_size(value: Any) -> int:
         "kb": 1024,
         "b": 1,
     }
-    match = re.match(r"^\s*([\d.]+)\s*(gb|mb|kb|b)?\s*$", cleaned)
+    match = re.match(r"^\s*([\d.]+)\s*(Union[gb, mb]|Union[kb, b])?\s*$", cleaned)
     if not match:
         raise ValueError(f"Invalid format: '{value}'")
 
@@ -277,7 +277,7 @@ def _split_disk_offload_load_batches(
     sizes: list[list[int]],
     usable_budget_bytes: int,
     raw_budget_bytes: int,
-) -> tuple[list[tuple[list[str], list[list[int]], list[list[int]]]], str | None]:
+) -> tuple[list[tuple[list[str], list[list[int]], list[list[int]]]], Optional[str]]:
     """Split a GET into sub-batches that fit the owner's staging buffer.
 
     ``addrs[i]`` / ``sizes[i]`` are scatter-gather lists (K/V or multi-layer
@@ -1260,7 +1260,7 @@ class KVCacheStoreRecvingThread(KVTransferThread):
         block_size: int,
         tp_rank: int,
         ready_event: threading.Event,
-        disk_offload_buffer_budget_bytes: int | None = None,
+        disk_offload_buffer_budget_bytes: Optional[int] = None,
         record_operation: Callable[..., None] | None = None,
         request_queue: queue.Queue[Any] | None = None,
         group_participates: Sequence[bool] | None = None,
@@ -1637,7 +1637,7 @@ class MooncakeStoreWorker:
         )
 
         # Start lookup server on rank 0 for scheduler-side prefix queries
-        self.lookup_server: LookupKeyServer | None = None
+        self.lookup_server: Optional[LookupKeyServer] = None
         if vllm_config.parallel_config.rank == 0:
             self.lookup_server = LookupKeyServer(self, vllm_config)
 
@@ -1646,7 +1646,7 @@ class MooncakeStoreWorker:
         if kv_event_config and kv_event_config.enable_kv_cache_events:
             self.enable_kv_events = True
 
-        self.kv_send_thread: KVCacheStoreSendingThread | None = None
+        self.kv_send_thread: Optional[KVCacheStoreSendingThread] = None
         # Pool of load-receive threads
         self.kv_recv_threads: list[KVCacheStoreRecvingThread] = []
         self.num_recv_threads = max(1, envs.VLLM_MOONCAKE_LOAD_RECV_THREADS)
@@ -1735,7 +1735,7 @@ class MooncakeStoreWorker:
 
     def _select_store_layout(
         self, extra_config: dict[str, Any]
-    ) -> tuple[int | None, str, type[TPShardedStoreLayout] | None]:
+    ) -> tuple[Optional[int], str, type[TPShardedStoreLayout] | None]:
         """Select the opt-in TP layout and its Store namespace."""
         lcm_store_tp_enabled = extra_config.get("enable_store_tp_lcm") is True
         store_tp_requested = (
@@ -1822,7 +1822,7 @@ class MooncakeStoreWorker:
                 group_id=group_idx,
                 tp_rank=group_tp_rank,
             )
-            store_layout: TPShardedStoreLayout | None = None
+            store_layout: Optional[TPShardedStoreLayout] = None
             if layout_cls is not None:
                 assert self.store_tp_size is not None
                 store_layout = layout_cls(
@@ -2094,7 +2094,7 @@ class MooncakeStoreWorker:
                 num_failed_keys=num_failed_keys,
             )
 
-    def get_kv_connector_stats(self) -> MooncakeStoreConnectorStats | None:
+    def get_kv_connector_stats(self) -> Optional[MooncakeStoreConnectorStats]:
         with self._kv_connector_stats_lock:
             if self.kv_connector_stats.is_empty():
                 return None
@@ -2118,7 +2118,7 @@ class MooncakeStoreWorker:
         for req_id in meta.preempted_req_ids:
             self.kv_send_thread.delete_finished_stored_request(req_id)
 
-        for req_id in finished_req_ids | self.finished_store_req:
+        for req_id in Union[finished_req_ids, self].finished_store_req:
             if self.kv_send_thread.stored_requests.get(req_id):
                 # Queued jobs still need the resume offset; retire on a later step.
                 self.finished_store_req.add(req_id)
@@ -2126,7 +2126,7 @@ class MooncakeStoreWorker:
                 self.finished_store_req.discard(req_id)
                 self.kv_send_thread.delete_finished_stored_request(req_id)
 
-    def build_connector_worker_meta(self) -> MooncakeStoreWorkerMetadata | None:
+    def build_connector_worker_meta(self) -> Optional[MooncakeStoreWorkerMetadata]:
         if self.kv_send_thread is None:
             return None
         completed_saves = self.kv_send_thread.take_completed_saves()
@@ -2163,7 +2163,7 @@ class MooncakeStoreWorker:
             key_prefixes = self._lookup_key_prefixes[g_idx]
             if fine_grained:
                 max_units = min(len(block_hashes), token_len // self.hash_block_size)
-                unit_ids: range | list[int] = range(max_units)
+                unit_ids: Union[range, list][int] = range(max_units)
                 group_hashes: Sequence[BlockHash] = block_hashes
             else:
                 lookup_mask = lookup_masks[g_idx]  # type: ignore[index]
@@ -2450,7 +2450,7 @@ class LookupKeyClient:
         num_tokens: int,
         block_hashes: list[BlockHash],
         non_block: bool = False,
-    ) -> MooncakeLookupResult | None:
+    ) -> Optional[MooncakeLookupResult]:
         """If non_block is True, will return None until the result is ready,
         so the caller retries on a later step."""
         future = self.futures.get(req_id)

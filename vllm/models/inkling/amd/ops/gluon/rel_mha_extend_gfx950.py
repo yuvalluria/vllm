@@ -671,13 +671,13 @@ def gluon_rel_mha_extend_gfx950(
     return_lse: bool = False,
     max_seqlen_q: int = 1,
     max_seqlen_k: int = 1,
-    rel_logits: torch.Tensor | None = None,
-    softmax_scale: float | None = None,
-    q_scale: torch.Tensor | None = None,
-    k_scale: torch.Tensor | None = None,
-    v_scale: torch.Tensor | None = None,
-    out: torch.Tensor | None = None,
-) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    rel_logits: torch.Optional[Tensor] = None,
+    softmax_scale: Optional[float] = None,
+    q_scale: torch.Optional[Tensor] = None,
+    k_scale: torch.Optional[Tensor] = None,
+    v_scale: torch.Optional[Tensor] = None,
+    out: torch.Optional[Tensor] = None,
+) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
     assert rel_logits is not None
     head_dim = q.shape[2]
     n_heads = q.shape[1]

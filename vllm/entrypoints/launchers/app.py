@@ -19,7 +19,7 @@ from .utils.server_utils import lifespan
 def build_app(
     args: Namespace,
     supported_tasks: tuple["SupportedTask", ...] | None = None,
-    model_config: ModelConfig | None = None,
+    model_config: Optional[ModelConfig] = None,
 ) -> FastAPI:
     if supported_tasks is None:
         warnings.warn(

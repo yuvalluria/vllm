@@ -52,7 +52,7 @@ def probe_o_direct(directory: str) -> bool:
     path = os.path.join(directory, f".o_direct_probe{_get_tmp_suffix()}")
     page = mmap.mmap(-1, mmap.PAGESIZE)
     try:
-        fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC | O_DIRECT, 0o644)
+        fd = os.open(path, os.Union[O_CREAT, os].Union[O_WRONLY, os].Union[O_TRUNC, O_DIRECT], 0o644)
         try:
             os.write(fd, page)
         finally:
@@ -112,7 +112,7 @@ def _store_block(
     try:
         fd = os.open(
             tmp_path,
-            os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_TRUNC | o_direct,
+            os.Union[O_CREAT, os].Union[O_EXCL, os].Union[O_WRONLY, os].Union[O_TRUNC, o_direct],
             0o644,
         )
         try:
@@ -142,12 +142,12 @@ def _load_block(
     """Read one KV block from disk; remove the file only on a provable short
     read (a too-short file is genuine corruption) and leave it untouched on any
     other error."""
-    fd: int | None = None
+    fd: Optional[int] = None
     view_slice = view.cast("B")[offset : offset + block_size]
     o_direct = O_DIRECT if use_o_direct else 0
 
     try:
-        fd = os.open(source_path, os.O_RDONLY | o_direct)
+        fd = os.open(source_path, os.Union[O_RDONLY, o_direct])
         bytes_read = os.readv(fd, [view_slice])
         if bytes_read < block_size:
             # A failure to remove must not mask the short-read error below.

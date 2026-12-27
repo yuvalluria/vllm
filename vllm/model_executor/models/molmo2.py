@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields
 from functools import partial
 from itertools import islice
-from typing import Annotated, Any
+from typing import Optional, Union, Annotated, Any
 
 import numpy as np
 import torch
@@ -159,8 +159,8 @@ class Molmo2VideoInputs(TensorSchema):
 
 
 class Molmo2MultiModalInputs(TypedDict, total=False):
-    images: Molmo2ImageInputs | None
-    videos: Molmo2VideoInputs | None
+    images: Optional[Molmo2ImageInputs]
+    videos: Optional[Molmo2VideoInputs]
 
 
 @dataclass
@@ -297,7 +297,7 @@ class ViTMLP(nn.Module):
         dim: int,
         hidden_dim: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -335,7 +335,7 @@ class ViTMultiHeadDotProductAttention(nn.Module):
         num_key_value_heads: int,
         head_dim: int,
         use_bias: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -405,7 +405,7 @@ class Molmo2VisionBlock(nn.Module):
     def __init__(
         self,
         config: VitConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -445,7 +445,7 @@ class Molmo2VisionBlockCollection(nn.Module):
     def __init__(
         self,
         config: VitConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -474,7 +474,7 @@ class Molmo2VisionTransformer(nn.Module):
     def __init__(
         self,
         config: VitConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -556,7 +556,7 @@ class ImagePoolingAttention(nn.Module):
         head_dim: int,
         use_bias: bool = True,
         use_pytorch_sdpa: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -623,7 +623,7 @@ class ImagePoolingAttention(nn.Module):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        attn_mask: torch.Tensor | None = None,
+        attn_mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         bsz, q_len, _ = query.size()
         kv_len = key.size(1)
@@ -649,7 +649,7 @@ class ImagePoolingAttention(nn.Module):
         self,
         inputs_q: torch.Tensor,
         inputs_kv: torch.Tensor,
-        attn_mask: torch.Tensor | None = None,
+        attn_mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         xq, _ = self.q_proj(inputs_q)
         kv, _ = self.merged_kv(inputs_kv)
@@ -675,7 +675,7 @@ class ImageProjectorMLP(nn.Module):
         hidden_dim: int,
         output_dim: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -732,7 +732,7 @@ class Molmo2VisionBackbone(nn.Module, SupportsQuant):
         self,
         vit_config: VitConfig,
         adapter_config: AdapterConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -869,8 +869,8 @@ class Molmo2Attention(nn.Module):
         self,
         config: TextConfig,
         rope_parameters: dict[str, Any],
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -905,10 +905,10 @@ class Molmo2Attention(nn.Module):
             quant_config=quant_config,
         )
 
-        self.tp_rank: int | None = None
-        self.k_norm: nn.Module | None = None
-        self.q_norm: nn.Module | None = None
-        self.qk_norm_type: str | None = None
+        self.tp_rank: Optional[int] = None
+        self.k_norm: nn.Optional[Module] = None
+        self.q_norm: nn.Optional[Module] = None
+        self.qk_norm_type: Optional[str] = None
         if config.use_qk_norm:
             k_norm_size = (
                 self.head_dim
@@ -1019,7 +1019,7 @@ class LanguageModelMLP(nn.Module):
         input_dim: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
     ) -> None:
         super().__init__()
 
@@ -1055,8 +1055,8 @@ class Molmo2DecoderLayer(nn.Module):
         self,
         config: TextConfig,
         rope_parameters: dict[str, Any],
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -1088,7 +1088,7 @@ class Molmo2DecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
         **kwargs: object,
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor] | None]:
         # Self Attention
@@ -1113,7 +1113,7 @@ class Molmo2DecoderNormAfterLayer(Molmo2DecoderLayer):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
         **kwargs: object,
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor] | None]:
         # Self Attention
@@ -1193,10 +1193,10 @@ class Molmo2TextModel(nn.Module, SupportsQuant):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> torch.Tensor:
         if get_pp_group().is_first_rank:
@@ -1296,8 +1296,8 @@ def get_image_size(image: ImageInput) -> ImageSize:
 
 
 def exif_transpose(
-    images: ImageInput | None,
-) -> ImageInput | None:
+    images: Optional[ImageInput],
+) -> Optional[ImageInput]:
     if images is None:
         return None
     if images is not None and isinstance(images, (list, tuple)):
@@ -1313,7 +1313,7 @@ def build_flat_image_bool_length(
     image_grids: torch.LongTensor,
     hf_config: PretrainedConfig,
     image_use_col_tokens: bool = True,
-    use_single_crop_col_tokens: bool | None = None,
+    use_single_crop_col_tokens: Optional[bool] = None,
     use_single_crop_start_token: bool = True,
 ) -> tuple[torch.LongTensor, torch.LongTensor]:
     image_patch_id = hf_config.image_patch_id
@@ -1440,9 +1440,9 @@ def build_flat_video_bool_length(
 
 
 def get_candidate_target_fps(
-    video_fps: int | float,
-    sampling_fps: int | float,
-    max_fps: int | float = _MAX_VIDEO_FPS,
+    video_fps: Union[int, float],
+    sampling_fps: Union[int, float],
+    max_fps: Union[int, float] = _MAX_VIDEO_FPS,
 ) -> list[float]:
     """
     Return the subset of `video_fps` factors that remain multiples
@@ -1493,7 +1493,7 @@ def get_target_fps(
     total_frames: int,
     frame_sample_mode: str,
     candidate_target_fps: list[float],
-) -> float | None:
+) -> Optional[float]:
     """
     Get the target fps that best spans the video and has the most frames sampled
     """
@@ -1548,7 +1548,7 @@ class Molmo2ProcessingInfo(BaseProcessingInfo):
             expected_hidden_size=self._get_expected_hidden_size(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": 1}
 
     def select_tiling(
@@ -1577,7 +1577,7 @@ class Molmo2ProcessingInfo(BaseProcessingInfo):
 
     def get_base_grid_size(
         self,
-        image_processor: BaseImageProcessor | BaseVideoProcessor,
+        image_processor: Union[BaseImageProcessor, BaseVideoProcessor],
     ) -> tuple[int, int]:
         nrows, ncols = get_patches_grid_size(
             image_h=image_processor.size["height"],
@@ -1786,7 +1786,7 @@ class Molmo2ProcessingInfo(BaseProcessingInfo):
     def _get_video_second_idx(
         self,
         metadata: dict[str, Any],
-        do_sample_frames: bool | None = None,
+        do_sample_frames: Optional[bool] = None,
     ) -> list[float]:
         processor = self.get_hf_processor()
         video_processor = processor.video_processor
@@ -1910,7 +1910,7 @@ class Molmo2DummyInputsBuilder(BaseDummyInputsBuilder[Molmo2ProcessingInfo]):
         height: int,
         num_frames: int,
         num_videos: int,
-        overrides: VideoDummyOptions | None = None,
+        overrides: Optional[VideoDummyOptions] = None,
     ) -> list[VideoItem]:
         videos = super()._get_dummy_videos(
             width=width,
@@ -1924,7 +1924,7 @@ class Molmo2DummyInputsBuilder(BaseDummyInputsBuilder[Molmo2ProcessingInfo]):
         video_items: list[VideoItem] = []
         for video in videos:
             video_num_frames = video.shape[0]
-            video_metadata: dict[str, int | float | str | bool | list[int]] = {
+            video_metadata: dict[str, Union[int, float] | Union[str, bool] | list[int]] = {
                 "fps": 2.0,
                 "duration": video_num_frames / 2.0,
                 "total_num_frames": video_num_frames,
@@ -2346,7 +2346,7 @@ class Molmo2ForConditionalGeneration(
     }
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return IMAGE_PROMPT
         if modality.startswith("video"):
@@ -2411,7 +2411,7 @@ class Molmo2ForConditionalGeneration(
     def _parse_and_validate_image_input(
         self,
         **kwargs: object,
-    ) -> Molmo2ImageInputs | None:
+    ) -> Optional[Molmo2ImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         if pixel_values is None:
             return None
@@ -2453,7 +2453,7 @@ class Molmo2ForConditionalGeneration(
     def _parse_and_validate_video_input(
         self,
         **kwargs: object,
-    ) -> Molmo2VideoInputs | None:
+    ) -> Optional[Molmo2VideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         if pixel_values_videos is None:
             return None
@@ -2564,7 +2564,7 @@ class Molmo2ForConditionalGeneration(
             out.append(out_features)
         return tuple(out)
 
-    def embed_multimodal(self, **kwargs: object) -> MultiModalEmbeddings | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[MultiModalEmbeddings]:
         modalities = self._parse_and_validate_multimodal_inputs(**kwargs)
         if not modalities:
             return []
@@ -2588,9 +2588,9 @@ class Molmo2ForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self._embed_text_input_ids(
             input_ids,
@@ -2619,8 +2619,8 @@ class Molmo2ForConditionalGeneration(
         self,
         input_ids: torch.LongTensor,
         positions: torch.LongTensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> torch.Tensor:
         if intermediate_tensors is not None:

@@ -14,7 +14,7 @@ from logging import Logger
 from logging.config import dictConfig
 from os import path
 from types import MethodType
-from typing import Any, Literal, cast
+from typing import Optional, Any, Literal, cast
 
 import vllm.envs as envs
 from vllm.logging_utils import ColoredFormatter, NewLineFormatter
@@ -223,7 +223,7 @@ def suppress_logging(level: int = logging.INFO) -> Generator[None, Any, None]:
 
 
 def current_formatter_type(logger: Logger) -> Literal["color", "newline", None]:
-    lgr: Logger | None = logger
+    lgr: Optional[Logger] = logger
     while lgr is not None:
         if lgr.handlers and len(lgr.handlers) == 1 and lgr.handlers[0].name == "vllm":
             formatter = lgr.handlers[0].formatter
@@ -291,7 +291,7 @@ def _trace_calls(log_path, root_dir, frame, event, arg=None):
     return partial(_trace_calls, log_path, root_dir)
 
 
-def enable_trace_function_call(log_file_path: str, root_dir: str | None = None):
+def enable_trace_function_call(log_file_path: str, root_dir: Optional[str] = None):
     """
     Enable tracing of every function call in code under `root_dir`.
     This is useful for debugging hangs or crashes.

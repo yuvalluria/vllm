@@ -217,7 +217,7 @@ You have access to a set of tools to help answer the user's question. You can in
 
 <{dsml_token}{tc_block_name}>
 <{dsml_token}{tool_call_tag_name} name="$TOOL_NAME">
-<{dsml_token}{tool_parameter_tag_name} name="$PARAMETER_NAME" string="true|false">$PARAMETER_VALUE</{dsml_token}{tool_parameter_tag_name}>
+<{dsml_token}{tool_parameter_tag_name} name="$PARAMETER_NAME" string="Union[true, false]">$PARAMETER_VALUE</{dsml_token}{tool_parameter_tag_name}>
 ...
 </{dsml_token}{tool_call_tag_name}>
 <{dsml_token}{tool_call_tag_name} name="$TOOL_NAME2">

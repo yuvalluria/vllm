@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -26,7 +26,7 @@ class ECConnector:
     @contextmanager
     def maybe_get_output(
         self, scheduler_output: "SchedulerOutput"
-    ) -> Generator[ECConnectorOutput | None, None, None]:
+    ) -> Generator[Optional[ECConnectorOutput], None, None]:
         yield None
 
     def no_forward(
@@ -52,7 +52,7 @@ class ActiveECConnector(ECConnector):
     @contextmanager
     def maybe_get_output(
         self, scheduler_output: "SchedulerOutput"
-    ) -> Generator[ECConnectorOutput | None, None, None]:
+    ) -> Generator[Optional[ECConnectorOutput], None, None]:
         if scheduler_output.ec_connector_metadata is None:
             yield None
             return
@@ -99,7 +99,7 @@ NO_OP_EC_CONNECTOR = ECConnector()
 
 def get_ec_connector(
     vllm_config: VllmConfig,
-    encoder_cache: "EncoderCache | None",
+    encoder_cache: "Optional[EncoderCache]",
 ) -> ECConnector:
     if (
         not has_ec_transfer()

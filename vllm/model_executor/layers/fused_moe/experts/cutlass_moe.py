@@ -60,26 +60,26 @@ def run_cutlass_moe_fp8(
     topk_ids: torch.Tensor,
     activation: MoEActivation,
     global_num_experts: int,
-    expert_map: torch.Tensor | None,
-    w1_scale: torch.Tensor | None,
-    w2_scale: torch.Tensor | None,
-    a1q_scale: torch.Tensor | None,
-    a2_scale: torch.Tensor | None,
+    expert_map: torch.Optional[Tensor],
+    w1_scale: torch.Optional[Tensor],
+    w2_scale: torch.Optional[Tensor],
+    a1q_scale: torch.Optional[Tensor],
+    a2_scale: torch.Optional[Tensor],
     ab_strides1: torch.Tensor,
     ab_strides2: torch.Tensor,
     c_strides1: torch.Tensor,
     c_strides2: torch.Tensor,
     workspace13: torch.Tensor,
     workspace2: torch.Tensor,
-    expert_num_tokens: torch.Tensor | None,
+    expert_num_tokens: torch.Optional[Tensor],
     out_dtype: torch.dtype,
     per_act_token: bool,
     per_out_ch: bool,
     use_batched_format: bool,
-    topk_weights: torch.Tensor | None,
-    permute_scratch: MoEPermuteScratch | None,
+    topk_weights: torch.Optional[Tensor],
+    permute_scratch: Optional[MoEPermuteScratch],
     *,
-    activation_config: ApplyMoEActivationConfig | None = None,
+    activation_config: Optional[ApplyMoEActivationConfig] = None,
 ):
     a1q = hidden_states
 
@@ -280,8 +280,8 @@ class CutlassExpertsFp8Base(mk.FusedMoEExpertsModular):
         self,
         moe_config: FusedMoEConfig,
         quant_config: FusedMoEQuantConfig,
-        max_num_tokens: int | None = None,
-        num_dispatchers: int | None = None,
+        max_num_tokens: Optional[int] = None,
+        num_dispatchers: Optional[int] = None,
     ):
         super().__init__(
             moe_config=moe_config,
@@ -304,7 +304,7 @@ class CutlassExpertsFp8Base(mk.FusedMoEExpertsModular):
         self.ab_strides2 = ab_strides2
         self.c_strides1 = c_strides1
         self.c_strides2 = ab_strides1_c_strides2
-        self._permute_scratch: MoEPermuteScratch | None = None
+        self._permute_scratch: Optional[MoEPermuteScratch] = None
 
     @staticmethod
     def _supports_current_device() -> bool:
@@ -316,8 +316,8 @@ class CutlassExpertsFp8Base(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kFp8StaticChannelSym, kFp8DynamicTokenSym),
@@ -334,7 +334,7 @@ class CutlassExpertsFp8Base(mk.FusedMoEExpertsModular):
         # Let PrepareAndFinalize::finalize() decide the impl.
         return TopKWeightAndReduceDelegate()
 
-    def _get_permute_scratch(self) -> MoEPermuteScratch | None:
+    def _get_permute_scratch(self) -> Optional[MoEPermuteScratch]:
         if self._permute_scratch is None and moe_permute_unpermute_supported():
             self._permute_scratch = MoEPermuteScratch(
                 max_num_tokens=self.moe_config.max_num_tokens,
@@ -355,12 +355,12 @@ class CutlassExpertsFp8Base(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         assert self.w1_zp is None, "w1_zp is not supported in CUTLASS MoE"
@@ -439,7 +439,7 @@ class CutlassExpertsFp8(CutlassExpertsFp8Base):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         activation_out_dim = self.adjust_N_for_activation(N, activation)
@@ -474,7 +474,7 @@ class CutlassBatchedExpertsFp8(CutlassExpertsFp8Base):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         experts_per_worker = self.moe_config.num_local_experts
@@ -516,7 +516,7 @@ def run_cutlass_moe_fp4(
     device: torch.device,
     apply_router_weight_on_input: bool = False,
     *,
-    activation_config: ApplyMoEActivationConfig | None = None,
+    activation_config: Optional[ApplyMoEActivationConfig] = None,
 ) -> None:
     """
     MoE implementation for FP4 Inputs
@@ -716,8 +716,8 @@ class CutlassExpertsFp4(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return (weight_key, activation_key) == (kNvfp4Static, kNvfp4Dynamic)
 
@@ -758,7 +758,7 @@ class CutlassExpertsFp4(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         workspace1 = (M * topk, max(2 * N, K))
@@ -776,12 +776,12 @@ class CutlassExpertsFp4(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,  # unused
-        a2_scale: torch.Tensor | None,  # unused
-        workspace13: torch.Tensor | None,
-        workspace2: torch.Tensor | None,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],  # unused
+        a2_scale: torch.Optional[Tensor],  # unused
+        workspace13: torch.Optional[Tensor],
+        workspace2: torch.Optional[Tensor],
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         e, m, n, k, _ = self.moe_problem_size(hidden_states, w1, w2, topk_ids)
@@ -832,7 +832,7 @@ def run_cutlass_moe_mxfp4(
     device: torch.device,
     apply_router_weight_on_input: bool = False,
     *,
-    activation_config: ApplyMoEActivationConfig | None = None,
+    activation_config: Optional[ApplyMoEActivationConfig] = None,
 ) -> None:
     """MXFP4 x MXFP4 MoE implementation using CUTLASS grouped GEMM."""
     is_gated = activation.is_gated
@@ -1026,8 +1026,8 @@ class CutlassExpertsMxfp4(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return (weight_key, activation_key) == (kMxfp4Static, kMxfp4Dynamic)
 
@@ -1059,7 +1059,7 @@ class CutlassExpertsMxfp4(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         workspace1 = (M * topk, max(2 * N, K))
@@ -1077,12 +1077,12 @@ class CutlassExpertsMxfp4(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
-        workspace13: torch.Tensor | None,
-        workspace2: torch.Tensor | None,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
+        workspace13: torch.Optional[Tensor],
+        workspace2: torch.Optional[Tensor],
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         e, m, n, k, _ = self.moe_problem_size(hidden_states, w1, w2, topk_ids)
@@ -1119,11 +1119,11 @@ def run_cutlass_moe_w4a8_fp8(
     topk_ids: torch.Tensor,
     activation: MoEActivation,
     global_num_experts: int,
-    expert_map: torch.Tensor | None,
-    w1_scale: torch.Tensor | None,
-    w2_scale: torch.Tensor | None,
-    a1q_scale: torch.Tensor | None,
-    a2_scale: torch.Tensor | None,
+    expert_map: torch.Optional[Tensor],
+    w1_scale: torch.Optional[Tensor],
+    w2_scale: torch.Optional[Tensor],
+    a1q_scale: torch.Optional[Tensor],
+    a2_scale: torch.Optional[Tensor],
     w1_chan_scale: torch.Tensor,
     w2_chan_scale: torch.Tensor,
     a_strides1: torch.Tensor,
@@ -1136,16 +1136,16 @@ def run_cutlass_moe_w4a8_fp8(
     s_strides2: torch.Tensor,
     workspace13: torch.Tensor,
     workspace2: torch.Tensor,
-    expert_num_tokens: torch.Tensor | None,
+    expert_num_tokens: torch.Optional[Tensor],
     out_dtype: torch.dtype,
     per_act_token: bool,
     per_out_ch: bool,
     use_batched_format: bool,
-    topk_weights: torch.Tensor | None,
+    topk_weights: torch.Optional[Tensor],
     group_size: int,
-    permute_scratch: MoEPermuteScratch | None,
+    permute_scratch: Optional[MoEPermuteScratch],
     *,
-    activation_config: ApplyMoEActivationConfig | None = None,
+    activation_config: Optional[ApplyMoEActivationConfig] = None,
 ):
     a1q = hidden_states
     M = a1q.size(0)
@@ -1297,7 +1297,7 @@ class CutlassExpertsW4A8Fp8(mk.FusedMoEExpertsModular):
         self.s_strides2[:, 0] = k
 
         self.group_size = group_size
-        self._permute_scratch: MoEPermuteScratch | None = None
+        self._permute_scratch: Optional[MoEPermuteScratch] = None
 
     @staticmethod
     def activation_format() -> mk.FusedMoEActivationFormat:
@@ -1307,10 +1307,10 @@ class CutlassExpertsW4A8Fp8(mk.FusedMoEExpertsModular):
     def is_supported_config(
         cls: type[mk.FusedMoEExperts],
         moe_config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         if moe_config.in_dtype != torch.bfloat16:
             return (
                 False,
@@ -1335,8 +1335,8 @@ class CutlassExpertsW4A8Fp8(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return (weight_key, activation_key) == (kInt4Static, kFp8DynamicTokenSym)
 
@@ -1355,7 +1355,7 @@ class CutlassExpertsW4A8Fp8(mk.FusedMoEExpertsModular):
     def workspace_dtype(self, act_dtype: torch.dtype) -> torch.dtype:
         return self.out_dtype if self.out_dtype is not None else act_dtype
 
-    def _get_permute_scratch(self) -> MoEPermuteScratch | None:
+    def _get_permute_scratch(self) -> Optional[MoEPermuteScratch]:
         if self._permute_scratch is None and moe_permute_unpermute_supported():
             self._permute_scratch = MoEPermuteScratch(
                 max_num_tokens=self.moe_config.max_num_tokens,
@@ -1374,7 +1374,7 @@ class CutlassExpertsW4A8Fp8(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         activation_out_dim = self.adjust_N_for_activation(N, activation)
@@ -1393,12 +1393,12 @@ class CutlassExpertsW4A8Fp8(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
-        workspace13: torch.Tensor | None,
-        workspace2: torch.Tensor | None,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
+        workspace13: torch.Optional[Tensor],
+        workspace2: torch.Optional[Tensor],
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         assert self.w1_zp is None, "w1_zp is not supported in CUTLASS MoE"

@@ -54,10 +54,10 @@ class CompressedTensorsWNA8O8Int(CompressedTensorsScheme):
         self,
         num_bits: int,
         strategy: str,
-        group_size: int | None = None,
+        group_size: Optional[int] = None,
         has_input_act: bool = False,
         has_output_act: bool = False,
-        layer_name: str | None = None,
+        layer_name: Optional[str] = None,
         quant_format: str = "pack-quantized",
     ):
         self.num_bits = num_bits
@@ -76,8 +76,8 @@ class CompressedTensorsWNA8O8Int(CompressedTensorsScheme):
                 f"supported = {sorted(WNA8O8_SUPPORTED_TYPES_MAP)}"
             )
         self.quant_type = WNA8O8_SUPPORTED_TYPES_MAP[num_bits]
-        self._input_scale: torch.Tensor | None = None
-        self._output_scale: torch.Tensor | None = None
+        self._input_scale: torch.Optional[Tensor] = None
+        self._output_scale: torch.Optional[Tensor] = None
 
     @classmethod
     def get_min_capability(cls) -> int:
@@ -240,7 +240,7 @@ class CompressedTensorsWNA8O8Int(CompressedTensorsScheme):
         )
 
     @staticmethod
-    def _take_act_scale(layer, name: str) -> torch.Tensor | None:
+    def _take_act_scale(layer, name: str) -> torch.Optional[Tensor]:
         param = getattr(layer, name, None)
         if param is None:
             return None
@@ -249,7 +249,7 @@ class CompressedTensorsWNA8O8Int(CompressedTensorsScheme):
         return None if float(scale.reshape(-1)[0]) == 0.0 else scale
 
     def apply_weights(
-        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Tensor | None
+        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Optional[Tensor]
     ) -> torch.Tensor:
         if self.has_input_act:
             x = fake_quant_static_int8(x, self._input_scale)

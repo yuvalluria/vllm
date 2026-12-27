@@ -31,7 +31,7 @@ def _grouped_topk(
     topk_group: int,
     scoring_func: str,
     routed_scaling_factor: float,
-    e_score_correction_bias: torch.Tensor | None,
+    e_score_correction_bias: torch.Optional[Tensor],
 ) -> tuple[torch.Tensor, torch.Tensor]:
     gating_output = gating_output.float()
     if scoring_func == "softmax":
@@ -82,10 +82,10 @@ def _sqrtsoftplus_bias_topk(
     router_logits: torch.Tensor,
     top_k: int,
     renormalize: bool,
-    e_score_correction_bias: torch.Tensor | None,
+    e_score_correction_bias: torch.Optional[Tensor],
     routed_scaling_factor: float,
-    input_ids: torch.Tensor | None,
-    hash_indices_table: torch.Tensor | None,
+    input_ids: torch.Optional[Tensor],
+    hash_indices_table: torch.Optional[Tensor],
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """DeepSeek V4's routing: weight = sqrt(softplus(logit)); expert
     selection uses a bias-corrected score (weight + correction_bias), but
@@ -165,15 +165,15 @@ class CPURouter(BaseRouter):
         top_k: int,
         global_num_experts: int,
         use_grouped_topk: bool = False,
-        num_expert_group: int | None = None,
-        topk_group: int | None = None,
+        num_expert_group: Optional[int] = None,
+        topk_group: Optional[int] = None,
         renormalize: bool = True,
         scoring_func: str = "softmax",
         routed_scaling_factor: float = 1.0,
-        e_score_correction_bias: torch.Tensor | None = None,
-        custom_routing_function: Callable | None = None,
-        hash_indices_table: torch.Tensor | None = None,
-        eplb_state: EplbLayerState | None = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
+        custom_routing_function: Optional[Callable] = None,
+        hash_indices_table: torch.Optional[Tensor] = None,
+        eplb_state: Optional[EplbLayerState] = None,
     ):
         super().__init__(
             top_k=top_k,
@@ -205,9 +205,9 @@ class CPURouter(BaseRouter):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        indices_type: torch.dtype | None,
+        indices_type: torch.Optional[dtype],
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if self.use_grouped_topk:
             assert self.topk_group is not None
@@ -259,14 +259,14 @@ def select_experts(
     top_k: int,
     use_grouped_topk: bool,
     renormalize: bool,
-    topk_group: int | None = None,
-    num_expert_group: int | None = None,
-    custom_routing_function: Callable | None = None,
+    topk_group: Optional[int] = None,
+    num_expert_group: Optional[int] = None,
+    custom_routing_function: Optional[Callable] = None,
     scoring_func: str = "softmax",
     routed_scaling_factor: float = 1.0,
-    e_score_correction_bias: torch.Tensor | None = None,
-    input_ids: torch.Tensor | None = None,
-    hash_indices_table: torch.Tensor | None = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
+    input_ids: torch.Optional[Tensor] = None,
+    hash_indices_table: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Routing helper for the CPU MoE experts that still use the monolithic
     contract and so must compute routing themselves from ``router_logits``

@@ -51,14 +51,14 @@ class GigaChat3ToolParser(ToolParser):
         super().__init__(tokenizer, tools)
         self.tool_started: bool = False
         self.tool_name_sent: bool = False
-        self.tool_id: str | None = None
+        self.tool_id: Optional[str] = None
         self.prev_tool_call_arr: list[dict] = []
         self.end_content: bool = False
         self.streamed_args_for_tool: list[str] = []
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         request = super().adjust_request(request)
         if request.tools and request.tool_choice != "none":
             request.skip_special_tokens = False
@@ -127,7 +127,7 @@ class GigaChat3ToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         content = None
         func_name = None
         cur_args = None

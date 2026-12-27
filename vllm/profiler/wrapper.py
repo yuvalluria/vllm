@@ -8,7 +8,7 @@ import os
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from contextlib import nullcontext
-from typing import Literal
+from typing import Optional, Literal
 from uuid import uuid4
 
 import torch
@@ -257,7 +257,7 @@ class TorchProfilerWrapper(WorkerProfiler):
     def _build_profiler_table(
         self,
         sort_key: str,
-        row_limit: int | None = None,
+        row_limit: Optional[int] = None,
     ) -> str:
         if row_limit is None:  # use profiler default row limit of 100
             return self.profiler.key_averages().table(sort_by=sort_key)
@@ -387,7 +387,7 @@ class ProtonProfilerWrapper(WorkerProfiler):
         except InvalidVersion:
             self._triton_version = None
         self._validate_capabilities()
-        self._session_id: int | None = None
+        self._session_id: Optional[int] = None
         # Qualify output names by process and wrapper instance so a new
         # worker cannot overwrite profiles left by an earlier server process.
         self._instance_id = f"pid{os.getpid()}_{uuid4().hex}"

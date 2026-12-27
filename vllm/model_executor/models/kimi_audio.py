@@ -4,7 +4,7 @@
 """Inference-only Kimi-Audio model compatible with HuggingFace weights."""
 
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, ClassVar, Literal
+from typing import Optional, Union, Any, ClassVar, Literal
 
 import numpy as np
 import torch
@@ -139,7 +139,7 @@ class KimiAudioProcessingInfo(BaseProcessingInfo):
             self.ctx.model_config, subfolder=KIMIA_WHISPER_SUBFOLDER
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": 1}
 
     def get_data_parser(self) -> "KimiAudioMultiModalDataParser":
@@ -211,7 +211,7 @@ class KimiAudioMultiModalDataParser(MultiModalDataParser):
 
     def _parse_audio_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[AudioItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[AudioItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             return DictEmbeddingItems(
@@ -406,7 +406,7 @@ class KimiAudioForConditionalGeneration(
     AUDIO_PLACEHOLDER = "<|im_media_begin|><|im_kimia_text_blank|><|im_media_end|>"
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         return cls.AUDIO_PLACEHOLDER if modality.startswith("audio") else None
 
     def __init__(self, *, vllm_config: VllmConfig, prefix: str = ""):
@@ -502,7 +502,7 @@ class KimiAudioForConditionalGeneration(
         input_ids: torch.Tensor,
         multimodal_embeddings: tuple[torch.Tensor, ...] | None = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Embed input IDs and fuse with audio embeddings.
 
@@ -563,12 +563,12 @@ class KimiAudioForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -584,7 +584,7 @@ class KimiAudioForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

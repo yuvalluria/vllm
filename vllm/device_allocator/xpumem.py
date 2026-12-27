@@ -5,7 +5,7 @@ import atexit
 import gc
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -118,7 +118,7 @@ class XpuMemAllocator:
     reserved virtual address and restores payload.
     """
 
-    instance: "XpuMemAllocator | None" = None
+    instance: "Optional[XpuMemAllocator]" = None
     default_tag: str = "default"
 
     @staticmethod
@@ -164,7 +164,7 @@ class XpuMemAllocator:
         logger.debug("Freed %s bytes for %s at %s", data.handle[1], data.tag, ptr)
         return data.handle
 
-    def sleep(self, offload_tags: tuple[str, ...] | str | None = None) -> None:
+    def sleep(self, offload_tags: tuple[str, ...] | Optional[str] = None) -> None:
         if offload_tags is None:
             offload_tags = (XpuMemAllocator.default_tag,)
         elif isinstance(offload_tags, str):
@@ -321,7 +321,7 @@ class XpuMemAllocator:
         allocators.clear()
 
     @contextmanager
-    def use_memory_pool(self, tag: str | None = None):
+    def use_memory_pool(self, tag: Optional[str] = None):
         if tag is None:
             tag = XpuMemAllocator.default_tag
 

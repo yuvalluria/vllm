@@ -5,7 +5,7 @@ import glob
 import os
 import time
 from collections.abc import Generator, Iterable
-from typing import cast
+from typing import Optional, cast
 
 import torch
 from torch import nn
@@ -53,10 +53,10 @@ class DefaultModelLoader(BaseModelLoader):
         model_or_path: str
         """The model ID or path."""
 
-        revision: str | None
+        revision: Optional[str]
         """The optional model revision."""
 
-        subfolder: str | None = None
+        subfolder: Optional[str] = None
         """The subfolder inside the model repo."""
 
         prefix: str = ""
@@ -109,7 +109,7 @@ class DefaultModelLoader(BaseModelLoader):
                 f"num_threads must be a positive integer, got {num_threads!r}"
             )
 
-        self.enable_weights_track: bool | None = extra_config.get(
+        self.enable_weights_track: Optional[bool] = extra_config.get(
             "enable_weights_track", None
         )
 
@@ -128,8 +128,8 @@ class DefaultModelLoader(BaseModelLoader):
     def _prepare_weights(
         self,
         model_name_or_path: str,
-        subfolder: str | None,
-        revision: str | None,
+        subfolder: Optional[str],
+        revision: Optional[str],
         fall_back_to_pt: bool,
         allow_patterns_overrides: list[str] | None,
     ) -> tuple[str, list[str], bool]:

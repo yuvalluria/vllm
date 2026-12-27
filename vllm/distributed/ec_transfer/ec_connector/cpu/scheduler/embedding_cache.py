@@ -62,7 +62,7 @@ class EmbeddingCache:
         # Total blocks reclaimable via eviction (fail-fast check).
         self._evictable_block_count: int = 0
 
-    def get(self, key: str) -> CacheEntry | None:
+    def get(self, key: str) -> Optional[CacheEntry]:
         """Return the entry for *key*, or None if not present."""
         with self._lock:
             return self._entries.get(key)
@@ -76,7 +76,7 @@ class EmbeddingCache:
         with self._lock:
             return len(self._entries) != len(self._entries_free_list)
 
-    def alloc(self, key: str, n_blocks: int) -> CacheEntry | None:
+    def alloc(self, key: str, n_blocks: int) -> Optional[CacheEntry]:
         """Allocate *n_blocks* for *key*, evicting as needed.
 
         The entry starts not-ready. Returns None if there is not enough
@@ -122,7 +122,7 @@ class EmbeddingCache:
                 self._evictable_block_count -= len(entry.block_ids)
             entry.pin()
 
-    def pin_if_ready(self, key: str) -> CacheEntry | None:
+    def pin_if_ready(self, key: str) -> Optional[CacheEntry]:
         """Atomically pin *key* if present and ready; return its entry.
 
         Returns None when the key is absent. An entry returned with `ready`

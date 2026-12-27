@@ -4,7 +4,7 @@ import contextlib
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import huggingface_hub
 from typing_extensions import TypeVar, assert_never
@@ -99,14 +99,14 @@ TokenizerRegistry = _TokenizerRegistry(
 
 
 def resolve_tokenizer_args(
-    tokenizer_name: str | Path,
+    tokenizer_name: Union[str, Path],
     *args,
     runner_type: "RunnerType" = "generate",
     tokenizer_mode: str = "auto",
     **kwargs,
 ):
-    revision: str | None = kwargs.get("revision")
-    download_dir: str | None = kwargs.get("download_dir")
+    revision: Optional[str] = kwargs.get("revision")
+    download_dir: Optional[str] = kwargs.get("download_dir")
 
     if envs.VLLM_USE_MODELSCOPE:
         # download model from ModelScope hub,
@@ -185,12 +185,12 @@ _T = TypeVar("_T", bound=TokenizerLike, default=TokenizerLike)
 
 
 def get_tokenizer(
-    tokenizer_name: str | Path,
+    tokenizer_name: Union[str, Path],
     *args,
     tokenizer_cls: type[_T] = TokenizerLike,  # type: ignore[assignment]
     trust_remote_code: bool = False,
-    revision: str | None = None,
-    download_dir: str | None = None,
+    revision: Optional[str] = None,
+    download_dir: Optional[str] = None,
     **kwargs,
 ) -> _T:
     """Gets a tokenizer for the given model name via HuggingFace or ModelScope."""

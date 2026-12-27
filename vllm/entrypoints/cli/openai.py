@@ -6,7 +6,7 @@ import os
 import signal
 import sys
 import time
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from openai import OpenAI
 from openai.types.chat import ChatCompletionMessageParam
@@ -48,7 +48,7 @@ def _interactive_cli(args: argparse.Namespace) -> tuple[str, OpenAI]:
 def _print_chat_stream(stream, stats: bool = False) -> str:
     output = ""
     start = time.perf_counter()
-    ttft: float | None = None
+    ttft: Optional[float] = None
     completion_tokens = 0
     for chunk in stream:
         if chunk.usage is not None:
@@ -67,7 +67,7 @@ def _print_chat_stream(stream, stats: bool = False) -> str:
     return output
 
 
-def _print_metrics(start: float, ttft: float | None, completion_tokens: int) -> None:
+def _print_metrics(start: float, ttft: Optional[float], completion_tokens: int) -> None:
     total_time = time.perf_counter() - start
     if ttft is None or total_time <= 0:
         return
@@ -81,7 +81,7 @@ def _print_metrics(start: float, ttft: float | None, completion_tokens: int) -> 
 def _print_completion_stream(stream, stats: bool = False) -> str:
     output = ""
     start = time.perf_counter()
-    ttft: float | None = None
+    ttft: Optional[float] = None
     completion_tokens = 0
     for chunk in stream:
         if chunk.usage is not None:
@@ -100,7 +100,7 @@ def _print_completion_stream(stream, stats: bool = False) -> str:
     return output
 
 
-def chat(system_prompt: str | None, model_name: str, client: OpenAI) -> None:
+def chat(system_prompt: Optional[str], model_name: str, client: OpenAI) -> None:
     conversation: list[ChatCompletionMessageParam] = []
     if system_prompt is not None:
         conversation.append({"role": "system", "content": system_prompt})

@@ -66,7 +66,7 @@ HAS_AITER_MHC_FUSED_NORM = _aiter_mhc_op_accepts_norm("mhc_fused_post_pre")
 
 def _aiter_mhc_supported(
     residual: torch.Tensor,
-    norm_weight: torch.Tensor | None,
+    norm_weight: torch.Optional[Tensor],
     *,
     supports_norm: bool,
 ) -> bool:
@@ -82,7 +82,7 @@ def _aiter_mhc_supported(
 
 def _apply_mhc_norm(
     layer_input: torch.Tensor,
-    norm_weight: torch.Tensor | None,
+    norm_weight: torch.Optional[Tensor],
     norm_eps: float,
 ) -> torch.Tensor:
     if norm_weight is None:
@@ -119,7 +119,7 @@ class MHCPreOp(CustomOp):
         hc_post_mult_value: float,
         sinkhorn_repeat: int,
         n_splits: int = 1,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         return torch.ops.vllm.mhc_pre_tilelang(
@@ -149,7 +149,7 @@ class MHCPreOp(CustomOp):
         hc_post_mult_value: float,
         sinkhorn_repeat: int,
         n_splits: int = 1,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         if _aiter_mhc_supported(
@@ -219,7 +219,7 @@ class MHCPreOp(CustomOp):
         hc_post_mult_value: float,
         sinkhorn_repeat: int,
         n_splits: int = 1,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         return mhc_kernels.mhc_pre_torch(
@@ -246,7 +246,7 @@ class MHCPreOp(CustomOp):
         hc_post_mult_value: float,
         sinkhorn_repeat: int,
         n_splits: int = 1,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         return torch.ops._xpu_C.mhc_pre(
@@ -273,7 +273,7 @@ class MHCPreOp(CustomOp):
         hc_post_mult_value: float,
         sinkhorn_repeat: int,
         n_splits: int = 1,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         return mhc_kernels.mhc_pre_cpu(
@@ -528,7 +528,7 @@ class MHCFusedPostPreOp(CustomOp):
         sinkhorn_repeat: int,
         n_splits: int = 1,
         tile_n: int = 1,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         return torch.ops.vllm.mhc_fused_post_pre_tilelang(
@@ -566,7 +566,7 @@ class MHCFusedPostPreOp(CustomOp):
         sinkhorn_repeat: int,
         n_splits: int = 1,
         tile_n: int = 1,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         if HAS_AITER_MHC_FUSED and _aiter_mhc_supported(
@@ -652,7 +652,7 @@ class MHCFusedPostPreOp(CustomOp):
         sinkhorn_repeat: int,
         n_splits: int = 1,
         tile_n: int = 1,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         # Decompose into post + pre (no fused kernel available).
@@ -688,7 +688,7 @@ class MHCFusedPostPreOp(CustomOp):
         sinkhorn_repeat: int,
         n_splits: int = 1,
         tile_n: int = 1,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         return torch.ops._xpu_C.mhc_fused_post_pre(
@@ -722,7 +722,7 @@ class MHCFusedPostPreOp(CustomOp):
         sinkhorn_repeat: int,
         n_splits: int = 1,
         tile_n: int = 1,
-        norm_weight: torch.Tensor | None = None,
+        norm_weight: torch.Optional[Tensor] = None,
         norm_eps: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         # Decompose into post + pre (no fused kernel available).

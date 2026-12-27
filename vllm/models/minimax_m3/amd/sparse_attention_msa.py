@@ -36,12 +36,12 @@ class MiniMaxM3SparseAiterPABackend(MiniMaxM3SparseBackend):
 class MiniMaxM3SparseAiterPAPrefillMetadata(MiniMaxM3SparsePrefillMetadata):
     # ``block_table`` rebased onto AITER's page-16 numbering; see
     # ``MiniMaxM3SparseAiterPAMetadataBuilder.build``.
-    page16_block_table: torch.Tensor | None = None
+    page16_block_table: torch.Optional[Tensor] = None
 
 
 @dataclass
 class MiniMaxM3SparseAiterPADecodeMetadata(MiniMaxM3SparseDecodeMetadata):
-    page16_block_table: torch.Tensor | None = None
+    page16_block_table: torch.Optional[Tensor] = None
 
 
 class MiniMaxM3SparseAiterPAMetadataBuilder(MiniMaxM3SparseMetadataBuilder):
@@ -126,7 +126,7 @@ class MiniMaxM3SparseAiterPAImpl(MiniMaxM3SparseImpl):
         kv_cache: torch.Tensor,
         output: torch.Tensor,
         *,
-        query_fp8: torch.Tensor | None = None,
+        query_fp8: torch.Optional[Tensor] = None,
         decode_sparse_table: tuple[torch.Tensor, torch.Tensor] | None = None,
     ) -> torch.Tensor:
         from vllm.models.minimax_m3.amd.ops.sparse_pa import (

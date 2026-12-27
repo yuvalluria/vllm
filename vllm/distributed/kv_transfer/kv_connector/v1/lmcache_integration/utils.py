@@ -3,7 +3,7 @@
 # Standard
 import os
 import threading
-from typing import TYPE_CHECKING, Union
+from typing import Optional, TYPE_CHECKING, Union
 
 import torch
 from lmcache.logging import init_logger
@@ -19,7 +19,7 @@ logger = init_logger(__name__)
 ENGINE_NAME = "vllm-instance"
 
 # Thread-safe singleton storage
-_config_instance: V1Config | None = None
+_config_instance: Optional[V1Config] = None
 _config_lock = threading.Lock()
 
 

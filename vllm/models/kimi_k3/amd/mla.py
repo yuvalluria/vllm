@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """AMD-specific MLA wrapper for Kimi-K3."""
 
-from typing import cast
+from typing import Optional, cast
 
 import torch
 
@@ -42,7 +42,7 @@ class KimiK3MultiHeadLatentAttentionWrapper(MultiHeadLatentAttentionWrapper):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        llama_4_scaling: torch.Tensor | None = None,
+        llama_4_scaling: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         q_c = None
 

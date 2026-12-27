@@ -4,7 +4,7 @@
 
 import ast
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from torch import fx, nn
 
@@ -39,7 +39,7 @@ class PackedQKVFuser(RewriteFuser):
     """Fuser for attention with q, k and v packed into one projection."""
 
     qkv_name: str
-    o_name: str | None
+    o_name: Optional[str]
     q_size: int
     kv_size: int
 
@@ -64,7 +64,7 @@ class PackedQKVFuser(RewriteFuser):
         return q_size, k_size
 
     @classmethod
-    def match(cls, graph: fx.Graph, module: nn.Module) -> "PackedQKVFuser | None":
+    def match(cls, graph: fx.Graph, module: nn.Module) -> "Optional[PackedQKVFuser]":
         for node in graph.nodes:
             if (sizes := cls._packed_sizes(node)) is None:
                 continue

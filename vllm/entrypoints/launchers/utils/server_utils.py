@@ -15,7 +15,7 @@ from vllm.utils.gc_utils import freeze_gc_heap
 logger = init_logger(__name__)
 
 
-def load_log_config(log_config_file: str | None) -> dict | None:
+def load_log_config(log_config_file: Optional[str]) -> Optional[dict]:
     if not log_config_file:
         return None
     try:
@@ -28,7 +28,7 @@ def load_log_config(log_config_file: str | None) -> dict | None:
         return None
 
 
-def get_uvicorn_log_config(args: Namespace) -> dict | None:
+def get_uvicorn_log_config(args: Namespace) -> Optional[dict]:
     """
     Get the uvicorn log config based on the provided arguments.
 

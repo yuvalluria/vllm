@@ -16,7 +16,7 @@ reason about temporal order.
 
 import math
 from collections.abc import Hashable, Iterable, Mapping, Sequence
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
+from typing import Optional, Union, TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 import numpy as np
 import torch
@@ -112,7 +112,7 @@ _VIDEO_MAX_FRAMES = 32  # max sampled frames per video
 
 def _get_max_soft_tokens(
     merged_kwargs: Mapping[str, object],
-) -> tuple[object | None, bool]:
+) -> tuple[Optional[object], bool]:
     """Return configured image max_soft_tokens and whether it is top-level."""
     val = merged_kwargs.get("max_soft_tokens")
     if val is not None:
@@ -148,11 +148,11 @@ class Gemma4ImagePixelInputs(TensorSchema):
 
     type: Literal["pixel_values"] = "pixel_values"
     pixel_values: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", "np", "pp", dynamic_dims={"np"}),
     ]
     pixel_position_ids: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", "np", 2, dynamic_dims={"np"}),
     ]
 
@@ -249,8 +249,8 @@ class Gemma4ProcessingInfo(BaseProcessingInfo):
             )
         super().validate_num_items(modality, num_items)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
-        limits: dict[str, int | None] = {"image": None}
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
+        limits: dict[str, Optional[int]] = {"image": None}
         if self.get_hf_config().audio_config is not None:
             limits["audio"] = None
         limits["video"] = None
@@ -297,7 +297,7 @@ class Gemma4ProcessingInfo(BaseProcessingInfo):
         self,
         image_width: int,
         image_height: int,
-        max_soft_tokens: int | None = None,
+        max_soft_tokens: Optional[int] = None,
     ) -> int:
         """Compute the number of soft tokens the vision tower produces
         for an image of the given dimensions, after padding is stripped.
@@ -335,8 +335,8 @@ class Gemma4ProcessingInfo(BaseProcessingInfo):
         *,
         image_width: int,
         image_height: int,
-        processor: Gemma4Processor | None,
-        max_soft_tokens: int | None = None,
+        processor: Optional[Gemma4Processor],
+        max_soft_tokens: Optional[int] = None,
     ) -> PromptUpdateDetails:
         """Return the dynamic image token sequence for this image.
 
@@ -390,7 +390,7 @@ class Gemma4ProcessingInfo(BaseProcessingInfo):
         self,
         *,
         audio_len: int,
-        processor: Gemma4Processor | None,
+        processor: Optional[Gemma4Processor],
     ) -> PromptUpdateDetails:
         """Return the dynamic audio token sequence for this audio.
 
@@ -533,7 +533,7 @@ class Gemma4DummyInputsBuilder(BaseDummyInputsBuilder[Gemma4ProcessingInfo]):
         height: int,
         num_frames: int,
         num_videos: int,
-        overrides: VideoDummyOptions | None = None,
+        overrides: Optional[VideoDummyOptions] = None,
     ) -> list[VideoItem]:
         num_frames = max(num_frames, 2)
         videos = super()._get_dummy_videos(
@@ -719,7 +719,7 @@ class Gemma4MultiModalProcessor(BaseMultiModalProcessor[Gemma4ProcessingInfo]):
                     )
         # vLLM's call_hf_processor (context.py) re-merges
         # mm_processor_kwargs from the model config on every call via:
-        #   config_kwargs | incoming_kwargs  (right side wins)
+        #   Union[config_kwargs, incoming_kwargs]  (right side wins)
         #
         # If we strip max_soft_tokens from incoming, the re-merge puts
         # back the config's global default (e.g. 280), ignoring any
@@ -952,10 +952,10 @@ class Gemma4MultimodalEmbedder(nn.Module):
 
     def __init__(
         self,
-        multimodal_config: Gemma4VisionConfig | Gemma4AudioConfig,
+        multimodal_config: Union[Gemma4VisionConfig, Gemma4AudioConfig],
         text_config: Gemma4TextConfig,
         *,
-        quant_config: "QuantizationConfig | None" = None,
+        quant_config: "Optional[QuantizationConfig]" = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -1032,7 +1032,7 @@ class Gemma4ForConditionalGeneration(
     }
 
     # Maps checkpoint prefixes to vLLM module paths.
-    hf_to_vllm_mapper = _GEMMA4_EXPERT_PARENT_MAPPER | WeightsMapper(
+    hf_to_vllm_mapper = Union[_GEMMA4_EXPERT_PARENT_MAPPER, WeightsMapper](
         orig_to_new_prefix={
             # vision tower
             "model.vision_tower": "vision_tower",
@@ -1067,7 +1067,7 @@ class Gemma4ForConditionalGeneration(
         # (Marlin, FP8, …) require dimensions divisible by 64, which
         # the vision tower (intermediate_size=4304) does not satisfy.
         # TODO(mgoin): remove this by fixing kernel padding.
-        tower_quant: QuantizationConfig | None
+        tower_quant: Optional[QuantizationConfig]
         if quant_config and quant_config.get_name() in [
             "bitsandbytes",
             "torchao",
@@ -1098,7 +1098,7 @@ class Gemma4ForConditionalGeneration(
             )
 
         # ---- Audio tower (variants with audio_config) ----
-        self.embed_audio: Gemma4MultimodalEmbedder | None
+        self.embed_audio: Optional[Gemma4MultimodalEmbedder]
         if config.audio_config is not None:
             with self._mark_tower_model(vllm_config, "audio"):
                 self.audio_tower = AutoModel.from_config(config=config.audio_config)
@@ -1180,7 +1180,7 @@ class Gemma4ForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Gemma4ImageInputs | None:
+    ) -> Optional[Gemma4ImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         pixel_position_ids = kwargs.pop("pixel_position_ids", None)
         image_embeds = kwargs.pop("image_embeds", None)
@@ -1194,7 +1194,7 @@ class Gemma4ForConditionalGeneration(
 
     def _parse_and_validate_audio_input(
         self, **kwargs: object
-    ) -> Gemma4AudioInputs | None:
+    ) -> Optional[Gemma4AudioInputs]:
         input_features_padded = kwargs.pop("input_features_padded", None)
         if input_features_padded is None:
             return None
@@ -1208,7 +1208,7 @@ class Gemma4ForConditionalGeneration(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> Gemma4VideoInputs | None:
+    ) -> Optional[Gemma4VideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         pixel_position_ids_videos = kwargs.pop("pixel_position_ids_videos", None)
         video_frame_counts = kwargs.pop("video_frame_counts", None)
@@ -1222,9 +1222,9 @@ class Gemma4ForConditionalGeneration(
 
     def _parse_and_validate_multimodal_inputs(
         self, **kwargs: object
-    ) -> dict[str, Gemma4ImageInputs | Gemma4AudioInputs | Gemma4VideoInputs | None]:
+    ) -> dict[str, Union[Gemma4ImageInputs, Gemma4AudioInputs] | Optional[Gemma4VideoInputs]]:
         mm_input_by_modality: dict[
-            str, Gemma4ImageInputs | Gemma4AudioInputs | Gemma4VideoInputs | None
+            str, Union[Gemma4ImageInputs, Gemma4AudioInputs] | Optional[Gemma4VideoInputs]
         ] = {}
         for input_key in list(kwargs):
             if (
@@ -1809,8 +1809,8 @@ class Gemma4ForConditionalGeneration(
         token_budget: int = 256,
         max_batch_size: int = 4,
         max_frames_per_batch: int = 1,
-        device: torch.device | str = "cpu",
-        dtype: torch.dtype | None = None,
+        device: torch.Union[device, str] = "cpu",
+        dtype: torch.Optional[dtype] = None,
         path: str = "default",
         axis_keys: tuple[Hashable, ...] | None = None,
         **kwargs: Any,
@@ -2042,9 +2042,9 @@ class Gemma4ForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # Cache per-layer embeddings (PLE) for the language model's
         # forward pass.  During profiling embed_input_ids is not called,
@@ -2092,8 +2092,8 @@ class Gemma4ForConditionalGeneration(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> IntermediateTensors:
         if intermediate_tensors is not None:
@@ -2127,7 +2127,7 @@ class Gemma4ForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.language_model.compute_logits(hidden_states)
         if logits is not None and self._suppress_token_ids:
             # Cache a per-device index tensor for the (static) suppressed-token
@@ -2240,11 +2240,11 @@ class Gemma4ForConditionalGeneration(
         self,
         *,
         modality: str,
-        mm_kwargs: MultiModalKwargsItem | None,
+        mm_kwargs: Optional[MultiModalKwargsItem],
         num_mm_embeds: int,
-    ) -> tuple[int, int | None]:
-        tower_tokens: int | None = None
-        connector_tokens: int | None = None
+    ) -> tuple[int, Optional[int]]:
+        tower_tokens: Optional[int] = None
+        connector_tokens: Optional[int] = None
         if modality in ("image", "video"):
             vision_config = self.config.vision_config
             pooling_k2 = vision_config.pooling_kernel_size**2
@@ -2303,7 +2303,7 @@ class Gemma4ForConditionalGeneration(
         return tower_tokens, connector_tokens
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality == "image":
             return "<image_soft_token>"
         if modality == "audio":

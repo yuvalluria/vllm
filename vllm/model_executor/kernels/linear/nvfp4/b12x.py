@@ -23,7 +23,7 @@ def _apply_b12x_nvfp4_linear(
     weight_scale_storage: torch.Tensor,
     input_global_scale_inv: torch.Tensor,
     alpha: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
 ) -> torch.Tensor:
     blockscaled = _import_b12x_blockscaled()
     assert blockscaled is not None
@@ -54,8 +54,8 @@ class B12xNvFp4LinearKernel(NvFp4LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         del compute_capability
         if not current_platform.is_cuda():
             return False, "B12X NVFP4 kernels are only available on CUDA"
@@ -69,7 +69,7 @@ class B12xNvFp4LinearKernel(NvFp4LinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: NvFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         del config
         return True, None
 
@@ -126,7 +126,7 @@ class B12xNvFp4LinearKernel(NvFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return _apply_b12x_nvfp4_linear(
             x,

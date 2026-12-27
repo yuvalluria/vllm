@@ -58,8 +58,8 @@ class EncoderOnlyAttention(Attention):
         num_heads: int,
         head_size: int,
         scale: float,
-        cache_config: CacheConfig | None = None,
-        attn_type: str | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        attn_type: Optional[str] = None,
         **kwargs,
     ):
         dtype = torch.get_default_dtype()
@@ -93,6 +93,6 @@ class EncoderOnlyAttention(Attention):
             **kwargs,
         )
 
-    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> KVCacheSpec | None:
+    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> Optional[KVCacheSpec]:
         # Does not need KV cache
         return None

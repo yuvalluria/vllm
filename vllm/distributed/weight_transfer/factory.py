@@ -4,7 +4,7 @@
 
 import importlib
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from vllm.distributed.weight_transfer.base import (
     TrainerWeightTransferEngine,
@@ -41,8 +41,8 @@ class WeightTransferEngineFactory:
     def register_engine(
         cls,
         name: str,
-        module_path_or_cls: str | type[WeightTransferEngine],
-        class_name: str | None = None,
+        module_path_or_cls: Union[str, type][WeightTransferEngine],
+        class_name: Optional[str] = None,
     ) -> None:
         """Register an engine with lazy-loading or direct class reference.
 
@@ -135,8 +135,8 @@ class WeightTransferTrainerFactory:
     def register_engine(
         cls,
         name: str,
-        module_path_or_cls: "str | type[TrainerWeightTransferEngine]",
-        class_name: str | None = None,
+        module_path_or_cls: "Union[str, type][TrainerWeightTransferEngine]",
+        class_name: Optional[str] = None,
     ) -> None:
         """Register a trainer engine. Same conventions as
         `WeightTransferEngineFactory.register_engine`."""
@@ -167,7 +167,7 @@ class WeightTransferTrainerFactory:
         init_info: "TrainerInitInfo",
         *,
         client: "VLLMWeightSyncClient",
-        source: "WeightSource | None" = None,
+        source: "Optional[WeightSource]" = None,
     ) -> TrainerWeightTransferEngine:
         """Build and rendezvous a ready-to-send trainer engine.
 

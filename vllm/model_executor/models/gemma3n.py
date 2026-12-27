@@ -77,7 +77,7 @@ class Gemma3nAltUp(nn.Module):
         altup_num_inputs: int,
         altup_coef_clip: float,
         altup_active_idx: int,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
     ):
         super().__init__()
@@ -193,7 +193,7 @@ class Gemma3nLaurelBlock(nn.Module):
         laurel_rank: int,
         rms_norm_eps: float,
         *,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str,
     ) -> None:
         super().__init__()
@@ -233,7 +233,7 @@ class Gemma3nMLP(nn.Module):
         intermediate_size: int,
         hidden_activation: str,
         activation_sparsity: float = 0.0,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -282,8 +282,8 @@ class Gemma3nAttention(nn.Module):
         num_kv_heads: int,
         head_dim: int,
         max_position_embeddings: int,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -449,8 +449,8 @@ class Gemma3nDecoderLayer(nn.Module):
     def __init__(
         self,
         config: Gemma3nTextConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -701,7 +701,7 @@ class Gemma3nSelfDecoder(nn.Module):
     def get_per_layer_inputs(
         self,
         hidden_states_0: torch.Tensor,
-        per_layer_inputs: torch.Tensor | None,
+        per_layer_inputs: torch.Optional[Tensor],
     ) -> torch.Tensor:
         per_layer_projection = self.per_layer_model_projection(hidden_states_0)
         per_layer_projection = per_layer_projection.reshape(
@@ -736,10 +736,10 @@ class Gemma3nSelfDecoder(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
-        per_layer_inputs: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        per_layer_inputs: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if inputs_embeds is not None:
@@ -865,7 +865,7 @@ class Gemma3nTextModel(nn.Module, SupportsQuant):
         quant_config = vllm_config.quant_config
         self.config = config
         self.quant_config = quant_config
-        self.hf_to_vllm_mapper = self.hf_to_vllm_mapper | _kv_sharing_weights_mapper(
+        self.hf_to_vllm_mapper = self.Union[hf_to_vllm_mapper, _kv_sharing_weights_mapper](
             config
         )
 
@@ -960,10 +960,10 @@ class Gemma3nTextModel(nn.Module, SupportsQuant):
 
     def fast_prefill_forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
-        per_layer_inputs: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        per_layer_inputs: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         logits_indices_padded, num_logits_indices = None, None
@@ -1037,10 +1037,10 @@ class Gemma3nTextModel(nn.Module, SupportsQuant):
 
     def normal_forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
-        per_layer_inputs: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        per_layer_inputs: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         hidden_states, per_layer_inputs = self.self_decoder(
@@ -1082,13 +1082,13 @@ class Gemma3nTextModel(nn.Module, SupportsQuant):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        per_layer_inputs: torch.Tensor | None = None,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        per_layer_inputs: torch.Optional[Tensor] = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if self.fast_prefill_enabled:
             hidden_states = self.fast_prefill_forward(
                 input_ids,
@@ -1152,14 +1152,14 @@ class Gemma3nForCausalLM(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
         *,
-        per_layer_inputs: torch.Tensor | None = None,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        per_layer_inputs: torch.Optional[Tensor] = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids,
             positions,
@@ -1173,7 +1173,7 @@ class Gemma3nForCausalLM(nn.Module):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.model.embed_tokens, hidden_states)
         return logits
 

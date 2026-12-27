@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import json
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import regex as re
 import torch
@@ -296,7 +296,7 @@ def weight_schema_to_quant_key(
 
 def _humming_input_schema_to_quant_key(
     schema: "HummingInputSchema",
-) -> QuantKey | None:
+) -> Optional[QuantKey]:
     """Convert a HummingInputSchema to a QuantKey. Returns None if
     the schema represents unquantized (bf16/fp16) inputs."""
     if schema.a_dtype is None or schema.a_dtype.num_bits >= 16:
@@ -331,7 +331,7 @@ def _humming_input_schema_to_quant_key(
 def _resolve_input_quant_key(
     origin_a_dtype: "humming_dtypes.DataType",
     group_size: int,
-) -> QuantKey | None:
+) -> Optional[QuantKey]:
     from vllm.utils.humming import HummingInputSchema
 
     """Resolve the actual activation QuantKey after platform fallback."""
@@ -350,7 +350,7 @@ def _resolve_input_quant_key(
 
 def _compressed_tensors_input_schema_to_quant_key(
     schema: "CompressedTensorsInputSchema",
-) -> QuantKey | None:
+) -> Optional[QuantKey]:
     type_bits_to_dtype = {
         ("float", 8): humming_dtypes.float8e4m3,
         ("float", 4): humming_dtypes.float4e2m1,
@@ -368,7 +368,7 @@ def _compressed_tensors_input_schema_to_quant_key(
 
 def input_schema_to_quant_key(
     schema: "BaseInputSchema",
-) -> QuantKey | None:
+) -> Optional[QuantKey]:
     from vllm.utils.humming import (
         CompressedTensorsInputSchema,
         Fp8InputSchema,
@@ -461,7 +461,7 @@ def convert_linear_layer_to_humming_standard(
 def prepare_humming_linear_layer_config(
     layer: LinearBase,
     quant_config: dict,
-    input_quant_config: dict | None = None,
+    input_quant_config: Optional[dict] = None,
 ) -> "LayerConfig":
     from vllm.utils.humming import (
         BaseInputSchema,
@@ -561,21 +561,21 @@ def apply_humming_linear(
 
 
 def make_humming_moe_quant_config(
-    quant_dtype: torch.dtype | str | None,
-    weight_dtype: torch.dtype | str | None,
-    weight_group_shape: GroupShape | None = None,
-    activation_group_shape: GroupShape | None = None,
-    w1_scale: torch.Tensor | None = None,
-    w2_scale: torch.Tensor | None = None,
-    w1_zp: torch.Tensor | None = None,
-    w2_zp: torch.Tensor | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
-    w1_gscale: torch.Tensor | None = None,
-    w2_gscale: torch.Tensor | None = None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    gemm1_clamp_limit: float | None = None,
+    quant_dtype: torch.Union[dtype, Optional][str],
+    weight_dtype: torch.Union[dtype, Optional][str],
+    weight_group_shape: Optional[GroupShape] = None,
+    activation_group_shape: Optional[GroupShape] = None,
+    w1_scale: torch.Optional[Tensor] = None,
+    w2_scale: torch.Optional[Tensor] = None,
+    w1_zp: torch.Optional[Tensor] = None,
+    w2_zp: torch.Optional[Tensor] = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
+    w1_gscale: torch.Optional[Tensor] = None,
+    w2_gscale: torch.Optional[Tensor] = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    gemm1_clamp_limit: Optional[float] = None,
     humming_configs: dict[str, "LayerConfig"] | None = None,
 ) -> HummingMoEQuantConfig:
     assert humming_configs is not None
@@ -626,9 +626,9 @@ def make_humming_moe_quant_config(
 def get_humming_moe_quant_config(
     layer: "RoutedExperts",
     humming_configs: dict[str, "LayerConfig"] | None = None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    gemm1_clamp_limit: float | None = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    gemm1_clamp_limit: Optional[float] = None,
 ):
     if humming_configs is None:
         humming_configs = layer.humming_configs
@@ -643,7 +643,7 @@ def get_humming_moe_quant_config(
     # Block-FP8 (group-128) activations are quantized *before* the EP all-to-all
     # dispatch (so FP8 rather than BF16 crosses the interconnect) and consumed by
     # Humming as-is.
-    activation_group_shape: GroupShape | None = None
+    activation_group_shape: Optional[GroupShape] = None
     input_scale_group_size = getattr(input_schema, "input_scale_group_size", 0) or 0
     if (
         q_dtype is not None
@@ -688,8 +688,8 @@ def get_humming_moe_quant_config(
 
 def select_humming_moe_experts(
     config: FusedMoEConfig,
-    weight_key: QuantKey | None,
-    activation_key: QuantKey | None,
+    weight_key: Optional[QuantKey],
+    activation_key: Optional[QuantKey],
 ) -> type[mk.FusedMoEExperts] | None:
     """
     Select the primary Humming MoE Experts class
@@ -719,7 +719,7 @@ def select_humming_moe_experts(
         return f"Using {experts_cls.__name__} Humming MoE backend."
 
     def _make_log_unsupported(
-        experts_cls: type[mk.FusedMoEExperts], reason: str | None
+        experts_cls: type[mk.FusedMoEExperts], reason: Optional[str]
     ) -> str:
         if reason:
             return (
@@ -929,7 +929,7 @@ def _process_single_sublayer(
     has_bias: bool,
     num_experts: int,
     param_dtype: torch.dtype,
-    force_weight_schema: Any | None = None,
+    force_weight_schema: Optional[Any] = None,
 ) -> tuple[Any, Any, "LayerConfig"]:
     """
     Process a single sublayer: convert, optionally requant, prepare, and transform.
@@ -999,11 +999,11 @@ def _process_single_sublayer(
 
 def convert_to_humming_moe_kernel_format(
     layer: "RoutedExperts",
-    quant_config: dict | None = None,
+    quant_config: Optional[dict] = None,
     sublayer_configs: dict[str, Any] | None = None,
-    weight_schema: Any | None = None,
-    input_schema: Any | None = None,
-    force_weight_schema: Any | None = None,
+    weight_schema: Optional[Any] = None,
+    input_schema: Optional[Any] = None,
+    force_weight_schema: Optional[Any] = None,
 ) -> dict[str, "LayerConfig"]:
     """
     Convert MoE weights from checkpoint format to Humming kernel format.

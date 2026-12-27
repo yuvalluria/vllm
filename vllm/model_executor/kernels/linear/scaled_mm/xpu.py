@@ -34,14 +34,14 @@ class XPUW8A8FP8LinearKernel(FP8ScaledMMLinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_xpu():
             return False, "XPUW8A8FP8Linear only support on XPU"
         return True, None
 
     @classmethod
-    def can_implement(cls, c: FP8ScaledMMLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: FP8ScaledMMLinearLayerConfig) -> tuple[bool, Optional[str]]:
         if c.weight_quant_key not in cls._SUPPORTED_WEIGHT_QUANT_KEYS:
             return (
                 False,
@@ -105,7 +105,7 @@ class XPUW8A8FP8LinearKernel(FP8ScaledMMLinearKernel):
         out_dtype: torch.dtype,
         As: torch.Tensor,
         Bs: torch.Tensor,
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
         output_shape: list,
     ) -> torch.Tensor:
         # B is C-contiguous [K, N] from process_weights_after_loading.
@@ -122,14 +122,14 @@ class XPUW8A8FP8LinearKernel(FP8ScaledMMLinearKernel):
 class XPUW8A16FP8LinearKernel(FP8ScaledMMLinearKernel):
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_xpu():
             return False, "XPUW8A16FP8Linear only support on XPU"
         return True, None
 
     @classmethod
-    def can_implement(cls, c: FP8ScaledMMLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: FP8ScaledMMLinearLayerConfig) -> tuple[bool, Optional[str]]:
         if c.weight_quant_key not in {kFp8StaticChannelSym, kFp8StaticTensorSym}:
             return (
                 False,
@@ -169,7 +169,7 @@ class XPUW8A16FP8LinearKernel(FP8ScaledMMLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         weight = layer.weight
         weight_scale = layer.weight_scale
@@ -183,7 +183,7 @@ class XPUW8A16FP8LinearKernel(FP8ScaledMMLinearKernel):
         out_dtype: torch.dtype,
         As: torch.Tensor,
         Bs: torch.Tensor,
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
         output_shape: list,
     ) -> torch.Tensor:
         pass
@@ -192,8 +192,8 @@ class XPUW8A16FP8LinearKernel(FP8ScaledMMLinearKernel):
 class XPUFp8BlockScaledMMKernel(Fp8BlockScaledMMLinearKernel):
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_xpu():
             return False, "XPUFp8BlockScaledMM only support on XPU"
         return True, None

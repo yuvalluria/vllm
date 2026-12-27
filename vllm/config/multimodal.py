@@ -3,7 +3,7 @@
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal, TypeAlias, TypedDict, cast, final
+from typing import Optional, Union, Any, Literal, TypeAlias, TypedDict, cast, final
 
 import torch
 from pydantic import ConfigDict, Field, field_validator, model_validator
@@ -30,24 +30,24 @@ class BaseDummyOptions:
 class VideoDummyOptions(BaseDummyOptions):
     """Options for generating dummy video data during profiling."""
 
-    num_frames: int | None = Field(None, gt=0)
-    width: int | None = Field(None, gt=0)
-    height: int | None = Field(None, gt=0)
+    num_frames: Optional[int] = Field(None, gt=0)
+    width: Optional[int] = Field(None, gt=0)
+    height: Optional[int] = Field(None, gt=0)
 
 
 @dataclass(config=ConfigDict(extra="forbid"))
 class ImageDummyOptions(BaseDummyOptions):
     """Options for generating dummy image data during profiling."""
 
-    width: int | None = Field(None, gt=0)
-    height: int | None = Field(None, gt=0)
+    width: Optional[int] = Field(None, gt=0)
+    height: Optional[int] = Field(None, gt=0)
 
 
 @dataclass(config=ConfigDict(extra="forbid"))
 class AudioDummyOptions(BaseDummyOptions):
     """Options for generating dummy audio data during profiling."""
 
-    length: int | None = Field(None, gt=0)
+    length: Optional[int] = Field(None, gt=0)
 
 
 @final
@@ -144,7 +144,7 @@ class MultiModalConfig:
 
     For example, for Phi-3-Vision:
     `{"num_crops": 4}`."""
-    mm_device_do_normalize: bool | None = True
+    mm_device_do_normalize: Optional[bool] = True
     """
     Move the do_normalize computation in the mm preprocessing to before the ViT, 
     and let the device do it, so that CPU computation can be saved.
@@ -192,7 +192,7 @@ class MultiModalConfig:
       DP (which is controlled by `--data-parallel-size`).
       This is only supported on a per-model basis and falls back to
       `"weights"` if the encoder does not support DP."""
-    mm_encoder_attn_backend: AttentionBackendEnum | None = None
+    mm_encoder_attn_backend: Optional[AttentionBackendEnum] = None
     """Optional override for the multi-modal encoder attention backend when
     using vision transformers. Accepts any value from
     `vllm.v1.attention.backends.registry.AttentionBackendEnum` (e.g. `FLASH_ATTN`)."""
@@ -201,11 +201,11 @@ class MultiModalConfig:
     enable FP8 quantization via the FlashInfer cuDNN backend. When set to
     `"fp8"` without a scale file, dynamic scaling is used automatically.
     See docs/features/quantization/fp8_vit_attn.md for details."""
-    mm_encoder_fp8_scale_path: str | None = None
+    mm_encoder_fp8_scale_path: Optional[str] = None
     """Path to a JSON file containing per-layer FP8 Q/K/V scales for ViT
     encoder attention. When provided (with `mm_encoder_attn_dtype="fp8"`),
     static scaling is used. When omitted, dynamic scaling is used."""
-    mm_encoder_fp8_scale_save_path: str | None = None
+    mm_encoder_fp8_scale_save_path: Optional[str] = None
     """When set with dynamic FP8 scaling (`mm_encoder_attn_dtype="fp8"`
     and no `mm_encoder_fp8_scale_path`), saves the calibrated scales to
     this file after the amax history buffer is full. The saved file can
@@ -224,7 +224,7 @@ class MultiModalConfig:
     This reduces engine startup time but shifts the responsibility to users for
     estimating the peak memory usage of the activation of multimodal encoder and
     embedding cache."""
-    video_pruning_rate: float | None = Field(default=None, ge=0.0, lt=1.0)
+    video_pruning_rate: Optional[float] = Field(default=None, ge=0.0, lt=1.0)
     """Fraction of video tokens to prune from each video. Value sits in range
     [0;1); pruning is enabled when it is greater than 0. The pruning algorithm
     is selected by `video_pruning_method`.
@@ -268,7 +268,7 @@ class MultiModalConfig:
     @classmethod
     def _validate_limit_per_prompt(
         cls,
-        value: dict[str, int | dict[str, int]],
+        value: dict[str, Union[int, dict][str, int]],
     ) -> MMDummyOptions:
         out: MMDummyOptions = {}
 
@@ -292,8 +292,8 @@ class MultiModalConfig:
     @field_validator("mm_encoder_attn_backend", mode="before")
     @classmethod
     def _validate_mm_encoder_attn_backend(
-        cls, value: str | AttentionBackendEnum | None
-    ) -> AttentionBackendEnum | None:
+        cls, value: Union[str, Optional][AttentionBackendEnum]
+    ) -> Optional[AttentionBackendEnum]:
         if isinstance(value, str) and value.upper() == "XFORMERS":
             raise ValueError(
                 "Attention backend 'XFORMERS' has been removed (See PR #29262 for "
@@ -353,7 +353,7 @@ class MultiModalConfig:
     @staticmethod
     def fold_mm_processor_device(
         mm_processor_kwargs: dict[str, Any] | None,
-        mm_processor_device: MMProcessorDevice | None,
+        mm_processor_device: Optional[MMProcessorDevice],
     ) -> dict[str, Any] | None:
         """Fold the `mm_processor_device` convenience flag into the kwargs.
 
@@ -387,7 +387,7 @@ class MultiModalConfig:
         )
         return {**(mm_processor_kwargs or {}), "device": device}
 
-    def get_mm_processor_device_type(self) -> str | None:
+    def get_mm_processor_device_type(self) -> Optional[str]:
         """The torch device type `mm_processor_kwargs["device"]` names.
 
         `mm_processor_kwargs` is untyped, so `device` may be any form torch
@@ -414,7 +414,7 @@ class MultiModalConfig:
                 'torch device such as "cpu", "cuda" or "cuda:0".'
             ) from None
 
-    def validate_mm_processor_device(self, ec_config: ECTransferConfig | None) -> None:
+    def validate_mm_processor_device(self, ec_config: Optional[ECTransferConfig]) -> None:
         """Check `mm_processor_kwargs["device"]` for this deployment.
 
         The only place the requested device is validated, so it runs even on a
@@ -515,7 +515,7 @@ class MultiModalConfig:
         if self.mm_device_do_normalize:
             kwargs["do_normalize"] = False
             kwargs["do_rescale"] = False
-        return kwargs | dict(inference_kwargs)
+        return Union[kwargs, dict](inference_kwargs)
 
     def use_gpu_video_backend(self) -> bool:
         """Return whether the configured video loader or codec uses the GPU."""

@@ -93,7 +93,7 @@ class SamplingStates:
 
     def get_top_k_top_p(
         self, expanded_idx_mapping: torch.Tensor, idx_mapping_np: np.ndarray
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor]]:
         do_top_k = np.any(self.top_k.np[idx_mapping_np] != self.vocab_size)
         do_top_p = np.any(self.top_p.np[idx_mapping_np] != 1.0)
         top_k = self.top_k.gpu[expanded_idx_mapping] if do_top_k else None

@@ -13,4 +13,4 @@ class LoadLoRAAdapterRequest(BaseModel):
 
 class UnloadLoRAAdapterRequest(BaseModel):
     lora_name: str
-    lora_int_id: int | None = Field(default=None)
+    lora_int_id: Optional[int] = Field(default=None)

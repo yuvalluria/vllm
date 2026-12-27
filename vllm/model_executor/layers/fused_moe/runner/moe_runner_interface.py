@@ -35,14 +35,14 @@ class MoERunnerInterface(PluggableLayer, ABC):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-        shared_experts_input: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
+        shared_experts_input: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         raise NotImplementedError
 
     @property
     @abstractmethod
-    def shared_experts(self) -> SharedExperts | None:
+    def shared_experts(self) -> Optional[SharedExperts]:
         raise NotImplementedError
 
     @property
@@ -91,22 +91,22 @@ class MoERunnerInterface(PluggableLayer, ABC):
 
     @property
     @abstractmethod
-    def expert_global_to_physical(self) -> torch.Tensor | None:
+    def expert_global_to_physical(self) -> torch.Optional[Tensor]:
         raise NotImplementedError
 
     @property
     @abstractmethod
-    def expert_physical_to_global(self) -> torch.Tensor | None:
+    def expert_physical_to_global(self) -> torch.Optional[Tensor]:
         raise NotImplementedError
 
     @property
     @abstractmethod
-    def expert_local_to_global(self) -> torch.Tensor | None:
+    def expert_local_to_global(self) -> torch.Optional[Tensor]:
         raise NotImplementedError
 
     @property
     @abstractmethod
-    def expert_map(self) -> torch.Tensor | None:
+    def expert_map(self) -> torch.Optional[Tensor]:
         raise NotImplementedError
 
     @abstractmethod

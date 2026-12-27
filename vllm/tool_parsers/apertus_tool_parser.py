@@ -114,8 +114,8 @@ class ApertusToolParser(ToolParser):
         self.streamed_args_for_tool: list[str] = []
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         """
         Adjusts the generation request to ensure special tool tokens are not skipped.
 
@@ -279,7 +279,7 @@ class ApertusToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """
         Handles streaming chunks
 
@@ -322,7 +322,7 @@ class ApertusToolParser(ToolParser):
 
     def _extract_streaming(
         self, current_text: str, delta_text: str
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """
         Core streaming logic.
         Separates visible chat text from JSON blocks and computes diffs.
@@ -340,7 +340,7 @@ class ApertusToolParser(ToolParser):
         is_inside_tools = prefix_idx > suffix_idx
 
         json_completed = False
-        json_end_idx: int | None = None
+        json_end_idx: Optional[int] = None
 
         # Check if the JSON array successfully closed implicitly
         if is_inside_tools:
@@ -490,7 +490,7 @@ class ApertusToolParser(ToolParser):
 
     def _get_tool_diff(
         self, parsed: list, index: int, is_final: bool
-    ) -> DeltaToolCall | None:
+    ) -> Optional[DeltaToolCall]:
         """
         Calculates the exact string difference to safely append new tool parameters.
 

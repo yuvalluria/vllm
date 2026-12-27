@@ -32,9 +32,9 @@ class KimiK3Processor(ProcessorMixin):
 
     def __call__(
         self,
-        text: str | list[str] | None = None,
-        images: object | list[object] | None = None,
-        return_tensors: str | TensorType | None = None,
+        text: Union[str, list][str] | None = None,
+        images: Union[object, list][object] | None = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs,
     ) -> BatchFeature:
         if images is not None:

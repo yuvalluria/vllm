@@ -291,8 +291,8 @@ class Step3VLImageProcessor(ImageProcessingMixin):
 
     def __call__(
         self,
-        images: Image.Image | list[Image.Image],
-        return_tensors: str | TensorType | None = None,
+        images: Image.Union[Image, list][Image.Image],
+        return_tensors: Union[str, Optional][TensorType] = None,
     ) -> BatchFeature:
         if not isinstance(images, list):
             images = [images]
@@ -467,9 +467,9 @@ class Step3VLProcessor(ProcessorMixin):
 
     def __call__(
         self,
-        text: str | list[str] | None = None,
-        images: Image.Image | list[Image.Image] | None = None,
-        return_tensors: str | TensorType | None = None,
+        text: Union[str, list][str] | None = None,
+        images: Image.Union[Image, list][Image.Image] | None = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
     ) -> BatchFeature:
         if images is not None:
             image_inputs = self.image_processor(

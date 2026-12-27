@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import NamedTuple
+from typing import Optional, NamedTuple
 
 import torch
 from torch import nn
@@ -75,8 +75,8 @@ class MambaMixer(MambaBase, PluggableLayer):
         rms_norm_eps: float = 1e-5,
         activation="silu",
         is_lora_enabled: bool = False,
-        model_config: ModelConfig | None = None,
-        cache_config: CacheConfig | None = None,
+        model_config: Optional[ModelConfig] = None,
+        cache_config: Optional[CacheConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -266,7 +266,7 @@ class MambaMixer(MambaBase, PluggableLayer):
         mamba_block_size = self.cache_config.mamba_block_size
         is_mamba_cache_all = self.cache_config.mamba_cache_mode == "all"
 
-        attn_metadata: AttentionMetadata | None = None
+        attn_metadata: Optional[AttentionMetadata] = None
         if attn_metadata_raw is not None:
             assert isinstance(attn_metadata_raw, dict)
             attn_metadata = attn_metadata_raw.get(self.prefix)
@@ -482,7 +482,7 @@ class MambaMixer(MambaBase, PluggableLayer):
     def mamba_type(self) -> MambaAttentionBackendEnum:
         return MambaAttentionBackendEnum.MAMBA1
 
-    def _time_proj_bias(self) -> torch.Tensor | None:
+    def _time_proj_bias(self) -> torch.Optional[Tensor]:
         if hasattr(self.dt_proj, "bias") and self.dt_proj.bias is not None:
             return self.dt_proj.bias.float()
         return None

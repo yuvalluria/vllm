@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, cast
+from typing import Optional, Any, cast
 
 import numpy as np
 import regex as re
@@ -108,9 +108,9 @@ class InklingProcessingInfo(BaseProcessingInfo):
             expected_hidden_size=self._get_expected_hidden_size(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         config = self.get_hf_config()
-        limits: dict[str, int | None] = {}
+        limits: dict[str, Optional[int]] = {}
         if inkling_vision_enabled(config):
             limits["image"] = None
         if inkling_audio_enabled(config):
@@ -161,7 +161,7 @@ class InklingDummyInputsBuilder(BaseDummyInputsBuilder[InklingProcessingInfo]):
                 width=side,
                 height=side,
                 num_images=num_images,
-                overrides=cast(ImageDummyOptions | None, image_overrides),
+                overrides=cast(Optional[ImageDummyOptions], image_overrides),
             )
         if num_audios:
             # Size the dummy at the maximum allowed audio so memory/encoder
@@ -173,7 +173,7 @@ class InklingDummyInputsBuilder(BaseDummyInputsBuilder[InklingProcessingInfo]):
             mm_data["audio"] = self._get_dummy_audios(
                 length=audio_len,
                 num_audios=num_audios,
-                overrides=cast(AudioDummyOptions | None, audio_overrides),
+                overrides=cast(Optional[AudioDummyOptions], audio_overrides),
             )
         return mm_data
 

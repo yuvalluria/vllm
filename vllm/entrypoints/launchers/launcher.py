@@ -7,7 +7,7 @@ import signal
 import socket
 from collections.abc import Generator
 from functools import partial
-from typing import Any
+from typing import Optional, Any
 
 import uvicorn
 from fastapi import FastAPI
@@ -49,7 +49,7 @@ class NoSignalServer(uvicorn.Server):
 
 async def serve_http(
     app: FastAPI,
-    sock: socket.socket | None,
+    sock: socket.Optional[socket],
     enable_ssl_refresh: bool = False,
     **uvicorn_kwargs: Any,
 ):

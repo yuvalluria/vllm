@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import cached_property
-from typing import Annotated, Literal
+from typing import Optional, Union, Annotated, Literal
 
 import torch
 import torch.nn as nn
@@ -121,7 +121,7 @@ def _get_vision_feature_select_strategy(pooling_type: str):
 
 def dual_encoder_has_text_tokens(
     has_mm_embeddings: bool,
-    is_multimodal: torch.Tensor | None,
+    is_multimodal: torch.Optional[Tensor],
 ) -> bool:
     """Whether a dual-encoder pooling batch still contains text tokens.
 
@@ -138,7 +138,7 @@ def dual_encoder_has_text_tokens(
 def merge_dual_encoder_text_and_vision(
     text_features: torch.Tensor,
     vision_embeds: torch.Tensor,
-    is_multimodal: torch.Tensor | None,
+    is_multimodal: torch.Optional[Tensor],
 ) -> torch.Tensor:
     """Restore vision embeddings on multimodal tokens after the text encoder.
 
@@ -161,7 +161,7 @@ class CLIPProcessingInfo(BaseProcessingInfo):
     def get_hf_processor(self, **kwargs: object):
         return self.ctx.get_hf_processor(CLIPProcessor, **kwargs)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": 1}
 
     def get_num_image_tokens(
@@ -299,9 +299,9 @@ class CLIPTextEmbeddings(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         position_ids: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if inputs_embeds is None:
             if input_ids is None:
@@ -363,11 +363,11 @@ class CLIPVisionEmbeddings(nn.Module):
 class CLIPAttention(nn.Module):
     def __init__(
         self,
-        config: CLIPTextConfig | CLIPVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        config: Union[CLIPTextConfig, CLIPVisionConfig],
+        quant_config: Optional[QuantizationConfig] = None,
         *,
         prefix: str = "",
-        attn_cls: type[Attention] | type[MMEncoderAttention],
+        attn_cls: Union[type[Attention], type[MMEncoderAttention]],
     ) -> None:
         super().__init__()
 
@@ -430,8 +430,8 @@ class CLIPAttention(nn.Module):
 class CLIPMLP(nn.Module):
     def __init__(
         self,
-        config: CLIPTextConfig | CLIPVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        config: Union[CLIPTextConfig, CLIPVisionConfig],
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -468,11 +468,11 @@ class CLIPMLP(nn.Module):
 class CLIPEncoderLayer(nn.Module):
     def __init__(
         self,
-        config: CLIPTextConfig | CLIPVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        config: Union[CLIPTextConfig, CLIPVisionConfig],
+        quant_config: Optional[QuantizationConfig] = None,
         *,
         prefix: str = "",
-        attn_cls: type[Attention] | type[MMEncoderAttention],
+        attn_cls: Union[type[Attention], type[MMEncoderAttention]],
     ) -> None:
         super().__init__()
 
@@ -516,12 +516,12 @@ class CLIPEncoder(nn.Module):
 
     def __init__(
         self,
-        config: CLIPTextConfig | CLIPVisionConfig,
-        quant_config: QuantizationConfig | None = None,
-        num_hidden_layers_override: int | None = None,
+        config: Union[CLIPTextConfig, CLIPVisionConfig],
+        quant_config: Optional[QuantizationConfig] = None,
+        num_hidden_layers_override: Optional[int] = None,
         *,
         prefix: str = "",
-        attn_cls: type[Attention] | type[MMEncoderAttention],
+        attn_cls: Union[type[Attention], type[MMEncoderAttention]],
     ) -> None:
         super().__init__()
 
@@ -548,7 +548,7 @@ class CLIPEncoder(nn.Module):
         self,
         inputs_embeds: torch.Tensor,
         return_all_hidden_states: bool,
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         hidden_states_pool = [inputs_embeds]
         hidden_states = inputs_embeds
 
@@ -575,7 +575,7 @@ class CLIPTextTransformer(nn.Module):
     def __init__(
         self,
         config: CLIPTextConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
         prefix: str = "",
     ) -> None:
@@ -603,9 +603,9 @@ class CLIPTextTransformer(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         position_ids: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         hidden_states = self.embeddings(
             input_ids=input_ids,
@@ -638,10 +638,10 @@ class CLIPVisionTransformer(nn.Module):
     def __init__(
         self,
         config: CLIPVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
-        num_hidden_layers_override: int | None = None,
-        require_post_norm: bool | None = None,
+        num_hidden_layers_override: Optional[int] = None,
+        require_post_norm: Optional[bool] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -678,7 +678,7 @@ class CLIPVisionTransformer(nn.Module):
             self.post_layernorm = nn.LayerNorm(embed_dim, eps=config.layer_norm_eps)
         else:
             self.post_layernorm = None
-            self.hf_to_vllm_mapper = self.hf_to_vllm_mapper | WeightsMapper(
+            self.hf_to_vllm_mapper = self.Union[hf_to_vllm_mapper, WeightsMapper](
                 orig_to_new_prefix={"post_layernorm.": None}
             )
 
@@ -695,7 +695,7 @@ class CLIPVisionTransformer(nn.Module):
         pixel_values: torch.Tensor,
         *,
         select_layers: list[int] | None = None,
-        feature_select_strategy: VisionFeatureSelectStrategy | None = None,
+        feature_select_strategy: Optional[VisionFeatureSelectStrategy] = None,
     ) -> torch.Tensor:
         hidden_states = self.embeddings(pixel_values)
         hidden_states = self.pre_layrnorm(hidden_states)
@@ -737,10 +737,10 @@ class CLIPVisionModel(nn.Module):
     def __init__(
         self,
         config: CLIPVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
-        num_hidden_layers_override: int | None = None,
-        require_post_norm: bool | None = None,
+        num_hidden_layers_override: Optional[int] = None,
+        require_post_norm: Optional[bool] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -757,7 +757,7 @@ class CLIPVisionModel(nn.Module):
         self,
         pixel_values: torch.Tensor,
         select_layers: list[int] | None = None,
-        feature_select_strategy: VisionFeatureSelectStrategy | None = None,
+        feature_select_strategy: Optional[VisionFeatureSelectStrategy] = None,
     ) -> torch.Tensor:
         return self.vision_model(
             pixel_values,
@@ -789,7 +789,7 @@ class CLIPEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
     packed_modules_mapping = {"qkv_proj": ["q_proj", "k_proj", "v_proj"]}
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return None
 
@@ -843,13 +843,13 @@ class CLIPEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
 
         # Set in embed_input_ids; consumed by forward.
         self._has_text_tokens = True
-        self._mm_token_mask: torch.Tensor | None = None
+        self._mm_token_mask: torch.Optional[Tensor] = None
 
     def get_text_features(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         position_ids: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         pooled_output = self.text_model(
             input_ids=input_ids,
@@ -864,7 +864,7 @@ class CLIPEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
     def get_image_features(
         self,
         pixel_values: torch.Tensor,
-        feature_select_strategy: VisionFeatureSelectStrategy | None = None,
+        feature_select_strategy: Optional[VisionFeatureSelectStrategy] = None,
     ) -> torch.Tensor:
         if feature_select_strategy is None:
             assert self.pooler_config.seq_pooling_type is not None
@@ -884,7 +884,7 @@ class CLIPEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> CLIPImagePixelInputs | None:
+    ) -> Optional[CLIPImagePixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         if pixel_values is None:
             return None
@@ -906,7 +906,7 @@ class CLIPEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
         input_ids: torch.Tensor,
         embed_input_ids: Callable[[torch.Tensor], torch.Tensor],
         *,
-        is_multimodal: torch.Tensor | None,
+        is_multimodal: torch.Optional[Tensor],
     ) -> torch.Tensor:
         inputs_embeds = super()._embed_text_input_ids(
             input_ids,
@@ -937,9 +937,9 @@ class CLIPEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         has_mm_embeddings = (
             multimodal_embeddings is not None and len(multimodal_embeddings) > 0
@@ -969,10 +969,10 @@ class CLIPEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> torch.Tensor:
         if intermediate_tensors is not None:

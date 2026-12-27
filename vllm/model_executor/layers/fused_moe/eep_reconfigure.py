@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from inspect import signature
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import vllm.model_executor.layers.fused_moe.modular_kernel as mk
 from vllm.model_executor.layers.fused_moe.all2all_utils import (
@@ -60,7 +60,7 @@ def _make_eep_experts(
 def make_eep_staged_quant_method(
     module: "MoERunner",
     moe_config: FusedMoEConfig,
-) -> FusedMoEMethodBase | None:
+) -> Optional[FusedMoEMethodBase]:
     quant_method = module._quant_method
     if not quant_method.supports_internal_mk:
         return None

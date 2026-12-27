@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Any
 
 from vllm.config import ModelConfig
 from vllm.entrypoints.chat_utils import ChatTemplateContentFormatOption
@@ -46,14 +46,14 @@ class OnlineDerenderer:
         model_config: ModelConfig,
         renderer: BaseRenderer,
         *,
-        request_logger: RequestLogger | None,
-        chat_template: str | None,
+        request_logger: Optional[RequestLogger],
+        chat_template: Optional[str],
         chat_template_content_format: ChatTemplateContentFormatOption,
         trust_request_chat_template: bool = False,
         enable_auto_tools: bool = False,
         exclude_tools_when_tool_choice_none: bool = False,
-        tool_parser: str | None = None,
-        reasoning_parser: str | None = None,
+        tool_parser: Optional[str] = None,
+        reasoning_parser: Optional[str] = None,
         default_chat_template_kwargs: dict[str, Any] | None = None,
         log_error_stack: bool = False,
     ) -> None:
@@ -97,14 +97,14 @@ class OnlineDerenderer:
     async def derender_chat(
         self,
         generate_response: GenerateResponse,
-        chat_request: ChatCompletionRequest | None = None,
+        chat_request: Optional[ChatCompletionRequest] = None,
     ) -> list[ChatCompletionResponseChoice]:
         return await self._derender_chat_async(generate_response, chat_request)
 
     def _derender_chat(
         self,
         generate_response: GenerateResponse,
-        chat_request: ChatCompletionRequest | None = None,
+        chat_request: Optional[ChatCompletionRequest] = None,
     ) -> list[ChatCompletionResponseChoice]:
         tokenizer = self.renderer.get_tokenizer()
         choices: list[ChatCompletionResponseChoice] = []
@@ -272,9 +272,9 @@ class OnlineDerenderer:
         self,
         model: str,
         generate_chunk: GenerateStreamResponse,
-        state: DerenderStreamState | None = None,
-        chat_request: ChatCompletionRequest | None = None,
-        prompt_tokens: int | None = None,
+        state: Optional[DerenderStreamState] = None,
+        chat_request: Optional[ChatCompletionRequest] = None,
+        prompt_tokens: Optional[int] = None,
     ) -> tuple[ChatCompletionStreamResponse, DerenderStreamState]:
         """Process one GenerateStreamResponse chunk for streaming chat derender.
 
@@ -351,7 +351,7 @@ class OnlineDerenderer:
                 )
             )
 
-        usage: UsageInfo | None = None
+        usage: Optional[UsageInfo] = None
         if generate_chunk.usage is not None:
             u = generate_chunk.usage
             pt = prompt_tokens if prompt_tokens is not None else (u.prompt_tokens or 0)
@@ -374,7 +374,7 @@ class OnlineDerenderer:
         self,
         generate_responses: list[GenerateResponse],
         prompt_tokens: list[int] | None = None,
-        completion_request: CompletionRequest | None = None,
+        completion_request: Optional[CompletionRequest] = None,
     ) -> tuple[list[CompletionResponseChoice], int, int]:
         return await self._derender_completion_async(
             generate_responses, prompt_tokens, completion_request
@@ -384,7 +384,7 @@ class OnlineDerenderer:
         self,
         generate_responses: list[GenerateResponse],
         prompt_tokens: list[int] | None = None,
-        completion_request: CompletionRequest | None = None,
+        completion_request: Optional[CompletionRequest] = None,
     ) -> tuple[list[CompletionResponseChoice], int, int]:
         n = len(generate_responses)
         prompt_tokens_list: list[int] = (
@@ -437,9 +437,9 @@ class OnlineDerenderer:
         self,
         model: str,
         generate_chunk: GenerateStreamResponse,
-        state: DerenderStreamState | None = None,
-        prompt_tokens: int | None = None,
-        completion_request: CompletionRequest | None = None,
+        state: Optional[DerenderStreamState] = None,
+        prompt_tokens: Optional[int] = None,
+        completion_request: Optional[CompletionRequest] = None,
     ) -> tuple[CompletionStreamResponse, DerenderStreamState]:
         """Process one GenerateStreamResponse chunk for streaming completions.
 
@@ -496,7 +496,7 @@ class OnlineDerenderer:
                 )
             )
 
-        usage: UsageInfo | None = None
+        usage: Optional[UsageInfo] = None
         if generate_chunk.usage is not None:
             u = generate_chunk.usage
             pt = prompt_tokens if prompt_tokens is not None else (u.prompt_tokens or 0)
@@ -516,7 +516,7 @@ class OnlineDerenderer:
         return chunk, updated_state
 
 
-def _parse_token_id_placeholder(token: str) -> int | None:
+def _parse_token_id_placeholder(token: str) -> Optional[int]:
     """Extract token ID from a 'token_id:N' placeholder string."""
     if not token.startswith("token_id:"):
         return None
@@ -618,7 +618,7 @@ def _convert_chat_logprobs_to_completion_logprobs(
         return CompletionLogProbs()
 
     tokens: list[str] = []
-    token_logprobs: list[float | None] = []
+    token_logprobs: list[Optional[float]] = []
     top_logprobs_list: list[dict[str, float] | None] = []
     text_offset: list[int] = []
 

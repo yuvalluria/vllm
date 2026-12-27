@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import copy
 from collections.abc import Mapping
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import torch
@@ -101,7 +101,7 @@ class DFlashSpeculator(DraftModelSpeculator):
             self.num_speculative_steps, dtype=torch.int32, device=device
         ).repeat(self.max_num_reqs)
 
-        self.query_cudagraph_manager: DFlashCudaGraphManager | None = None
+        self.query_cudagraph_manager: Optional[DFlashCudaGraphManager] = None
         self.draft_kv_cache_group_id: int = -1
 
     @property
@@ -239,7 +239,7 @@ class DFlashSpeculator(DraftModelSpeculator):
         num_tokens: int,
         attn_metadata: dict[str, Any] | None,
         slot_mappings: dict[str, torch.Tensor] | None,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
     ) -> torch.Tensor:
         batch_descriptor = BatchDescriptor(num_tokens=num_tokens)
@@ -265,7 +265,7 @@ class DFlashSpeculator(DraftModelSpeculator):
         num_tokens_padded: int,
         attn_metadata: dict[str, Any] | None,
         slot_mappings: dict[str, torch.Tensor] | None,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
     ) -> None:
         last_hidden_states = self._run_model(
@@ -299,10 +299,10 @@ class DFlashSpeculator(DraftModelSpeculator):
         num_tokens_padded: int,
         seq_lens_cpu_upper_bound: torch.Tensor,
         step: int,
-        num_query_per_req: int | None = None,
-        causal: bool | Mapping[int, bool] = False,
-        query_start_loc_np: np.ndarray | None = None,
-        dcp_local_seq_lens: torch.Tensor | None = None,
+        num_query_per_req: Optional[int] = None,
+        causal: Union[bool, Mapping][int, bool] = False,
+        query_start_loc_np: np.Optional[ndarray] = None,
+        dcp_local_seq_lens: torch.Optional[Tensor] = None,
     ) -> dict[str, Any] | None:
         if not self.draft_attn_layer_names:
             return None
@@ -341,7 +341,7 @@ class DFlashSpeculator(DraftModelSpeculator):
         temperature: torch.Tensor,
         # [max_num_reqs]
         seeds: torch.Tensor,
-        dp_sync: DPSyncState | None = None,
+        dp_sync: Optional[DPSyncState] = None,
         dummy_run: bool = False,
         skip_attn_for_dummy_run: bool = False,
         mm_inputs: tuple[list[torch.Tensor], torch.Tensor] | None = None,
@@ -429,7 +429,7 @@ class DFlashSpeculator(DraftModelSpeculator):
         # are placeholders, so we skip the cache write to avoid clobbering real entries.
         # Each layer uses the context slots of its own kv-cache group.
         if dummy_run:
-            context_slots: torch.Tensor | list[torch.Tensor | None] | None = None
+            context_slots: torch.Union[Tensor, list][torch.Optional[Tensor]] | None = None
         elif self._layer_group_idx is not None:
             context_slots = [
                 self._context_slot_mappings[gidx][:num_target_tokens]

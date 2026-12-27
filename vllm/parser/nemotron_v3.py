@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import dataclasses
 import functools
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from vllm.parser.qwen3 import CHATML_TURN_BOUNDARIES, Qwen3Parser, qwen3_config
 
@@ -70,7 +70,7 @@ class NemotronV3Parser(Qwen3Parser):
         self,
         events: list[SemanticEvent],
         finished: bool = False,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         delta = super()._events_to_delta(events, finished=finished)
         if delta is not None and delta.reasoning is not None:
             self._streamed_reasoning.append(delta.reasoning)
@@ -78,7 +78,7 @@ class NemotronV3Parser(Qwen3Parser):
 
     @staticmethod
     def _should_force_content(
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
     ) -> bool:
         chat_template_kwargs = getattr(request, "chat_template_kwargs", None)
         return bool(
@@ -92,8 +92,8 @@ class NemotronV3Parser(Qwen3Parser):
     def get_streaming_fallback_content(
         self,
         text: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> str | None:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Optional[str]:
         if not self._should_force_content(request):
             return None
         return "".join(self._streamed_reasoning) or None
@@ -101,8 +101,8 @@ class NemotronV3Parser(Qwen3Parser):
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         reasoning, content = super().extract_reasoning(model_output, request)
 
         if self._should_force_content(request) and (

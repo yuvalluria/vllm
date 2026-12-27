@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Generic, TypeVar, cast
+from typing import Optional, Any, Generic, TypeVar, cast
 
 import numpy as np
 
@@ -79,7 +79,7 @@ class MediaIO(ABC, Generic[_T]):
             merged.update(runtime_kwargs)
         return merged
 
-    def get_max_bytes(self) -> int | None:
+    def get_max_bytes(self) -> Optional[int]:
         """Return the maximum encoded payload size accepted by this media IO."""
         return None
 

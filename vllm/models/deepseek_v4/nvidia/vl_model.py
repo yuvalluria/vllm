@@ -53,7 +53,7 @@ def _make_deepseek_v4_vl_weights_mapper(
 ) -> WeightsMapper:
     """Text-checkpoint mapping rules re-rooted under ``language_model.``."""
     base = _make_deepseek_v4_weights_mapper(expert_dtype)
-    orig_to_new_prefix: dict[str, str | None] = {
+    orig_to_new_prefix: dict[str, Optional[str]] = {
         "layers.": "language_model.model.layers.",
         "embed.": "language_model.model.embed.",
         "norm.": "language_model.model.norm.",
@@ -98,7 +98,7 @@ class DeepseekV4ForConditionalGeneration(
     requires_raw_input_tokens = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality == "image":
             return IMAGE_PLACEHOLDER
         raise ValueError(f"Unsupported modality: {modality!r}")
@@ -116,12 +116,12 @@ class DeepseekV4ForConditionalGeneration(
             and self.multimodal_config.get_limit_per_prompt("image") > 0
         )
         with self._mark_tower_model(vllm_config, {"image"}):
-            self.vision: DeepseekV4ViT | None = None
-            self.aligner: DeepseekV4Aligner | None = None
-            self.image_start: nn.Parameter | None = None
-            self.image_end: nn.Parameter | None = None
-            self.image_newline: nn.Parameter | None = None
-            self.image_pad: nn.Parameter | None = None
+            self.vision: Optional[DeepseekV4ViT] = None
+            self.aligner: Optional[DeepseekV4Aligner] = None
+            self.image_start: nn.Optional[Parameter] = None
+            self.image_end: nn.Optional[Parameter] = None
+            self.image_newline: nn.Optional[Parameter] = None
+            self.image_pad: nn.Optional[Parameter] = None
             if image_enabled:
                 self.vision = DeepseekV4ViT(config)
                 self.aligner = DeepseekV4Aligner(config)
@@ -172,7 +172,7 @@ class DeepseekV4ForConditionalGeneration(
             expert_dtype, image_enabled
         )
 
-    def _parse_and_validate_image_input(self, **kwargs: object) -> dict | None:
+    def _parse_and_validate_image_input(self, **kwargs: object) -> Optional[dict]:
         patches = kwargs.pop("patches", None)
         if patches is None:
             return None
@@ -245,9 +245,9 @@ class DeepseekV4ForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         from vllm.model_executor.models.utils import _merge_multimodal_embeddings
 
@@ -291,14 +291,14 @@ class DeepseekV4ForConditionalGeneration(
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         intermediate_tensors=None,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         return self.language_model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def compute_logits_local(self, hidden_states: torch.Tensor) -> torch.Tensor:
@@ -307,7 +307,7 @@ class DeepseekV4ForConditionalGeneration(
     def get_expert_mapping(self) -> list[tuple[str, str, int, str]]:
         return self.language_model.get_expert_mapping()
 
-    def get_mtp_target_hidden_states(self) -> torch.Tensor | None:
+    def get_mtp_target_hidden_states(self) -> torch.Optional[Tensor]:
         """Pre-hc_head residual stream buffer for the MTP/DSpark draft model."""
         return self.language_model.get_mtp_target_hidden_states()
 

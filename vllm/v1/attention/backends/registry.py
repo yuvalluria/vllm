@@ -4,7 +4,7 @@
 
 from collections.abc import Callable
 from enum import Enum, EnumMeta
-from typing import TYPE_CHECKING, cast
+from typing import Optional, Union, TYPE_CHECKING, cast
 
 from vllm.logger import init_logger
 from vllm.utils.import_utils import resolve_obj_by_qualname
@@ -256,8 +256,8 @@ _MAMBA_ATTN_OVERRIDES: dict[MambaAttentionBackendEnum, str] = {}
 
 
 def register_backend(
-    backend: AttentionBackendEnum | MambaAttentionBackendEnum,
-    class_path: str | None = None,
+    backend: Union[AttentionBackendEnum, MambaAttentionBackendEnum],
+    class_path: Optional[str] = None,
     is_mamba: bool = False,
 ) -> Callable[[type], type]:
     """Register or override a backend implementation.

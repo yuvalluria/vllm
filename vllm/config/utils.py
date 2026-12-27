@@ -13,7 +13,7 @@ import textwrap
 from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import MISSING, field, fields, is_dataclass
 from itertools import pairwise
-from typing import TYPE_CHECKING, Any, Protocol, TypeVar, cast, get_type_hints, overload
+from typing import Optional, Union, TYPE_CHECKING, Any, Protocol, TypeVar, cast, get_type_hints, overload
 
 import torch
 from pydantic import ConfigDict
@@ -44,7 +44,7 @@ def config(cls: type[ConfigT]) -> type[ConfigT]: ...
 @overload
 @dataclass_transform(field_specifiers=(PydanticField,))
 def config(
-    *, config: ConfigDict | None = None, **kwargs: Any
+    *, config: Optional[ConfigDict] = None, **kwargs: Any
 ) -> Callable[[type[ConfigT]], type[ConfigT]]: ...
 
 
@@ -52,9 +52,9 @@ def config(
 def config(
     cls: type[ConfigT] | None = None,
     *,
-    config: ConfigDict | None = None,
+    config: Optional[ConfigDict] = None,
     **kwargs: Any,
-) -> type[ConfigT] | Callable[[type[ConfigT]], type[ConfigT]]:
+) -> Union[type[ConfigT], Callable[[type[ConfigT]]], type[ConfigT]]:
     """Decorator to create a pydantic dataclass with default config. The default config
     for the dataclass forbids extra fields.
 
@@ -130,7 +130,7 @@ def replace(dataclass_instance: ConfigT, /, **kwargs) -> ConfigT:
 def getattr_iter(
     object: object,
     names: Sequence[str],
-    default: Any | None = None,
+    default: Optional[Any] = None,
     default_factory: Callable[[], Any] | None = None,
     warn: bool = False,
 ) -> Any:
@@ -418,7 +418,7 @@ class Range:
 def handle_deprecated(
     config: ConfigT,
     old_name: str,
-    new_name_or_names: str | list[str],
+    new_name_or_names: Union[str, list][str],
     removal_version: str,
 ) -> None:
     old_val = getattr(config, old_name)
@@ -443,8 +443,8 @@ def handle_deprecated(
 def get_from_deprecated_env_if_set(
     env_name: str,
     removal_version: str,
-    field_name: str | None = None,
-) -> str | None:
+    field_name: Optional[str] = None,
+) -> Optional[str]:
     """
     Get value from deprecated environment variable with warning.
 
@@ -495,7 +495,7 @@ def set_from_deprecated_env_if_set(
 
     env_value = get_from_deprecated_env_if_set(env_name, removal_version, field_name)
     if env_value is not None:
-        field_value: str | bool | int = env_value
+        field_value: Union[str, bool] | int = env_value
         if to_bool:
             field_value = env_value.lower() in ("1", "true")
         elif to_int:

@@ -5,7 +5,7 @@
 import functools
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import torch
 
@@ -405,11 +405,11 @@ class FlashAttnPrefillBackend(MLAPrefillBackend):
         k: torch.Tensor,
         v: torch.Tensor,
         return_softmax_lse: bool = False,
-        softmax_scale: float | None = None,
-        out: torch.Tensor | None = None,
-        output_scale: torch.Tensor | None = None,
+        softmax_scale: Optional[float] = None,
+        out: torch.Optional[Tensor] = None,
+        output_scale: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         maybe_padded_v = v
         if self.requires_v_padding:
             maybe_padded_v = torch.nn.functional.pad(
@@ -459,9 +459,9 @@ class FlashAttnPrefillBackend(MLAPrefillBackend):
         k: torch.Tensor,
         v: torch.Tensor,
         return_softmax_lse: bool,
-        out: torch.Tensor | None = None,
-        output_scale: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        out: torch.Optional[Tensor] = None,
+        output_scale: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         return self._flash_attn_varlen_diff_headdims(
             q=q,
             k=k,
@@ -483,7 +483,7 @@ class FlashAttnPrefillBackend(MLAPrefillBackend):
         q: torch.Tensor,
         k: torch.Tensor,
         v: torch.Tensor,
-        out: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         return self._flash_attn_varlen_diff_headdims(
             q=q,

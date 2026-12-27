@@ -67,7 +67,7 @@ def _triton_mrope_forward(
         w_mask = (
             valid_mask & ((cos_offsets % 3) == 2) & (cos_offsets <= 3 * mrope_section_w)
         )
-        t_mask = valid_mask & ~(h_mask | w_mask)
+        t_mask = valid_mask & ~(Union[h_mask, w_mask])
     else:
         t_end = mrope_section_t
         h_end = t_end + mrope_section_h
@@ -251,7 +251,7 @@ class MRotaryEmbedding(RotaryEmbeddingBase):
         mrope_interleaved: bool = False,
         # YaRN parameters.
         *,
-        scaling_factor: float | None = None,
+        scaling_factor: Optional[float] = None,
         extrapolation_factor: float = 1,
         attn_factor: float = 1,
         beta_fast: int = 32,
@@ -302,9 +302,9 @@ class MRotaryEmbedding(RotaryEmbeddingBase):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """PyTorch-native implementation equivalent to forward().
 
         Args:
@@ -363,9 +363,9 @@ class MRotaryEmbedding(RotaryEmbeddingBase):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         assert positions.ndim == 1 or positions.ndim == 2
         assert key is not None
 
@@ -417,18 +417,18 @@ class MRotaryEmbedding(RotaryEmbeddingBase):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         return self.forward_native(positions, query, key, offsets)
 
     def forward_xpu(
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-        offsets: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+        offsets: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         return self.forward_cuda(positions, query, key, offsets)
 
     @staticmethod

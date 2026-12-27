@@ -18,7 +18,7 @@ except ImportError:
 import regex as re
 
 
-def _get_replica_id() -> str | None:
+def _get_replica_id() -> Optional[str]:
     """Get the current Ray Serve replica ID, or None if not in a Serve context."""
     if ray_serve is None:
         return None
@@ -89,9 +89,9 @@ class RayGaugeWrapper(RayPrometheusMetric):
     def __init__(
         self,
         name: str,
-        documentation: str | None = "",
+        documentation: Optional[str] = "",
         labelnames: list[str] | None = None,
-        multiprocess_mode: str | None = "",
+        multiprocess_mode: Optional[str] = "",
     ):
         # All Ray metrics are keyed by WorkerId, so multiprocess modes like
         # "mostrecent", "all", "sum" do not apply. This logic can be manually
@@ -108,7 +108,7 @@ class RayGaugeWrapper(RayPrometheusMetric):
             tag_keys=tag_keys,
         )
 
-    def set(self, value: int | float):
+    def set(self, value: Union[int, float]):
         return self.metric.set(value, tags=self._tags)
 
     def set_to_current_time(self):
@@ -123,7 +123,7 @@ class RayCounterWrapper(RayPrometheusMetric):
     def __init__(
         self,
         name: str,
-        documentation: str | None = "",
+        documentation: Optional[str] = "",
         labelnames: list[str] | None = None,
     ):
         super().__init__()
@@ -135,7 +135,7 @@ class RayCounterWrapper(RayPrometheusMetric):
             tag_keys=tag_keys,
         )
 
-    def inc(self, value: int | float = 1.0):
+    def inc(self, value: Union[int, float] = 1.0):
         if value == 0:
             return
         return self.metric.inc(value, tags=self._tags)
@@ -148,7 +148,7 @@ class RayHistogramWrapper(RayPrometheusMetric):
     def __init__(
         self,
         name: str,
-        documentation: str | None = "",
+        documentation: Optional[str] = "",
         labelnames: list[str] | None = None,
         buckets: list[float] | None = None,
     ):
@@ -164,7 +164,7 @@ class RayHistogramWrapper(RayPrometheusMetric):
             boundaries=boundaries,
         )
 
-    def observe(self, value: int | float):
+    def observe(self, value: Union[int, float]):
         return self.metric.observe(value, tags=self._tags)
 
 

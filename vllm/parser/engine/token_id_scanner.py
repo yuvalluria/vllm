@@ -25,7 +25,7 @@ class PreLexedTerminal:
     text: str
 
 
-LexerInput = TextChunk | PreLexedTerminal
+LexerInput = Union[TextChunk, PreLexedTerminal]
 
 
 class TokenIDScanner:

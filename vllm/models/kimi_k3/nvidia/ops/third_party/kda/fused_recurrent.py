@@ -94,8 +94,8 @@ def _fused_kda_gate_beta(
     raw_g: torch.Tensor,
     raw_beta: torch.Tensor,
     A_log: torch.Tensor,
-    dt_bias: torch.Tensor | None,
-    lower_bound: float | None,
+    dt_bias: torch.Optional[Tensor],
+    lower_bound: Optional[float],
 ) -> tuple[torch.Tensor, torch.Tensor]:
     B, T, H, D = raw_g.shape
     assert B == 1
@@ -321,19 +321,19 @@ def fused_recurrent_kda_fwd(
     v: torch.Tensor,
     g: torch.Tensor,
     beta: torch.Tensor,
-    scale: float | None = None,
-    initial_state: torch.Tensor | None = None,
+    scale: Optional[float] = None,
+    initial_state: torch.Optional[Tensor] = None,
     inplace_final_state: bool = True,
-    cu_seqlens: torch.Tensor | None = None,
-    ssm_state_indices: torch.Tensor | None = None,
-    num_accepted_tokens: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    ssm_state_indices: torch.Optional[Tensor] = None,
+    num_accepted_tokens: torch.Optional[Tensor] = None,
     use_qk_l2norm_in_kernel: bool = True,
-    A_log: torch.Tensor | None = None,
-    dt_bias: torch.Tensor | None = None,
-    lower_bound: float | None = None,
+    A_log: torch.Optional[Tensor] = None,
+    dt_bias: torch.Optional[Tensor] = None,
+    lower_bound: Optional[float] = None,
     use_gate_in_kernel: bool = False,
     use_beta_sigmoid_in_kernel: bool = False,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Launch recurrent KDA with dense inner dimensions and row strides."""
     B, T, H, K = q.shape
@@ -433,14 +433,14 @@ def fused_recurrent_kda(
     raw_g: torch.Tensor,
     raw_beta: torch.Tensor,
     A_log: torch.Tensor,
-    dt_bias: torch.Tensor | None,
-    lower_bound: float | None,
+    dt_bias: torch.Optional[Tensor],
+    lower_bound: Optional[float],
     initial_state: torch.Tensor,
     cu_seqlens: torch.Tensor,
     ssm_state_indices: torch.Tensor,
-    num_accepted_tokens: torch.Tensor | None = None,
-    out: torch.Tensor | None = None,
-    fuse_gate: bool | None = None,
+    num_accepted_tokens: torch.Optional[Tensor] = None,
+    out: torch.Optional[Tensor] = None,
+    fuse_gate: Optional[bool] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Run recurrent KDA from raw gate and beta inputs.
 
@@ -587,11 +587,11 @@ def fused_recurrent_kda_packed_decode(
     raw_beta: torch.Tensor,
     A_log: torch.Tensor,
     dt_bias: torch.Tensor,
-    lower_bound: float | None,
+    lower_bound: Optional[float],
     initial_state: torch.Tensor,
     state_indices: torch.Tensor,
-    scale: float | None = None,
-    out: torch.Tensor | None = None,
+    scale: Optional[float] = None,
+    out: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Run one-token KDA decode directly from packed post-conv QKV."""
     if mixed_qkv.ndim != 2 or mixed_qkv.stride(-1) != 1:

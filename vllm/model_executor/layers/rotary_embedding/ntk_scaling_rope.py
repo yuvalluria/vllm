@@ -20,7 +20,7 @@ class NTKScalingRotaryEmbedding(RotaryEmbedding):
         is_neox_style: bool,
         scaling_factor: float,
         dtype: torch.dtype,
-        mixed_b: float | None = None,
+        mixed_b: Optional[float] = None,
     ) -> None:
         self.scaling_factor = scaling_factor
         self.mixed_b = mixed_b

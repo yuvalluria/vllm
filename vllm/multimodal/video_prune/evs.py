@@ -37,7 +37,7 @@ def compute_retained_tokens_count(
 
 def compute_retention_mask(
     video_embeds: torch.Tensor,
-    video_size_thw: torch.LongTensor | tuple[int, int, int],
+    video_size_thw: torch.Union[LongTensor, tuple][int, int, int],
     spatial_merge_size: int,
     q: float,
 ) -> torch.Tensor:
@@ -214,7 +214,7 @@ def recompute_mrope_positions(
 
     image_mask = input_ids.eq(image_token_id)
     video_mask = input_ids.eq(video_token_id)
-    media_mask = image_mask | video_mask
+    media_mask = Union[image_mask, video_mask]
     text_mask = ~media_mask
 
     # Early exit: no media in this chunk
@@ -266,7 +266,7 @@ def recompute_mrope_positions(
             # If we have encountered some vision start indexes,
             # then we should check the condition:
             # | --- prefill 1 ------| ---- prefill 2 ----- |
-            # | TTTTTTTTTSVVVVVVVVVV|VVVVVVTTTTTTTTTTTTTTTT|
+            # | Union[TTTTTTTTTSVVVVVVVVVV, VVVVVVTTTTTTTTTTTTTTTT]|
             last_vision_start_token = seen_vision_start_indices[-1]
             seem_mm_tokens_before_last_vision_start = torch.count_nonzero(
                 media_mask[:last_vision_start_token]

@@ -224,7 +224,7 @@ def _deepgemm_fp8_gemm_nt_warmup(
     w: torch.Tensor,
     ws: torch.Tensor,
     max_tokens: int,
-    pbar: tqdm | None = None,
+    pbar: Optional[tqdm] = None,
 ):
     if w.size() in FP8_GEMM_NT_WARMUP_CACHE:
         return
@@ -318,7 +318,7 @@ def _deepgemm_grouped_fp8_gemm_nt_contiguous_warmup(
     w2_scale: torch.Tensor,
     num_topk: int,
     max_tokens: int,
-    pbar: tqdm | None = None,
+    pbar: Optional[tqdm] = None,
 ):
     if (
         w1.size() in GROUPED_FP8_GEMM_NT_CONTIGUOUS_WARMUP_CACHE
@@ -359,7 +359,7 @@ def _deepgemm_grouped_fp8_gemm_nt_contiguous_warmup(
 
 
 def deepgemm_fp8_gemm_nt_warmup(
-    model: torch.nn.Module, max_tokens: int, pbar: tqdm | None = None
+    model: torch.nn.Module, max_tokens: int, pbar: Optional[tqdm] = None
 ):
     dg_modules = [m for m in model.modules() if _fp8_linear_may_use_deep_gemm(m)]
 
@@ -369,7 +369,7 @@ def deepgemm_fp8_gemm_nt_warmup(
 
 
 def deepgemm_grouped_fp8_gemm_nt_contiguous_warmup(
-    model: torch.nn.Module, max_tokens: int, pbar: tqdm | None = None
+    model: torch.nn.Module, max_tokens: int, pbar: Optional[tqdm] = None
 ):
     dg_modules = [
         m for m in model.modules() if _fused_moe_grouped_gemm_may_use_deep_gemm(m)

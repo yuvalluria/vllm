@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Iterable, Iterator
 from itertools import chain
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.v1.sample.logits_processor.interface import (
     AddedRequest,
@@ -92,14 +92,14 @@ class BatchUpdateBuilder:
     def has_removed(self) -> bool:
         return bool(self._removed)
 
-    def peek_removed(self) -> int | None:
+    def peek_removed(self) -> Optional[int]:
         """Return lowest removed request index"""
         if self.has_removed():
             self._ensure_removed_sorted()
             return self._removed[-1]
         return None
 
-    def pop_removed(self) -> int | None:
+    def pop_removed(self) -> Optional[int]:
         """Pop lowest removed request index"""
         if self.has_removed():
             self._ensure_removed_sorted()
@@ -116,7 +116,7 @@ class BatchUpdateBuilder:
         self.batch_changed = False
         return batch_changed
 
-    def get_and_reset(self, batch_size: int) -> BatchUpdate | None:
+    def get_and_reset(self, batch_size: int) -> Optional[BatchUpdate]:
         """Generate a logitsprocs batch update data structure and reset
         internal batch update builder state.
 

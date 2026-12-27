@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from enum import IntEnum
-from typing import TYPE_CHECKING, Literal
+from typing import Optional, Union, TYPE_CHECKING, Literal
 
 import torch
 
@@ -71,7 +71,7 @@ def create_fp4_output_tensors(
     n: int,
     device: torch.device,
     is_sf_swizzled_layout: bool,
-    padded_n: int | None = None,
+    padded_n: Optional[int] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """
     Allocate both output tensors for scaled_fp4_quant:
@@ -114,14 +114,14 @@ def paged_attention_rocm(
     scale: float,
     block_tables: torch.Tensor,
     seq_lens: torch.Tensor,
-    query_start_loc: torch.Tensor | None,
+    query_start_loc: torch.Optional[Tensor],
     block_size: int,
     max_seq_len: int,
-    alibi_slopes: torch.Tensor | None,
+    alibi_slopes: torch.Optional[Tensor],
     kv_cache_dtype: str,
     k_scale: torch.Tensor,
     v_scale: torch.Tensor,
-    fp8_out_scale: torch.Tensor | None = None,
+    fp8_out_scale: torch.Optional[Tensor] = None,
     mfma_type: str = "fp8" if envs.VLLM_ROCM_FP8_MFMA_PAGE_ATTN else "f16",
 ) -> None:
     torch.ops._rocm_C.paged_attention(
@@ -191,9 +191,9 @@ def merge_attn_states(
     prefix_lse: torch.Tensor,
     suffix_output: torch.Tensor,
     suffix_lse: torch.Tensor,
-    output_lse: torch.Tensor | None = None,
-    prefill_tokens_with_context: int | None = None,
-    output_scale: torch.Tensor | None = None,
+    output_lse: torch.Optional[Tensor] = None,
+    prefill_tokens_with_context: Optional[int] = None,
+    output_scale: torch.Optional[Tensor] = None,
 ) -> None:
     torch.ops._C.merge_attn_states(
         output,
@@ -211,7 +211,7 @@ def merge_attn_states(
 def rotary_embedding(
     positions: torch.Tensor,
     query: torch.Tensor,
-    key: torch.Tensor | None,
+    key: torch.Optional[Tensor],
     head_size: int,
     cos_sin_cache: torch.Tensor,
     is_neox: bool,
@@ -239,7 +239,7 @@ def rotary_embedding(
 def rms_norm(
     out: torch.Tensor,
     input: torch.Tensor,
-    weight: torch.Tensor | None,
+    weight: torch.Optional[Tensor],
     epsilon: float,
 ) -> None:
     torch.ops._C.rms_norm(out, input, weight, epsilon)
@@ -322,7 +322,7 @@ def ngram_compute_n_gram_ids(
 def fused_add_rms_norm(
     input: torch.Tensor,
     residual: torch.Tensor,
-    weight: torch.Tensor | None,
+    weight: torch.Optional[Tensor],
     epsilon: float,
 ) -> None:
     # Note: this func is batch invariant
@@ -369,7 +369,7 @@ def apply_repetition_penalties_torch(
         1, logits.size(1)
     )
     # If token appears in prompt or output, apply, otherwise use 1.0 for no-op.
-    penalties = torch.where(prompt_mask | output_mask, repetition_penalties, 1.0)
+    penalties = torch.where(Union[prompt_mask, output_mask], repetition_penalties, 1.0)
     # If logits are positive, divide by penalty, otherwise multiply by penalty.
     scaling = torch.where(logits > 0, 1.0 / penalties, penalties)
     logits *= scaling
@@ -416,8 +416,8 @@ def rms_norm_dynamic_per_token_quant(
     weight: torch.Tensor,
     epsilon: float,
     quant_dtype: torch.dtype,
-    scale_ub: torch.Tensor | None = None,
-    residual: torch.Tensor | None = None,
+    scale_ub: torch.Optional[Tensor] = None,
+    residual: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     output = torch.empty(input.shape, dtype=quant_dtype, device=input.device)
     scales = torch.empty(
@@ -437,8 +437,8 @@ def rms_norm_per_block_quant(
     epsilon: float,
     quant_dtype: torch.dtype,
     group_size: list[int],
-    scale_ub: torch.Tensor | None = None,
-    residual: torch.Tensor | None = None,
+    scale_ub: torch.Optional[Tensor] = None,
+    residual: torch.Optional[Tensor] = None,
     is_scale_transposed: bool = False,
     tma_alignment: int = 0,
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -494,7 +494,7 @@ def silu_and_mul_per_block_quant(
     input: torch.Tensor,
     group_size: int,  # Changed from list[int]
     quant_dtype: torch.dtype,
-    scale_ub: torch.Tensor | None = None,
+    scale_ub: torch.Optional[Tensor] = None,
     is_scale_transposed: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     assert input.ndim == 2, f"input must be 2D [batch, hidden*2], got {input.shape}"
@@ -730,7 +730,7 @@ if hasattr(torch.ops._C, "allspark_w8a16_gemm"):
         a: torch.Tensor,
         b_qweight: torch.Tensor,
         b_scales: torch.Tensor,
-        b_qzeros: torch.Tensor | None,
+        b_qzeros: torch.Optional[Tensor],
         n: torch.SymInt,
         group_size: torch.SymInt,
         sm_count: torch.SymInt,
@@ -785,7 +785,7 @@ def cutlass_scaled_mm(
     scale_a: torch.Tensor,
     scale_b: torch.Tensor,
     out_dtype: torch.dtype,
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """
     `cutlass_scaled_mm` implements a fused version of
@@ -837,8 +837,8 @@ def cutlass_scaled_mm_azp(
     scale_b: torch.Tensor,
     out_dtype: torch.dtype,
     azp_adj: torch.Tensor,
-    azp: torch.Tensor | None = None,
-    bias: torch.Tensor | None = None,
+    azp: torch.Optional[Tensor] = None,
+    bias: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """
     Args:
@@ -880,7 +880,7 @@ def get_cutlass_moe_mm_data(
     num_experts: int,
     n: int,
     k: int,
-    blockscale_offsets: torch.Tensor | None = None,
+    blockscale_offsets: torch.Optional[Tensor] = None,
     is_gated: bool = True,
 ):
     """
@@ -1213,7 +1213,7 @@ def awq_marlin_moe_repack(
 
 def marlin_int4_fp8_preprocess(
     qweight: torch.Tensor,
-    qzeros_or_none: torch.Tensor | None = None,
+    qzeros_or_none: torch.Optional[Tensor] = None,
     inplace: bool = False,
 ):
     return torch.ops._C.marlin_int4_fp8_preprocess(qweight, qzeros_or_none, inplace)
@@ -1221,13 +1221,13 @@ def marlin_int4_fp8_preprocess(
 
 def marlin_gemm(
     a: torch.Tensor,
-    c: torch.Tensor | None,
+    c: torch.Optional[Tensor],
     b_q_weight: torch.Tensor,
-    b_bias: torch.Tensor | None,
+    b_bias: torch.Optional[Tensor],
     b_scales: torch.Tensor,
-    a_scales: torch.Tensor | None,
-    global_scale: torch.Tensor | None,
-    b_zeros: torch.Tensor | None,
+    a_scales: torch.Optional[Tensor],
+    global_scale: torch.Optional[Tensor],
+    b_zeros: torch.Optional[Tensor],
     workspace: torch.Tensor,
     b_q_type: ScalarType,
     size_m: int,
@@ -1262,13 +1262,13 @@ if hasattr(torch.ops._C, "marlin_gemm"):
     @register_fake("_C::marlin_gemm")
     def _marlin_gemm_fake(
         a: torch.Tensor,
-        c: torch.Tensor | None,
+        c: torch.Optional[Tensor],
         b_q_weight: torch.Tensor,
-        b_bias: torch.Tensor | None,
+        b_bias: torch.Optional[Tensor],
         b_scales: torch.Tensor,
-        a_scales: torch.Tensor | None,
-        global_scale: torch.Tensor | None,
-        b_zeros: torch.Tensor | None,
+        a_scales: torch.Optional[Tensor],
+        global_scale: torch.Optional[Tensor],
+        b_zeros: torch.Optional[Tensor],
         workspace: torch.Tensor,
         b_q_type_id: int,
         size_m: torch.SymInt,
@@ -1288,11 +1288,11 @@ if hasattr(torch.ops._C, "marlin_gemm"):
 def machete_supported_schedules(
     a_type: torch.dtype,
     b_type: ScalarType,
-    group_scales_type: torch.dtype | None,
-    group_zeros_type: torch.dtype | None = None,
-    channel_scales_type: torch.dtype | None = None,
-    token_scales_type: torch.dtype | None = None,
-    out_type: torch.dtype | None = None,
+    group_scales_type: torch.Optional[dtype],
+    group_zeros_type: torch.Optional[dtype] = None,
+    channel_scales_type: torch.Optional[dtype] = None,
+    token_scales_type: torch.Optional[dtype] = None,
+    out_type: torch.Optional[dtype] = None,
 ) -> list[str]:
     return torch.ops._C.machete_supported_schedules(
         a_type,
@@ -1310,13 +1310,13 @@ def machete_mm(
     # b_q Should be the tensor returned by machete_prepack_B
     b_q: torch.Tensor,
     b_type: ScalarType,
-    out_type: torch.dtype | None = None,
-    b_group_scales: torch.Tensor | None = None,
-    b_group_zeros: torch.Tensor | None = None,
-    b_group_size: int | None = None,
-    b_channel_scales: torch.Tensor | None = None,
-    a_token_scales: torch.Tensor | None = None,
-    schedule: str | None = None,
+    out_type: torch.Optional[dtype] = None,
+    b_group_scales: torch.Optional[Tensor] = None,
+    b_group_zeros: torch.Optional[Tensor] = None,
+    b_group_size: Optional[int] = None,
+    b_channel_scales: torch.Optional[Tensor] = None,
+    a_token_scales: torch.Optional[Tensor] = None,
+    schedule: Optional[str] = None,
 ) -> torch.Tensor:
     return torch.ops._C.machete_mm(
         a,
@@ -1340,13 +1340,13 @@ if hasattr(torch.ops._C, "machete_mm"):
         # b_q Should be the tensor returned by machete_prepack_B
         b_q: torch.Tensor,
         b_type: ScalarType,
-        out_type: torch.dtype | None = None,
-        b_group_scales: torch.Tensor | None = None,
-        b_group_zeros: torch.Tensor | None = None,
-        b_group_size: int | None = None,
-        b_channel_scales: torch.Tensor | None = None,
-        a_token_scales: torch.Tensor | None = None,
-        schedule: str | None = None,
+        out_type: torch.Optional[dtype] = None,
+        b_group_scales: torch.Optional[Tensor] = None,
+        b_group_zeros: torch.Optional[Tensor] = None,
+        b_group_size: Optional[int] = None,
+        b_channel_scales: torch.Optional[Tensor] = None,
+        a_token_scales: torch.Optional[Tensor] = None,
+        schedule: Optional[str] = None,
     ) -> torch.Tensor:
         m = a.size(0)
         n = b_q.size(1)
@@ -1357,7 +1357,7 @@ def machete_prepack_B(
     b_q_weight: torch.Tensor,
     a_type: torch.dtype,
     b_type: ScalarType,
-    group_scales_type: torch.dtype | None,
+    group_scales_type: torch.Optional[dtype],
 ) -> torch.Tensor:
     return torch.ops._C.machete_prepack_B(
         b_q_weight, a_type, b_type.id, group_scales_type
@@ -1371,7 +1371,7 @@ if hasattr(torch.ops._C, "machete_prepack_B"):
         b_q_weight: torch.Tensor,
         a_type: torch.dtype,
         b_type: ScalarType,
-        group_scales_type: torch.dtype | None,
+        group_scales_type: torch.Optional[dtype],
     ) -> torch.Tensor:
         return torch.empty_like(b_q_weight, memory_format=torch.contiguous_format)
 
@@ -1385,8 +1385,8 @@ def cutlass_w4a8_mm(
     b_group_size: int,
     b_channel_scales: torch.Tensor,
     a_token_scales: torch.Tensor,
-    out_type: torch.dtype | None = None,
-    maybe_schedule: str | None = None,
+    out_type: torch.Optional[dtype] = None,
+    maybe_schedule: Optional[str] = None,
 ) -> torch.Tensor:
     return torch.ops._C.cutlass_w4a8_mm(
         a,
@@ -1411,8 +1411,8 @@ if hasattr(torch.ops._C, "cutlass_w4a8_mm"):
         b_group_size: int,
         b_channel_scales: torch.Tensor,
         a_token_scales: torch.Tensor,
-        out_type: torch.dtype | None = None,
-        maybe_schedule: str | None = None,
+        out_type: torch.Optional[dtype] = None,
+        maybe_schedule: Optional[str] = None,
     ) -> torch.Tensor:
         m = a.size(0)
         n = b_q.size(1)
@@ -1456,7 +1456,7 @@ def cutlass_w4a8_moe_mm(
     b_strides: torch.Tensor,
     c_strides: torch.Tensor,
     group_scale_strides: torch.Tensor,
-    maybe_schedule: str | None = None,
+    maybe_schedule: Optional[str] = None,
 ) -> None:
     """
     Executes the CUTLASS-based fused-MoE grouped matrix multiplication for the
@@ -1527,7 +1527,7 @@ def scaled_fp4_quant(
     input_global_scale: torch.Tensor,
     is_sf_swizzled_layout: bool = True,
     backend: str = "none",
-    padded_n: int | None = None,
+    padded_n: Optional[int] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """
     Quantize input tensor to FP4 and return quantized tensor and scale.
@@ -1833,11 +1833,11 @@ def silu_and_mul_mxfp4_experts_quant(
 # fp8
 def scaled_fp8_quant(
     input: torch.Tensor,
-    scale: torch.Tensor | None = None,
-    num_token_padding: int | None = None,
-    scale_ub: torch.Tensor | None = None,
+    scale: torch.Optional[Tensor] = None,
+    num_token_padding: Optional[int] = None,
+    scale_ub: torch.Optional[Tensor] = None,
     use_per_token_if_dynamic: bool = False,
-    output: torch.Tensor | None = None,
+    output: torch.Optional[Tensor] = None,
     group_shape: tuple[int, int] | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """
@@ -1904,7 +1904,7 @@ def scaled_fp8_quant(
 def allspark_repack_weight(
     qweight: torch.Tensor,
     scale: torch.Tensor,
-    zero_point: torch.Tensor | None = None,
+    zero_point: torch.Optional[Tensor] = None,
     has_zp: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """
@@ -1920,7 +1920,7 @@ def allspark_repack_weight(
             if use asymmetric quantization, has_zp = True.
 
     Returns:
-        tuple[torch.Tensor, torch.Tensor, torch.Tensor | None] :
+        tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]] :
             rearranged weight, scale, and optionally zero_point.
     """
     K = qweight.shape[0]
@@ -1960,7 +1960,7 @@ def allspark_w8a16_gemm(
     a: torch.Tensor,
     b_qweight: torch.Tensor,
     b_scales: torch.Tensor,
-    b_qzeros: torch.Tensor | None,
+    b_qzeros: torch.Optional[Tensor],
     n: int,
     group_size: int,
     sm_count: int,
@@ -1987,10 +1987,10 @@ def allspark_w8a16_gemm(
 # int8
 def scaled_int8_quant(
     input: torch.Tensor,
-    scale: torch.Tensor | None = None,
-    azp: torch.Tensor | None = None,
+    scale: torch.Optional[Tensor] = None,
+    azp: torch.Optional[Tensor] = None,
     symmetric: bool = True,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
     """
     Quantize the input tensor to int8 and return the quantized tensor and scale, and maybe azp.
 
@@ -2049,21 +2049,21 @@ def selective_scan_fwd(
     A: torch.Tensor,
     B: torch.Tensor,
     C: torch.Tensor,
-    D_: torch.Tensor | None,
-    z_: torch.Tensor | None,
-    delta_bias_: torch.Tensor | None,
+    D_: torch.Optional[Tensor],
+    z_: torch.Optional[Tensor],
+    delta_bias_: torch.Optional[Tensor],
     delta_softplus: bool,
-    query_start_loc: torch.Tensor | None,
-    cache_indices: torch.Tensor | None,
-    has_initial_state: torch.Tensor | None,
+    query_start_loc: torch.Optional[Tensor],
+    cache_indices: torch.Optional[Tensor],
+    has_initial_state: torch.Optional[Tensor],
     ssm_states: torch.Tensor,
     null_block_id: int,
     block_size: int = 1024,
-    block_idx_first_scheduled_token: torch.Tensor | None = None,
-    block_idx_last_scheduled_token: torch.Tensor | None = None,
-    initial_state_idx: torch.Tensor | None = None,
-    cu_chunk_seqlen: torch.Tensor | None = None,
-    last_chunk_indices: torch.Tensor | None = None,
+    block_idx_first_scheduled_token: torch.Optional[Tensor] = None,
+    block_idx_last_scheduled_token: torch.Optional[Tensor] = None,
+    initial_state_idx: torch.Optional[Tensor] = None,
+    cu_chunk_seqlen: torch.Optional[Tensor] = None,
+    last_chunk_indices: torch.Optional[Tensor] = None,
 ):
     torch.ops._C.selective_scan_fwd(
         u,
@@ -2093,10 +2093,10 @@ def causal_conv1d_update_cpu_vec(
     x: torch.Tensor,
     conv_state: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None = None,
-    activation: str | None = None,
-    conv_state_indices: torch.Tensor | None = None,
-    query_start_loc: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
+    activation: Optional[str] = None,
+    conv_state_indices: torch.Optional[Tensor] = None,
+    query_start_loc: torch.Optional[Tensor] = None,
     pad_slot_id: int = 0,
 ) -> torch.Tensor:
     return torch.ops._C.causal_conv1d_update_cpu_vec(
@@ -2118,16 +2118,16 @@ def selective_state_update_cpu(
     A: torch.Tensor,
     B: torch.Tensor,
     C: torch.Tensor,
-    D: torch.Tensor | None,
-    z: torch.Tensor | None,
-    dt_bias: torch.Tensor | None,
+    D: torch.Optional[Tensor],
+    z: torch.Optional[Tensor],
+    dt_bias: torch.Optional[Tensor],
     dt_softplus: bool,
-    state_batch_indices: torch.Tensor | None,
-    dst_state_batch_indices: torch.Tensor | None,
+    state_batch_indices: torch.Optional[Tensor],
+    dst_state_batch_indices: torch.Optional[Tensor],
     null_block_id: int,
     out: torch.Tensor,
-    num_accepted_tokens: torch.Tensor | None,
-    cu_seqlens: torch.Tensor | None,
+    num_accepted_tokens: torch.Optional[Tensor],
+    cu_seqlens: torch.Optional[Tensor],
 ):
     torch.ops._C.selective_state_update_cpu(
         state,
@@ -2157,8 +2157,8 @@ def mamba_chunk_scan_fwd_cpu(
     A: torch.Tensor,
     B: torch.Tensor,
     C: torch.Tensor,
-    D: torch.Tensor | None,
-    z: torch.Tensor | None,
+    D: torch.Optional[Tensor],
+    z: torch.Optional[Tensor],
     cu_seqlens: torch.Tensor,
 ) -> None:
     """Prefill SSM scan kernel. out and final_states are written in-place."""
@@ -2193,8 +2193,8 @@ def wvSplitK_int4_g(
     scale: torch.Tensor,
     cu_count: int,
     group_size: int,
-    zero_points: torch.Tensor | None = None,
-    bias: torch.Tensor | None = None,
+    zero_points: torch.Optional[Tensor] = None,
+    bias: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     # NOTE: the kernel is weight-major; `weight` is the packed int4 operand
     # (in_a, [out_features, K/2]) and `activation` is in_b ([num_tokens, K]).
@@ -2210,8 +2210,8 @@ if hasattr(torch.ops, "_rocm_C") and hasattr(torch.ops._rocm_C, "wvSplitK_int4_g
         in_a: torch.Tensor,  # packed int4 weight [out_features, K/2]
         in_b: torch.Tensor,  # activation [num_tokens, K]
         in_scale: torch.Tensor,
-        in_zero_points: torch.Tensor | None,
-        in_bias: torch.Tensor | None,
+        in_zero_points: torch.Optional[Tensor],
+        in_bias: torch.Optional[Tensor],
         CuCount: int,
         group_size: int,
     ) -> torch.Tensor:
@@ -2247,8 +2247,8 @@ def wvSplitKQ(
 def moe_sum(
     input: torch.Tensor,
     output: torch.Tensor,
-    topk_ids: torch.Tensor | None = None,
-    expert_map: torch.Tensor | None = None,
+    topk_ids: torch.Optional[Tensor] = None,
+    expert_map: torch.Optional[Tensor] = None,
 ):
     torch.ops._moe_C.moe_sum(input, output, topk_ids, expert_map)
 
@@ -2260,7 +2260,7 @@ def moe_align_block_size(
     sorted_token_ids: torch.Tensor,
     experts_ids: torch.Tensor,
     num_tokens_post_pad: torch.Tensor,
-    expert_map: torch.Tensor | None = None,
+    expert_map: torch.Optional[Tensor] = None,
 ) -> None:
     torch.ops._moe_C.moe_align_block_size(
         topk_ids,
@@ -2304,7 +2304,7 @@ def moe_lora_align_block_size(
     num_tokens_post_pad: torch.Tensor,
     adapter_enabled: torch.Tensor,
     lora_ids: torch.Tensor,
-    expert_map: torch.Tensor | None = None,
+    expert_map: torch.Optional[Tensor] = None,
 ) -> None:
     torch.ops._moe_C.moe_lora_align_block_size(
         topk_ids,
@@ -2328,8 +2328,8 @@ def moe_wna16_gemm(
     output: torch.Tensor,
     b_qweight: torch.Tensor,
     b_scales: torch.Tensor,
-    b_qzeros: torch.Tensor | None,
-    topk_weights: torch.Tensor | None,
+    b_qzeros: torch.Optional[Tensor],
+    topk_weights: torch.Optional[Tensor],
     sorted_token_ids: torch.Tensor,
     experts_ids: torch.Tensor,
     num_tokens_post_pad: torch.Tensor,
@@ -2381,8 +2381,8 @@ def topk_softmax(
     token_expert_indices: torch.Tensor,
     gating_output: torch.Tensor,
     renormalize: bool = False,
-    e_score_correction_bias: torch.Tensor | None = None,
-    is_padding: torch.Tensor | None = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
+    is_padding: torch.Optional[Tensor] = None,
 ) -> None:
     torch.ops._moe_C.topk_softmax(
         topk_weights,
@@ -2401,9 +2401,9 @@ def topk_sigmoid(
     token_expert_indices: torch.Tensor,
     gating_output: torch.Tensor,
     renormalize: bool = False,
-    e_score_correction_bias: torch.Tensor | None = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
     routed_scaling_factor: float = 1.0,
-    is_padding: torch.Tensor | None = None,
+    is_padding: torch.Optional[Tensor] = None,
 ) -> None:
     torch.ops._moe_C.topk_sigmoid(
         topk_weights,
@@ -2424,11 +2424,11 @@ def topk_hash_softplus_sqrt(
     gating_output: torch.Tensor,
     renormalize: bool = False,
     routed_scaling_factor: float = 1.0,
-    e_score_correction_bias: torch.Tensor | None = None,
-    input_tokens: torch.Tensor | None = None,
-    hash_indices_table: torch.Tensor | None = None,
-    is_padding: torch.Tensor | None = None,
-    bias_vl: torch.Tensor | None = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
+    input_tokens: torch.Optional[Tensor] = None,
+    hash_indices_table: torch.Optional[Tensor] = None,
+    is_padding: torch.Optional[Tensor] = None,
+    bias_vl: torch.Optional[Tensor] = None,
     image_sentinel_lo: int = 0,
 ) -> None:
     torch.ops._moe_C.topk_softplus_sqrt(
@@ -2508,13 +2508,13 @@ if hasattr(torch.ops, "_moe_C") and hasattr(torch.ops._moe_C, "grouped_topk"):
 
 def moe_wna16_marlin_gemm(
     input: torch.Tensor,
-    output: torch.Tensor | None,
+    output: torch.Optional[Tensor],
     b_qweight: torch.Tensor,
-    b_bias: torch.Tensor | None,
+    b_bias: torch.Optional[Tensor],
     b_scales: torch.Tensor,
-    a_scales: torch.Tensor | None,
-    global_scale: torch.Tensor | None,
-    b_qzeros: torch.Tensor | None,
+    a_scales: torch.Optional[Tensor],
+    global_scale: torch.Optional[Tensor],
+    b_qzeros: torch.Optional[Tensor],
     workspace: torch.Tensor,
     sorted_token_ids: torch.Tensor,
     expert_ids: torch.Tensor,
@@ -2569,13 +2569,13 @@ if hasattr(torch.ops, "_moe_C") and hasattr(torch.ops._moe_C, "moe_wna16_marlin_
     @register_fake("_moe_C::moe_wna16_marlin_gemm")
     def moe_wna16_marlin_gemm_fake(
         input: torch.Tensor,
-        output: torch.Tensor | None,
+        output: torch.Optional[Tensor],
         b_qweight: torch.Tensor,
-        b_bias: torch.Tensor | None,
+        b_bias: torch.Optional[Tensor],
         b_scales: torch.Tensor,
-        a_scales: torch.Tensor | None,
-        global_scale: torch.Tensor | None,
-        b_qzeros: torch.Tensor | None,
+        a_scales: torch.Optional[Tensor],
+        global_scale: torch.Optional[Tensor],
+        b_qzeros: torch.Optional[Tensor],
         workspace: torch.Tensor,
         sorted_token_ids: torch.Tensor,
         expert_ids: torch.Tensor,
@@ -2651,19 +2651,19 @@ def fused_minimax_m3_qknorm_rope_kv_insert(
     num_kv_heads: int,
     rotary_dim: int,
     eps: float,
-    index_q_norm_weight: torch.Tensor | None = None,
-    index_k_norm_weight: torch.Tensor | None = None,
+    index_q_norm_weight: torch.Optional[Tensor] = None,
+    index_k_norm_weight: torch.Optional[Tensor] = None,
     num_index_heads: int = 0,
-    slot_mapping: torch.Tensor | None = None,
-    index_slot_mapping: torch.Tensor | None = None,
-    kv_cache: torch.Tensor | None = None,
-    index_cache: torch.Tensor | None = None,
+    slot_mapping: torch.Optional[Tensor] = None,
+    index_slot_mapping: torch.Optional[Tensor] = None,
+    kv_cache: torch.Optional[Tensor] = None,
+    index_cache: torch.Optional[Tensor] = None,
     block_size: int = 0,
-    q_out: torch.Tensor | None = None,
-    index_q_out: torch.Tensor | None = None,
+    q_out: torch.Optional[Tensor] = None,
+    index_q_out: torch.Optional[Tensor] = None,
     kv_cache_dtype: str = "auto",
     skip_index_branch: bool = False,
-    q_fp8_out: torch.Tensor | None = None,
+    q_fp8_out: torch.Optional[Tensor] = None,
     q_fp8_scale: float = 1.0,
 ) -> None:
     """Fused MiniMax-M3 attention pre-processing (in-place).
@@ -2671,8 +2671,8 @@ def fused_minimax_m3_qknorm_rope_kv_insert(
     Applies Gemma RMSNorm + partial NeoX RoPE to ``qkv`` in place. ``qkv`` is a
     single fused tensor:
 
-    - dense layer (``num_index_heads == 0``): ``[q | k | v]``;
-    - sparse layer (``num_index_heads > 0``): ``[q | k | v | index_q |
+    - dense layer (``num_index_heads == 0``): ``[Union[q, k] | v]``;
+    - sparse layer (``num_index_heads > 0``): ``[Union[q, k] | Union[v, index_q] |
       index_k]`` — the index branch is read straight out of ``qkv``.
 
     When ``kv_cache`` is given (sparse serving), also scatter-inserts the
@@ -2691,7 +2691,7 @@ def fused_minimax_m3_qknorm_rope_kv_insert(
     E4M3 using ``q_fp8_scale`` as its dequantization scale.
 
     When ``skip_index_branch`` is true, sparse rows still keep their packed
-    ``[index_q | index_k]`` tail, but the kernel only processes the main q/k/v
+    ``[Union[index_q, index_k]]`` tail, but the kernel only processes the main q/k/v
     branches and main KV cache. This is used by MiniMax-M3 index-topk reuse
     layers that consume top-k block ids selected by an earlier sparse layer.
     """
@@ -2725,7 +2725,7 @@ def fused_minimax_m3_qknorm_rope_kv_insert(
 def fused_kda_decode(
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     conv_state: torch.Tensor,
     raw_g: torch.Tensor,
     raw_beta: torch.Tensor,
@@ -2733,10 +2733,10 @@ def fused_kda_decode(
     dt_bias: torch.Tensor,
     state_indices: torch.Tensor,
     state: torch.Tensor,
-    out: torch.Tensor | None = None,
-    lower_bound: float | None = None,
-    output_gate: torch.Tensor | None = None,
-    norm_weight: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
+    lower_bound: Optional[float] = None,
+    output_gate: torch.Optional[Tensor] = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 1e-5,
 ) -> torch.Tensor:
     if out is None:
@@ -2780,7 +2780,7 @@ def fused_gdn_decode_post_conv_mtp(
     state: torch.Tensor,
     output_gate: torch.Tensor,
     norm_weight: torch.Tensor,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
     scale: float = 128**-0.5,
     norm_eps: float = 1e-5,
     output_gate_activation: str = "silu",
@@ -2842,11 +2842,11 @@ def concat_and_cache_mla_grouped(
 
 def kimi_k3_attn_res(
     prefix: torch.Tensor,
-    delta: torch.Tensor | None,
+    delta: torch.Optional[Tensor],
     blocks: torch.Tensor,
     norm_weight: torch.Tensor,
     qk_weight: torch.Tensor,
-    output_norm_weight: torch.Tensor | None,
+    output_norm_weight: torch.Optional[Tensor],
     num_blocks: int,
     block_write_idx: int,
     eps: float,
@@ -2969,7 +2969,7 @@ def gather_and_maybe_dequant_cache(
     num_tokens: int,
     kv_cache_dtype: str,
     scale: torch.Tensor,
-    seq_starts: torch.Tensor | None = None,
+    seq_starts: torch.Optional[Tensor] = None,
 ) -> None:
     torch.ops._C_cache_ops.gather_and_maybe_dequant_cache(
         src_cache,
@@ -2990,7 +2990,7 @@ def cp_gather_cache(
     block_table: torch.Tensor,
     cu_seq_lens: torch.Tensor,
     batch_size: int,
-    seq_starts: torch.Tensor | None = None,
+    seq_starts: torch.Optional[Tensor] = None,
 ) -> None:
     torch.ops._C_cache_ops.cp_gather_cache(
         src_cache, dst, block_table, cu_seq_lens, batch_size, seq_starts
@@ -3003,7 +3003,7 @@ def cp_gather_and_upconvert_fp8_kv_cache(
     block_table: torch.Tensor,
     workspace_starts: torch.Tensor,
     batch_size: int,
-    seq_starts: torch.Tensor | None = None,
+    seq_starts: torch.Optional[Tensor] = None,
 ) -> None:
     """Gather and upconvert FP8 KV cache to BF16 workspace.
 
@@ -3253,7 +3253,7 @@ def free_shared_buffer(ptr: int) -> None:
 
 
 # quick all reduce
-def init_custom_qr(rank: int, world_size: int, qr_max_size: int | None = None) -> int:
+def init_custom_qr(rank: int, world_size: int, qr_max_size: Optional[int] = None) -> int:
     return torch.ops._C_custom_ar.init_custom_qr(rank, world_size, qr_max_size)
 
 
@@ -3340,7 +3340,7 @@ def weight_packed_linear_cpu(
     x: torch.Tensor,
     packed_weight: torch.Tensor,
     n: int,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
 ) -> torch.Tensor:
     output = torch.empty((*x.shape[0:-1], n), dtype=x.dtype)
     torch.ops._C.weight_packed_linear(
@@ -3383,15 +3383,15 @@ def fused_experts_cpu(
     topk_weights: torch.Tensor,
     topk_ids: torch.Tensor,
     moe_comp_method: CPUQuantMethod,
-    w1_scale: torch.Tensor | None,
-    w2_scale: torch.Tensor | None,
-    w1_zero: torch.Tensor | None,
-    w2_zero: torch.Tensor | None,
+    w1_scale: torch.Optional[Tensor],
+    w2_scale: torch.Optional[Tensor],
+    w1_zero: torch.Optional[Tensor],
+    w2_zero: torch.Optional[Tensor],
     block_size: list[int] | None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
-    alpha: float | None = None,
-    limit: float | None = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
+    alpha: Optional[float] = None,
+    limit: Optional[float] = None,
     is_vnni: bool = True,
 ) -> None:
     torch.ops._C.fused_experts_cpu(
@@ -3422,7 +3422,7 @@ if hasattr(torch.ops._C, "int8_scaled_mm_with_quant"):
         mat1: torch.Tensor,
         mat2: torch.Tensor,
         scales2: torch.Tensor,
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
         out_dtype: torch.dtype,
         is_vnni: bool,
     ) -> torch.Tensor:
@@ -3474,7 +3474,7 @@ if hasattr(torch.ops._C, "int4_scaled_mm_cpu"):
         w: torch.Tensor,
         w_zeros: torch.Tensor,
         w_scales: torch.Tensor,
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
     ) -> torch.Tensor:
         N = w_scales.size(0) * w_scales.size(-1)
         return torch.empty((x.size(0), N), dtype=x.dtype, device=x.device)
@@ -3485,7 +3485,7 @@ def int4_scaled_mm_cpu(
     w: torch.Tensor,
     w_zeros: torch.Tensor,
     w_scales: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
 ) -> torch.Tensor:
     x_shape = x.shape
     x_2d = x.reshape(-1, x_shape[-1]) if len(x_shape) > 2 else x
@@ -3509,7 +3509,7 @@ if hasattr(torch.ops._C, "fp8_scaled_mm_cpu"):
         mat2: torch.Tensor,
         scales2: torch.Tensor,
         block_size: list[int],
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
         out_dtype: torch.dtype,
         is_vnni: bool,
     ) -> torch.Tensor:
@@ -3526,7 +3526,7 @@ def fp8_scaled_mm_cpu(
     mat2: torch.Tensor,
     scales2: torch.Tensor,
     block_size: list[int],
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     out_dtype: torch.dtype,
     is_vnni: bool,
 ) -> torch.Tensor:
@@ -3656,11 +3656,11 @@ def causal_conv1d_weight_pack(
 def causal_conv1d_fwd_cpu(
     x: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None,
-    conv_states: torch.Tensor | None,
-    query_start_loc: torch.Tensor | None,
-    cache_indices: torch.Tensor | None,
-    has_initial_state: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
+    conv_states: torch.Optional[Tensor],
+    query_start_loc: torch.Optional[Tensor],
+    cache_indices: torch.Optional[Tensor],
+    has_initial_state: torch.Optional[Tensor],
     silu_activation: bool,
     is_vnni: bool,
 ) -> torch.Tensor:
@@ -3682,11 +3682,11 @@ def causal_conv1d_update_cpu(
     x: torch.Tensor,
     conv_states: torch.Tensor,
     weight: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
     silu_activation: bool,
-    conv_state_indices: torch.Tensor | None,
+    conv_state_indices: torch.Optional[Tensor],
     is_vnni: bool,
-    num_accepted_tokens: torch.Tensor | None = None,
+    num_accepted_tokens: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     return torch.ops._C.causal_conv1d_update_cpu(
         x,
@@ -3703,7 +3703,7 @@ def causal_conv1d_update_cpu(
 
 class CPUDNNLGEMMHandler:
     def __init__(self) -> None:
-        self.handler_tensor: torch.Tensor | None = None
+        self.handler_tensor: torch.Optional[Tensor] = None
         self.n = -1
         self.k = -1
         self.dtor = torch.ops._C.release_dnnl_matmul_handler
@@ -3737,7 +3737,7 @@ def create_onednn_mm(
 def onednn_mm(
     dnnl_handler: CPUDNNLGEMMHandler,
     x: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
 ) -> torch.Tensor:
     output = torch.empty((*x.shape[0:-1], dnnl_handler.n), dtype=x.dtype)
     torch.ops._C.onednn_mm(
@@ -3774,10 +3774,10 @@ def create_onednn_scaled_mm(
 
 def onednn_scaled_int8_quant(
     input: torch.Tensor,
-    scale: torch.Tensor | None = None,
-    azp: torch.Tensor | None = None,
+    scale: torch.Optional[Tensor] = None,
+    azp: torch.Optional[Tensor] = None,
     symmetric: bool = True,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
     """
     Quantize the input tensor to int8 and return the quantized tensor and scale, and maybe azp.
 
@@ -3814,10 +3814,10 @@ def onednn_scaled_mm(
     dnnl_handler: CPUDNNLGEMMHandler,
     x: torch.Tensor,
     output: torch.Tensor,
-    input_scale: torch.Tensor | None,
-    input_zp: torch.Tensor | None,
-    input_zp_adj: torch.Tensor | None,
-    bias: torch.Tensor | None,
+    input_scale: torch.Optional[Tensor],
+    input_zp: torch.Optional[Tensor],
+    input_zp_adj: torch.Optional[Tensor],
+    bias: torch.Optional[Tensor],
 ) -> torch.Tensor:
     torch.ops._C.onednn_scaled_mm(
         output,
@@ -3844,7 +3844,7 @@ def cpu_attn_get_scheduler_metadata(
     sliding_window_size: int,
     isa: str,
     enable_kv_split: bool,
-    dynamic_causal: torch.Tensor | None = None,
+    dynamic_causal: torch.Optional[Tensor] = None,
     kv_cache_dtype: str = "auto",
 ) -> torch.Tensor:
     scheduler_metadata = torch.ops._C.get_scheduler_metadata(
@@ -3898,13 +3898,13 @@ def cpu_attention_with_kv_cache(
     seq_lens: torch.Tensor,
     scale: float,
     causal: bool,
-    alibi_slopes: torch.Tensor | None,
+    alibi_slopes: torch.Optional[Tensor],
     sliding_window: int,
     block_table: torch.Tensor,
     softcap: float,
     scheduler_metadata: torch.Tensor,
-    s_aux: torch.Tensor | None,
-    dynamic_causal: torch.Tensor | None = None,
+    s_aux: torch.Optional[Tensor],
+    dynamic_causal: torch.Optional[Tensor] = None,
     k_scale: float = 1.0,
     v_scale: float = 1.0,
     kv_cache_dtype: str = "auto",
@@ -3936,9 +3936,9 @@ def cpu_mla_decode(
     k_buffer: torch.Tensor,
     v_buffer: torch.Tensor,
     output: torch.Tensor,
-    key: torch.Tensor | None,
-    value: torch.Tensor | None,
-    loc: torch.Tensor | None,
+    key: torch.Optional[Tensor],
+    value: torch.Optional[Tensor],
+    loc: torch.Optional[Tensor],
     attn_logits: torch.Tensor,
     req_to_token: torch.Tensor,
     req_pool_indices: torch.Tensor,
@@ -3947,8 +3947,8 @@ def cpu_mla_decode(
     logit_cap: float,
     is_cross_attn: bool,
     sliding_window_size: int,
-    encoder_lens: torch.Tensor | None,
-    sinks: torch.Tensor | None,
+    encoder_lens: torch.Optional[Tensor],
+    sinks: torch.Optional[Tensor],
 ) -> None:
     torch.ops._C.decode_attention_cpu(
         query,
@@ -3973,8 +3973,8 @@ def cpu_mla_decode(
 
 def cpu_mla_extend(
     q_extend: torch.Tensor,
-    k_extend: torch.Tensor | None,
-    v_extend: torch.Tensor | None,
+    k_extend: torch.Optional[Tensor],
+    v_extend: torch.Optional[Tensor],
     o_extend: torch.Tensor,
     k_buffer: torch.Tensor,
     v_buffer: torch.Tensor,
@@ -3988,9 +3988,9 @@ def cpu_mla_extend(
     logit_cap: float,
     is_cross_attn: bool,
     sliding_window_size: int,
-    encoder_lens: torch.Tensor | None,
-    sinks: torch.Tensor | None,
-    tree_mask: torch.Tensor | None = None,
+    encoder_lens: torch.Optional[Tensor],
+    sinks: torch.Optional[Tensor],
+    tree_mask: torch.Optional[Tensor] = None,
 ) -> None:
     torch.ops._C.extend_attention_cpu(
         q_extend,
@@ -4020,7 +4020,7 @@ def bmm_cpu(
     mat1: torch.Tensor,
     mat2: torch.Tensor,
     is_vnni: bool,
-    scale: torch.Tensor | None = None,
+    scale: torch.Optional[Tensor] = None,
 ) -> None:
     torch.ops._C.bmm_cpu(out, mat1, mat2, is_vnni, scale)
 
@@ -4287,7 +4287,7 @@ def topk_transform_512_cpu(
     page_tables: torch.Tensor,
     out_page_indices: torch.Tensor,
     page_size: int,
-    out_raw_indices: torch.Tensor | None = None,
+    out_raw_indices: torch.Optional[Tensor] = None,
 ) -> None:
     torch.ops._C.topk_transform_512_cpu(
         scores, seq_lens, page_tables, out_page_indices, page_size, out_raw_indices
@@ -4327,7 +4327,7 @@ if hasattr(torch.ops._C, "biased_topk_cpu"):
         renormalize: bool,
         scoring_func: str,
         num_fused_shared_experts: int,
-        routed_scaling_factor: float | None,
+        routed_scaling_factor: Optional[float],
         apply_routed_scaling_factor_on_output: bool,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         num_tokens = hidden_states.size(0)
@@ -4344,7 +4344,7 @@ def biased_topk_cpu(
     renormalize: bool,
     scoring_func: str,
     num_fused_shared_experts: int,
-    routed_scaling_factor: float | None,
+    routed_scaling_factor: Optional[float],
     apply_routed_scaling_factor_on_output: bool,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     return torch.ops._C.biased_topk_cpu(
@@ -4425,8 +4425,8 @@ def cpu_gemm_wna16(
     input: torch.Tensor,
     q_weight: torch.Tensor,
     scales: torch.Tensor,
-    zeros: torch.Tensor | None,
-    bias: torch.Tensor | None,
+    zeros: torch.Optional[Tensor],
+    bias: torch.Optional[Tensor],
     pack_factor: int,
     isa_hint: str,
 ) -> torch.Tensor:
@@ -4473,8 +4473,8 @@ def cpu_fused_moe(
     input: torch.Tensor,
     w13: torch.Tensor,
     w2: torch.Tensor,
-    w13_bias: torch.Tensor | None,
-    w2_bias: torch.Tensor | None,
+    w13_bias: torch.Optional[Tensor],
+    w2_bias: torch.Optional[Tensor],
     topk_weights: torch.Tensor,
     topk_ids: torch.Tensor,
     act: str,
@@ -4503,8 +4503,8 @@ def cpu_fused_moe_int8(
     w2: torch.Tensor,
     w13_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    w13_bias: torch.Tensor | None,
-    w2_bias: torch.Tensor | None,
+    w13_bias: torch.Optional[Tensor],
+    w2_bias: torch.Optional[Tensor],
     topk_weights: torch.Tensor,
     topk_ids: torch.Tensor,
     act: str,

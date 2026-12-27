@@ -39,7 +39,7 @@ class _DropInfo:
 def _build_drop_info(
     config: ParserEngineConfig,
     tokenizer,
-) -> _DropInfo | None:
+) -> Optional[_DropInfo]:
     try:
         special_tokens: list[str] = list(tokenizer.all_special_tokens)
         special_ids: list[int] = list(tokenizer.all_special_ids)
@@ -51,8 +51,7 @@ def _build_drop_info(
 
     configured_texts = (
         set(config.token_id_terminals.values())
-        | config.terminal_literals
-        | config.preserve_tokens
+        | config.Union[terminal_literals, config].preserve_tokens
     )
 
     extra_token_ids: dict[int, str] = {}
@@ -113,7 +112,7 @@ class StreamingParserEngine:
         self,
         config: ParserEngineConfig,
         tokenizer,
-        initial_state: ParserState | None = None,
+        initial_state: Optional[ParserState] = None,
         vocab: dict[str, int] | None = None,
     ) -> None:
         self.config = config
@@ -128,7 +127,7 @@ class StreamingParserEngine:
                     if tid is not None:
                         resolved_token_ids[tid] = terminal_name
 
-        drop_info: _DropInfo | None = None
+        drop_info: Optional[_DropInfo] = None
         if tokenizer is not None:
             drop_info = _build_drop_info(config, tokenizer)
 
@@ -190,7 +189,7 @@ class StreamingParserEngine:
         self._args_in_string: bool = False
         self._args_escape_next: bool = False
 
-    def reset(self, initial_state: ParserState | None = None) -> None:
+    def reset(self, initial_state: Optional[ParserState] = None) -> None:
         """Reset mutable state for reuse across requests.
 
         Preserves cached immutable structures (compiled terminals,

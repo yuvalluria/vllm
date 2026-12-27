@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Any
+from typing import Optional, Any
 
 from torch import nn
 
@@ -39,14 +39,14 @@ class MellumAttention(Qwen3MoeAttention):
         num_kv_heads: int,
         rope_parameters: dict[str, Any],
         max_position_embeddings: int = 8192,
-        head_dim: int | None = None,
+        head_dim: Optional[int] = None,
         rms_norm_eps: float = 1e-06,
         qkv_bias: bool = False,
-        cache_config: Any | None = None,
-        quant_config: Any | None = None,
+        cache_config: Optional[Any] = None,
+        quant_config: Optional[Any] = None,
         prefix: str = "",
         dual_chunk_attention_config: dict[str, Any] | None = None,
-        per_layer_sliding_window: int | None = None,
+        per_layer_sliding_window: Optional[int] = None,
     ) -> None:
         nn.Module.__init__(self)
 

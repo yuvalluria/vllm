@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Any, NamedTuple, TypedDict, TypeGuard
+from typing import Optional, Union, TYPE_CHECKING, Any, NamedTuple, TypedDict, TypeGuard
 
 import regex as re
 import xgrammar as xgr
@@ -149,7 +149,7 @@ def collect_tool_schema(tool_schema: list[CohereNormalizedTool]) -> str:
 
 
 def _tool_definitions_to_schema_list(
-    tools: str | list[Any],
+    tools: Union[str, list][Any],
 ) -> list[CohereNormalizedTool]:
     """
     Build the list of ``CohereNormalizedTool`` dicts expected by
@@ -194,8 +194,8 @@ def _tool_definitions_to_schema_list(
 
 
 def _has_effective_tools(
-    tools: str | list[Any] | None,
-) -> TypeGuard[str | list[Any]]:
+    tools: Union[str, list][Any] | None,
+) -> TypeGuard[Union[str, list][Any]]:
     """
     True when ``tools`` contains at least one tool definition to convert.
 
@@ -212,12 +212,12 @@ def _has_effective_tools(
 
 # Builder: produces vLLM response_format in xgrammar's canonical format.
 # See xgrammar docs: type "structural_tag" with "format" = triggered_tags
-# and tag content type = json_schema | grammar.
+# and tag content type = Union[json_schema, grammar].
 def convert_schema_to_structural_tags(
-    schema: dict | None = None,
-    tools: str | list[Any] | None = None,
-    model_architecture: str | None = None,
-) -> str | None:
+    schema: Optional[dict] = None,
+    tools: Union[str, list][Any] | None = None,
+    model_architecture: Optional[str] = None,
+) -> Optional[str]:
     """
     Returns a response_format string accepted by xgrammar's structural tag format.
     Uses the canonical shape: {"type": "structural_tag", "format": {...}} with
@@ -271,8 +271,8 @@ def convert_schema_to_structural_tags(
 
 
 def _response_format_type(
-    response_format: AnyResponseFormat | dict | None,
-) -> str | None:
+    response_format: Union[AnyResponseFormat, Optional][dict],
+) -> Optional[str]:
     if response_format is None:
         return None
     if isinstance(response_format, dict):
@@ -281,7 +281,7 @@ def _response_format_type(
     return response_format.type
 
 
-def _maybe_parse_json_dict(value: Any) -> dict | None:
+def _maybe_parse_json_dict(value: Any) -> Optional[dict]:
     """If value is a JSON string, parse to dict; otherwise require dict."""
     if isinstance(value, dict):
         return value
@@ -294,7 +294,7 @@ def _maybe_parse_json_dict(value: Any) -> dict | None:
     return None
 
 
-def _unwrap_nested_schema(candidate: Any) -> dict | None:
+def _unwrap_nested_schema(candidate: Any) -> Optional[dict]:
     """Return ``candidate`` as a dict, unwrapping a nested ``schema`` if present.
 
     Returns ``None`` if ``candidate`` is not (and cannot be parsed into) a dict.
@@ -306,7 +306,7 @@ def _unwrap_nested_schema(candidate: Any) -> dict | None:
     return nested if isinstance(nested, dict) else cand
 
 
-def _schema_from_json_schema_field(js_wr: Any) -> dict | None:
+def _schema_from_json_schema_field(js_wr: Any) -> Optional[dict]:
     """
     Extract the JSON Schema object from Chat Completions ``json_schema`` payload.
 
@@ -347,8 +347,8 @@ def _schema_from_json_schema_field(js_wr: Any) -> dict | None:
 
 
 def _schema_dict_from_chat_response_format(
-    rf: AnyResponseFormat | dict | None,
-) -> dict | None:
+    rf: Union[AnyResponseFormat, Optional][dict],
+) -> Optional[dict]:
     """JSON schema dict from Chat Completions ``request.response_format`` only."""
     if rf is None:
         return None
@@ -366,8 +366,8 @@ def _schema_dict_from_chat_response_format(
 
 
 def _schema_dict_from_structured_outputs(
-    so: StructuredOutputsParams | None,
-) -> dict | None:
+    so: Optional[StructuredOutputsParams],
+) -> Optional[dict]:
     """Schema dict from ``structured_outputs`` (``json`` / ``json_object``).
 
     Same unwrapping as ``json_schema``. ``json`` is expected to be ``str`` or
@@ -530,11 +530,11 @@ class BaseCohereCommandReasoningParser(ReasoningParser):
         )
 
     @property
-    def reasoning_start_str(self) -> str | None:
+    def reasoning_start_str(self) -> Optional[str]:
         return "<|START_THINKING|>"
 
     @property
-    def reasoning_end_str(self) -> str | None:
+    def reasoning_end_str(self) -> Optional[str]:
         return "<|END_THINKING|>"
 
     def extract_reasoning_streaming(
@@ -545,7 +545,7 @@ class BaseCohereCommandReasoningParser(ReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         r = self.melody_streaming.write_decoded(delta_text)
         citations = _melody_citations_to_vllm(
             getattr(r, "citations", None), self._position_to_source
@@ -582,8 +582,8 @@ class BaseCohereCommandReasoningParser(ReasoningParser):
         return msg
 
     def extract_reasoning(
-        self, model_output: str, request: ChatCompletionRequest | ResponsesRequest
-    ) -> tuple[str | None, str | None]:
+        self, model_output: str, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> tuple[Optional[str], Optional[str]]:
         result = self.melody_unary.process_full_text(model_output)
         # Cache citations so citation-aware handlers can surface them
         # on :class:`CohereChatMessage.citations`. The base
@@ -644,8 +644,8 @@ class BaseCohereCommandReasoningParser(ReasoningParser):
         return count
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         so = request.structured_outputs
         if so is not None and so.structural_tag:
             return request

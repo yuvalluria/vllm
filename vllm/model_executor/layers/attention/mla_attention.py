@@ -207,7 +207,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import Enum
 from math import lcm
-from typing import ClassVar, Generic, TypeVar, cast
+from typing import Optional, Union, ClassVar, Generic, TypeVar, cast
 
 import numpy as np
 import torch
@@ -316,10 +316,10 @@ _FP8_DTYPE = current_platform.fp8_dtype()
 
 def _detect_output_quant_key(
     output: torch.Tensor,
-    output_scale: torch.Tensor | None,
-    output_block_scale: torch.Tensor | None,
+    output_scale: torch.Optional[Tensor],
+    output_block_scale: torch.Optional[Tensor],
     output_dim: int,
-) -> QuantKey | None:
+) -> Optional[QuantKey]:
     """Detect the output quantization key from fusion pass parameters.
 
     Returns the appropriate QuantKey, or None if no quantization is needed.
@@ -372,7 +372,7 @@ def _canonicalize_sparse_mla_kv_cache_dtype(
 
 def _get_kv_b_proj_input_dtype(
     kv_b_proj: ColumnParallelLinear, use_fp8_prefill: bool
-) -> torch.dtype | None:
+) -> torch.Optional[dtype]:
     weight = getattr(kv_b_proj, "weight", None)
     weight_dtype = weight.dtype if weight is not None else kv_b_proj.params_dtype
     if weight_dtype == torch.int32:
@@ -422,19 +422,19 @@ class MLAAttention(nn.Module, AttentionLayerBase):
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
         v_head_dim: int,
-        q_lora_rank: int | None,
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         kv_b_proj: ColumnParallelLinear,
         dcp_q_replicate: bool = False,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         attn_backend: type[AttentionBackend] | None = None,
         use_sparse: bool = False,
-        indexer: object | None = None,
-        topk_indices_buffer: torch.Tensor | None = None,
+        indexer: Optional[object] = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         non_causal_multi_token_decode: bool = False,
-        sliding_window: int | None = None,
+        sliding_window: Optional[int] = None,
         prefill_backend_cls: type[MLAPrefillBackend] | None = None,
         **extra_impl_args,
     ):
@@ -448,7 +448,7 @@ class MLAAttention(nn.Module, AttentionLayerBase):
         self.kv_lora_rank = kv_lora_rank
         self.kv_b_proj = kv_b_proj
         self.dcp_q_replicate = dcp_q_replicate
-        self.W_UK_T_dcp_qrep: torch.Tensor | None = None
+        self.W_UK_T_dcp_qrep: torch.Optional[Tensor] = None
         self.head_size = kv_lora_rank + qk_rope_head_dim
         self.layer_name = prefix
         self.indexer = indexer
@@ -578,7 +578,7 @@ class MLAAttention(nn.Module, AttentionLayerBase):
             raise ValueError(f"Duplicate layer name: {prefix}")
         compilation_config.static_forward_context[prefix] = self
 
-        self.prefill_backend: MLAPrefillBackend | None
+        self.prefill_backend: Optional[MLAPrefillBackend]
         if self.impl.is_sparse and not (
             self.impl.supports_dense_mha_prefill and self.supports_dense_mha_prefill
         ):
@@ -645,7 +645,7 @@ class MLAAttention(nn.Module, AttentionLayerBase):
 
                     _COMPUTE_PREFILL_METADATA_KERNEL.register_warmup()
 
-        self.dcp_manager: MLADCPManager | None = None
+        self.dcp_manager: Optional[MLADCPManager] = None
         if self.impl.dcp_world_size > 1:
             query_dtype = (
                 current_platform.fp8_dtype()
@@ -678,7 +678,7 @@ class MLAAttention(nn.Module, AttentionLayerBase):
 
         # Attributes for forward_impl method
         self._vllm_config = get_current_vllm_config()
-        self._chunked_prefill_workspace_size: int | None = None
+        self._chunked_prefill_workspace_size: Optional[int] = None
         self._decode_concat_quant_fp8_op = _DecodeConcatQuantFP8(
             static=True,
             group_shape=GroupShape.PER_TENSOR,
@@ -729,8 +729,8 @@ class MLAAttention(nn.Module, AttentionLayerBase):
         q: torch.Tensor,
         kv_c_normed: torch.Tensor,
         k_pe: torch.Tensor,
-        output_shape: torch.Size | None = None,
-        q_dcp_replicated: torch.Tensor | None = None,
+        output_shape: torch.Optional[Size] = None,
+        q_dcp_replicated: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if self.use_direct_call:
             forward_context: ForwardContext = get_forward_context()
@@ -810,13 +810,13 @@ class MLAAttention(nn.Module, AttentionLayerBase):
         kv_cache: torch.Tensor,
         attn_metadata: "MLACommonMetadata",
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
-        quant_group_size: int | None = None,
-        quant_scale_ue8m0: bool | None = None,
-        quant_col_major: bool | None = None,
-        quant_tma_aligned: bool | None = None,
-        q_dcp_replicated: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
+        quant_group_size: Optional[int] = None,
+        quant_scale_ue8m0: Optional[bool] = None,
+        quant_col_major: Optional[bool] = None,
+        quant_tma_aligned: Optional[bool] = None,
+        q_dcp_replicated: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert output is not None, "Output tensor must be provided."
 
@@ -1395,14 +1395,14 @@ def unified_mla_attention_with_output(
     k_pe: torch.Tensor,
     output: torch.Tensor,
     layer_name: LayerNameType,
-    output_scale: torch.Tensor | None = None,
-    output_block_scale: torch.Tensor | None = None,
-    kv_cache_dummy_dep: torch.Tensor | None = None,
-    quant_group_size: int | None = None,
-    quant_scale_ue8m0: bool | None = None,
-    quant_col_major: bool | None = None,
-    quant_tma_aligned: bool | None = None,
-    q_dcp_replicated: torch.Tensor | None = None,
+    output_scale: torch.Optional[Tensor] = None,
+    output_block_scale: torch.Optional[Tensor] = None,
+    kv_cache_dummy_dep: torch.Optional[Tensor] = None,
+    quant_group_size: Optional[int] = None,
+    quant_scale_ue8m0: Optional[bool] = None,
+    quant_col_major: Optional[bool] = None,
+    quant_tma_aligned: Optional[bool] = None,
+    q_dcp_replicated: torch.Optional[Tensor] = None,
 ) -> None:
     # kv_cache_dummy_dep is not used but accepting it creates a data dependency
     # that ensures torch.compile preserves ordering between KV cache update and
@@ -1483,7 +1483,7 @@ class _DecodeConcatQuantFP8(QuantFP8):
             decode_ql_nope: torch.Tensor,
             decode_q_pe: torch.Tensor,
             scale: torch.Tensor,
-            scale_ub: torch.Tensor | None = None,
+            scale_ub: torch.Optional[Tensor] = None,
         ) -> torch.Tensor:
             decode_q0 = torch.cat((decode_ql_nope, decode_q_pe), dim=-1)
             decode_q_flat = decode_q0.reshape(decode_q0.shape[0], -1)
@@ -1555,8 +1555,8 @@ class MLACommonPrefillMetadata:
         # for mla DCP
         padded_local_seq_lens: list[int] | None = None
         local_context_lens_allranks: list[list[int]] | None = None
-        padded_local_cu_seq_lens: torch.Tensor | None = None
-        padded_local_token_to_seq: torch.Tensor | None = None
+        padded_local_cu_seq_lens: torch.Optional[Tensor] = None
+        padded_local_token_to_seq: torch.Optional[Tensor] = None
         num_local_context_tokens: int = 0
         local_starts: list[int] | None = None
 
@@ -1571,25 +1571,25 @@ class MLACommonPrefillMetadata:
         chunks: "list[MLACommonPrefillMetadata.ContextChunk]"
         context_lens_list: list[int]
         empty_token_slices: list[slice]
-        dcp_manager: MLADCPManager | None = None
+        dcp_manager: Optional[MLADCPManager] = None
 
     block_table: torch.Tensor
     query_start_loc: torch.Tensor
     max_query_len: int
-    chunked_context: ChunkedContextMetadata | None = None
-    q_data_type: torch.dtype | None = None
-    output_dtype: torch.dtype | None = None
-    prefill_backend: MLAPrefillBackend | None = None
-    query_lens_cpu: torch.Tensor | None = None
+    chunked_context: Optional[ChunkedContextMetadata] = None
+    q_data_type: torch.Optional[dtype] = None
+    output_dtype: torch.Optional[dtype] = None
+    prefill_backend: Optional[MLAPrefillBackend] = None
+    query_lens_cpu: torch.Optional[Tensor] = None
     use_dense_mha: bool = False
-    topk_mask_workspace: torch.Tensor | None = None
+    topk_mask_workspace: torch.Optional[Tensor] = None
 
 
 @dataclass
 class MLACommonDecodeMetadata:
     block_table: torch.Tensor
     seq_lens: torch.Tensor
-    dcp_tot_seq_lens: torch.Tensor | None
+    dcp_tot_seq_lens: torch.Optional[Tensor]
 
 
 D = TypeVar("D", bound=MLACommonDecodeMetadata)
@@ -1628,10 +1628,10 @@ class MLACommonMetadata(AttentionMetadata, Generic[D]):
     causal: bool = True
 
     # The dimension of the attention heads
-    head_dim: int | None = None
+    head_dim: Optional[int] = None
 
-    prefill: MLACommonPrefillMetadata | None = None
-    decode: D | None = None
+    prefill: Optional[MLACommonPrefillMetadata] = None
+    decode: Optional[D] = None
 
     def __post_init__(self):
         if self.head_dim is not None and not MLACommonBackend.supports_head_size(
@@ -1646,7 +1646,7 @@ A = TypeVar("A", bound=AttentionMetadata)
 
 @dataclass
 class MLADims:
-    q_lora_rank: int | None
+    q_lora_rank: Optional[int]
     kv_lora_rank: int
     qk_nope_head_dim: int
     qk_rope_head_dim: int
@@ -1683,7 +1683,7 @@ _MaskedMHARanges = tuple[tuple[int, int], ...]
 
 _MASKED_MHA_THRESHOLDS: dict[
     tuple[int, int],
-    dict[str, dict[int, tuple[_MaskedMHARanges, _MaskedMHARanges | None]]],
+    dict[str, dict[int, tuple[_MaskedMHARanges, Optional[_MaskedMHARanges]]]],
 ] = {
     (192, 128): {
         "FLASHMLA_SPARSE": {
@@ -1941,8 +1941,8 @@ def build_mla_chunked_context_metadata(
     dcp_world_size: int,
     dcp_local_block_size: int,
     dcp_virtual_block_size: int,
-    dcp_manager: MLADCPManager | None = None,
-) -> "MLACommonPrefillMetadata.ChunkedContextMetadata | None":
+    dcp_manager: Optional[MLADCPManager] = None,
+) -> "MLACommonPrefillMetadata.Optional[ChunkedContextMetadata]":
     """Build chunked-context metadata for an MLA prefill.
 
     Shared by dense and sparse builders. Packs the prefill contexts into a flat
@@ -2341,7 +2341,7 @@ class MLACommonMetadataBuilder(AttentionMetadataBuilder[M]):
         )
 
         use_packed_fp8_cache = vllm_config.cache_config.cache_dtype == "fp8_ds_mla"
-        self.dcp_manager: MLADCPManager | None = None
+        self.dcp_manager: Optional[MLADCPManager] = None
         if self.dcp_world_size > 1:
             # Note(hc): The local kvcache is incomplete when DCP is triggered,
             # an additional kvcache allgather across the DCP group is therefore
@@ -2399,7 +2399,7 @@ class MLACommonMetadataBuilder(AttentionMetadataBuilder[M]):
         query_start_loc_cpu: torch.Tensor,
         query_start_loc_device: torch.Tensor,
         num_decode_tokens: int,
-        dcp_tot_seq_lens_device: torch.Tensor | None,
+        dcp_tot_seq_lens_device: torch.Optional[Tensor],
     ) -> MLACommonDecodeMetadata:
         return MLACommonDecodeMetadata(
             block_table=block_table_tensor,
@@ -3079,7 +3079,7 @@ class MLACommonBaseImpl(MLAAttentionImpl[A], Generic[A]):
         attn_metadata: MLACommonMetadata,
         k_scale: torch.Tensor,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
     ) -> None:
         assert attn_metadata.prefill is not None
         prefill_metadata = attn_metadata.prefill
@@ -3176,13 +3176,13 @@ class MLACommonImpl(MLACommonBaseImpl[M], Generic[M]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA Specific Arguments
-        q_lora_rank: int | None,
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
@@ -3190,8 +3190,8 @@ class MLACommonImpl(MLACommonBaseImpl[M], Generic[M]):
         v_head_dim: int,
         kv_b_proj: ColumnParallelLinear,
         # DSV3.2 MLA Specific Arguments
-        indexer: object | None = None,
-        q_pad_num_heads: int | None = None,
+        indexer: Optional[object] = None,
+        q_pad_num_heads: Optional[int] = None,
     ) -> None:
         if kv_sharing_target_layer_name is not None:
             raise NotImplementedError("KV sharing is not supported for MLA")
@@ -3232,9 +3232,9 @@ class MLACommonImpl(MLACommonBaseImpl[M], Generic[M]):
     @abstractmethod
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: M,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         raise NotImplementedError

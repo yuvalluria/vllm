@@ -4,7 +4,7 @@
 
 import copy
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import regex as re
@@ -82,7 +82,7 @@ class BailingMoeV3VLProcessingInfo(Qwen2VLProcessingInfo):
         # The checkpoint supplies its processor through trust_remote_code.
         return self.ctx.get_hf_processor(**kwargs)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_mm_max_tokens_per_item(
@@ -205,7 +205,7 @@ class BailingMoeV3VisionTransformer(Qwen3_VisionTransformer):
         self,
         vision_config: Any,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         # Honor whole-tower exclusions before the parent creates linear layers.
@@ -245,7 +245,7 @@ class BailingMoeV3VLProjector(nn.Module):
         self,
         vision_hidden_size: int,
         text_hidden_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -299,7 +299,7 @@ class BailingMoeV3VLForConditionalGeneration(
         "qkv": ["qkv"],
     }
 
-    hf_to_vllm_mapper = BailingMoeV3ForCausalLM.hf_to_vllm_mapper | WeightsMapper(
+    hf_to_vllm_mapper = BailingMoeV3ForCausalLM.Union[hf_to_vllm_mapper, WeightsMapper](
         orig_to_new_prefix={
             # Match module names as well as parameter names for quantization.
             "model.visual": "visual",
@@ -312,7 +312,7 @@ class BailingMoeV3VLForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return IMAGE_PLACEHOLDER
         raise ValueError("Only image modality is supported")
@@ -378,7 +378,7 @@ class BailingMoeV3VLForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Qwen2_5_VLImageInputs | None:
+    ) -> Optional[Qwen2_5_VLImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -427,9 +427,9 @@ class BailingMoeV3VLForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self._embed_text_input_ids(
             input_ids,
@@ -491,12 +491,12 @@ class BailingMoeV3VLForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
         return self.language_model(

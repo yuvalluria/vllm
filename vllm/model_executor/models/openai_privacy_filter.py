@@ -32,8 +32,8 @@ class OpenAIPrivacyFilterAttention(OAIAttention):
     def _build_attention(
         self,
         config,
-        cache_config: CacheConfig | None,
-        quant_config: QuantizationConfig | None,
+        cache_config: Optional[CacheConfig],
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
     ) -> EncoderOnlyAttention:
         # HF stores sliding_window+1 so each token attends to ±W neighbors;
@@ -62,7 +62,7 @@ class OpenAIPrivacyFilterModel(GptOssModel):
 def _interleave_gate_up_concat_to_pairs(
     weights: Iterable[tuple[str, torch.Tensor]],
 ) -> Iterable[tuple[str, torch.Tensor]]:
-    # HF gate_up_proj is concat [gate | up]; swigluoai_and_mul wants
+    # HF gate_up_proj is concat [Union[gate, up]]; swigluoai_and_mul wants
     # gate/up interleaved. MXFP4/quark suffixes are already interleaved.
     for name, weight in weights:
         if name.endswith(".gate_up_proj") or name.endswith(".gate_up_proj_bias"):
@@ -105,10 +105,10 @@ class OpenAIPrivacyFilterForTokenClassification(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         hidden_states = self.model(
             input_ids=input_ids,

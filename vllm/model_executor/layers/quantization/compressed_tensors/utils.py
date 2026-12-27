@@ -51,7 +51,7 @@ def is_activation_quantization_format(format: str) -> bool:
 
 
 def should_ignore_layer(
-    layer_name: str | None,
+    layer_name: Optional[str],
     ignore: Iterable[str] = tuple(),
     fused_mapping: Mapping[str, list[str]] = MappingProxyType({}),
     use_fnmatch: bool = False,
@@ -71,11 +71,11 @@ def should_ignore_layer(
 
 
 def find_matched_target(
-    layer_name: str | None,
+    layer_name: Optional[str],
     module: Module,
     targets: Iterable[str],
     fused_mapping: Mapping[str, list[str]] = MappingProxyType({}),
-) -> str | None:
+) -> Optional[str]:
     """
     Helper function to look up which "target" in the compressed-tensors
     config that a layer corresponds to.
@@ -114,7 +114,7 @@ def find_matched_target(
 
 def _find_first_match(
     value: str, targets: Iterable[str], check_contains: bool = False
-) -> str | None:
+) -> Optional[str]:
     """
     Returns first element of target that matches value either
     exactly or as a regex after 're:'. If check_contains is set to True,
@@ -136,7 +136,7 @@ def _match_fused_layer(
     layer_name: str,
     target_layers: Iterable[str],
     fused_mapping: Mapping[str, list[str]],
-) -> str | None:
+) -> Optional[str]:
     """
     Match a fused layer name to its corresponding individual layer in
     target_layers. Returns first value in fused_mapping which matches targets
@@ -166,7 +166,7 @@ def _match_fused_layer(
     ]
 
     # for each unfused component, find a match in targets
-    unfused_matches: list[str | None] = []
+    unfused_matches: list[Optional[str]] = []
     for unfused in unfused_paths:
         for target in target_layers:
             if is_equal_or_regex_match(unfused, target):

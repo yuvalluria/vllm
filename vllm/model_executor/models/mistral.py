@@ -35,9 +35,9 @@ class MistralMLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         bias: bool = False,
-        gate_up_proj_bias: bool | None = None,
+        gate_up_proj_bias: Optional[bool] = None,
         prefix: str = "",
         reduce_results: bool = True,
         disable_tp: bool = False,
@@ -82,10 +82,10 @@ class MistralAttention(LlamaAttention):
         num_heads: int,
         num_kv_heads: int,
         max_position_embeddings: int = 8192,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         bias: bool = False,
         bias_o_proj: bool = False,
-        cache_config: CacheConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
         prefix: str = "",
         attn_type: str = AttentionType.DECODER,
     ) -> None:
@@ -103,7 +103,7 @@ class MistralAttention(LlamaAttention):
             attn_type=attn_type,
         )
 
-        llama_4_scaling_config: dict[str, int | float | str] | None = getattr(
+        llama_4_scaling_config: dict[str, Union[int, float] | str] | None = getattr(
             config, "llama_4_scaling", None
         )
         self.do_llama_4_scaling = llama_4_scaling_config is not None
@@ -146,7 +146,7 @@ class MistralDecoderLayer(LlamaDecoderLayer):
         self,
         vllm_config: VllmConfig,
         prefix: str = "",
-        config: LlamaConfig | None = None,
+        config: Optional[LlamaConfig] = None,
     ) -> None:
         super().__init__(
             vllm_config=vllm_config,
@@ -181,8 +181,8 @@ class MistralDecoderLayer(LlamaDecoderLayer):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
-        t_cond: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor],
+        t_cond: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         # Self Attention
         if residual is None:
@@ -216,13 +216,13 @@ class MistralModel(LlamaModel):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-        t_cond: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+        t_cond: torch.Optional[Tensor] = None,
         **extra_layer_kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors | tuple[torch.Tensor, list[torch.Tensor]]:
+    ) -> torch.Union[Tensor, IntermediateTensors] | tuple[torch.Tensor, list[torch.Tensor]]:
         return super().forward(
             input_ids,
             positions,

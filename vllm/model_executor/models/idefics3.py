@@ -17,7 +17,7 @@
 """Inference-only Idefics3 model compatible with HuggingFace weights."""
 
 from collections.abc import Hashable, Iterable, Mapping, Sequence
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import torch
 from torch import nn
@@ -96,14 +96,14 @@ class Idefics3ImageEmbeddingInputs(TensorSchema):
     data: Annotated[torch.Tensor, TensorShape("bn", "f", "h")]
 
 
-ImageInputs: TypeAlias = Idefics3ImagePixelInputs | Idefics3ImageEmbeddingInputs
+ImageInputs: TypeAlias = Union[Idefics3ImagePixelInputs, Idefics3ImageEmbeddingInputs]
 
 
 class Idefics3ProcessingInfo(BaseProcessingInfo):
     def get_hf_processor(self, **kwargs: object) -> Idefics3Processor:
         return self.ctx.get_hf_processor(Idefics3Processor, **kwargs)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def _get_image_feature_grid_size(
@@ -353,7 +353,7 @@ class Idefics3SimpleMLP(nn.Module):
     def __init__(
         self,
         config: Idefics3Config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -376,7 +376,7 @@ class Idefics3Connector(nn.Module):
     def __init__(
         self,
         config: Idefics3Config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -445,7 +445,7 @@ class Idefics3Model(nn.Module):
         pixel_attention_mask: torch.Tensor,
         *,
         remove_padding: bool = True,
-        position_ids: torch.Tensor | None = None,
+        position_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # NOTE: we skip the step to select the vision feature layer since
         # this is already done inside the vision tower
@@ -504,11 +504,11 @@ class Idefics3Model(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.text_model(
             input_ids,
             positions,
@@ -543,7 +543,7 @@ class Idefics3ForConditionalGeneration(
     supports_tower_connector_lora = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<image>"
 
@@ -581,7 +581,7 @@ class Idefics3ForConditionalGeneration(
             self.lm_head = self.lm_head.tie_weights(self.model.text_model.embed_tokens)
         self.logits_processor = LogitsProcessor(config.text_config.vocab_size)
 
-    def _parse_and_validate_image_input(self, **kwargs: object) -> ImageInputs | None:
+    def _parse_and_validate_image_input(self, **kwargs: object) -> Optional[ImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
 
@@ -621,7 +621,7 @@ class Idefics3ForConditionalGeneration(
     def _process_image_input(
         self,
         image_input: ImageInputs,
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         if image_input["type"] == "image_embeds":
             return image_input["data"]
 
@@ -804,12 +804,12 @@ class Idefics3ForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 

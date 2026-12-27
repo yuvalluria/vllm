@@ -23,7 +23,7 @@ class CPUWNA16LinearKernel(MPLinearKernel):
         return -1
 
     @classmethod
-    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cpu():
             return False, "CPUWNA16 only supported on CPU"
 
@@ -183,7 +183,7 @@ class CPUWNA16LinearKernel(MPLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         w_q, w_s, w_zp = self._get_weight_params(layer)
         if layer.use_w4a8:

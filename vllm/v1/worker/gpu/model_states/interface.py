@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from abc import ABC, abstractmethod
-from typing import Any, ClassVar, cast
+from typing import Optional, Any, ClassVar, cast
 
 import torch
 import torch.nn as nn
@@ -50,7 +50,7 @@ class ModelState(ABC):
         self,
         vllm_config: VllmConfig,
         model: nn.Module,
-        encoder_cache: EncoderCache | None,
+        encoder_cache: Optional[EncoderCache],
         device: torch.device,
     ) -> None:
         self.vllm_config = vllm_config
@@ -126,7 +126,7 @@ class ModelState(ABC):
     def apply_staged_writes(self) -> None:
         return None
 
-    def get_additional_cg_support(self) -> tuple[AttentionCGSupport, str | None]:
+    def get_additional_cg_support(self) -> tuple[AttentionCGSupport, Optional[str]]:
         """Cudagraph support of attention groups this ModelState builds outside
         ``init_attn_backend`` (e.g. encoder-only layers).
 
@@ -151,7 +151,7 @@ class ModelState(ABC):
         self,
         idx_mapping: torch.Tensor,
         num_sampled: torch.Tensor,
-        num_computed_tokens: torch.Tensor | None = None,
+        num_computed_tokens: torch.Optional[Tensor] = None,
     ) -> None:
         return None
 
@@ -161,11 +161,11 @@ class ModelState(ABC):
         scheduled_encoder_inputs: dict[str, list[int]],
         input_batch: InputBatch,
         req_states: RequestState,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """Prepare the ``inputs_embeds`` tensor for the current forward pass."""
         raise NotImplementedError
 
-    def dummy_inputs_embeds(self, num_tokens: int) -> torch.Tensor | None:
+    def dummy_inputs_embeds(self, num_tokens: int) -> torch.Optional[Tensor]:
         """Pre-allocated inputs_embeds buffer for dummy runs (contents unused)."""
         return None
 
@@ -230,7 +230,7 @@ class ModelState(ABC):
 
         Called after model loading with the already-constructed base
         ``Sampler``.  Return ``None`` to keep the defaults, or
-        ``(sampler, rejection_sampler | None)`` to override.
+        ``(sampler, Optional[rejection_sampler])`` to override.
         """
         return None
 

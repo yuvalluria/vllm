@@ -35,8 +35,8 @@ class PrefillPrefixLMAttention(Attention):
         num_heads: int,
         head_size: int,
         scale: float,
-        cache_config: CacheConfig | None = None,
-        attn_type: str | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        attn_type: Optional[str] = None,
         **kwargs,
     ):
         dtype = torch.get_default_dtype()
@@ -70,7 +70,7 @@ class PrefillPrefixLMAttention(Attention):
             **kwargs,
         )
 
-    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> KVCacheSpec | None:
+    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> Optional[KVCacheSpec]:
         """Tag the KV cache spec as non-causal.
 
         The layout is identical to a regular decoder full-attention layer, so

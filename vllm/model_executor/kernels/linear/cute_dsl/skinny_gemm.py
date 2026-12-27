@@ -7,13 +7,13 @@ import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import partial
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
 logger = logging.getLogger(__name__)
 
-_cutedsl_available: bool | None = None
+_cutedsl_available: Optional[bool] = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,7 +23,7 @@ class SkinnyGemmConfig:
     outputs_per_block: int
     k_unroll: int = 1
     vector_width: int = 8
-    static_k: int | None = None
+    static_k: Optional[int] = None
 
 
 class ShapeDynamicSkinnyGemm:
@@ -200,8 +200,8 @@ class ShapeDynamicSkinnyGemm:
         self,
         a: torch.Tensor,
         b: torch.Tensor,
-        config: SkinnyGemmConfig | None = None,
-        residual: torch.Tensor | None = None,
+        config: Optional[SkinnyGemmConfig] = None,
+        residual: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if a.dim() != 2 or b.dim() != 2:
             raise ValueError("a and b must be 2D tensors")

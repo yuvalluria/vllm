@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 import time
-from typing import Annotated, TypeAlias
+from typing import Optional, Union, Annotated, TypeAlias
 
 from pydantic import BeforeValidator, Field
 
@@ -50,14 +50,14 @@ class ClassificationChatRequest(
 
 
 ClassificationRequest: TypeAlias = Annotated[
-    ClassificationCompletionRequest | ClassificationChatRequest,
+    Union[ClassificationCompletionRequest, ClassificationChatRequest],
     BeforeValidator(reject_removed_pooling_parameters),
 ]
 
 
 class ClassificationData(OpenAIBaseModel):
     index: int
-    label: str | None
+    label: Optional[str]
     probs: list[float]
     num_classes: int
 

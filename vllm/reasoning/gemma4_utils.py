@@ -42,7 +42,7 @@ _THINKING_END_TAG = "<channel|>"
 _TURN_END_TAG = "<turn|>"
 
 
-def parse_thinking_output(text: str) -> dict[str, str | None]:
+def parse_thinking_output(text: str) -> dict[str, Optional[str]]:
     """Parse decoded Gemma4 model output.
 
     Use this on **all** Gemma4 output regardless of whether thinking mode

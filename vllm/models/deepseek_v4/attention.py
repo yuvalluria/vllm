@@ -6,7 +6,7 @@ DeepseekV4 MLA Attention Layer
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, ClassVar, cast
 
 import torch
 import torch.nn as nn
@@ -93,7 +93,7 @@ def _fill_short_context_topk_indices(
 def _resolve_dsv4_kv_cache_dtype(
     use_fp8_ds_mla_layout: bool,
     kv_cache_dtype: str,
-    cache_config: CacheConfig | None,
+    cache_config: Optional[CacheConfig],
 ) -> tuple[str, torch.dtype]:
     """Map ``(layout, --kv-cache-dtype)`` to ``(cache_dtype_str, torch_dtype)``.
 
@@ -190,7 +190,7 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
         self,
         vllm_config: VllmConfig,
         prefix: str,
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         aux_stream_list: list[torch.cuda.Stream] | None = None,
     ) -> None:
         super().__init__()
@@ -462,7 +462,7 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        llama_4_scaling: torch.Tensor | None = None,
+        llama_4_scaling: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # Pre-allocate attention output with FlashMLA-padded head count.
         # The op writes into `o_padded`; we slice to n_local_heads after.
@@ -498,7 +498,7 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
 
     def _split_qkv_and_norm(
         self, qr_kv: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor], torch.Tensor]:
         """Split the fused q-lora / kv projection and RMSNorm both halves.
 
         ``qr_scale`` is None on the shared path. The ROCm subclass returns
@@ -521,7 +521,7 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
         hidden_states: torch.Tensor,
         qr: torch.Tensor,
         kv: torch.Tensor,
-        qr_scale: torch.Tensor | None,
+        qr_scale: torch.Optional[Tensor],
         kv_score: torch.Tensor,
         indexer_kv_score: torch.Tensor,
         indexer_weights: torch.Tensor,
@@ -550,7 +550,7 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
         hidden_states: torch.Tensor,
         qr: torch.Tensor,
         kv: torch.Tensor,
-        qr_scale: torch.Tensor | None,
+        qr_scale: torch.Optional[Tensor],
         kv_score: torch.Tensor,
         indexer_kv_score: torch.Tensor,
         indexer_weights: torch.Tensor,
@@ -572,9 +572,9 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
             )
             return self._fused_qnorm_rope_kv_insert(q, kv, positions, attn_metadata)
 
-        index_q: torch.Tensor | None = None
-        index_q_scale: torch.Tensor | None = None
-        index_weights_out: torch.Tensor | None = None
+        index_q: torch.Optional[Tensor] = None
+        index_q_scale: torch.Optional[Tensor] = None
+        index_weights_out: torch.Optional[Tensor] = None
 
         # Keep Q projection and KV insertion on the default stream. The indexer
         # and MLA compressor use aux streams 0 and 1; aux 2 is internal to the
@@ -632,7 +632,7 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
         return qr_kv
 
     def _wq_b_proj(
-        self, qr: torch.Tensor, qr_scale: torch.Tensor | None = None
+        self, qr: torch.Tensor, qr_scale: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         """Project the q-lora input to the query heads.
 
@@ -653,9 +653,9 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
         self, hidden_states: torch.Tensor
     ) -> tuple[
         torch.Tensor,
-        torch.Tensor | None,
-        torch.Tensor | None,
-        torch.Tensor | None,
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
     ]:
         aux_streams = self.aux_stream_list
         if aux_streams is not None:
@@ -715,9 +715,9 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
     def _sparse_indexer_and_attn(
         self,
         hidden_states: torch.Tensor,
-        index_q: torch.Tensor | None,
-        index_q_scale: torch.Tensor | None,
-        index_weights: torch.Tensor | None,
+        index_q: torch.Optional[Tensor],
+        index_q_scale: torch.Optional[Tensor],
+        index_weights: torch.Optional[Tensor],
         q: torch.Tensor,
         kv: torch.Tensor,
         positions: torch.Tensor,
@@ -743,7 +743,7 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
         kv: torch.Tensor,
         positions: torch.Tensor,
         attn_metadata: (
-            dict[str, AttentionMetadata] | list[dict[str, AttentionMetadata]] | None
+            Union[dict[str, AttentionMetadata], list[dict[str, AttentionMetadata]]] | None
         ),
     ) -> torch.Tensor:
         if not isinstance(attn_metadata, dict):
@@ -758,7 +758,7 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
             return q
 
         swa_metadata = cast(
-            "DeepseekSparseSWAMetadata | None",
+            "Optional[DeepseekSparseSWAMetadata]",
             attn_metadata.get(self.swa_cache_layer.prefix),
         )
         assert swa_metadata is not None
@@ -834,7 +834,7 @@ class DeepseekV4Attention(nn.Module, AttentionLayerBase, ABC):
     def get_attn_backend(self) -> type[AttentionBackend]:
         return self.backend_cls
 
-    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> KVCacheSpec | None:
+    def get_kv_cache_spec(self, vllm_config: VllmConfig) -> Optional[KVCacheSpec]:
         if (
             self.compress_ratio <= 1
         ):  # SWA part. Allocated separately as DeepseekV4SWACache.
@@ -908,15 +908,15 @@ class DeepseekV4Indexer(nn.Module):
     def __init__(
         self,
         vllm_config: VllmConfig,
-        config: DeepseekV2Config | DeepseekV3Config,
+        config: Union[DeepseekV2Config, DeepseekV3Config],
         hidden_size: int,
         q_lora_rank: int,
-        quant_config: QuantizationConfig | None,
-        cache_config: CacheConfig | None,
-        topk_indices_buffer: torch.Tensor | None,
+        quant_config: Optional[QuantizationConfig],
+        cache_config: Optional[CacheConfig],
+        topk_indices_buffer: torch.Optional[Tensor],
         compress_ratio: int = 1,
         prefix: str = "",
-        aux_stream: torch.cuda.Stream | None = None,
+        aux_stream: torch.cuda.Optional[Stream] = None,
     ):
         super().__init__()
         self.vllm_config = vllm_config
@@ -1039,8 +1039,8 @@ class DeepseekV4Indexer(nn.Module):
         indexer_weights: torch.Tensor,
         positions: torch.Tensor,
         rotary_emb: nn.Module,
-        qr_scale: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None, torch.Tensor | None]:
+        qr_scale: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor], torch.Optional[Tensor]]:
         compressor = self.compressor
 
         attn_metadata = get_forward_context().attn_metadata
@@ -1098,7 +1098,7 @@ class DeepseekV4Indexer(nn.Module):
         return q, q_scale, weights
 
     def _wq_b_proj(
-        self, qr: torch.Tensor, qr_scale: torch.Tensor | None = None
+        self, qr: torch.Tensor, qr_scale: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         """Project the q-lora input to the indexer query heads.
 

@@ -7,7 +7,7 @@ import inspect
 import os
 import pickle
 from collections.abc import Callable, Sequence
-from typing import Any, Literal
+from typing import Optional, Union, Any, Literal
 from unittest.mock import patch
 
 import torch
@@ -147,7 +147,7 @@ class StandaloneCompiledArtifacts:
 
         logger.debug("loaded all %s submodules", self.num_artifacts())
 
-    def __getstate__(self) -> dict[str, dict[str, str] | dict[str, bytes]]:
+    def __getstate__(self) -> Union[dict[str, dict[str, str], dict[str, bytes]]]:
         return {
             "submodule_bytes": self.submodule_bytes,
             "submodule_bytes_store": self.submodule_bytes_store,
@@ -185,15 +185,15 @@ class VllmSerializableFunction(SerializableCallable):  # type: ignore[misc]
 
     def __init__(
         self,
-        graph_module: torch.fx.GraphModule | bytes,
+        graph_module: torch.fx.Union[GraphModule, bytes],
         example_inputs: Sequence[Any],
         prefix: str,
         optimized_call: Callable[..., Any],
         is_encoder: bool = False,
-        vllm_backend: Any | None = None,
+        vllm_backend: Optional[Any] = None,
         sym_tensor_indices: list[int] | None = None,
         aot_autograd_config: dict[str, Any] | None = None,
-        execution_code: str | None = None,
+        execution_code: Optional[str] = None,
         submod_names: list[str] | None = None,
         consts: list[Any] | None = None,
     ) -> None:
@@ -208,7 +208,7 @@ class VllmSerializableFunction(SerializableCallable):  # type: ignore[misc]
         self.execution_code = execution_code
         self.submod_names = submod_names
         self.consts = consts
-        self._fake_mode: Any | None = None
+        self._fake_mode: Optional[Any] = None
 
         import torch._functorch.config as functorch_config
 

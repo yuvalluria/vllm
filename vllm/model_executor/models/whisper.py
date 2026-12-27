@@ -5,7 +5,7 @@ import enum
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import nullcontext
-from typing import Annotated
+from typing import Optional, Union, Annotated
 
 import numpy as np
 import torch
@@ -115,10 +115,10 @@ class WhisperEncoderAttention(MMEncoderAttention):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
         # Only used for FlashInfer CuDNN backend.
-        sequence_lengths: torch.Tensor | None = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """
         Input shape: batch_size x seq_len x hidden_size
@@ -161,9 +161,9 @@ class WhisperAttention(nn.Module):
         num_heads: int,
         bias: bool = True,
         attn_type: AttentionType = AttentionType.DECODER,
-        per_layer_sliding_window: int | None = None,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        per_layer_sliding_window: Optional[int] = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -236,7 +236,7 @@ class WhisperAttention(nn.Module):
         self,
         embed_dim: int,
         bias: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         self.qkv_proj = QKVParallelLinear(
@@ -252,10 +252,10 @@ class WhisperAttention(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
         # Only used for FlashInfer CuDNN backend.
-        sequence_lengths: torch.Tensor | None = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ):
         qkv, _ = self.qkv_proj(hidden_states)
         q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
@@ -287,8 +287,8 @@ class WhisperCrossAttention(WhisperAttention):
         embed_dim: int,
         num_heads: int,
         bias: bool = True,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__(
@@ -305,7 +305,7 @@ class WhisperCrossAttention(WhisperAttention):
         self,
         embed_dim: int,
         bias: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         self.q_proj = ColumnParallelLinear(
@@ -329,7 +329,7 @@ class WhisperCrossAttention(WhisperAttention):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        encoder_hidden_states: torch.Tensor | None,
+        encoder_hidden_states: torch.Optional[Tensor],
     ):
         q, _ = self.q_proj(hidden_states)
 
@@ -354,7 +354,7 @@ class WhisperMLP(nn.Module):
         embed_dim: int,
         ffn_dim: int,
         act_fn: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -411,10 +411,10 @@ class WhisperEncoderLayer(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
         # Only used for FlashInfer CuDNN backend.
-        sequence_lengths: torch.Tensor | None = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ):
         residual = hidden_states
         hidden_states = self.self_attn_layer_norm(hidden_states)
@@ -471,7 +471,7 @@ class WhisperDecoderLayer(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        encoder_hidden_states: torch.Tensor | None,
+        encoder_hidden_states: torch.Optional[Tensor],
     ):
         residual = hidden_states
         hidden_states = self.self_attn_layer_norm(hidden_states)
@@ -564,7 +564,7 @@ class WhisperEncoder(nn.Module):
             )
 
     def forward(
-        self, input_features: torch.Tensor | list[torch.Tensor]
+        self, input_features: torch.Union[Tensor, list][torch.Tensor]
     ) -> torch.Tensor:
         hidden_states = []
         input_is_batched = False
@@ -623,7 +623,7 @@ class WhisperDecoder(nn.Module):
         self,
         input_ids,
         positions: torch.Tensor,
-        encoder_hidden_states: torch.Tensor | None,
+        encoder_hidden_states: torch.Optional[Tensor],
     ):
         inputs_embeds = self.embed_input_ids(input_ids)
         positions = self.embed_positions(positions)
@@ -654,7 +654,7 @@ class WhisperModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
         encoder_outputs: list[torch.Tensor],
     ) -> torch.Tensor:
@@ -668,8 +668,8 @@ class WhisperModel(nn.Module):
 
     def get_encoder_outputs(
         self,
-        input_features: torch.Tensor | list[torch.Tensor] | None,
-    ) -> torch.Tensor | None:
+        input_features: torch.Union[Tensor, list][torch.Tensor] | None,
+    ) -> torch.Optional[Tensor]:
         if input_features is None:
             return None
         return self.encoder(input_features)
@@ -698,7 +698,7 @@ class WhisperProcessingInfo(BaseProcessingInfo):
     def skip_prompt_length_check(self) -> bool:
         return True  # Because the encoder prompt is padded
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": 1}
 
     def get_feature_extractor(self, **kwargs: object) -> WhisperFeatureExtractor:
@@ -847,7 +847,7 @@ class WhisperForConditionalGeneration(
     supported_languages = ISO639_1_SUPPORTED_LANGS
 
     @classmethod
-    def validate_language(cls, language: str | None) -> str | None:
+    def validate_language(cls, language: Optional[str]) -> Optional[str]:
         if language is None:
             logger.debug(
                 "No language specified. Language will be auto-detected "
@@ -925,7 +925,7 @@ class WhisperForConditionalGeneration(
         cls,
         token_ids: list[int],
         tokenizer: object,
-    ) -> str | None:
+    ) -> Optional[str]:
         """Parse the language token predicted by Whisper.
 
         Decodes the first token ID and extracts the language code from the
@@ -943,7 +943,7 @@ class WhisperForConditionalGeneration(
         return lang_code
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("audio"):
             return None
 
@@ -966,7 +966,7 @@ class WhisperForConditionalGeneration(
         audio_duration_s: float,
         stt_config: SpeechToTextConfig,
         model_config: ModelConfig,
-    ) -> int | None:
+    ) -> Optional[int]:
         processor = cached_processor_from_config(model_config)
         hop_length = processor.feature_extractor.hop_length
         assert hop_length is not None
@@ -1027,9 +1027,9 @@ class WhisperForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # This method just returns the decoder sequence embeddings since
         # Whisper does not have encoder text tokens.

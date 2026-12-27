@@ -9,7 +9,7 @@
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Literal
+from typing import Optional, Annotated, Literal
 
 import torch
 import torch.nn as nn
@@ -81,8 +81,8 @@ class BartDecoderLayer(nn.Module):
     def __init__(
         self,
         config: BartConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -136,7 +136,7 @@ class BartDecoderLayer(nn.Module):
     def forward(
         self,
         decoder_hidden_states: torch.Tensor,
-        encoder_hidden_states: torch.Tensor | None = None,
+        encoder_hidden_states: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         r"""
         Args:
@@ -182,7 +182,7 @@ class MBartDecoderLayer(BartDecoderLayer):
     def forward(
         self,
         decoder_hidden_states: torch.Tensor,
-        encoder_hidden_states: torch.Tensor | None = None,
+        encoder_hidden_states: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         residual = decoder_hidden_states
         hidden_states = self.self_attn_layer_norm(decoder_hidden_states)
@@ -229,10 +229,10 @@ class MBartDecoderNoPos(nn.Module):
     def __init__(
         self,
         config: BartConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        lora_config: LoRAConfig | None = None,
-        embed_tokens: nn.Embedding | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        lora_config: Optional[LoRAConfig] = None,
+        embed_tokens: nn.Optional[Embedding] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -268,10 +268,10 @@ class MBartDecoderNoPos(nn.Module):
 
     def forward(
         self,
-        decoder_input_ids: torch.Tensor | None,
+        decoder_input_ids: torch.Optional[Tensor],
         *,
-        encoder_hidden_states: torch.Tensor | None,
-        inputs_embeds: torch.Tensor | None = None,
+        encoder_hidden_states: torch.Optional[Tensor],
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         r"""
@@ -359,7 +359,7 @@ class NemotronParseProcessingInfo(BaseProcessingInfo):
     def skip_prompt_length_check(self) -> bool:
         return True  # Because the encoder prompt is padded
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": 1}
 
     def get_num_image_tokens(self) -> int:
@@ -441,7 +441,7 @@ class RadioWithNeck(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -481,7 +481,7 @@ class RadioWithNeck(nn.Module):
     def get_vit_model_from_radio_config(
         self,
         hf_config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
     ) -> RadioModel:
         hf_config_vision = hf_config.encoder
         model_name = hf_config_vision.args.get("model")
@@ -573,7 +573,7 @@ class NemotronParseForConditionalGeneration(nn.Module, SupportsMultiModal):
         )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return None
 
@@ -581,7 +581,7 @@ class NemotronParseForConditionalGeneration(nn.Module, SupportsMultiModal):
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> NemotronParsePixelInputs | None:
+    ) -> Optional[NemotronParsePixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
 
@@ -616,7 +616,7 @@ class NemotronParseForConditionalGeneration(nn.Module, SupportsMultiModal):
         pixel_values = pixel_values.to(dtype)
         return self.encoder(pixel_values)
 
-    def embed_multimodal(self, **kwargs: object) -> MultiModalEmbeddings | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[MultiModalEmbeddings]:
         image_input = self._parse_and_validate_image_input(**kwargs)
         if image_input is None:
             return None
@@ -625,7 +625,7 @@ class NemotronParseForConditionalGeneration(nn.Module, SupportsMultiModal):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
         encoder_outputs: list[torch.Tensor] | None = None,
         **kwargs,
@@ -650,7 +650,7 @@ class NemotronParseForConditionalGeneration(nn.Module, SupportsMultiModal):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.logits_processor(self.lm_head, hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]):

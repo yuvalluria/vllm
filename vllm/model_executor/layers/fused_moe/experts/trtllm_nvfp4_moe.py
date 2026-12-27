@@ -77,7 +77,7 @@ class TrtLlmNvFp4ExpertsBase:
         # (ModelOpt NVFP4 checkpoints store these on moe_config, not quant_config).
         device = torch.accelerator.current_device_index()
 
-        def _per_expert(val: float | None) -> torch.Tensor | None:
+        def _per_expert(val: Optional[float]) -> torch.Optional[Tensor]:
             if val is None:
                 return None
             return torch.full(
@@ -220,8 +220,8 @@ class TrtLlmNvFp4ExpertsBase:
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         """Supports Nvfp4 quantization."""
         SUPPORTED_W_A = [
@@ -317,7 +317,7 @@ class TrtLlmNvFp4ExpertsModular(TrtLlmNvFp4ExpertsBase, mk.FusedMoEExpertsModula
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         if self.per_token_activation:
@@ -418,12 +418,12 @@ class TrtLlmNvFp4ExpertsModular(TrtLlmNvFp4ExpertsBase, mk.FusedMoEExpertsModula
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         assert self._supports_activation(activation)
@@ -485,8 +485,8 @@ class TrtLlmNvFp4ExpertsMonolithic(
     @staticmethod
     def _supports_routing_method(
         routing_method_type: RoutingMethodType,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         # NOTE(rob): this is a conservative list.
         return routing_method_type in [
@@ -502,7 +502,7 @@ class TrtLlmNvFp4ExpertsMonolithic(
 
     @staticmethod
     def _supports_router_logits_dtype(
-        router_logits_dtype: torch.dtype | None,
+        router_logits_dtype: torch.Optional[dtype],
         routing_method: RoutingMethodType,
     ) -> bool:
         return router_logits_dtype in [torch.bfloat16, torch.float32]
@@ -515,15 +515,15 @@ class TrtLlmNvFp4ExpertsMonolithic(
         router_logits: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
         apply_router_weight_on_input: bool,
         # grouped topk + fused topk bias parameters
-        num_expert_group: int | None = None,
-        e_score_correction_bias: torch.Tensor | None = None,
-        routed_scaling_factor: float | None = None,
-        topk_group: int | None = None,
-    ) -> torch.Tensor | UnfinalizedMoEOutput:
+        num_expert_group: Optional[int] = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
+        routed_scaling_factor: Optional[float] = None,
+        topk_group: Optional[int] = None,
+    ) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
         import flashinfer
 
         assert self._supports_activation(activation)

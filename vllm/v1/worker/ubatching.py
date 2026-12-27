@@ -14,7 +14,7 @@ logger = init_logger(__name__)
 _THREAD_ID_TO_CONTEXT: dict = {}
 # Here we hardcode the number of microbatches to 2 for default.
 _NUM_UBATCHES: int = 2
-_CURRENT_CONTEXTS: list["UBatchContext | None"] = []
+_CURRENT_CONTEXTS: list["Optional[UBatchContext]"] = []
 
 
 class UBatchContext:

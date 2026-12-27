@@ -33,7 +33,7 @@ class HYV4FeedForward(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
     ) -> None:
@@ -88,7 +88,7 @@ class HYV4MoEFused(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         enable_eplb: bool = False,
     ):
@@ -128,7 +128,7 @@ class HYV4MoEFused(nn.Module):
             prefix=f"{prefix}.gate",
         )
 
-        self.shared_experts: HYV4FeedForward | None
+        self.shared_experts: Optional[HYV4FeedForward]
         if config.num_shared_experts > 0:
             self.shared_experts = HYV4FeedForward(
                 hidden_size=config.hidden_size,

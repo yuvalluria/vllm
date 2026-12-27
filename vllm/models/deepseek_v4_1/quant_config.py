@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import Optional, TYPE_CHECKING, cast
 
 from vllm.config import get_current_vllm_config
 from vllm.config.quantization import QuantSpec
@@ -52,9 +52,9 @@ class DeepseekV4FP8Config(Fp8Config):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._resolved_expert_dtype: str | None = None
-        self._resolved_moe_quant_algo: str | None = None
-        self._nvfp4_config: ModelOptNvFp4Config | None = None
+        self._resolved_expert_dtype: Optional[str] = None
+        self._resolved_moe_quant_algo: Optional[str] = None
+        self._nvfp4_config: Optional[ModelOptNvFp4Config] = None
         # ``is_scale_e8m0`` is a property that resolves on first read,
         # by which time the current vllm_config has been set.
 
@@ -138,7 +138,7 @@ class DeepseekV4FP8Config(Fp8Config):
     @classmethod
     def override_quantization_method(
         cls, hf_quant_cfg, user_quant, hf_config=None
-    ) -> QuantizationMethods | None:
+    ) -> Optional[QuantizationMethods]:
         if not (
             isinstance(hf_quant_cfg, dict)
             and (

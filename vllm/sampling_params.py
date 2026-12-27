@@ -8,7 +8,7 @@ import math
 from dataclasses import field
 from enum import Enum, IntEnum
 from functools import cached_property
-from typing import Annotated, Any
+from typing import Optional, Union, Annotated, Any
 
 import msgspec
 from pydantic import BeforeValidator
@@ -48,7 +48,7 @@ def _verify_num_sequences(value: int, parameter_name: str) -> None:
         )
 
 
-def validate_thinking_token_budget(value: int | float | bool | None) -> int | None:
+def validate_thinking_token_budget(value: Union[int, float] | Optional[bool]) -> Optional[int]:
     """Validate ``thinking_token_budget``; return ``None`` if unset."""
     if value is None:
         return None
@@ -72,7 +72,7 @@ def validate_thinking_token_budget(value: int | float | bool | None) -> int | No
 
 
 ThinkingTokenBudget = Annotated[
-    int | None,
+    Optional[int],
     BeforeValidator(validate_thinking_token_budget),
 ]
 
@@ -87,18 +87,18 @@ class SamplingType(IntEnum):
 @dataclass
 class StructuredOutputsParams:
     # One of these fields will be used to build a logit processor.
-    json: str | dict | None = None
-    regex: str | None = None
+    json: Union[str, Optional][dict] = None
+    regex: Optional[str] = None
     choice: list[str] | None = None
-    grammar: str | None = None
-    json_object: bool | None = None
+    grammar: Optional[str] = None
+    json_object: Optional[bool] = None
     # These are other options that can be set.
     disable_any_whitespace: bool = False
     disable_additional_properties: bool = False
-    whitespace_pattern: str | None = None
-    structural_tag: str | None = None
+    whitespace_pattern: Optional[str] = None
+    structural_tag: Optional[str] = None
 
-    _backend: str | None = field(default=None, init=False)
+    _backend: Optional[str] = field(default=None, init=False)
     """CAUTION: Should only be set by Processor._validate_structured_output"""
     _backend_was_auto: bool = field(default=False, init=False)
     """CAUTION: Should only be set by Processor._validate_structured_output"""
@@ -265,9 +265,9 @@ class SamplingParams(
     """Represents the minimum probability for a token to be considered,
     relative to the probability of the most likely token. Must be in [0, 1].
     Set to 0 to disable this."""
-    seed: int | None = None
+    seed: Optional[int] = None
     """Random seed to use for the generation."""
-    stop: str | list[str] | None = None
+    stop: Union[str, list][str] | None = None
     """String(s) that stop the generation when they are generated. The returned
     output will not contain the stop strings."""
     stop_token_ids: list[int] | None = None
@@ -277,12 +277,12 @@ class SamplingParams(
     ignore_eos: bool = False
     """Whether to ignore the EOS token and continue generating
     tokens after the EOS token is generated."""
-    max_tokens: int | None = 16
+    max_tokens: Optional[int] = 16
     """Maximum number of tokens to generate per output sequence."""
     min_tokens: int = 0
     """Minimum number of tokens to generate per output sequence before EOS or
     `stop_token_ids` can be generated"""
-    logprobs: int | None = None
+    logprobs: Optional[int] = None
     """Number of log probabilities to return per output token. When set to
     `None`, no probability is returned. If set to a non-`None` value, the
     result includes the log probabilities of the specified number of most
@@ -290,7 +290,7 @@ class SamplingParams(
     follows the OpenAI API: The API will always return the log probability of
     the sampled token, so there may be up to `logprobs+1` elements in the
     response. When set to -1, return all `vocab_size` log probabilities."""
-    prompt_logprobs: int | None = None
+    prompt_logprobs: Optional[int] = None
     """Number of log probabilities to return per prompt token.
     When set to -1, return all `vocab_size` log probabilities."""
     logprob_token_ids: list[int] | None = None
@@ -317,7 +317,7 @@ class SamplingParams(
     include_stop_str_in_output: bool = False
     """Whether to include the stop strings in output text."""
     output_kind: RequestOutputKind = RequestOutputKind.CUMULATIVE
-    stream_interval: int | None = None
+    stream_interval: Optional[int] = None
     """Number of newly generated tokens to batch into each streamed
     `RequestOutput`. Raises the interval above the engine-level
     `--stream-interval`. Values below engine setting are clamped up to it.
@@ -332,11 +332,11 @@ class SamplingParams(
     # The below fields are not supposed to be used as an input.
     # They are set in post_init.
     output_text_buffer_length: int = 0
-    _eos_token_id: int | None = None
+    _eos_token_id: Optional[int] = None
     _all_stop_token_ids: set[int] = msgspec.field(default_factory=set)
 
     # Fields used to construct logits processors
-    structured_outputs: StructuredOutputsParams | None = None
+    structured_outputs: Optional[StructuredOutputsParams] = None
     """Parameters for configuring structured outputs."""
     logit_bias: dict[int, float] | None = None
     """If provided, the engine will construct a logits processor that applies
@@ -355,11 +355,11 @@ class SamplingParams(
     generated token can complete the sequence."""
     _bad_words_token_ids: list[list[int]] | None = None
 
-    skip_reading_prefix_cache: bool | None = None
-    thinking_token_budget: int | None = None
+    skip_reading_prefix_cache: Optional[bool] = None
+    thinking_token_budget: Optional[int] = None
     """Maximum number of tokens allowed for thinking operations."""
 
-    repetition_detection: RepetitionDetectionParams | None = None
+    repetition_detection: Optional[RepetitionDetectionParams] = None
     """Parameters for detecting repetitive N-gram patterns in output tokens.
     If such repetition is detected, generation will be ended early. LLMs can
     sometimes generate repetitive, unhelpful token patterns, stopping only
@@ -382,37 +382,37 @@ class SamplingParams(
 
     @staticmethod
     def from_optional(
-        n: int | None = 1,
-        presence_penalty: float | None = 0.0,
-        frequency_penalty: float | None = 0.0,
-        repetition_penalty: float | None = 1.0,
-        temperature: float | None = 1.0,
+        n: Optional[int] = 1,
+        presence_penalty: Optional[float] = 0.0,
+        frequency_penalty: Optional[float] = 0.0,
+        repetition_penalty: Optional[float] = 1.0,
+        temperature: Optional[float] = 1.0,
         watermarking: bool = True,
-        top_p: float | None = 1.0,
+        top_p: Optional[float] = 1.0,
         top_k: int = 0,
         min_p: float = 0.0,
-        seed: int | None = None,
-        stop: str | list[str] | None = None,
+        seed: Optional[int] = None,
+        stop: Union[str, list][str] | None = None,
         stop_token_ids: list[int] | None = None,
         bad_words: list[str] | None = None,
-        thinking_token_budget: int | None = None,
+        thinking_token_budget: Optional[int] = None,
         include_stop_str_in_output: bool = False,
         ignore_eos: bool = False,
-        max_tokens: int | None = 16,
+        max_tokens: Optional[int] = 16,
         min_tokens: int = 0,
-        logprobs: int | None = None,
-        prompt_logprobs: int | None = None,
+        logprobs: Optional[int] = None,
+        prompt_logprobs: Optional[int] = None,
         detokenize: bool = True,
         skip_special_tokens: bool = True,
         spaces_between_special_tokens: bool = True,
         output_kind: RequestOutputKind = RequestOutputKind.CUMULATIVE,
-        stream_interval: int | None = None,
-        structured_outputs: StructuredOutputsParams | None = None,
-        logit_bias: dict[int, float] | dict[str, float] | None = None,
+        stream_interval: Optional[int] = None,
+        structured_outputs: Optional[StructuredOutputsParams] = None,
+        logit_bias: Union[dict[int, float], dict[str, float]] | None = None,
         allowed_token_ids: list[int] | None = None,
         extra_args: dict[str, Any] | None = None,
         skip_clone: bool = False,
-        repetition_detection: RepetitionDetectionParams | None = None,
+        repetition_detection: Optional[RepetitionDetectionParams] = None,
         logprob_token_ids: list[int] | None = None,
         routed_experts_prompt_start: int = 0,
         # Debugging / RL-specific parameters.
@@ -690,7 +690,7 @@ class SamplingParams(
     def update_from_generation_config(
         self,
         generation_config: dict[str, Any],
-        eos_token_id: int | None = None,
+        eos_token_id: Optional[int] = None,
     ) -> None:
         """Update if there are non-default values from generation_config"""
         if not self.ignore_eos:
@@ -787,7 +787,7 @@ class SamplingParams(
         return SamplingType.RANDOM
 
     @property
-    def eos_token_id(self) -> int | None:
+    def eos_token_id(self) -> Optional[int]:
         return self._eos_token_id
 
     @property
@@ -800,7 +800,7 @@ class SamplingParams(
         return self._bad_words_token_ids
 
     @property
-    def num_logprobs(self) -> int | None:
+    def num_logprobs(self) -> Optional[int]:
         """Number of sample logprobs to return per output token, or `None` if
         no sample logprobs were requested. Takes `logprob_token_ids` into
         account: when `logprobs` is unset but `logprob_token_ids` is set,
@@ -819,9 +819,9 @@ class SamplingParams(
     def verify(
         self,
         model_config: ModelConfig,
-        speculative_config: SpeculativeConfig | None,
-        structured_outputs_config: StructuredOutputsConfig | None,
-        tokenizer: TokenizerLike | None,
+        speculative_config: Optional[SpeculativeConfig],
+        structured_outputs_config: Optional[StructuredOutputsConfig],
+        tokenizer: Optional[TokenizerLike],
     ) -> None:
         self._validate_logprobs(model_config)
         self._validate_logit_bias(model_config)
@@ -945,7 +945,7 @@ class SamplingParams(
     def _validate_trace_replay(
         self,
         model_config: ModelConfig,
-        speculative_config: SpeculativeConfig | None,
+        speculative_config: Optional[SpeculativeConfig],
     ) -> None:
         """Validate trace replay request compatibility."""
         if self.trace_decode_token_ids is None:
@@ -1037,7 +1037,7 @@ class SamplingParams(
 
     def _validate_spec_decode(
         self,
-        speculative_config: SpeculativeConfig | None,
+        speculative_config: Optional[SpeculativeConfig],
     ) -> None:
         if speculative_config is None:
             return
@@ -1074,8 +1074,8 @@ class SamplingParams(
     def _validate_structured_outputs(
         self,
         model_config: ModelConfig,
-        structured_outputs_config: StructuredOutputsConfig | None,
-        tokenizer: TokenizerLike | None,
+        structured_outputs_config: Optional[StructuredOutputsConfig],
+        tokenizer: Optional[TokenizerLike],
     ) -> None:
         if structured_outputs_config is None or self.structured_outputs is None:
             return
@@ -1312,7 +1312,7 @@ class BeamSearchParams(
     temperature: float = 0.0
     length_penalty: float = 1.0
     include_stop_str_in_output: bool = False
-    structured_outputs: StructuredOutputsParams | None = None
+    structured_outputs: Optional[StructuredOutputsParams] = None
 
     def __post_init__(self) -> None:
         _verify_num_sequences(self.beam_width, "beam_width")

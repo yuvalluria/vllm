@@ -45,7 +45,7 @@ _NAMED_REASONING_EFFORT = {
 _DEFAULT_REASONING_EFFORT = 0.9
 
 
-def _resolve_reasoning_effort(value: object) -> float | int | None:
+def _resolve_reasoning_effort(value: object) -> Union[float, Optional][int]:
     if value is None:
         return _DEFAULT_REASONING_EFFORT
     if isinstance(value, str):
@@ -92,7 +92,7 @@ class InklingRenderer(BaseRenderer[HfTokenizer]):
     def __init__(
         self,
         config: VllmConfig,
-        tokenizer: HfTokenizer | None,
+        tokenizer: Optional[HfTokenizer],
     ) -> None:
         super().__init__(config, tokenizer)
 

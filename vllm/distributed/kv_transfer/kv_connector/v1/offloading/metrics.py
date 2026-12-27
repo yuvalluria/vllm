@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass
-from typing import Any
+from typing import Union, Any
 
 from vllm.config import VllmConfig
 from vllm.distributed.kv_transfer.kv_connector.v1.metrics import (
@@ -229,12 +229,12 @@ class OffloadingConnectorStats(KVConnectorStats):
                         assert isinstance(current_label_values[labelvalues], list)
                         current_label_values[labelvalues].extend(value)
                 elif type_str == _MetricType.COUNTER:
-                    assert isinstance(value, int | float)
+                    assert isinstance(value, Union[int, float])
                     current_label_values[labelvalues] = (
                         current_label_values.get(labelvalues, 0) + value
                     )
                 elif type_str == _MetricType.GAUGE:
-                    assert isinstance(value, int | float)
+                    assert isinstance(value, Union[int, float])
                     current_label_values[labelvalues] = value
                 else:
                     raise AssertionError(
@@ -242,14 +242,14 @@ class OffloadingConnectorStats(KVConnectorStats):
                     )
         return self
 
-    def reduce(self) -> dict[str, int | float]:
+    def reduce(self) -> dict[str, Union[int, float]]:
         """
         Reduce the observations collected during a time interval to one or
         more representative values (eg avg/median/sum of the series).
         This is meant to be called by the logger to produce a summary of the
         stats for the last time interval.
         """
-        return_dict: dict[str, int | float] = {}
+        return_dict: dict[str, Union[int, float]] = {}
         for key, label_value_map in self._values.items():
             type_str = self._types.get(key)
             if type_str is None:
@@ -261,7 +261,7 @@ class OffloadingConnectorStats(KVConnectorStats):
                     return_dict[f"{key_with_labels}_count"] = len(value)
                     return_dict[f"{key_with_labels}_sum"] = sum(value)
                 elif type_str in (_MetricType.COUNTER, _MetricType.GAUGE):
-                    assert isinstance(value, int | float)
+                    assert isinstance(value, Union[int, float])
                     return_dict[key_with_labels] = value
                 else:
                     raise AssertionError(
@@ -275,7 +275,7 @@ class OffloadingConnectorStats(KVConnectorStats):
     def increase_counter(
         self,
         counter_name: str,
-        counter_increase_value: int | float = 1,
+        counter_increase_value: Union[int, float] = 1,
         labelvalues: tuple[str, ...] = (),
     ) -> None:
         """Increase a counter on the stats payload."""
@@ -288,7 +288,7 @@ class OffloadingConnectorStats(KVConnectorStats):
     def set_gauge(
         self,
         gauge_name: str,
-        gauge_value: int | float,
+        gauge_value: Union[int, float],
         labelvalues: tuple[str, ...] = (),
     ) -> None:
         """Set a gauge snapshot on the stats payload."""
@@ -299,7 +299,7 @@ class OffloadingConnectorStats(KVConnectorStats):
     def observe_histogram(
         self,
         histogram_name: str,
-        histogram_value: int | float,
+        histogram_value: Union[int, float],
         labelvalues: tuple[str, ...] = (),
     ) -> None:
         """Record a histogram observation on the stats payload."""
@@ -428,7 +428,7 @@ class OffloadPromMetrics(KVConnectorPromMetrics):
     def _increase_counter(
         self,
         metric_name: str,
-        value: int | float,
+        value: Union[int, float],
         labelvalues: tuple[str, ...],
         engine_idx: int,
     ) -> None:
@@ -449,7 +449,7 @@ class OffloadPromMetrics(KVConnectorPromMetrics):
     def _set_gauge(
         self,
         metric_name: str,
-        value: int | float,
+        value: Union[int, float],
         labelvalues: tuple[str, ...],
         engine_idx: int,
     ) -> None:
@@ -458,7 +458,7 @@ class OffloadPromMetrics(KVConnectorPromMetrics):
     def _observe_histogram(
         self,
         metric_name: str,
-        value: list[int | float],
+        value: list[Union[int, float]],
         labelvalues: tuple[str, ...],
         engine_idx: int,
     ) -> None:
@@ -489,14 +489,14 @@ class OffloadPromMetrics(KVConnectorPromMetrics):
             assert key in self._offloading_metric_defs
             for labelvalues, value in label_value_map.items():
                 if type_str == _MetricType.COUNTER:
-                    assert isinstance(value, int | float)
+                    assert isinstance(value, Union[int, float])
                     self._increase_counter(key, value, labelvalues, engine_idx)
                 elif type_str == _MetricType.GAUGE:
-                    assert isinstance(value, int | float)
+                    assert isinstance(value, Union[int, float])
                     self._set_gauge(key, value, labelvalues, engine_idx)
                 elif type_str == _MetricType.HISTOGRAM:
                     assert isinstance(value, list)
-                    assert all(isinstance(v, int | float) for v in value)
+                    assert all(isinstance(v, Union[int, float]) for v in value)
                     self._observe_histogram(key, value, labelvalues, engine_idx)
                 else:
                     raise AssertionError(

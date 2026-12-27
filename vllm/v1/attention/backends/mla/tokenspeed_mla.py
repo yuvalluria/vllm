@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """TokenSpeed CuTe DSL MLA decode backend (Blackwell, FP8 KV cache only)."""
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, Union, TYPE_CHECKING, ClassVar
 
 import torch
 
@@ -87,7 +87,7 @@ class TokenspeedMLABackend(MLACommonBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [32, 64]
 
     @staticmethod
@@ -115,14 +115,14 @@ class TokenspeedMLABackend(MLACommonBackend):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: CacheDType | None,
-        block_size: int | None,
+        kv_cache_dtype: Optional[CacheDType],
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
         use_mm_prefix: bool,
         device_capability: DeviceCapability,
-    ) -> str | None:
+    ) -> Optional[str]:
         # Surface a clear install hint up front rather than letting a raw
         # ModuleNotFoundError fire deep inside `forward_mqa` at first request.
         try:
@@ -166,11 +166,11 @@ class TokenspeedMLAImpl(MLACommonImpl[MLACommonMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA Specific Arguments
         **mla_args,
     ) -> None:
@@ -213,9 +213,9 @@ class TokenspeedMLAImpl(MLACommonImpl[MLACommonMetadata]):
         # Allocate (or fetch the cached) workspace lazily on first forward —
         # __init__ runs before the device is necessarily set on the worker;
         # we know it for sure at forward time when we see the input tensor.
-        self._workspace_buffer: torch.Tensor | None = None
-        self.softmax_scale: float | None = None
-        self.output_scale: float | None = None
+        self._workspace_buffer: torch.Optional[Tensor] = None
+        self.softmax_scale: Optional[float] = None
+        self.output_scale: Optional[float] = None
 
         # Pre-JIT BF16 and FP8 prefill kernels here too — decode impl always
         # runs when tokenspeed is selected, prefill backend may not (user can
@@ -232,11 +232,11 @@ class TokenspeedMLAImpl(MLACommonImpl[MLACommonMetadata]):
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: MLACommonMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         from tokenspeed_mla import tokenspeed_mla_decode
 
         assert kv_c_and_k_pe_cache.numel() > 0

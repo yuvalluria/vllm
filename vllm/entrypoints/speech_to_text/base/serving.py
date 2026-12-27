@@ -8,7 +8,7 @@ import zlib
 from collections.abc import AsyncGenerator, Callable, Set
 from concurrent.futures import ThreadPoolExecutor
 from functools import cached_property
-from typing import Final, Literal, TypeAlias, TypeVar, cast
+from typing import Optional, Union, Final, Literal, TypeAlias, TypeVar, cast
 
 import numpy as np
 from fastapi import Request
@@ -57,22 +57,20 @@ from ..translation.protocol import (
 )
 
 SpeechToTextResponse: TypeAlias = (
-    TranscriptionResponse | TranslationResponse | TranscriptionResponseDiarized
+    Union[TranscriptionResponse, TranslationResponse] | TranscriptionResponseDiarized
 )
 SpeechToTextResponseVerbose: TypeAlias = (
-    TranscriptionResponseVerbose | TranslationResponseVerbose
+    Union[TranscriptionResponseVerbose, TranslationResponseVerbose]
 )
-SpeechToTextSegment: TypeAlias = TranscriptionSegment | TranslationSegment
+SpeechToTextSegment: TypeAlias = Union[TranscriptionSegment, TranslationSegment]
 T = TypeVar("T", bound=SpeechToTextResponse)
 V = TypeVar("V", bound=SpeechToTextResponseVerbose)
 S = TypeVar("S", bound=SpeechToTextSegment)
 
 
 ResponseType: TypeAlias = (
-    TranscriptionResponse
-    | TranslationResponse
-    | TranscriptionResponseVerbose
-    | TranscriptionResponseDiarized
+    Union[TranscriptionResponse, TranslationResponse]
+    | Union[TranscriptionResponseVerbose, TranscriptionResponseDiarized]
     | TranslationResponseVerbose
 )
 
@@ -80,7 +78,7 @@ logger = init_logger(__name__)
 
 
 def asr_inter_chunk_separator(
-    language: str | None, no_space_languages: Set[str]
+    language: Optional[str], no_space_languages: Set[str]
 ) -> str:
     """Space to insert between ASR text chunks for streaming and non-streaming join.
 
@@ -99,7 +97,7 @@ class SpeechToTextBaseServing(GenerateBaseServing):
         engine_client: EngineClient,
         models: OpenAIServingModels,
         *,
-        request_logger: RequestLogger | None,
+        request_logger: Optional[RequestLogger],
         return_tokens_as_token_ids: bool = False,
         task_type: Literal["transcribe", "translate"] = "transcribe",
         enable_force_include_usage: bool = False,
@@ -353,7 +351,7 @@ class SpeechToTextBaseServing(GenerateBaseServing):
     def _get_verbose_segments(
         self,
         tokens: tuple,
-        log_probs: FlatLogprobs | list[dict[int, Logprob]],
+        log_probs: Union[FlatLogprobs, list][dict[int, Logprob]],
         request: SpeechToTextRequest,
         segment_class: type[SpeechToTextSegment],
         start_time: float = 0,
@@ -425,7 +423,7 @@ class SpeechToTextBaseServing(GenerateBaseServing):
         raw_request: Request,
         response_class: type[ResponseType],
         stream_generator_method: Callable[..., AsyncGenerator[str, None]],
-    ) -> T | V | AsyncGenerator[str, None] | ErrorResponse:
+    ) -> Union[T, V] | AsyncGenerator[str, None] | ErrorResponse:
         """Base method for speech-to-text operations like transcription and
         translation."""
         if request.stream and request.use_beam_search:
@@ -719,10 +717,8 @@ class SpeechToTextBaseServing(GenerateBaseServing):
         request_metadata: RequestResponseMetadata,
         audio_duration_s: float,
         chunk_object_type: Literal["translation.chunk", "transcription.chunk"],
-        response_stream_choice_class: type[TranscriptionResponseStreamChoice]
-        | type[TranslationResponseStreamChoice],
-        stream_response_class: type[TranscriptionStreamResponse]
-        | type[TranslationStreamResponse],
+        response_stream_choice_class: Union[type[TranscriptionResponseStreamChoice], type[TranslationResponseStreamChoice]],
+        stream_response_class: Union[type[TranscriptionStreamResponse], type[TranslationStreamResponse]],
         separator: str,
     ) -> AsyncGenerator[str, None]:
         created_time = int(time.time())

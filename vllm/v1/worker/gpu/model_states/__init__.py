@@ -13,7 +13,7 @@ from vllm.v1.worker.gpu.model_states.interface import ModelState
 def init_model_state(
     vllm_config: VllmConfig,
     model: nn.Module,
-    encoder_cache: EncoderCache | None,
+    encoder_cache: Optional[EncoderCache],
     device: torch.device,
 ) -> ModelState:
     cls = resolve_model_state_cls(vllm_config, model)

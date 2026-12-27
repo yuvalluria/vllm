@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Any, NamedTuple, NewType, TypeAlias, cast, overload
+from typing import Optional, Union, Any, NamedTuple, NewType, TypeAlias, cast, overload
 
 from vllm import envs
 from vllm.config import VllmConfig
@@ -56,7 +56,7 @@ BlockHashWithGroupId = NewType("BlockHashWithGroupId", bytes)
 # ExternalBlockHash is used for reproducible prefix-cache block hashing.
 # It's a union of `bytes` and `int` to keep backward compatibility
 # after we default block hashing to use sha256 bytes.
-ExternalBlockHash: TypeAlias = bytes | int
+ExternalBlockHash: TypeAlias = Union[bytes, int]
 
 
 def make_block_hash_with_group_id(
@@ -113,7 +113,7 @@ DEFAULT_NONE_HASH_SEED = "vllm-none-hash"
 _NON_CRYPTO_HASH_FUNCTIONS = frozenset({xxhash, xxhash_cbor})
 
 # The seed NONE_HASH was derived from, set by init_none_hash.
-_NONE_HASH_SEED: str | None = None
+_NONE_HASH_SEED: Optional[str] = None
 
 
 def resolve_none_hash_seed(hash_fn: Callable[[Any], bytes]) -> str:
@@ -170,31 +170,31 @@ class KVCacheBlock:
     ref_cnt: int = 0
     # The hash key (block hash + group id) of the block, only available
     # when the block is full and cached.
-    _block_hash: BlockHashWithGroupId | None = None
+    _block_hash: Optional[BlockHashWithGroupId] = None
     # Number of prefix tokens covered by _block_hash. For full blocks this is
     # the full block boundary; partial entries can end inside a cache block.
-    _block_hash_num_tokens: int | None = None
+    _block_hash_num_tokens: Optional[int] = None
 
     # Used to construct a doubly linked list for free blocks.
     # These two attributes should only be manipulated by FreeKVCacheBlockQueue.
-    prev_free_block: "KVCacheBlock | None" = None
-    next_free_block: "KVCacheBlock | None" = None
+    prev_free_block: "Optional[KVCacheBlock]" = None
+    next_free_block: "Optional[KVCacheBlock]" = None
 
     # Whether the block is a null block that should never be cached.
     is_null: bool = False
 
     @property
-    def block_hash(self) -> BlockHashWithGroupId | None:
+    def block_hash(self) -> Optional[BlockHashWithGroupId]:
         return self._block_hash
 
     @property
-    def block_hash_num_tokens(self) -> int | None:
+    def block_hash_num_tokens(self) -> Optional[int]:
         return self._block_hash_num_tokens
 
     def set_block_hash(
         self,
         block_hash: BlockHashWithGroupId,
-        num_tokens: int | None = None,
+        num_tokens: Optional[int] = None,
     ) -> None:
         assert self.block_hash is None and self._block_hash_num_tokens is None, (
             "The block already has a hash. This should not happen."
@@ -460,7 +460,7 @@ class FreeKVCacheBlockQueue:
 
     def iter_blocks_after(
         self,
-        cursor: KVCacheBlock | None,
+        cursor: Optional[KVCacheBlock],
     ) -> Iterator[KVCacheBlock]:
         """Iterate free blocks in eviction order after the cursor."""
         if cursor is None:
@@ -621,7 +621,7 @@ def generate_block_hash_extra_keys(
 
 def hash_block_tokens(
     hash_function: Callable[[Any], bytes],
-    parent_block_hash: BlockHash | None,
+    parent_block_hash: Optional[BlockHash],
     curr_block_token_ids: Sequence[int],
     extra_keys: tuple[Any, ...] | None = None,
 ) -> BlockHash:
@@ -1140,7 +1140,7 @@ def _pp_balanced_mamba_group_count(
     vllm_config: VllmConfig,
     mamba_layer_names: list[str],
     mla_layer_names: list[str],
-) -> int | None:
+) -> Optional[int]:
     """Return a Mamba group count whose PP projections fit the MLA slots."""
     num_groups = cdiv(len(mamba_layer_names), len(mla_layer_names))
     pp_size = vllm_config.parallel_config.pipeline_parallel_size
@@ -1206,7 +1206,7 @@ def _get_kv_cache_groups_glm5_next(
     uniform_spec = UniformTypeKVCacheSpecs.from_specs(attn_specs)
     assert uniform_spec is not None
 
-    tail_group: KVCacheGroupSpec | None = None
+    tail_group: Optional[KVCacheGroupSpec] = None
     if tail_specs:
         idx_page = next(iter(idx_pages))
         padded_tail_specs: dict[str, KVCacheSpec] = {
@@ -1271,8 +1271,8 @@ def _glm5_next_tensor_layout(
     mamba_groups = [
         group for group in kv_cache_groups if isinstance(group.kv_cache_spec, MambaSpec)
     ]
-    attn_group: KVCacheGroupSpec | None = None
-    tail_group: KVCacheGroupSpec | None = None
+    attn_group: Optional[KVCacheGroupSpec] = None
+    tail_group: Optional[KVCacheGroupSpec] = None
     for group in uniform_groups:
         inner = cast(UniformTypeKVCacheSpecs, group.kv_cache_spec).kv_cache_specs
         if all(type(spec) is MLAAttentionSpec for spec in inner.values()):
@@ -1714,13 +1714,13 @@ def get_kv_cache_config_from_groups(
     # Groups alias from byte 0. Spec regions are laid out differently:
     #
     # block-outer (the same packing repeats for every block):
-    # group 0: | blk 0 [ A | B  | pad ] | blk 1 [ A | B  | pad ] | ...
-    # group 1: | blk 0 [  C  |    D   ] | blk 1 [  C  |    D   ] | ...
+    # group 0: | blk 0 [ Union[A, B]  | pad ] | blk 1 [ Union[A, B]  | pad ] | ...
+    # group 1: | blk 0 [  Union[C, D]   ] | blk 1 [  Union[C, D]   ] | ...
     #          |<--- bytes_per_block -->|
     #
     # layer-outer (only supported for uniform page sizes or single-group models):
-    # group 0: | A [ blk 0 | blk 1 | ... ] | B [ blk 0 | blk 1 | ... ] |
-    # group 1: | C [ blk 0 | blk 1 | ... ] | D [ blk 0 | blk 1 | ... ] |
+    # group 0: | A [ blk Union[0, blk] 1 | ... ] | B [ blk Union[0, blk] 1 | ... ] |
+    # group 1: | C [ blk Union[0, blk] 1 | ... ] | D [ blk Union[0, blk] 1 | ... ] |
 
     kv_cache_tensors = []
     for group in kv_cache_groups:
@@ -1800,7 +1800,7 @@ def _promote_local_kv_cache_specs(
         next(iter(full_block_sizes)) if len(full_block_sizes) == 1 else None
     )
 
-    def promoted_page_size_padded(spec: AttentionSpec, block_size: int) -> int | None:
+    def promoted_page_size_padded(spec: AttentionSpec, block_size: int) -> Optional[int]:
         if spec.page_size_padded is None:
             return None
         unpadded_page_size = (
@@ -1900,7 +1900,7 @@ def unify_hybrid_kv_cache_specs(kv_cache_spec: dict[str, KVCacheSpec]):
     kv_cache_spec.update(_promote_local_kv_cache_specs(kv_cache_spec))
 
 
-def _approximate_gcd(values: Sequence[int], *, lower_bound: int | None = None) -> int:
+def _approximate_gcd(values: Sequence[int], *, lower_bound: Optional[int] = None) -> int:
     """Pick a chunk size that minimizes total upward padding.
 
     Each x is rounded up to a multiple of d:
@@ -1925,7 +1925,7 @@ def _approximate_gcd(values: Sequence[int], *, lower_bound: int | None = None) -
         return min_d
 
     best_d = min_d
-    best_pad: int | None = None
+    best_pad: Optional[int] = None
     for d in range(min_d, max_d + 1):
         pad = sum((d - (x % d)) % d for x in values)
         if best_pad is None or pad < best_pad or (pad == best_pad and d > best_d):
@@ -2693,16 +2693,12 @@ class BlockHashListWithBlockSize:
     hash:
 
     Block hashes with block_size 16:
-    | Token Range | 0-15 | 16-31 | 32-47 | 48-63 |
+    | Token Union[Range, 0]-Union[15, 16]-Union[31, 32]-Union[47, 48]-63 |
     |-------------|------|-------|-------|-------|
-    | Hash        | A    | B     | C     | D     |
-
-    Block hashes with block_size 32:
-    | Token Range | 0-31 | 32-63 |
+    | Union[Hash, A]    | Union[B, C]     | Union[D, Block] hashes with block_size 32:
+    | Token Union[Range, 0]-Union[31, 32]-63 |
     |-------------|------|-------|
-    | Hash        | B    | D     |
-
-    Args:
+    | Union[Hash, B]    | Union[D, Args]:
         block_hashes: Block hashes to convert, computed at `hash_block_size`.
         hash_block_size: Block size at which `block_hashes` were computed.
         target_block_size: Desired block size; must be a multiple of `hash_block_size`.
@@ -2756,7 +2752,7 @@ def resolve_block_hashes(
     block_size: int,
     *,
     supports_fine_grained_hash_lookup: bool = False,
-    alignment_tokens: int | None = None,
+    alignment_tokens: Optional[int] = None,
 ) -> BlockHashList:
     """Resolve the block-hash view at ``block_size``.
 

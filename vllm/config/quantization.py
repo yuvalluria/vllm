@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Annotated, Any
+from typing import Optional, Annotated, Any
 
 import regex as re
 from pydantic import (
@@ -43,7 +43,7 @@ QUANT_KEY_NAMES: dict[str, QuantKey] = {
 }
 
 
-def _coerce_quant_key(v: Any) -> QuantKey | None:
+def _coerce_quant_key(v: Any) -> Optional[QuantKey]:
     if v is None or isinstance(v, QuantKey):
         return v
     if not isinstance(v, str):
@@ -60,7 +60,7 @@ def _coerce_quant_key(v: Any) -> QuantKey | None:
 # Stop pydantic from introspecting QuantKey: it transitively contains a
 # NamedTuple with `ClassVar[GroupShape]` declarations that pydantic refuses.
 QuantKeyField = Annotated[
-    QuantKey | None,
+    Optional[QuantKey],
     GetPydanticSchema(
         lambda _src, _handler: core_schema.no_info_plain_validator_function(
             _coerce_quant_key
@@ -84,7 +84,7 @@ class QuantSpec:
     """Activation quantization key, or a name from QUANT_KEY_NAMES."""
 
     def __str__(self) -> str:
-        def quant_key_str(quant_key: QuantKey | None) -> str:
+        def quant_key_str(quant_key: Optional[QuantKey]) -> str:
             if quant_key is None:
                 return "None"
             return next(
@@ -107,10 +107,10 @@ class QuantizationConfigArgs:
     string forms accepted on `linear` and `moe`.
     """
 
-    linear: QuantSpec | None = None
+    linear: Optional[QuantSpec] = None
     """Spec applied to ``LinearBase`` layers."""
 
-    moe: QuantSpec | None = None
+    moe: Optional[QuantSpec] = None
     """Spec applied to ``FusedMoEFactory`` layers."""
 
     ignore: list[str] = Field(default_factory=list)
@@ -231,9 +231,9 @@ _DEFERRED_ONLINE_SHORTHANDS = frozenset(("mxfp4", "mxfp8"))
 
 
 def resolve_quantization_config(
-    quantization: str | None,
-    quantization_config: dict[str, Any] | QuantizationConfigArgs | None,
-) -> QuantizationConfigArgs | None:
+    quantization: Optional[str],
+    quantization_config: dict[str, Any] | Optional[QuantizationConfigArgs],
+) -> Optional[QuantizationConfigArgs]:
     """Resolve `--quantization` shorthand and `--quantization-config` into a
     QuantizationConfigArgs.
 

@@ -9,7 +9,7 @@ Supports FP8 (E4M3) keys, 3-bit and 4-bit uniform quantized values.
 """
 
 import math
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -495,14 +495,14 @@ def triton_turboquant_decode_attention(
     value_quant_bits: int,
     key_fp8: bool = False,
     norm_correction: bool = False,
-    PiT: torch.Tensor | None = None,  # [D, D] pre-computed Pi.T contiguous
+    PiT: torch.Optional[Tensor] = None,  # [D, D] pre-computed Pi.T contiguous
     # Pre-allocated buffers (optional, avoids per-call allocation)
-    mid_o_buf: torch.Tensor | None = None,
-    output_buf: torch.Tensor | None = None,
-    lse_buf: torch.Tensor | None = None,
+    mid_o_buf: torch.Optional[Tensor] = None,
+    output_buf: torch.Optional[Tensor] = None,
+    lse_buf: torch.Optional[Tensor] = None,
     buf_holder: Any = None,
     max_num_kv_splits: int = 32,  # fixed split count (must be constant for cudagraph)
-    sinks: torch.Tensor | None = None,  # [Hq] float32, pre-computed sink logits
+    sinks: torch.Optional[Tensor] = None,  # [Hq] float32, pre-computed sink logits
 ) -> torch.Tensor:
     """Launch fused TQ decode attention (Triton stage1 + stage2).
 

@@ -5,7 +5,7 @@
 import json
 import threading
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import msgspec
 
@@ -45,7 +45,7 @@ class EngineCoreSentinel:
         self.resumed = threading.Event()
         self.resumed.set()
         self.status_type = EngineStatusType.HEALTHY
-        self.fault_info: str | None = None
+        self.fault_info: Optional[str] = None
         self._dp_reinit_epoch = 0
 
     def handle_command(self, client_idx: int, call_id: int, ft_args: dict):

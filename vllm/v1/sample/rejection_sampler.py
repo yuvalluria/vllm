@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 import torch.nn as nn
@@ -61,8 +61,8 @@ class RejectionSampler(nn.Module):
     def __init__(
         self,
         sampler: Sampler,
-        spec_config: SpeculativeConfig | None = None,
-        device: torch.device | None = None,
+        spec_config: Optional[SpeculativeConfig] = None,
+        device: torch.Optional[device] = None,
     ):
         super().__init__()
         self.sampler = sampler
@@ -74,7 +74,7 @@ class RejectionSampler(nn.Module):
             "processed_logits",
         )
 
-        self.synthetic_conditional_rates: torch.Tensor | None = None
+        self.synthetic_conditional_rates: torch.Optional[Tensor] = None
         if (
             spec_config is not None
             and spec_config.rejection_sample_method == "synthetic"
@@ -93,7 +93,7 @@ class RejectionSampler(nn.Module):
         self,
         metadata: SpecDecodeMetadata,
         # [num_tokens, vocab_size]
-        draft_probs: torch.Tensor | None,
+        draft_probs: torch.Optional[Tensor],
         # [num_tokens + batch_size, vocab_size]
         logits: torch.Tensor,
         sampling_metadata: SamplingMetadata,
@@ -254,8 +254,8 @@ class RejectionSampler(nn.Module):
         output_token_ids: torch.Tensor,
         vocab_size: int,
         discard_req_indices: Sequence[int] = (),
-        logprobs_tensors: LogprobsTensors | None = None,
-    ) -> tuple[list[list[int]], LogprobsLists | None]:
+        logprobs_tensors: Optional[LogprobsTensors] = None,
+    ) -> tuple[list[list[int]], Optional[LogprobsLists]]:
         """Parse the output of the rejection sampler.
         Args:
             output_token_ids: The sampled token IDs in shape
@@ -304,7 +304,7 @@ class RejectionSampler(nn.Module):
             )
 
         # Calculate indices of target logits.
-        repeat_indices: torch.Tensor | None = None
+        repeat_indices: torch.Optional[Tensor] = None
         need_repeat_indices = (
             sampling_metadata.allowed_token_ids_mask is not None or has_penalties
         )
@@ -400,14 +400,14 @@ def rejection_sample(
     # [batch_size]
     cu_num_draft_tokens: torch.Tensor,
     # [num_tokens, vocab_size]
-    draft_probs: torch.Tensor | None,
+    draft_probs: torch.Optional[Tensor],
     # [num_tokens, vocab_size]
     target_logits: torch.Tensor,
     # [batch_size, 1]
     bonus_token_ids: torch.Tensor,
     sampling_metadata: SamplingMetadata,
     synthetic_mode: bool = False,
-    synthetic_conditional_rates: torch.Tensor | None = None,
+    synthetic_conditional_rates: torch.Optional[Tensor] = None,
     use_fp64_gumbel: bool = False,
 ) -> torch.Tensor:
     assert draft_token_ids.ndim == 1
@@ -441,7 +441,7 @@ def rejection_sample(
     # mode needs them in the greedy kernel too.  Skip only when all requests
     # are greedy *and* synthetic mode is off (the standard fast-path).
     # [num_tokens]
-    uniform_probs: torch.Tensor | None = None
+    uniform_probs: torch.Optional[Tensor] = None
     if synthetic_mode or not sampling_metadata.all_greedy:
         uniform_probs = generate_uniform_probs(
             num_tokens,
@@ -668,7 +668,7 @@ def sample_recovered_tokens(
     # [num_tokens]
     draft_token_ids: torch.Tensor,
     # [num_tokens, vocab_size]
-    draft_probs: torch.Tensor | None,
+    draft_probs: torch.Optional[Tensor],
     # [num_tokens, vocab_size]
     target_probs: torch.Tensor,
     sampling_metadata: SamplingMetadata,

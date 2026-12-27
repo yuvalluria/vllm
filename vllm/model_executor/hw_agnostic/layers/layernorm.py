@@ -16,9 +16,9 @@ class RMSNorm(CustomOp):
         self,
         hidden_size: int,
         eps: float = 1e-6,
-        var_hidden_size: int | None = None,
+        var_hidden_size: Optional[int] = None,
         has_weight: bool = True,
-        dtype: torch.dtype | None = None,
+        dtype: torch.Optional[dtype] = None,
     ) -> None:
         super().__init__()
         self.hidden_size = hidden_size
@@ -37,9 +37,9 @@ class RMSNorm(CustomOp):
     def _rms_norm(
         self,
         x: Tensor,
-        weight: Tensor | None,
+        weight: Optional[Tensor],
         epsilon: float,
-        variance_size: int | None = None,
+        variance_size: Optional[int] = None,
     ) -> Tensor:
         """Weighted root-mean-square layer normalization"""
         orig_dtype = x.dtype
@@ -55,9 +55,9 @@ class RMSNorm(CustomOp):
         self,
         x: Tensor,
         x_residual: Tensor,
-        weight: Tensor | None,
+        weight: Optional[Tensor],
         epsilon: float,
-        variance_size: int | None = None,
+        variance_size: Optional[int] = None,
     ) -> tuple[Tensor, Tensor]:
         """Fused add and weighted root-mean-square layer normalization"""
         orig_dtype = x.dtype
@@ -75,8 +75,8 @@ class RMSNorm(CustomOp):
     def forward_native(
         self,
         x: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         weight = self.weight if self.has_weight else None
         epsilon = self.variance_epsilon
         variance_size = self.variance_size_override

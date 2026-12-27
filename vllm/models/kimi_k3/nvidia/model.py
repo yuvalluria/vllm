@@ -4,7 +4,7 @@
 
 import math
 from collections.abc import Hashable, Iterable
-from typing import Any, cast
+from typing import Optional, Union, Any, cast
 
 import torch
 from torch import nn
@@ -232,14 +232,14 @@ class KimiMLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         use_sequence_parallel: bool = False,
         can_shard_sequence_parallel: bool = False,
         run_gemm_rs_ar: bool = False,
         prefix: str = "",
-        activation_situ_beta: float | None = None,
-        activation_situ_linear_beta: float | None = None,
+        activation_situ_beta: Optional[float] = None,
+        activation_situ_linear_beta: Optional[float] = None,
     ) -> None:
         super().__init__()
 
@@ -320,7 +320,7 @@ class KimiMLP(nn.Module):
 class KimiRoutedOutputTransform(nn.Module):
     def __init__(
         self,
-        norm: RMSNorm | None,
+        norm: Optional[RMSNorm],
         up_proj: ReplicatedLinear,
     ) -> None:
         super().__init__()
@@ -330,7 +330,7 @@ class KimiRoutedOutputTransform(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Project the routed latent back to the hidden dim.
 
@@ -358,8 +358,8 @@ class KimiK3MegaMoEExperts(DeepseekV4MegaMoEExperts):
         self,
         *args,
         activation: str,
-        activation_beta: float | None,
-        activation_linear_beta: float | None,
+        activation_beta: Optional[float],
+        activation_linear_beta: Optional[float],
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
@@ -381,7 +381,7 @@ class KimiK3MegaMoEExperts(DeepseekV4MegaMoEExperts):
         torch.distributed.barrier(group=ep_group.cpu_group)
         self._synchronized_ep_groups.add(key)
 
-    def finalize_weights(self, shared_experts: DeepseekV4MLP | None = None) -> None:
+    def finalize_weights(self, shared_experts: Optional[DeepseekV4MLP] = None) -> None:
         if self._transformed_l1_weights is not None:
             return
 
@@ -468,7 +468,7 @@ class KimiK3MegaMoEExperts(DeepseekV4MegaMoEExperts):
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         *,
-        activation_clamp: float | None,
+        activation_clamp: Optional[float],
         fast_math: bool = True,
     ) -> torch.Tensor:
         self.synchronize_first_launch()
@@ -564,7 +564,7 @@ class KimiMoE(nn.Module):
         self,
         config: KimiLinearConfig,
         vllm_config: VllmConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         layer_idx: int = 0,
         use_sequence_parallel: bool = False,
@@ -665,10 +665,10 @@ class KimiMoE(nn.Module):
         else:
             self.shared_experts = None
 
-        self.routed_expert_down_proj: ReplicatedLinear | None
-        self.routed_expert_norm: RMSNorm | None
-        self.routed_expert_up_proj: ReplicatedLinear | None
-        self.routed_output_transform: KimiRoutedOutputTransform | None
+        self.routed_expert_down_proj: Optional[ReplicatedLinear]
+        self.routed_expert_norm: Optional[RMSNorm]
+        self.routed_expert_up_proj: Optional[ReplicatedLinear]
+        self.routed_output_transform: Optional[KimiRoutedOutputTransform]
         if self.use_latent_moe:
             self.routed_expert_down_proj = ReplicatedLinear(
                 hidden_size,
@@ -701,7 +701,7 @@ class KimiMoE(nn.Module):
             # Auxiliary CUDA stream to overlap the router gate with the routed
             # down projection on decode-sized batches (gated by
             # _ROUTED_DOWN_PROJ_STREAM_TOKEN_THRESHOLD).
-            self._down_proj_stream: torch.cuda.Stream | None = aux_stream()
+            self._down_proj_stream: torch.cuda.Optional[Stream] = aux_stream()
             self._down_proj_events = (torch.cuda.Event(), torch.cuda.Event())
         else:
             self.routed_expert_down_proj = None
@@ -777,7 +777,7 @@ class KimiMoE(nn.Module):
 
     def _maybe_overlap_router_and_down_proj(
         self, hidden_states: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
         """Compute the routed-expert down projection alongside the router,
         overlapping them on separate CUDA streams when latent MoE is enabled.
 
@@ -798,7 +798,7 @@ class KimiMoE(nn.Module):
 
         def _router(
             hidden_states: torch.Tensor,
-        ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
             router_logits, _ = self.gate(hidden_states)
             if not self.use_mega_moe:
                 return router_logits, None
@@ -878,7 +878,7 @@ class KimiDecoderLayer(nn.Module):
         config: KimiLinearConfig,
         vllm_config: VllmConfig,
         prefix: str = "",
-        aux_stream: torch.cuda.Stream | None = None,
+        aux_stream: torch.cuda.Optional[Stream] = None,
         run_gemm_rs_ar: bool = False,
     ) -> None:
         super().__init__()
@@ -1035,10 +1035,10 @@ class KimiDecoderLayer(nn.Module):
 
     def _pre_attn_norm(
         self,
-        hidden_states: torch.Tensor | None,
-        residual: torch.Tensor | None,
-        prefix_sum: torch.Tensor | None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor]:
+        hidden_states: torch.Optional[Tensor],
+        residual: torch.Optional[Tensor],
+        prefix_sum: torch.Optional[Tensor],
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor], torch.Tensor]:
         if not self.use_attn_res:
             assert hidden_states is not None
             if residual is None:
@@ -1068,8 +1068,8 @@ class KimiDecoderLayer(nn.Module):
         self,
         hidden_states: torch.Tensor,
         residual: torch.Tensor,
-        prefix_sum: torch.Tensor | None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor]:
+        prefix_sum: torch.Optional[Tensor],
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor], torch.Tensor]:
         if not self.use_attn_res:
             hidden_states, residual = self.post_attention_layernorm(
                 hidden_states, residual
@@ -1100,11 +1100,11 @@ class KimiDecoderLayer(nn.Module):
     def forward(
         self,
         positions: torch.Tensor,
-        hidden_states: torch.Tensor | None,
-        residual: torch.Tensor | None,
-        prefix_sum: torch.Tensor | None = None,
+        hidden_states: torch.Optional[Tensor],
+        residual: torch.Optional[Tensor],
+        prefix_sum: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor], torch.Tensor]:
         hidden_states, prefix_sum, residual = self._pre_attn_norm(
             hidden_states, residual, prefix_sum
         )
@@ -1150,7 +1150,7 @@ class KimiLinearModel(nn.Module, EagleModelMixin, SupportsQuant):
 
         config = vllm_config.model_config.hf_text_config
         self.config = config
-        self.attn_res_block_size: int | None = config.attn_res_block_size
+        self.attn_res_block_size: Optional[int] = config.attn_res_block_size
         self.use_attn_res = self.attn_res_block_size is not None
         parallel_config = vllm_config.parallel_config
         use_mega_moe = vllm_config.kernel_config.moe_backend == "deep_gemm_mega_moe"
@@ -1276,7 +1276,7 @@ class KimiLinearModel(nn.Module, EagleModelMixin, SupportsQuant):
         self,
         layer_idx: int,
         prefix_sum: torch.Tensor,
-        pending_mlp_out: torch.Tensor | None,
+        pending_mlp_out: torch.Optional[Tensor],
         block_residual: torch.Tensor,
     ) -> torch.Tensor:
         """Return the AttnRes stream after ``layer_idx``."""
@@ -1314,12 +1314,12 @@ class KimiLinearModel(nn.Module, EagleModelMixin, SupportsQuant):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | IntermediateTensors | tuple[torch.Tensor, list[torch.Tensor]]:
+    ) -> torch.Union[Tensor, IntermediateTensors] | tuple[torch.Tensor, list[torch.Tensor]]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -1448,8 +1448,8 @@ class KimiLinearModel(nn.Module, EagleModelMixin, SupportsQuant):
 
     def load_weights(
         self,
-        weights: Iterable[
-            tuple[str, torch.Tensor] | tuple[str, torch.Tensor, dict[str, Any]]
+        weights: Union[Iterable[
+            tuple[str, torch.Tensor], tuple[str, torch.Tensor, dict[str, Any]]]
         ],
     ) -> set[str]:
         kda_config = self.config.linear_attn_config
@@ -1654,12 +1654,12 @@ class KimiLinearForCausalLM(
 
     def forward(  # type: ignore[override]
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | IntermediateTensors | tuple[torch.Tensor, list[torch.Tensor]]:
+    ) -> torch.Union[Tensor, IntermediateTensors] | tuple[torch.Tensor, list[torch.Tensor]]:
         return self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds, **kwargs
         )
@@ -1718,7 +1718,7 @@ class KimiLinearForCausalLM(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         # The model's final norm is applied here (not at the end of forward) so
         # that the pre-norm hidden states can be fed to the MTP draft model.
         hidden_states = self.model.norm(hidden_states, None)
@@ -1739,7 +1739,7 @@ class KimiLinearForCausalLM(
 
 def get_spec_layer_idx_from_weight_name(
     config: KimiLinearConfig, weight_name: str
-) -> int | None:
+) -> Optional[int]:
     if hasattr(config, "num_nextn_predict_layers") and (
         config.num_nextn_predict_layers > 0
     ):
@@ -1783,7 +1783,7 @@ class KimiK3ForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality == "image":
             return "<|kimi_image_placeholder|>"
         raise ValueError(f"Unsupported modality: {modality}")
@@ -1997,7 +1997,7 @@ class KimiK3ForConditionalGeneration(
             [1, output_height * kh, output_width * kw] for _ in range(max_batch_size)
         ]
 
-        patch_size: int | tuple[int, int] = self.config.vision_config.patch_size
+        patch_size: Union[int, tuple][int, int] = self.config.vision_config.patch_size
         if isinstance(patch_size, int):
             patch_size = (patch_size, patch_size)
         total_patches = sum(t * h * w for t, h, w in grid_thws)
@@ -2073,15 +2073,15 @@ class KimiK3ForConditionalGeneration(
         return self._project_encoder_features(torch.cat(image_features))
 
     def _maybe_ignore_quant_config(
-        self, quant_config: QuantizationConfig | None
-    ) -> QuantizationConfig | None:
+        self, quant_config: Optional[QuantizationConfig]
+    ) -> Optional[QuantizationConfig]:
         if isinstance(quant_config, compressed_tensors.CompressedTensorsConfig):
             return None
         return quant_config
 
     def _parse_and_validate_media_input(
         self, **kwargs: object
-    ) -> KimiK25MediaPixelInputs | None:
+    ) -> Optional[KimiK25MediaPixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         grid_thws = kwargs.pop("grid_thws", None)
         if pixel_values is None:
@@ -2128,7 +2128,7 @@ class KimiK3ForConditionalGeneration(
         )
         return media_features
 
-    def embed_multimodal(self, **kwargs: object) -> NestedTensors | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[NestedTensors]:
         media_input = self._parse_and_validate_media_input(**kwargs)
         if media_input is None:
             return None
@@ -2138,10 +2138,10 @@ class KimiK3ForConditionalGeneration(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors | tuple[torch.Tensor, list[torch.Tensor]]:
+    ) -> torch.Union[Tensor, IntermediateTensors] | tuple[torch.Tensor, list[torch.Tensor]]:
         if intermediate_tensors is not None:
             inputs_embeds = None
         return self.language_model(

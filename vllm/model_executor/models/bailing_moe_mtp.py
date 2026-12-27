@@ -107,7 +107,7 @@ class BailingMoeV25MultiTokenPredictorLayer(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         previous_hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_index: int = 0,
     ) -> torch.Tensor:
         assert inputs_embeds is not None
@@ -169,7 +169,7 @@ class BailingMoeV25MultiTokenPredictor(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         previous_hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
     ) -> torch.Tensor:
         if inputs_embeds is None:
@@ -187,7 +187,7 @@ class BailingMoeV25MultiTokenPredictor(nn.Module):
         self,
         hidden_states: torch.Tensor,
         spec_step_idx: int = 0,
-        lm_head: nn.Module | None = None,
+        lm_head: nn.Optional[Module] = None,
     ) -> torch.Tensor:
         current_step_idx = spec_step_idx % self.num_mtp_layers
         mtp_layer = self.layers[str(self.mtp_start_layer_idx + current_step_idx)]
@@ -208,7 +208,7 @@ class BailingMoeV25MTPModel(nn.Module):
     def __init__(self, *, vllm_config: VllmConfig, prefix: str = "") -> None:
         super().__init__()
         self.config = _get_draft_hf_config(vllm_config)
-        self.lm_head: nn.Module | None = None
+        self.lm_head: nn.Optional[Module] = None
         self.model = BailingMoeV25MultiTokenPredictor(
             vllm_config=vllm_config,
             prefix=maybe_prefix(prefix, "model"),
@@ -219,11 +219,11 @@ class BailingMoeV25MTPModel(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
     ) -> torch.Tensor:
         return self.model(
@@ -294,7 +294,7 @@ class BailingMoeV25MTPModel(nn.Module):
             loaded_params.add(name)
             return True
 
-        def get_spec_layer_idx(name: str) -> int | None:
+        def get_spec_layer_idx(name: str) -> Optional[int]:
             if not name.startswith("model.layers."):
                 return None
             try:

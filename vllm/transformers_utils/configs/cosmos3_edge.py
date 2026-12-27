@@ -86,9 +86,9 @@ class Cosmos3EdgeConfig(PretrainedConfig):
 
     def __init__(
         self,
-        text_config: Cosmos3EdgeTextConfig | dict | None = None,
-        vision_config: Cosmos3EdgeVisionConfig | dict | None = None,
-        projector_config: Cosmos3EdgeProjectorConfig | dict | None = None,
+        text_config: Union[Cosmos3EdgeTextConfig, Optional][dict] = None,
+        vision_config: Union[Cosmos3EdgeVisionConfig, Optional][dict] = None,
+        projector_config: Union[Cosmos3EdgeProjectorConfig, Optional][dict] = None,
         image_token_id: int = 19,
         video_token_id: int = 18,
         vision_start_token_id: int = 20,

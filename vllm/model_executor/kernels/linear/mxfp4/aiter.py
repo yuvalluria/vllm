@@ -46,8 +46,8 @@ if is_aiter_found_and_supported():
         weight: torch.Tensor,
         weight_scale: torch.Tensor,
         rocm_use_aiter_fp4_asm_gemm: bool = False,
-        out_dtype: torch.dtype | None = torch.bfloat16,
-        x_scales: torch.Tensor | None = None,
+        out_dtype: torch.Optional[dtype] = torch.bfloat16,
+        x_scales: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         from aiter.ops.triton.gemm_afp4wfp4 import (
             gemm_afp4wfp4,
@@ -125,7 +125,7 @@ if is_aiter_found_and_supported():
         weight_scale: torch.Tensor,
         x_scales: torch.Tensor = None,
         rocm_use_aiter_fp4_asm_gemm: bool = False,
-        out_dtype: torch.dtype | None = torch.bfloat16,
+        out_dtype: torch.Optional[dtype] = torch.bfloat16,
     ) -> torch.Tensor:
         return torch.empty(
             (*x.shape[:-1], weight.shape[0]), dtype=out_dtype, device=x.device
@@ -150,8 +150,8 @@ class AiterMxfp4LinearKernel(MxFp4LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.supports_mx():
             return False, "current platform does not support native MXFP4 computation"
 
@@ -179,7 +179,7 @@ class AiterMxfp4LinearKernel(MxFp4LinearKernel):
         return False, "AITER not found or not supported on the current platform"
 
     @classmethod
-    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         if config.activation_quant_key != kMxfp4Dynamic:
             return False, "only supports MXFP4 dynamic activation"
         return True, None
@@ -221,7 +221,7 @@ class AiterMxfp4LinearKernel(MxFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         y = torch.ops.vllm.gemm_with_dynamic_quant(
             x,

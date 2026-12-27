@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import ClassVar
+from typing import Optional, ClassVar
 
 from vllm.utils.argparse_utils import FlexibleArgumentParser
 from vllm.utils.import_utils import PlaceholderModule
@@ -65,7 +65,7 @@ def _update_run_data(
 
 
 def run_benchmark(
-    server: ServerProcess | None,
+    server: Optional[ServerProcess],
     bench_cmd: list[str],
     *,
     serve_overrides: ParameterSweepItem,
@@ -154,7 +154,7 @@ def _get_comb_base_path(
     return experiment_dir / sanitize_filename("-".join(parts))
 
 
-def _get_comb_run_path(base_path: Path, run_number: int | None):
+def _get_comb_run_path(base_path: Path, run_number: Optional[int]):
     if run_number is None:
         return base_path / "summary.json"
 
@@ -212,7 +212,7 @@ def _comb_is_valid(
 
 
 def run_comb(
-    server: ServerProcess | None,
+    server: Optional[ServerProcess],
     bench_cmd: list[str],
     *,
     serve_comb: ParameterSweepItem,

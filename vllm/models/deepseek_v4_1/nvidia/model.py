@@ -165,10 +165,10 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         vllm_config,
         prefix,
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         aux_stream_list: list[torch.cuda.Stream] | None = None,
-        candidate_block_buffer: torch.Tensor | None = None,
-        engram_layout: EngramLayout | None = None,
+        candidate_block_buffer: torch.Optional[Tensor] = None,
+        engram_layout: Optional[EngramLayout] = None,
     ):
         super().__init__()
 
@@ -176,7 +176,7 @@ class DeepseekV4DecoderLayer(nn.Module):
         self.hidden_size = config.hidden_size
         self.use_sequence_parallel = _use_sequence_parallel(vllm_config)
 
-        self.engram: Engram | None = None
+        self.engram: Optional[Engram] = None
         if engram_layout is not None:
             layer_id = extract_layer_index(prefix)
             if layer_id in engram_layout.layer_ids:
@@ -245,7 +245,7 @@ class DeepseekV4DecoderLayer(nn.Module):
             ),
             requires_grad=False,
         )
-        self.hc_attn_fn_broadcast: torch.Tensor | None = None
+        self.hc_attn_fn_broadcast: torch.Optional[Tensor] = None
         self.hc_ffn_fn = nn.Parameter(
             torch.empty(
                 (mix_hc, hc_dim),
@@ -286,13 +286,13 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         x: torch.Tensor,
         positions: torch.Tensor,
-        input_ids: torch.Tensor | None,
-        pre_mix: torch.Tensor | None = None,
-        post_mix: torch.Tensor | None = None,
-        res_mix: torch.Tensor | None = None,
-        residual: torch.Tensor | None = None,
-        engram_hashes: torch.Tensor | None = None,
-        engram_mask: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor],
+        pre_mix: torch.Optional[Tensor] = None,
+        post_mix: torch.Optional[Tensor] = None,
+        res_mix: torch.Optional[Tensor] = None,
+        residual: torch.Optional[Tensor] = None,
+        engram_hashes: torch.Optional[Tensor] = None,
+        engram_mask: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         # The reference collapses each sublayer's input with the *previous*
         # sublayer's pre-mix: attention uses the pre-mix carried in (identity
@@ -465,8 +465,8 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
         # (chunked prefill / decode lookback); key it off the first local
         # layer's sliding-window KV cache. Only PP ranks owning an engram
         # layer need it.
-        self.engram_hash: NgramHashState | None = None
-        self.engram_swa_prefix: str | None = None
+        self.engram_hash: Optional[NgramHashState] = None
+        self.engram_swa_prefix: Optional[str] = None
         if self.engram_layout is not None:
             local_engram = any(
                 isinstance(layer, DeepseekV4DecoderLayer) and layer.engram is not None
@@ -534,10 +534,10 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-        lookback_token_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+        lookback_token_ids: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -554,8 +554,8 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
         # on the full token stream — before any sequence-parallel sharding —
         # and consumed by the engram layers (1 and 14) below. Skipped on
         # profile runs (KV cache unbound).
-        engram_hashes: torch.Tensor | None = None
-        engram_mask: torch.Tensor | None = None
+        engram_hashes: torch.Optional[Tensor] = None
+        engram_mask: torch.Optional[Tensor] = None
         if (
             self.engram_hash is not None
             and input_ids is not None
@@ -613,12 +613,12 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
             input_ids = sp_shard(input_ids)
 
         residual, post_mix, res_mix = None, None, None
-        pre_mix: torch.Tensor | None = None
+        pre_mix: torch.Optional[Tensor] = None
         if not get_pp_group().is_first_rank:
             assert intermediate_tensors is not None
             pre_mix = intermediate_tensors["pre_mix"]
         aux_hidden_states: list[torch.Tensor] = []
-        final_aux_recon: torch.Tensor | None = None  # avoid duplicate mhc_post call
+        final_aux_recon: torch.Optional[Tensor] = None  # avoid duplicate mhc_post call
         for idx, layer in enumerate(
             islice(self.layers, self.start_layer, self.end_layer),
             start=self.start_layer,
@@ -809,7 +809,7 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
 
     @staticmethod
     def _pad_shared_expert_weight(
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         name: str,
         loaded_weight: torch.Tensor,
     ) -> torch.Tensor:
@@ -942,7 +942,7 @@ def _make_deepseek_v4_weights_mapper(
 class DeepseekV4MixtureOfExperts(MixtureOfExperts):
     moe_mlp_layers: list["DeepseekV4MoE"]
 
-    def extract_moe_parameters(self, example_moe: "DeepseekV4MoE | None") -> None:
+    def extract_moe_parameters(self, example_moe: "Optional[DeepseekV4MoE]") -> None:
         if example_moe is None:
             self.num_moe_layers = 0
             self.num_expert_groups = 0
@@ -1031,7 +1031,7 @@ class DeepseekV41LLMForCausalLM(
         self.num_moe_layers = self.config.num_hidden_layers
         self.moe_layers: list[nn.Module] = []
         self.moe_mlp_layers: list[DeepseekV4MoE] = []
-        example_moe: DeepseekV4MoE | None = None
+        example_moe: Optional[DeepseekV4MoE] = None
         for layer in self.model.layers:
             if isinstance(layer, PPMissingLayer):
                 continue
@@ -1051,7 +1051,7 @@ class DeepseekV41LLMForCausalLM(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 
@@ -1078,10 +1078,10 @@ class DeepseekV41LLMForCausalLM(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        lookback_token_ids: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        lookback_token_ids: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids,
             positions,
@@ -1091,7 +1091,7 @@ class DeepseekV41LLMForCausalLM(
         )
         return hidden_states
 
-    def get_mtp_target_hidden_states(self) -> torch.Tensor | None:
+    def get_mtp_target_hidden_states(self) -> torch.Optional[Tensor]:
         """Pre-collapse residual stream buffer (max_num_batched_tokens,
         hc_mult * hidden_size) for the MTP draft model. Populated by
         forward(); valid after each target step."""

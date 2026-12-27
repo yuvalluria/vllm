@@ -101,8 +101,8 @@ class Moondream3Processor(ProcessorMixin):
     # - Token 3 (<|md_reserved_2|>): End of question / start of answer
     #
     # Task routing based on text prefix:
-    #   "caption [short|normal|long]" → describe<|md_reserved_1|>{length}
-    #   "describe [short|normal|long]" → describe<|md_reserved_1|>{length}
+    #   "caption [Union[short, normal]|long]" → describe<|md_reserved_1|>{length}
+    #   "describe [Union[short, normal]|long]" → describe<|md_reserved_1|>{length}
     #   otherwise                      → query<|md_reserved_1|><text>
     #
     # Format with image:
@@ -160,8 +160,8 @@ class Moondream3Processor(ProcessorMixin):
 
     def __init__(
         self,
-        tokenizer: PreTrainedTokenizerBase | None = None,
-        chat_template: str | None = None,
+        tokenizer: Optional[PreTrainedTokenizerBase] = None,
+        chat_template: Optional[str] = None,
         crop_size: int = 378,
         max_crops: int = 12,
         overlap_margin: int = 4,
@@ -288,10 +288,8 @@ class Moondream3Processor(ProcessorMixin):
     def __call__(
         self,
         images: ImageInput = None,
-        text: TextInput
-        | PreTokenizedInput
-        | list[TextInput]
-        | list[PreTokenizedInput] = None,
+        text: Union[TextInput, PreTokenizedInput]
+        | Union[list[TextInput], list[PreTokenizedInput]] = None,
         **kwargs: Unpack[Moondream3ProcessorKwargs],
     ) -> BatchFeature:
         """

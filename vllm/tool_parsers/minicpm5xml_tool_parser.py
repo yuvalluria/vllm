@@ -3,7 +3,7 @@
 
 import json
 from collections.abc import Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 import regex as re
 
@@ -88,7 +88,7 @@ def _streaming_args_snapshot(args_json: str, *, is_complete: bool) -> str:
 
 def _streaming_args_diff(
     prev_args: str, args_json: str, *, is_complete: bool
-) -> str | None:
+) -> Optional[str]:
     """Compute the next arguments fragment for OpenAI-style streaming accumulation."""
     if prev_args == "{}":
         prev_args = ""
@@ -125,7 +125,7 @@ def _get_argument_type(
     func_name: str,
     arg_key: str,
     name_to_tool: dict[str, ChatCompletionToolsParam],
-) -> str | None:
+) -> Optional[str]:
     tool = name_to_tool.get(func_name)
     if tool is None or tool.function.parameters is None:
         return None
@@ -321,7 +321,7 @@ def _parse_function_block(
     name_to_tool: dict[str, ChatCompletionToolsParam],
 ) -> dict[str, Any] | None:
     """Return {name, parameters} if block is valid, else None."""
-    func_name: str | None = None
+    func_name: Optional[str] = None
     arguments: dict[str, Any] = {}
     parsed_ok = False
     param_invalid = False
@@ -481,8 +481,8 @@ class MiniCPM5XMLToolParser(ToolParser):
         self.streamed_args_for_tool = []
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         request = super().adjust_request(request)
         if request.tools and request.tool_choice != "none":
             # Tool XML tags are special tokens in MiniCPM5; must not strip them
@@ -574,7 +574,7 @@ class MiniCPM5XMLToolParser(ToolParser):
         args_json: str,
         *,
         is_complete: bool = False,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         prev_args = (
             self.streamed_args_for_tool[tool_index]
             if tool_index < len(self.streamed_args_for_tool)
@@ -626,7 +626,7 @@ class MiniCPM5XMLToolParser(ToolParser):
         self,
         block: str,
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         tool_names, name_to_allowed_props, name_to_required, name_to_tool = (
             _build_tool_maps(request.tools)
         )
@@ -689,7 +689,7 @@ class MiniCPM5XMLToolParser(ToolParser):
         self,
         block: str,
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         tool_names, name_to_allowed_props, _, name_to_tool = _build_tool_maps(
             request.tools
         )
@@ -734,7 +734,7 @@ class MiniCPM5XMLToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         del previous_token_ids, current_token_ids, delta_token_ids
         try:
             current_text = _normalize_model_output(current_text)

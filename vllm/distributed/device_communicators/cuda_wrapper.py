@@ -7,7 +7,7 @@ convenient for use when we just need to call a few functions.
 
 import ctypes
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 # this line makes it possible to directly load `libcudart.so` using `ctypes`
 import torch  # noqa
@@ -102,7 +102,7 @@ class CudaRTLibrary:
     #  to the corresponding dictionary
     path_to_dict_mapping: dict[str, dict[str, Any]] = {}
 
-    def __init__(self, so_file: str | None = None):
+    def __init__(self, so_file: Optional[str] = None):
         if so_file is None:
             so_file = (
                 find_loaded_library(

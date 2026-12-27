@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from typing import TYPE_CHECKING, TypedDict
+from typing import Optional, Union, TYPE_CHECKING, TypedDict
 
 import regex as re
 
@@ -26,8 +26,8 @@ DEFAULT_REASONING_EFFORT = "high"
 class ReasoningDelta(TypedDict):
     """One streaming reasoning delta. Either/both fields may be None."""
 
-    reasoning: str | None
-    content: str | None
+    reasoning: Optional[str]
+    content: Optional[str]
 
 
 # NOTE: mirrored in ``vllm.tool_parsers.hy_v4_tool_parser`` (same pattern as
@@ -65,7 +65,7 @@ def detect_token_suffix(tokenizer: TokenizerLike) -> str:
             )
 
     structural_token_re = re.compile(
-        r"<(?:think|tool_calls|tool_call|arg_key|arg_value)(:[^\s>]+)?>"
+        r"<(?:Union[think, tool_calls]|Union[tool_call, arg_key]|arg_value)(:[^\s>]+)?>"
     )
     for token in tokenizer.get_vocab():
         match = structural_token_re.fullmatch(token)
@@ -97,8 +97,8 @@ class HYV4ReasoningExtractor:
                 "start/end tokens in the tokenizer!"
             )
         # In no_think mode the ids are unused (kept for symmetry / debugging).
-        self.start_token_id: int | None = start_token_id
-        self.end_token_id: int | None = end_token_id
+        self.start_token_id: Optional[int] = start_token_id
+        self.end_token_id: Optional[int] = end_token_id
 
     def has_reasoning_ended(self, token_ids: Sequence[int]) -> bool:
         """Idempotent STATE query: has ``</think>`` been emitted yet?
@@ -159,7 +159,7 @@ class HYV4ReasoningExtractor:
             # No end token -- reasoning was truncated; everything counts.
             return len(token_ids) - start
 
-    def extract_reasoning(self, model_output: str) -> tuple[str | None, str | None]:
+    def extract_reasoning(self, model_output: str) -> tuple[Optional[str], Optional[str]]:
         """Split a complete output into ``(reasoning, content)``.
 
         In no_think mode reasoning is None and the whole output is content. The
@@ -185,7 +185,7 @@ class HYV4ReasoningExtractor:
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> ReasoningDelta | None:
+    ) -> Optional[ReasoningDelta]:
         """Classify a streaming delta as reasoning and/or content.
 
         In no_think mode every delta is content. Otherwise: same logic as vLLM's
@@ -300,8 +300,8 @@ class HYV4ReasoningParser(ReasoningParser):
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         return self._extractor.extract_reasoning(model_output)
 
     def extract_reasoning_streaming(
@@ -312,7 +312,7 @@ class HYV4ReasoningParser(ReasoningParser):
         previous_token_ids,
         current_token_ids,
         delta_token_ids,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         delta = self._extractor.extract_reasoning_streaming(
             previous_text,
             current_text,

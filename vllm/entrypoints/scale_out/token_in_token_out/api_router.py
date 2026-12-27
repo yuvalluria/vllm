@@ -32,7 +32,7 @@ def tokenization(request: Request) -> ServingTokenization:
     return request.app.state.serving_tokenization
 
 
-def generate_tokens(request: Request) -> ServingTokens | None:
+def generate_tokens(request: Request) -> Optional[ServingTokens]:
     return request.app.state.serving_tokens
 
 

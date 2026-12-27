@@ -44,7 +44,7 @@ logger = init_logger(__name__)
 
 
 class QuarkW8A8Fp8(QuarkScheme):
-    supported_activation_quant_keys: list[QuantKey | None] = [
+    supported_activation_quant_keys: list[Optional[QuantKey]] = [
         kFp8DynamicTensorSym,
         kFp8DynamicTokenSym,
         kFp8StaticTensorSym,
@@ -57,7 +57,7 @@ class QuarkW8A8Fp8(QuarkScheme):
     def __init__(
         self,
         weight_quant_key: QuantKey,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         super().__init__(weight_quant_key, activation_quant_key)
         self.weight_qscheme = (
@@ -199,7 +199,7 @@ class QuarkW8A8Fp8(QuarkScheme):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.fp8_linear.apply_weights(layer, x, bias)
 
@@ -214,7 +214,7 @@ class QuarkW8A8Fp8PerBlock(QuarkScheme):
     def __init__(
         self,
         weight_quant_key: QuantKey,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
     ):
         super().__init__(weight_quant_key, activation_quant_key)
         self.weight_scale_dtype = weight_quant_key.scale.dtype
@@ -306,6 +306,6 @@ class QuarkW8A8Fp8PerBlock(QuarkScheme):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.fp8_linear.apply_weights(layer, x, bias)

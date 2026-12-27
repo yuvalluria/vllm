@@ -14,7 +14,7 @@ _TOPK = 6
 
 def can_use_dsv4_topk(
     gating_output: torch.Tensor,
-    correction_bias: torch.Tensor | None,
+    correction_bias: torch.Optional[Tensor],
     topk: int,
     renormalize: bool,
     indices_dtype: torch.dtype,
@@ -118,8 +118,8 @@ def dsv4_topk(
     correction_bias: torch.Tensor,
     indices_dtype: torch.dtype,
     routed_scaling_factor: float,
-    input_ids: torch.Tensor | None = None,
-    bias_vl: torch.Tensor | None = None,
+    input_ids: torch.Optional[Tensor] = None,
+    bias_vl: torch.Optional[Tensor] = None,
     image_sentinel_lo: int = 0,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     num_tokens, num_experts = gating_output.shape

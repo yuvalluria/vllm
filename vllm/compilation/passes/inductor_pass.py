@@ -10,7 +10,7 @@ import json
 import types
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar
+from typing import Optional, Union, TYPE_CHECKING, Any, ParamSpec, TypeVar
 
 import torch
 from torch import fx
@@ -55,7 +55,7 @@ def pass_context(compile_range: Range) -> Generator[None, None, None]:
 
 
 @functools.cache
-def _hash_source_cached(*srcs: str | type | types.FunctionType) -> str:
+def _hash_source_cached(*srcs: Union[str, type] | types.FunctionType) -> str:
     hasher = hashlib.sha256()
     for src in srcs:
         src_str = src if isinstance(src, str) else inspect.getsource(src)
@@ -79,7 +79,7 @@ class InductorPass(CustomGraphPass):  # type: ignore[misc]
         return InductorPass.hash_source(self)
 
     @staticmethod
-    def hash_source(*srcs: str | Any) -> str:
+    def hash_source(*srcs: Union[str, Any]) -> str:
         """
         Utility method to hash the sources of functions or objects.
 
@@ -118,7 +118,7 @@ class CallableInductorPass(InductorPass):
     """
 
     def __init__(
-        self, callable: Callable[[fx.Graph], None], uuid: Any | None = None
+        self, callable: Callable[[fx.Graph], None], uuid: Optional[Any] = None
     ) -> None:
         self.callable = callable
         self._uuid = self.hash_source(callable) if uuid is None else uuid

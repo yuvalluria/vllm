@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Any
 
 from transformers import PretrainedConfig
 from transformers.models.gemma4.configuration_gemma4 import Gemma4VisionConfig
@@ -29,7 +29,7 @@ class DiffusionGemmaConfig(PretrainedConfig):
         self,
         text_config: dict[str, Any] | None = None,
         canvas_length: int = 256,
-        self_conditioning_size: int | None = None,
+        self_conditioning_size: Optional[int] = None,
         **kwargs: Any,
     ):
         self.text_config = DiffusionGemmaTextConfig(**(text_config or {}))

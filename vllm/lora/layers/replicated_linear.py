@@ -24,7 +24,7 @@ class ReplicatedLinearWithLoRA(BaseLinearLayerWithLoRA):
 
     def forward(
         self, input_: torch.Tensor
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Optional[Tensor]]:
         """Forward of ReplicatedLinearWithLoRA
 
         Args:
@@ -46,7 +46,7 @@ class ReplicatedLinearWithLoRA(BaseLinearLayerWithLoRA):
 
         return output, output_bias
 
-    def apply(self, x: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
+    def apply(self, x: torch.Tensor, bias: torch.Optional[Tensor] = None) -> torch.Tensor:
         # ReplicatedLinear subclasses such as GateLinear override forward() to
         # dispatch custom kernels and/or adjust the output dtype. Apply LoRA on
         # top of the actual base-layer output instead of bypassing that path.
@@ -60,18 +60,18 @@ class ReplicatedLinearWithLoRA(BaseLinearLayerWithLoRA):
         source_layer: nn.Module,
         lora_config: LoRAConfig,
         packed_modules_list: list,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> bool:
         return isinstance(source_layer, maybe_get_oot_by_class(ReplicatedLinear))
 
     def slice_lora_a(
-        self, lora_a: torch.Tensor | list[torch.Tensor | None]
-    ) -> torch.Tensor | list[torch.Tensor | None]:
+        self, lora_a: torch.Union[Tensor, list][torch.Optional[Tensor]]
+    ) -> torch.Union[Tensor, list][torch.Optional[Tensor]]:
         """Slice lora a if splitting for tensor parallelism."""
         return lora_a
 
     def slice_lora_b(
-        self, lora_b: torch.Tensor | list[torch.Tensor | None]
-    ) -> torch.Tensor | list[torch.Tensor | None]:
+        self, lora_b: torch.Union[Tensor, list][torch.Optional[Tensor]]
+    ) -> torch.Union[Tensor, list][torch.Optional[Tensor]]:
         """Slice lora b if splitting with tensor parallelism."""
         return lora_b

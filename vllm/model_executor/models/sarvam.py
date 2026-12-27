@@ -105,8 +105,8 @@ class SarvamMLAAttention(nn.Module):
         self,
         vllm_config: VllmConfig,
         config,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -243,7 +243,7 @@ class SarvamMLAMLP(nn.Module):
         self,
         intermediate_size: int,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
     ) -> None:
@@ -278,7 +278,7 @@ class SarvamMLAMoE(nn.Module):
         self,
         config,
         parallel_config: ParallelConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -325,7 +325,7 @@ class SarvamMLAMoE(nn.Module):
 
         self.score_function = getattr(config, "score_function", "sigmoid")
         self.num_shared_experts = getattr(config, "num_shared_experts", 1)
-        self.shared_experts: SarvamMLAMLP | None
+        self.shared_experts: Optional[SarvamMLAMLP]
         if self.num_shared_experts > 0:
             if hasattr(config, "moe_shared_expert_intermediate_size"):
                 shared_int = config.moe_shared_expert_intermediate_size
@@ -433,7 +433,7 @@ class SarvamMLABlock(nn.Module):
         self,
         hidden_states: torch.Tensor,
         positions: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if residual is None:
             residual = hidden_states
@@ -526,9 +526,9 @@ class SarvamMLAModel(nn.Module, EagleModelMixin):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors | tuple[torch.Tensor, list[torch.Tensor]]:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors] | tuple[torch.Tensor, list[torch.Tensor]]:
         """Run this stage and optionally return its auxiliary hidden states.
 
         Auxiliary captures are local to this stage, matching Qwen3 MoE.
@@ -594,7 +594,7 @@ class SarvamMixtureOfExperts(MixtureOfExperts):
     moe_layers: list[MoERunner]
     moe_mlp_layers: list[SarvamMLAMoE]
 
-    def extract_moe_parameters(self, example_moe: SarvamMLAMoE | None) -> None:
+    def extract_moe_parameters(self, example_moe: Optional[SarvamMLAMoE]) -> None:
         if example_moe is None:
             raise RuntimeError("No SarvamMLAMoE layer found in model.layers.")
 
@@ -698,9 +698,9 @@ class SarvamMLAForCausalLM(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors | tuple[torch.Tensor, list[torch.Tensor]]:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors] | tuple[torch.Tensor, list[torch.Tensor]]:
         """Return backbone outputs, including auxiliary states when captured."""
         return self.model(
             input_ids=input_ids,
@@ -712,7 +712,7 @@ class SarvamMLAForCausalLM(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if not get_pp_group().is_last_rank:
             return None
         logits = self.logits_processor(self.lm_head, hidden_states)

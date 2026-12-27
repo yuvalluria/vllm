@@ -3,7 +3,7 @@
 import hashlib
 import uuid
 from dataclasses import field
-from typing import Any, Literal, get_args
+from typing import Optional, Any, Literal, get_args
 
 from vllm.config.utils import config
 
@@ -16,7 +16,7 @@ ECRole = Literal[ECProducer, ECConsumer]
 class ECTransferConfig:
     """Configuration for distributed EC cache transfer."""
 
-    ec_connector: str | None = None
+    ec_connector: Optional[str] = None
     """The EC connector for vLLM to transmit EC caches between vLLM instances.
 
     Built-in options include ``ECExampleConnector`` (shared filesystem via
@@ -25,10 +25,10 @@ class ECTransferConfig:
     ``ec_connector_extra_config``; see ``mooncake_ec_connector`` module docstring).
     """
 
-    engine_id: str | None = None
+    engine_id: Optional[str] = None
     """The engine id for EC transfers."""
 
-    ec_buffer_device: str | None = "cuda"
+    ec_buffer_device: Optional[str] = "cuda"
     """The device used by ec connector to buffer the EC cache.
     Currently only support 'cuda'."""
 
@@ -36,11 +36,11 @@ class ECTransferConfig:
     """The buffer size for TorchDistributedConnector. Measured in number of
     bytes. Recommended value: 1e9 (about 1GB)."""
 
-    ec_role: ECRole | None = None
+    ec_role: Optional[ECRole] = None
     """Whether this vLLM instance produces, consumes EC cache, or both. Choices
     are 'ec_producer', 'ec_consumer', 'ec_both'."""
 
-    ec_rank: int | None = None
+    ec_rank: Optional[int] = None
     """The rank of this vLLM instance in the EC cache transfer. Typical value:
     0 for encoder, 1 for pd instance.
     Currently only 1P1D is supported."""
@@ -58,7 +58,7 @@ class ECTransferConfig:
     ec_connector_extra_config: dict[str, Any] = field(default_factory=dict)
     """any extra config that the connector may need."""
 
-    ec_connector_module_path: str | None = None
+    ec_connector_module_path: Optional[str] = None
     """The Python module path to dynamically load the EC connector from.
     Only supported in V1."""
 

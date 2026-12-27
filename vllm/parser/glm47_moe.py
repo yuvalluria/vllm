@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import functools
 import json
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import regex as re
 
@@ -195,7 +195,7 @@ class Glm47MoeParser(ParserEngine):
         )
         super().__init__(tokenizer, tools, **kwargs)
 
-    def _emit_name_delta(self, idx: int, deltas, name: str | None) -> None:
+    def _emit_name_delta(self, idx: int, deltas, name: Optional[str]) -> None:
         if name is not None:
             name = name.strip()
         super()._emit_name_delta(idx, deltas, name)
@@ -219,8 +219,8 @@ class Glm47MoeParser(ParserEngine):
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         if not self.thinking_enabled:
             return None, model_output
         return super().extract_reasoning(model_output, request)

@@ -38,14 +38,14 @@ logger = init_logger(__name__)
 
 
 class QuarkOCP_MX(QuarkScheme):
-    ocp_mx_linear: MxFp6LinearKernel | MxFp4LinearKernel
+    ocp_mx_linear: Union[MxFp6LinearKernel, MxFp4LinearKernel]
     supported_activation_quant_keys = [*_ACTIVATION_QUANT_KEY_MAP.values(), None]
     supported_weight_quant_keys = [*_WEIGHT_QUANT_KEY_MAP.values()]
 
     def __init__(
         self,
         weight_quant_key: QuantKey,
-        activation_quant_key: QuantKey | None,
+        activation_quant_key: Optional[QuantKey],
         dynamic_mxfp4_quant: bool = False,
     ):
         super().__init__(weight_quant_key, activation_quant_key)
@@ -66,7 +66,7 @@ class QuarkOCP_MX(QuarkScheme):
         )
 
         if self.weight_dtype == "mxfp4":
-            self.packed_factor: int | Fraction = 2
+            self.packed_factor: Union[int, Fraction] = 2
         else:
             self.packed_factor = Fraction(numerator=8, denominator=6)
 
@@ -205,6 +205,6 @@ class QuarkOCP_MX(QuarkScheme):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.ocp_mx_linear.apply_weights(layer, x, bias)

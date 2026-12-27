@@ -5,7 +5,7 @@
 import copy
 import functools
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import numpy as np
 import torch
@@ -87,10 +87,10 @@ class FlashAttentionBackend(AttentionBackend):
         "fp8",
         "fp8_e4m3",
     ]
-    head_size_v: int | None = None
+    head_size_v: Optional[int] = None
 
     @classmethod
-    def _get_fa4_hd256_block_size(cls) -> int | None:
+    def _get_fa4_hd256_block_size(cls) -> Optional[int]:
         vllm_config = get_current_vllm_config_or_none()
         if vllm_config is None or vllm_config.model_config is None:
             return None
@@ -109,7 +109,7 @@ class FlashAttentionBackend(AttentionBackend):
         return None
 
     @classmethod
-    def get_supported_kernel_block_sizes(cls) -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes(cls) -> list[Union[int, MultipleOf]]:
         if block_size := cls._get_fa4_hd256_block_size():
             # Sliding-window specs select the smallest advertised size.
             return [block_size]
@@ -175,7 +175,7 @@ class FlashAttentionBackend(AttentionBackend):
         return False
 
     @classmethod
-    def supports_kv_cache_dtype(cls, kv_cache_dtype: CacheDType | None) -> bool:
+    def supports_kv_cache_dtype(cls, kv_cache_dtype: Optional[CacheDType]) -> bool:
         if kv_cache_dtype is None:
             return True
         if kv_cache_dtype not in cls.supported_kv_cache_dtypes:
@@ -203,14 +203,14 @@ class FlashAttentionBackend(AttentionBackend):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: CacheDType | None,
-        block_size: int | None,
+        kv_cache_dtype: Optional[CacheDType],
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
         use_mm_prefix: bool,
         device_capability: DeviceCapability,
-    ) -> str | None:
+    ) -> Optional[str]:
         if has_sink and device_capability < DeviceCapability(9, 0):
             return "sink not supported on compute capability < 9.0"
         if (
@@ -265,13 +265,13 @@ class FlashAttentionMetadata:
     # For cascade attention.
     use_cascade: bool
     common_prefix_len: int
-    cu_prefix_query_lens: torch.Tensor | None
-    prefix_kv_lens: torch.Tensor | None
-    suffix_kv_lens: torch.Tensor | None
+    cu_prefix_query_lens: torch.Optional[Tensor]
+    prefix_kv_lens: torch.Optional[Tensor]
+    suffix_kv_lens: torch.Optional[Tensor]
 
     # For GQA DCP
-    max_dcp_context_kv_len: int | None = None
-    dcp_context_kv_lens: torch.Tensor | None = None
+    max_dcp_context_kv_len: Optional[int] = None
+    dcp_context_kv_lens: torch.Optional[Tensor] = None
 
     # Split counts for FA2 DCP context attention. num_prefill_* tracks
     # context-bearing extend rows; pure prefills do not attend to DCP context.
@@ -281,16 +281,16 @@ class FlashAttentionMetadata:
     num_prefill_tokens: int = 0
 
     # Optional aot scheduling
-    scheduler_metadata: torch.Tensor | None = None
-    prefix_scheduler_metadata: torch.Tensor | None = None
+    scheduler_metadata: torch.Optional[Tensor] = None
+    prefix_scheduler_metadata: torch.Optional[Tensor] = None
     max_num_splits: int = 0
 
-    causal: bool | torch.Tensor = True
+    causal: Union[bool, torch].Tensor = True
 
     # PrefixLM bidirectional range containing each scheduled query token.
     # Shape: (num_actual_tokens, 2) int32, absolute [start, end] bounds;
     # (-1, -1) for query tokens outside every multimodal range.
-    mm_prefix_query_range_tensor: torch.Tensor | None = None
+    mm_prefix_query_range_tensor: torch.Optional[Tensor] = None
 
     # Reference Sliding Window Attention (R-SWA) fields.
     # rswa_prefix_lens:  per-request prompt lengths [num_reqs], int32, CUDA.
@@ -298,9 +298,9 @@ class FlashAttentionMetadata:
     # rswa_window_tensor: [1] int32 CUDA tensor — pre-allocated in build() so
     #   no CPU→CUDA copy is needed inside forward() during CUDA graph capture.
     # Only populated when the model uses R-SWA (Unlimited-OCR).
-    rswa_prefix_lens: torch.Tensor | None = None
-    rswa_window: int | None = None
-    rswa_window_tensor: torch.Tensor | None = None
+    rswa_prefix_lens: torch.Optional[Tensor] = None
+    rswa_window: Optional[int] = None
+    rswa_window_tensor: torch.Optional[Tensor] = None
 
 
 def _get_sliding_window_configs(
@@ -322,7 +322,7 @@ def _get_sliding_window_configs(
 
 def _maybe_symmetrize_window(
     window: tuple[int, int] | None,
-    causal: bool | torch.Tensor,
+    causal: Union[bool, torch].Tensor,
 ) -> tuple[int, int] | None:
     """Make a causal sliding window ``(w, 0)`` symmetric ``(w, w)`` when attention
     is non-causal, so bidirectional queries attend in both directions. Leaves
@@ -377,9 +377,9 @@ class FlashAttentionMetadataBuilder(AttentionMetadataBuilder[FlashAttentionMetad
         max_query_len: int,
         seqlens: torch.Tensor,
         max_seq_len: int,
-        causal: bool | torch.Tensor,
+        causal: Union[bool, torch].Tensor,
         max_num_splits: int,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if not aot_schedule:
             return None
 
@@ -405,8 +405,8 @@ class FlashAttentionMetadataBuilder(AttentionMetadataBuilder[FlashAttentionMetad
         )
 
     def _store_scheduler_metadata(
-        self, scheduler_metadata: torch.Tensor | None
-    ) -> torch.Tensor | None:
+        self, scheduler_metadata: torch.Optional[Tensor]
+    ) -> torch.Optional[Tensor]:
         if self.use_full_cuda_graph and scheduler_metadata is not None:
             n = scheduler_metadata.shape[0]
             assert self.scheduler_metadata is not None
@@ -515,9 +515,9 @@ class FlashAttentionMetadataBuilder(AttentionMetadataBuilder[FlashAttentionMetad
         self.aot_sliding_window: tuple[int, int] | None = None
 
         # R-SWA: persistent CUDA-graph-safe buffers owned by this builder.
-        self.rswa_window: int | None = self.model_config.rswa_window
-        self.persistent_rswa_prefix_lens: torch.Tensor | None = None
-        self.persistent_rswa_window_tensor: torch.Tensor | None = None
+        self.rswa_window: Optional[int] = self.model_config.rswa_window
+        self.persistent_rswa_prefix_lens: torch.Optional[Tensor] = None
+        self.persistent_rswa_window_tensor: torch.Optional[Tensor] = None
         if self.rswa_window is not None:
             max_num_reqs = vllm_config.scheduler_config.max_num_seqs
             self.persistent_rswa_prefix_lens = torch.zeros(
@@ -529,9 +529,9 @@ class FlashAttentionMetadataBuilder(AttentionMetadataBuilder[FlashAttentionMetad
 
         # mm_prefix: persistent staging + device buffers owned by this builder,
         # sized by scheduled query tokens so build() never allocates.
-        self.mm_prefix_query_ranges_cpu: torch.Tensor | None = None
-        self.mm_prefix_query_ranges_np: np.ndarray | None = None
-        self.mm_prefix_query_ranges_gpu: torch.Tensor | None = None
+        self.mm_prefix_query_ranges_cpu: torch.Optional[Tensor] = None
+        self.mm_prefix_query_ranges_np: np.Optional[ndarray] = None
+        self.mm_prefix_query_ranges_gpu: torch.Optional[Tensor] = None
         if self.model_config.is_mm_prefix_lm:
             max_num_tokens = vllm_config.scheduler_config.max_num_batched_tokens
             self.mm_prefix_query_ranges_cpu = torch.empty(
@@ -841,12 +841,12 @@ class FlashAttentionImpl(AttentionImpl):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None = None,
+        logits_soft_cap: Optional[float] = None,
         attn_type: AttentionType = AttentionType.DECODER,
-        kv_sharing_target_layer_name: str | None = None,
-        sinks: torch.Tensor | None = None,
+        kv_sharing_target_layer_name: Optional[str] = None,
+        sinks: torch.Optional[Tensor] = None,
     ) -> None:
         self.num_heads = num_heads
         self.head_size = head_size
@@ -937,7 +937,7 @@ class FlashAttentionImpl(AttentionImpl):
         )
         self.dcp_combine = dcp_a2a_lse_reduce if dcp_a2a else cp_lse_ag_out_rs
 
-        self._dcp_dtype: torch.dtype | None = None
+        self._dcp_dtype: torch.Optional[dtype] = None
         self._dcp_max_num_tokens: int = 0
         if vllm_config is not None and self.dcp_world_size > 1:
             self._dcp_dtype = vllm_config.model_config.dtype
@@ -954,8 +954,8 @@ class FlashAttentionImpl(AttentionImpl):
         kv_cache: torch.Tensor,
         attn_metadata: FlashAttentionMetadata,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Forward pass with FlashAttention.
 
@@ -1262,9 +1262,9 @@ class FlashAttentionImpl(AttentionImpl):
         value_cache: torch.Tensor,
         output: torch.Tensor,
         attn_metadata: FlashAttentionMetadata,
-        q_descale: torch.Tensor | None = None,
-        k_descale: torch.Tensor | None = None,
-        v_descale: torch.Tensor | None = None,
+        q_descale: torch.Optional[Tensor] = None,
+        k_descale: torch.Optional[Tensor] = None,
+        v_descale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert self.vllm_flash_attn_version is not None, (
             "FlashAttention version not detected."
@@ -1504,7 +1504,7 @@ class FlashAttentionImpl(AttentionImpl):
 @functools.cache
 def _make_mm_prefix_mask_mod(
     sliding_window: int = 0,
-    sliding_window_left: int | None = None,
+    sliding_window_left: Optional[int] = None,
 ):
     """Build a CuTE-DSL mask_mod implementing
     ``(causal AND sliding_window) OR mm_prefix``.
@@ -1584,7 +1584,7 @@ def _make_mm_prefix_mask_mod(
             mm = (kv_idx >= r_start) & (kv_idx <= r_end)
             if sliding_window > 0:
                 mm = mm & ((q_abs - kv_idx) < sw)
-            keep = keep | mm
+            keep = Union[keep, mm]
             return keep
 
     else:
@@ -1657,7 +1657,7 @@ def _make_rswa_mask_mod():
         causal = kv_idx <= abs_q
         in_prefix = kv_idx < prefix_len
         in_window = (abs_q - kv_idx) < window
-        return causal & (in_prefix | in_window)
+        return causal & (Union[in_prefix, in_window])
 
     rswa_mask_mod.use_fast_sampling = True
     return rswa_mask_mod
@@ -1753,19 +1753,19 @@ def cascade_attention(
     suffix_kv_lens: torch.Tensor,
     max_kv_len: int,
     softmax_scale: float,
-    alibi_slopes: torch.Tensor | None,
+    alibi_slopes: torch.Optional[Tensor],
     sliding_window: tuple[int, int],
     logits_soft_cap: float,
     block_table: torch.Tensor,
     common_prefix_len: int,
     max_num_splits: int,
     fa_version: int,
-    prefix_scheduler_metadata: torch.Tensor | None = None,
-    suffix_scheduler_metadata: torch.Tensor | None = None,
-    q_descale: torch.Tensor | None = None,
-    k_descale: torch.Tensor | None = None,
-    v_descale: torch.Tensor | None = None,
-    s_aux: torch.Tensor | None = None,
+    prefix_scheduler_metadata: torch.Optional[Tensor] = None,
+    suffix_scheduler_metadata: torch.Optional[Tensor] = None,
+    q_descale: torch.Optional[Tensor] = None,
+    k_descale: torch.Optional[Tensor] = None,
+    v_descale: torch.Optional[Tensor] = None,
+    s_aux: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     assert alibi_slopes is None, "Cascade attention does not support ALiBi."
     # TODO: Support sliding window.

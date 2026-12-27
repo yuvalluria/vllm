@@ -6,7 +6,7 @@ Define EC connector functionality mixin for model runners.
 
 from collections.abc import Generator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -39,7 +39,7 @@ class ECConnectorModelRunnerMixin:
         scheduler_output: "SchedulerOutput",
         encoder_cache: dict[str, torch.Tensor],
         **kwargs,
-    ) -> AbstractContextManager[ECConnectorOutput | None]:
+    ) -> AbstractContextManager[Optional[ECConnectorOutput]]:
         return (
             ECConnectorModelRunnerMixin._get_ec_connector_output(
                 scheduler_output, encoder_cache, **kwargs

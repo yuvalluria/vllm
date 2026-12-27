@@ -46,24 +46,24 @@ def create_fused_moe_router(
     renormalize: bool = True,
     # grouped topk parameters
     use_grouped_topk: bool = False,
-    num_expert_group: int | None = None,
-    topk_group: int | None = None,
+    num_expert_group: Optional[int] = None,
+    topk_group: Optional[int] = None,
     scoring_func: str = "softmax",
     num_fused_shared_experts: int = 0,
     shared_expert_weight: float = 1.0,
     # grouped topk + fused topk bias parameters
     routed_scaling_factor: float = 1.0,
-    e_score_correction_bias: torch.Tensor | None = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
     # custom routing parameters
-    custom_routing_function: Callable | None = None,
+    custom_routing_function: Optional[Callable] = None,
     # eplb parameters
-    eplb_state: EplbLayerState | None = None,
+    eplb_state: Optional[EplbLayerState] = None,
     # zero expert parameters
-    zero_expert_type: str | None = None,
-    num_logical_experts: int | None = None,
-    hash_indices_table: torch.Tensor | None = None,
+    zero_expert_type: Optional[str] = None,
+    num_logical_experts: Optional[int] = None,
+    hash_indices_table: torch.Optional[Tensor] = None,
     # Deepseek V4 vision routing bias parameters
-    bias_vl: torch.Tensor | None = None,
+    bias_vl: torch.Optional[Tensor] = None,
     image_sentinel_lo: int = 0,
 ) -> FusedMoERouter:
     """
@@ -180,7 +180,7 @@ def create_fused_moe_router(
 
         # Degenerating must not change the advertised routing method, which drives
         # kernel selection. num_expert_group only affects it for biased routing.
-        def advertised_routing_method(groups: int | None) -> RoutingMethodType:
+        def advertised_routing_method(groups: Optional[int]) -> RoutingMethodType:
             return get_routing_method_type(
                 scoring_func=scoring_func,
                 top_k=top_k,

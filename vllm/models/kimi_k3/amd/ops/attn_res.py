@@ -138,11 +138,11 @@ def _attn_res_kernel(
 
 def attn_res(
     prefix: torch.Tensor,
-    delta: torch.Tensor | None,
+    delta: torch.Optional[Tensor],
     blocks: torch.Tensor,
     norm_weight: torch.Tensor,
     qk_weight: torch.Tensor,
-    output_norm_weight: torch.Tensor | None,
+    output_norm_weight: torch.Optional[Tensor],
     num_blocks: int,
     block_write_idx: int,
     eps: float,

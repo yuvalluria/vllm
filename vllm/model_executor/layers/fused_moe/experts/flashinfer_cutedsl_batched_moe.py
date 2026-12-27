@@ -76,8 +76,8 @@ class FlashInferCuteDSLBatchedExperts(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kNvfp4Static, kNvfp4Dynamic),
@@ -104,7 +104,7 @@ class FlashInferCuteDSLBatchedExperts(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         """
@@ -142,13 +142,13 @@ class FlashInferCuteDSLBatchedExperts(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,  # Not used
-        workspace13: torch.Tensor | None,
-        workspace2: torch.Tensor | None,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
-        apply_router_weight_on_input: bool | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],  # Not used
+        workspace13: torch.Optional[Tensor],
+        workspace2: torch.Optional[Tensor],
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
+        apply_router_weight_on_input: Optional[bool],
     ):
         assert self.quant_dtype == "nvfp4", (
             "Only nvfp4 quantization are currently supported."
@@ -199,7 +199,7 @@ def get_cute_dtype(input: torch.Tensor) -> str:
 
 
 def flashinfer_cutedsl_moe_masked(
-    hidden_states: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+    hidden_states: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
     input_global_scale: torch.Tensor,
     w1: torch.Tensor,
     w1_blockscale: torch.Tensor,

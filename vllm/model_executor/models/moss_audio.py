@@ -6,7 +6,7 @@ import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
-from typing import Annotated, Any
+from typing import Optional, Union, Annotated, Any
 
 import numpy as np
 import regex as re
@@ -270,11 +270,11 @@ class MossAudioConfig(PretrainedConfig):
 
     def __init__(
         self,
-        audio_config: Mapping[str, object] | MossAudioEncoderConfig | None = None,
-        language_config: Mapping[str, object] | Qwen3Config | None = None,
+        audio_config: Mapping[str, object] | Optional[MossAudioEncoderConfig] = None,
+        language_config: Mapping[str, object] | Optional[Qwen3Config] = None,
         adapter_hidden_size: int = 8192,
         ignore_index: int = -100,
-        deepstack_num_inject_layers: int | None = None,
+        deepstack_num_inject_layers: Optional[int] = None,
         **kwargs: object,
     ) -> None:
         self.audio_config = MossAudioEncoderConfig.from_config(audio_config or {})
@@ -332,7 +332,7 @@ class MossAudioAttention(nn.Module):
     def __init__(
         self,
         config: MossAudioEncoderConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -416,7 +416,7 @@ class MossAudioEncoderLayer(nn.Module):
     def __init__(
         self,
         config: MossAudioEncoderConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -477,7 +477,7 @@ class MossAudioEncoder(nn.Module):
     def __init__(
         self,
         config: MossAudioEncoderConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -598,7 +598,7 @@ class MossAudioEncoder(nn.Module):
             < downsampled_lengths[:, None]
         )
 
-        deepstack_hidden_states: list[torch.Tensor | None] = []
+        deepstack_hidden_states: list[torch.Optional[Tensor]] = []
         if output_deepstack_hidden_states:
             deepstack_hidden_states = [None] * len(self.deepstack_encoder_layer_indexes)
         for layer_idx, layer in enumerate(self.layers):
@@ -628,7 +628,7 @@ class MossAudioEncoder(nn.Module):
     def forward(
         self,
         input_features: torch.Tensor,
-        feature_lens: torch.Tensor | None = None,
+        feature_lens: torch.Optional[Tensor] = None,
         output_deepstack_hidden_states: bool = True,
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, ...] | None]:
         if input_features.dim() == 3:
@@ -759,7 +759,7 @@ class GatedMLP(nn.Module):
         input_size: int,
         hidden_size: int,
         output_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -803,12 +803,12 @@ class MossQwen3Model(Qwen3Model):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        deepstack_input_embeds: IntermediateTensors | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        deepstack_input_embeds: Optional[IntermediateTensors] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -919,12 +919,12 @@ class MossQwen3ForCausalLM(Qwen3ForCausalLM):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        deepstack_input_embeds: IntermediateTensors | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        deepstack_input_embeds: Optional[IntermediateTensors] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         return self.model(
             input_ids,
             positions,
@@ -946,7 +946,7 @@ def _moss_audio_field_config(
 class MossAudioMultiModalDataParser(MultiModalDataParser):
     def _parse_audio_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[AudioItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[AudioItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             return DictEmbeddingItems(
@@ -1016,7 +1016,7 @@ class MossAudioProcessor:
     def conv3_downsample_len(raw_mel_len: int) -> int:
         return MossAudioEncoder.compute_num_audio_tokens(raw_mel_len)
 
-    def _extract_mel(self, audio: np.ndarray | torch.Tensor) -> torch.Tensor:
+    def _extract_mel(self, audio: np.Union[ndarray, torch].Tensor) -> torch.Tensor:
         if isinstance(audio, torch.Tensor):
             wav = audio.detach().to("cpu", dtype=torch.float32).numpy()
         else:
@@ -1077,9 +1077,9 @@ class MossAudioProcessor:
 
     def __call__(
         self,
-        text: str | Sequence[str] | None = None,
-        audios: Sequence[np.ndarray | torch.Tensor] | None = None,
-        audio: Sequence[np.ndarray | torch.Tensor] | None = None,
+        text: Union[str, Sequence][str] | None = None,
+        audios: Sequence[np.Union[ndarray, torch].Tensor] | None = None,
+        audio: Sequence[np.Union[ndarray, torch].Tensor] | None = None,
         return_tensors: str = "pt",
         **kwargs: object,
     ) -> BatchFeature:
@@ -1306,7 +1306,7 @@ class MossAudioProcessingInfo(BaseProcessingInfo):
     def get_feature_extractor(self, **kwargs: object) -> WhisperFeatureExtractor:
         return self.get_hf_processor(**kwargs).feature_extractor
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": None}
 
     def get_data_parser(self) -> MultiModalDataParser:
@@ -1521,7 +1521,7 @@ class MossAudioModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
         )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("audio"):
             return MOSS_AUDIO_PLACEHOLDER
         raise ValueError("Only audio modality is supported")
@@ -1564,7 +1564,7 @@ class MossAudioModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
             )
         language_config = self.config.language_config
         self.audio_token_id = MOSS_AUDIO_TOKEN_ID
-        self.deepstack_input_embeds: IntermediateTensors | None = None
+        self.deepstack_input_embeds: Optional[IntermediateTensors] = None
 
         with self._mark_tower_model(vllm_config, "audio"):
             self.audio_encoder = MossAudioEncoder(
@@ -1670,7 +1670,7 @@ class MossAudioModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
 
     def _parse_and_validate_audio_input(
         self, **kwargs: object
-    ) -> MossAudioAudioInputs | None:
+    ) -> Optional[MossAudioAudioInputs]:
         """Normalize and validate model-side audio kwargs.
 
         If audio_data is provided, this checks that audio_data_seqlens is also
@@ -1860,9 +1860,9 @@ class MossAudioModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = self._embed_text_input_ids(
             input_ids,
@@ -1893,12 +1893,12 @@ class MossAudioModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is None:
             deepstack_input_embeds = self.deepstack_input_embeds
         else:
@@ -1919,7 +1919,7 @@ class MossAudioModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

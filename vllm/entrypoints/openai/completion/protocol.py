@@ -4,7 +4,7 @@
 # Adapted from
 # https://github.com/lm-sys/FastChat/blob/168ccc29d3f7edc50823016105c024fe2282732a/fastchat/protocol/openai_api_protocol.py
 import time
-from typing import Annotated, Any, Literal
+from typing import Optional, Union, Annotated, Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -46,35 +46,34 @@ _INT64_MAX = 2**63 - 1
 class CompletionRequest(OpenAIBaseModel):
     # Ordered by official OpenAI API documentation
     # https://platform.openai.com/docs/api-reference/completions/create
-    model: str | None = None
+    model: Optional[str] = None
     prompt: (
         list[Annotated[int, Field(ge=0)]]
         | list[list[Annotated[int, Field(ge=0)]]]
-        | str
-        | list[str]
+        | Union[str, list][str]
         | None
     ) = None
-    echo: bool | None = False
-    frequency_penalty: float | None = 0.0
+    echo: Optional[bool] = False
+    frequency_penalty: Optional[float] = 0.0
     logit_bias: dict[str, float] | None = None
-    logprobs: int | None = None
-    max_tokens: int | None = 16
+    logprobs: Optional[int] = None
+    max_tokens: Optional[int] = 16
     n: int = 1
-    presence_penalty: float | None = 0.0
-    seed: int | None = Field(None, ge=_INT64_MIN, le=_INT64_MAX)
+    presence_penalty: Optional[float] = 0.0
+    seed: Optional[int] = Field(None, ge=_INT64_MIN, le=_INT64_MAX)
     stop: StopParam = []
-    stream: bool | None = False
-    stream_options: StreamOptions | None = None
-    suffix: str | None = None
-    temperature: float | None = None
-    top_p: float | None = None
-    user: str | None = None
+    stream: Optional[bool] = False
+    stream_options: Optional[StreamOptions] = None
+    suffix: Optional[str] = None
+    temperature: Optional[float] = None
+    top_p: Optional[float] = None
+    user: Optional[str] = None
 
     # --8<-- [start:completion-sampling-params]
     use_beam_search: bool = False
-    top_k: int | None = None
-    min_p: float | None = None
-    repetition_penalty: float | None = None
+    top_k: Optional[int] = None
+    min_p: Optional[float] = None
+    repetition_penalty: Optional[float] = None
     watermarking: bool = True
     length_penalty: float = 1.0
     stop_token_ids: list[int] | None = []
@@ -93,7 +92,7 @@ class CompletionRequest(OpenAIBaseModel):
         ),
     )
     allowed_token_ids: list[int] | None = None
-    prompt_logprobs: int | None = None
+    prompt_logprobs: Optional[int] = None
     logprob_token_ids: list[int] | None = Field(
         default=None,
         description=(
@@ -111,7 +110,7 @@ class CompletionRequest(OpenAIBaseModel):
     # --8<-- [end:completion-sampling-params]
 
     # --8<-- [start:completion-extra-params]
-    prompt_embeds: bytes | list[bytes] | None = None
+    prompt_embeds: Union[bytes, list][bytes] | None = None
     add_special_tokens: bool = Field(
         default=True,
         description=(
@@ -119,7 +118,7 @@ class CompletionRequest(OpenAIBaseModel):
             "the prompt."
         ),
     )
-    response_format: AnyResponseFormat | None = Field(
+    response_format: Optional[AnyResponseFormat] = Field(
         default=None,
         description=(
             "Similar to chat completion, this parameter specifies the format "
@@ -127,7 +126,7 @@ class CompletionRequest(OpenAIBaseModel):
             ", {'type': 'structural_tag'}, or {'type': 'text' } is supported."
         ),
     )
-    structured_outputs: StructuredOutputsParams | None = Field(
+    structured_outputs: Optional[StructuredOutputsParams] = Field(
         default=None,
         description="Additional kwargs for structured outputs",
     )
@@ -149,7 +148,7 @@ class CompletionRequest(OpenAIBaseModel):
             "through out the inference process and return in response."
         ),
     )
-    session_id: str | None = Field(
+    session_id: Optional[str] = Field(
         default=None,
         description=(
             "Stable session identity shared by related requests. Unlike "
@@ -158,7 +157,7 @@ class CompletionRequest(OpenAIBaseModel):
         ),
     )
 
-    return_tokens_as_token_ids: bool | None = Field(
+    return_tokens_as_token_ids: Optional[bool] = Field(
         default=None,
         description=(
             "If specified with 'logprobs', tokens are represented "
@@ -166,7 +165,7 @@ class CompletionRequest(OpenAIBaseModel):
             "that are not JSON-encodable can be identified."
         ),
     )
-    return_token_ids: bool | None = Field(
+    return_token_ids: Optional[bool] = Field(
         default=None,
         description=(
             "If specified, the result will include token IDs alongside the "
@@ -181,7 +180,7 @@ class CompletionRequest(OpenAIBaseModel):
         ge=0,
         description="Skip the first N prompt tokens from returned routed-expert data.",
     )
-    return_token_offsets: bool | None = Field(
+    return_token_offsets: Optional[bool] = Field(
         default=False,
         description=(
             "If true, return char-level (start, end) offsets for each "
@@ -197,7 +196,7 @@ class CompletionRequest(OpenAIBaseModel):
         ),
     )
 
-    cache_salt: str | None = Field(
+    cache_salt: Optional[str] = Field(
         default=None,
         min_length=1,
         max_length=1024,
@@ -223,7 +222,7 @@ class CompletionRequest(OpenAIBaseModel):
         ),
     )
 
-    vllm_xargs: dict[str, str | int | float | list[str | int | float]] | None = Field(
+    vllm_xargs: dict[str, Union[str, int] | Union[float, list][Union[str, int] | float]] | None = Field(
         default=None,
         description=(
             "Additional request parameters with (list of) string or "
@@ -231,7 +230,7 @@ class CompletionRequest(OpenAIBaseModel):
         ),
     )
 
-    repetition_detection: RepetitionDetectionParams | None = Field(
+    repetition_detection: Optional[RepetitionDetectionParams] = Field(
         default=None,
         description="Parameters for detecting repetitive N-gram patterns "
         "in output tokens. If such repetition is detected, generation will "
@@ -287,7 +286,7 @@ class CompletionRequest(OpenAIBaseModel):
     def to_beam_search_params(
         self,
         max_tokens: int,
-        default_sampling_params: dict | None = None,
+        default_sampling_params: Optional[dict] = None,
     ) -> BeamSearchParams:
         if default_sampling_params is None:
             default_sampling_params = {}
@@ -305,7 +304,7 @@ class CompletionRequest(OpenAIBaseModel):
             include_stop_str_in_output=self.include_stop_str_in_output,
         )
 
-    def extract_structured_outputs(self) -> StructuredOutputsParams | None:
+    def extract_structured_outputs(self) -> Optional[StructuredOutputsParams]:
         """Normalize request constraints into ``StructuredOutputsParams``."""
         return structured_outputs_from_response_format(
             self.structured_outputs,
@@ -315,7 +314,7 @@ class CompletionRequest(OpenAIBaseModel):
     def to_sampling_params(
         self,
         max_tokens: int,
-        default_sampling_params: dict | None = None,
+        default_sampling_params: Optional[dict] = None,
     ) -> SamplingParams:
         if default_sampling_params is None:
             default_sampling_params = {}
@@ -621,7 +620,7 @@ class CompletionRequest(OpenAIBaseModel):
 
 class CompletionLogProbs(OpenAIBaseModel):
     text_offset: list[int] = Field(default_factory=list)
-    token_logprobs: list[float | None] = Field(default_factory=list)
+    token_logprobs: list[Optional[float]] = Field(default_factory=list)
     tokens: list[str] = Field(default_factory=list)
     top_logprobs: list[dict[str, float] | None] = Field(default_factory=list)
 
@@ -629,9 +628,9 @@ class CompletionLogProbs(OpenAIBaseModel):
 class CompletionResponseChoice(OpenAIBaseModel):
     index: int
     text: str
-    logprobs: CompletionLogProbs | None = None
-    finish_reason: str | None = None
-    stop_reason: int | str | None = Field(
+    logprobs: Optional[CompletionLogProbs] = None
+    finish_reason: Optional[str] = None
+    stop_reason: Union[int, Optional][str] = Field(
         default=None,
         description=(
             "The stop string or token id that caused the completion "
@@ -651,7 +650,7 @@ class CompletionResponseChoice(OpenAIBaseModel):
     #   np.load(io.BytesIO(base64.b64decode(s)))
     # ``None`` if (a) the request was aborted before any forward pass,
     # or (b) ``enable_return_routed_experts`` is off server-side.
-    routed_experts: str | None = None
+    routed_experts: Optional[str] = None
 
 
 class CompletionResponse(OpenAIBaseModel):
@@ -661,7 +660,7 @@ class CompletionResponse(OpenAIBaseModel):
     model: str
     choices: list[CompletionResponseChoice]
     service_tier: Literal["auto", "default", "flex", "scale", "priority"] | None = None
-    system_fingerprint: str | None = None
+    system_fingerprint: Optional[str] = None
     usage: UsageInfo
 
     # vLLM-specific fields that are not in OpenAI spec
@@ -671,15 +670,15 @@ class CompletionResponse(OpenAIBaseModel):
     ec_transfer_params: dict[str, Any] | None = Field(
         default=None, description="ECTransfer parameters."
     )
-    metrics: PerRequestMetrics | None = None
+    metrics: Optional[PerRequestMetrics] = None
 
 
 class CompletionResponseStreamChoice(OpenAIBaseModel):
     index: int
     text: str
-    logprobs: CompletionLogProbs | None = None
-    finish_reason: str | None = None
-    stop_reason: int | str | None = Field(
+    logprobs: Optional[CompletionLogProbs] = None
+    finish_reason: Optional[str] = None
+    stop_reason: Union[int, Optional][str] = Field(
         default=None,
         description=(
             "The stop string or token id that caused the completion "
@@ -699,8 +698,8 @@ class CompletionStreamResponse(OpenAIBaseModel):
     created: int = Field(default_factory=lambda: int(time.time()))
     model: str
     choices: list[CompletionResponseStreamChoice]
-    usage: UsageInfo | None = Field(default=None)
+    usage: Optional[UsageInfo] = Field(default=None)
     # Set only on the final chunk of a stream to mirror non-streaming responses
     # without the per-chunk serialization overhead.
-    system_fingerprint: str | None = None
-    metrics: PerRequestMetrics | None = None
+    system_fingerprint: Optional[str] = None
+    metrics: Optional[PerRequestMetrics] = None

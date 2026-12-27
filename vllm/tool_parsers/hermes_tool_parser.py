@@ -57,8 +57,8 @@ class Hermes2ProToolParser(ToolParser):
         self._sent_content_idx: int = 0
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         request = super().adjust_request(request)
         if request.tools and request.tool_choice != "none":
             # do not skip special tokens because the tool_call tokens are
@@ -119,7 +119,7 @@ class Hermes2ProToolParser(ToolParser):
                     tools_called=False, tool_calls=[], content=model_output
                 )
 
-    def _extract_content(self, current_text: str) -> str | None:
+    def _extract_content(self, current_text: str) -> Optional[str]:
         """Return unsent non-tool-call text, or None.
 
         Holds back any suffix that could be a partial <tool_call> tag.
@@ -166,13 +166,13 @@ class Hermes2ProToolParser(ToolParser):
         return results
 
     @staticmethod
-    def _extract_tool_name(tc_json: str) -> str | None:
+    def _extract_tool_name(tc_json: str) -> Optional[str]:
         """Extract tool name, or None if the name isn't complete yet."""
         match = re.search(r'"name"\s*:\s*"([^"]+)"', tc_json)
         return match.group(1) if match else None
 
     @staticmethod
-    def _extract_tool_args(tc_json: str, is_complete: bool) -> str | None:
+    def _extract_tool_args(tc_json: str, is_complete: bool) -> Optional[str]:
         """Extract tool arguments from the tool call JSON.
 
         Given {"name": "f", "arguments": {"x": 1}}, returns '{"x": 1}'.
@@ -191,7 +191,7 @@ class Hermes2ProToolParser(ToolParser):
 
     def _compute_args_diff(
         self, index: int, tc_json: str, is_complete: bool
-    ) -> str | None:
+    ) -> Optional[str]:
         """Return new argument text not yet sent for tool `index`, or None."""
         args = self._extract_tool_args(tc_json, is_complete)
         if args is None or len(args) <= len(self.streamed_args_for_tool[index]):
@@ -210,7 +210,7 @@ class Hermes2ProToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """Incrementally stream tool call deltas from accumulated output.
 
         On each invocation, re-parses the full ``current_text`` to find

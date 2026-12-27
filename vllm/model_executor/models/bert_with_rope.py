@@ -57,7 +57,7 @@ class BertWithRopeEmbedding(nn.Module):
             config.vocab_size, config.hidden_size
         )
         if config.type_vocab_size > 0:
-            self.token_type_embeddings: VocabParallelEmbedding | None = (
+            self.token_type_embeddings: Optional[VocabParallelEmbedding] = (
                 VocabParallelEmbedding(config.type_vocab_size, config.hidden_size)
             )
         else:
@@ -68,7 +68,7 @@ class BertWithRopeEmbedding(nn.Module):
     def forward(
         self,
         input_ids: torch.Tensor,
-        token_type_ids: torch.Tensor | None = None,
+        token_type_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         input_shape = input_ids.size()
         inputs_embeds = self.word_embeddings(input_ids)
@@ -92,10 +92,10 @@ class BertWithRopeAttention(nn.Module):
         self,
         hidden_size: int,
         num_attention_heads: int,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         bias: bool = True,
-        rotary_kwargs: dict | None = None,
+        rotary_kwargs: Optional[dict] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -168,7 +168,7 @@ class BertWithRopeGatedMLP(nn.Module):
         intermediate_size: int,
         hidden_act: str,
         bias: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -202,7 +202,7 @@ class BertWithRopeMLP(nn.Module):
         intermediate_size: int,
         hidden_act: str,
         bias: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -237,8 +237,8 @@ class NomicMoE(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        params_dtype: torch.dtype | None = None,
-        tp_size: int | None = None,
+        params_dtype: torch.Optional[dtype] = None,
+        tp_size: Optional[int] = None,
     ):
         super().__init__()
 
@@ -346,11 +346,11 @@ class BertWithRopeBlock(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         moe: bool = False,
         bias: bool = True,
-        rotary_kwargs: dict | None = None,
+        rotary_kwargs: Optional[dict] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -408,7 +408,7 @@ class BertWithRopeEncoder(nn.Module):
         self,
         vllm_config: VllmConfig,
         bias: bool = True,
-        rotary_kwargs: dict | None = None,
+        rotary_kwargs: Optional[dict] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -467,7 +467,7 @@ class BertWithRope(nn.Module, SupportsQuant):
         )
 
         if add_pooling_layer:
-            self.pooler: BertPooler | None = BertPooler(vllm_config.model_config)
+            self.pooler: Optional[BertPooler] = BertPooler(vllm_config.model_config)
         else:
             self.pooler = None
 
@@ -476,11 +476,11 @@ class BertWithRope(nn.Module, SupportsQuant):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        token_type_ids: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        token_type_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if inputs_embeds is not None:
             hidden_states = inputs_embeds
@@ -717,10 +717,10 @@ class GteNewForSequenceClassification(nn.Module, SupportsCrossEncoding):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.new(
             input_ids=input_ids,

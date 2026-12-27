@@ -48,10 +48,10 @@ def _gather_prefill_cache_inputs(
 def maybe_gather_mla_latent_cache_inputs(
     kv_c_normed: torch.Tensor,
     k_pe: torch.Tensor,
-    slot_mapping: torch.Tensor | None,
-    num_decode_tokens: int | None,
+    slot_mapping: torch.Optional[Tensor],
+    num_decode_tokens: Optional[int],
     use_pcp: bool,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
     if not use_pcp or num_decode_tokens is None:
         return kv_c_normed, k_pe, slot_mapping
     assert slot_mapping is not None

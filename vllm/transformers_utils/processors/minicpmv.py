@@ -17,7 +17,7 @@
 Processor class for MiniCPMV.
 """
 
-from typing import TypeAlias
+from typing import Optional, Union, TypeAlias
 
 import regex
 import torch
@@ -62,13 +62,13 @@ class MiniCPMVProcessor(ProcessorMixin):
 
     def __call__(
         self,
-        text: TextInput | PreTokenizedInput | list[TextInput] | list[PreTokenizedInput],
+        text: Union[TextInput, PreTokenizedInput] | Union[list[TextInput], list[PreTokenizedInput]],
         images: ImageInput = None,
-        padding: bool | str | PaddingStrategy = False,
-        truncation: bool | str | TruncationStrategy = None,
-        max_length: int | None = None,
-        do_pad: bool | None = True,
-        return_tensors: str | TensorType | None = TensorType.PYTORCH,
+        padding: Union[bool, str] | PaddingStrategy = False,
+        truncation: Union[bool, str] | TruncationStrategy = None,
+        max_length: Optional[int] = None,
+        do_pad: Optional[bool] = True,
+        return_tensors: Union[str, Optional][TensorType] = TensorType.PYTORCH,
     ) -> MiniCPMVBatchFeature:
         """Run the vendored MiniCPMV processor on a (text, images) pair.
 
@@ -154,7 +154,7 @@ class MiniCPMVProcessor(ProcessorMixin):
             result = result[:-1]
         return self.tokenizer.decode(result, *args[1:], **kwargs).strip()
 
-    def _convert(self, input_str, max_inp_length: int | None = None):
+    def _convert(self, input_str, max_inp_length: Optional[int] = None):
         add_bos = getattr(self.tokenizer, "add_bos_token", False)
         if self.version == (2, 5) or add_bos:
             input_ids = self.tokenizer.encode(input_str)

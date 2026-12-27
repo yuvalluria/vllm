@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypeAlias
+from typing import Optional, TypeAlias
 
 import numpy as np
 import torch
@@ -169,8 +169,8 @@ def maybe_create_ubatch_slices(
     num_tokens_padded: int,
     num_reqs_padded: int,
     num_ubatches: int,
-    split_point: list[int] | int | None = None,
-) -> tuple[UBatchSlices | None, UBatchSlices | None]:
+    split_point: list[int] | Optional[int] = None,
+) -> tuple[Optional[UBatchSlices], Optional[UBatchSlices]]:
     if not should_ubatch:
         return None, None
 

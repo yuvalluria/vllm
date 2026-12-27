@@ -4,7 +4,7 @@
 
 import threading
 import time
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import msgspec
 import zmq
@@ -103,7 +103,7 @@ class NixlBaseConnectorScheduler:
             logger.info("Hybrid Memory Allocator is enabled with NIXL")
 
         # Background thread for handling new handshake requests.
-        self._nixl_handshake_listener_t: threading.Thread | None = None
+        self._nixl_handshake_listener_t: threading.Optional[Thread] = None
         self._stop_event = threading.Event()
 
         # Requests that need to start recv/send.

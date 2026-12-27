@@ -27,7 +27,7 @@ def normalize_image(image: Image.Image) -> Image.Image:
 
 def rgba_to_rgb(
     image: Image.Image,
-    background_color: tuple[int, int, int] | list[int] = (255, 255, 255),
+    background_color: Union[tuple[int, int, int], list[int]] = (255, 255, 255),
 ) -> Image.Image:
     """Convert an RGBA image to RGB with filled background color."""
     assert image.mode == "RGBA"
@@ -47,7 +47,7 @@ def _has_transparency(image: Image.Image) -> bool:
 def convert_image_mode(
     image: Image.Image,
     to_mode: str,
-    background_color: tuple[int, int, int] | list[int] = (255, 255, 255),
+    background_color: Union[tuple[int, int, int], list[int]] = (255, 255, 255),
 ) -> Image.Image:
     if image.mode == to_mode:
         return image

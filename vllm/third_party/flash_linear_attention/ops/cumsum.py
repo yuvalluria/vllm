@@ -161,10 +161,10 @@ def chunk_local_cumsum_scalar(
     g: torch.Tensor,
     chunk_size: int,
     reverse: bool = False,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
     head_first: bool = False,
-    output_dtype: torch.dtype | None = torch.float,
+    output_dtype: torch.Optional[dtype] = torch.float,
 ) -> torch.Tensor:
     if head_first:
         B, H, T = g.shape
@@ -198,10 +198,10 @@ def chunk_local_cumsum_vector(
     g: torch.Tensor,
     chunk_size: int,
     reverse: bool = False,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
     head_first: bool = False,
-    output_dtype: torch.dtype | None = torch.float,
+    output_dtype: torch.Optional[dtype] = torch.float,
 ) -> torch.Tensor:
     if head_first:
         B, H, T, S = g.shape
@@ -244,10 +244,10 @@ def chunk_local_cumsum(
     g: torch.Tensor,
     chunk_size: int,
     reverse: bool = False,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
     head_first: bool = False,
-    output_dtype: torch.dtype | None = torch.float,
+    output_dtype: torch.Optional[dtype] = torch.float,
     **kwargs,
 ) -> torch.Tensor:
     if cu_seqlens is not None:

@@ -18,7 +18,7 @@
 # limitations under the License.
 
 from collections.abc import Iterable, Mapping, Sequence, Sized
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import torch
 import torch.nn as nn
@@ -80,7 +80,7 @@ class AudioFlamingo3FeatureInputs(TensorSchema):
 
     type: Literal["audio_features"]
     input_features: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("num_chunks", "nmb", 3000),
     ]
 
@@ -113,7 +113,7 @@ class AudioFlamingo3EmbeddingInputs(TensorSchema):
 
 
 AudioFlamingo3Inputs: TypeAlias = (
-    AudioFlamingo3FeatureInputs | AudioFlamingo3EmbeddingInputs
+    Union[AudioFlamingo3FeatureInputs, AudioFlamingo3EmbeddingInputs]
 )
 
 
@@ -127,7 +127,7 @@ class AudioFlamingo3Encoder(Qwen2AudioEncoder):
 
     def forward(
         self,
-        input_features: torch.Tensor | list[torch.Tensor],
+        input_features: torch.Union[Tensor, list][torch.Tensor],
         attention_mask: torch.Tensor = None,
     ):
         if isinstance(input_features, list):
@@ -202,7 +202,7 @@ class AudioFlamingo3ProcessingInfo(BaseProcessingInfo):
             expected_hidden_size=self._get_expected_hidden_size(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": 1}
 
 
@@ -314,8 +314,8 @@ def _flatten_valid_audio_embeddings(
 
 
 def _count_audio_tokens_from_mask(
-    feature_attention_mask: torch.Tensor | list[torch.Tensor],
-    chunk_counts: torch.Tensor | list[torch.Tensor] | list[int] | None,
+    feature_attention_mask: torch.Union[Tensor, list][torch.Tensor],
+    chunk_counts: torch.Union[Tensor, Union][list[torch.Tensor], list[int]] | None,
     item_idx: int,
 ) -> int:
     if chunk_counts is not None:
@@ -362,7 +362,7 @@ def _count_audio_tokens_from_mask(
 class AudioFlamingo3MultiModalDataParser(MultiModalDataParser):
     def _parse_audio_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[Any],
+        data: Union[dict[str, torch.Tensor], ModalityData[Any]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             return DictEmbeddingItems(
@@ -541,7 +541,7 @@ class AudioFlamingo3ForConditionalGeneration(
 
     def _parse_and_validate_audio_input(
         self, **kwargs: object
-    ) -> AudioFlamingo3Inputs | None:
+    ) -> Optional[AudioFlamingo3Inputs]:
         input_features = kwargs.pop("input_features", None)
         audio_embeds = kwargs.pop("audio_embeds", None)
         feature_attention_mask = kwargs.pop("feature_attention_mask", None)
@@ -567,7 +567,7 @@ class AudioFlamingo3ForConditionalGeneration(
 
     def _process_audio_input(
         self, audio_input: AudioFlamingo3Inputs
-    ) -> torch.Tensor | tuple[torch.Tensor, ...]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, ...]:
         if audio_input.type == "audio_embeds":
             audio_embeds = audio_input.audio_embeds
             return tuple(audio_embeds)
@@ -663,10 +663,10 @@ class AudioFlamingo3ForConditionalGeneration(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -681,7 +681,7 @@ class AudioFlamingo3ForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

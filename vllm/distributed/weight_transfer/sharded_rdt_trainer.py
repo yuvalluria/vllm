@@ -24,7 +24,7 @@ import uuid
 from collections.abc import Callable, Collection
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
-from typing import Any, ClassVar
+from typing import Optional, Any, ClassVar
 
 import ray
 import torch
@@ -141,7 +141,7 @@ class _SharedPack:
     blob: Any = None
     packing: bool = False
     done: bool = False
-    error: BaseException | None = None
+    error: Optional[BaseException] = None
 
 
 @dataclass
@@ -169,7 +169,7 @@ class ShardedRDTTrainerInitInfo(TrainerInitInfo):
     value ``num_consumers``, which makes every group a singleton and the serve
     path identical to the unshared one.
     """
-    trainer_actor_namespace: str | None = None
+    trainer_actor_namespace: Optional[str] = None
     """Ray namespace the engine spawns its serve actors in. The inference
     workers (which run in their own EngineCore subprocess with its own
     ``ray.init``) resolve those actors by name, so this must be the namespace
@@ -213,7 +213,7 @@ class _RDTProducerServer:
         # name -> rebuilt CUDA-IPC tensor (or view); guarded by _cache_cond.
         self._cache: dict[str, torch.Tensor] = {}
         self._cache_cond = threading.Condition()
-        self._gather_error: BaseException | None = None
+        self._gather_error: Optional[BaseException] = None
 
         # Monotonic stamp of the last forward step of the
         # publish -> serve -> free loop. The waits below poll it instead of
@@ -247,7 +247,7 @@ class _RDTProducerServer:
         # consumer per group unless several deployments share); the slot within
         # it is the consumer's ``seq % nring``.
         self._nring = max(1, num_rdt_buffers)
-        self._serve_rings: dict[int, list[torch.Tensor | None]] = {}
+        self._serve_rings: dict[int, list[torch.Optional[Tensor]]] = {}
         self._serve_lock = threading.Lock()
         # registerMem on a shared NIXL agent is not concurrency-safe; serialize.
         self._reg_lock = threading.Lock()
@@ -343,7 +343,7 @@ class _RDTProducerServer:
     # ---------------- engine-facing (per sync) ----------------
 
     def begin_sync(
-        self, live_count: int, live_consumer_ids: list | None = None
+        self, live_count: int, live_consumer_ids: Optional[list] = None
     ) -> None:
         """Reset per-sync free/backpressure state and set this sync's barrier
         target.
@@ -518,7 +518,7 @@ class _RDTProducerServer:
         return t
 
     def reserve_serve_buffer(
-        self, consumer_id: int, nbytes: int, plan_digest: str | None = None
+        self, consumer_id: int, nbytes: int, plan_digest: Optional[str] = None
     ) -> None:
         """Pre-allocate + NIXL-register this consumer's serve ring before any
         pull, while the fabric is idle (avoids registration races during the
@@ -823,7 +823,7 @@ class ShardedRDTTrainerWeightTransferEngine(
         super().__init__(client=client, source=source, is_sender=is_sender)
         self._init_info = init_info
         self._server: Any = None  # the _RDTProducerServer actor handle
-        self._server_name: str | None = None
+        self._server_name: Optional[str] = None
         # Group-major metadata / partition, computed at trainer_init.
         self._meta: list[ParamMeta] = []
         self._groups: list[list[str]] = []
@@ -843,8 +843,8 @@ class ShardedRDTTrainerWeightTransferEngine(
         # _pack_group_for_export. Persistent across syncs: freeing and
         # reallocating them each sync fragmented the caching allocator badly
         # enough to grow reserved memory ~1.5 GB per sync.
-        self._export_ring: list[torch.Tensor | None] = []
-        self._export_ring_args: list[tuple | None] = []
+        self._export_ring: list[torch.Optional[Tensor]] = []
+        self._export_ring_args: list[Optional[tuple]] = []
         # Which live group holds which slot, and the slots free to hand out. A
         # modular counter is unsafe here: the credit gate bounds the NUMBER of
         # unfreed groups, not their order, so it can hand a later group the slot
@@ -960,7 +960,7 @@ class ShardedRDTTrainerWeightTransferEngine(
         init_info: ShardedRDTTrainerInitInfo,
         *,
         client: VLLMWeightSyncClient,
-        source: WeightSource | None = None,
+        source: Optional[WeightSource] = None,
     ) -> Self:
         if source is None:
             raise ValueError(
@@ -1173,7 +1173,7 @@ class ShardedRDTTrainerWeightTransferEngine(
             torch.distributed.is_available() and torch.distributed.is_initialized()
         ):
             return [self._server_name]
-        gathered: list[str | None] = [None] * world
+        gathered: list[Optional[str]] = [None] * world
         torch.distributed.all_gather_object(gathered, self._server_name)
         return [n for n in gathered if n is not None]
 

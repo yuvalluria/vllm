@@ -34,7 +34,7 @@ if envs.VLLM_LORA_ENABLE_DUAL_STREAM:
         layer_name: str,
         output_size: int,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         forward_context: ForwardContext = get_forward_context()
         self = forward_context.no_compile_layers[layer_name]
@@ -44,7 +44,7 @@ if envs.VLLM_LORA_ENABLE_DUAL_STREAM:
         layer_name: str,
         output_size: int,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # The real function reshapes output back to the original 3D shape
         # when the input has an extra batch dimension (transformers backend).
@@ -101,7 +101,7 @@ class BaseLinearLayerWithLoRA(BaseLayerWithLoRA):
         self,
         max_loras: int,
         lora_config: LoRAConfig,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> None:
         self.lora_config = lora_config
         if isinstance(self.base_layer, ReplicatedLinear):
@@ -158,8 +158,8 @@ class BaseLinearLayerWithLoRA(BaseLayerWithLoRA):
     def set_lora(
         self,
         index: int,
-        lora_a: torch.Tensor | list[torch.Tensor],
-        lora_b: torch.Tensor | list[torch.Tensor],
+        lora_a: torch.Union[Tensor, list][torch.Tensor],
+        lora_b: torch.Union[Tensor, list][torch.Tensor],
     ):
         # Except for QKVParallelLinearWithLoRA and
         # MergedColumnParallelLinearWithLoRA, all other linear LoRA layers
@@ -191,7 +191,7 @@ class BaseLinearLayerWithLoRA(BaseLayerWithLoRA):
             )
         return quant_method
 
-    def apply(self, x: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
+    def apply(self, x: torch.Tensor, bias: torch.Optional[Tensor] = None) -> torch.Tensor:
         # is_forward_context_available for tower modules
         if self._enable_aux_cuda_stream and is_forward_context_available():
             output_size = sum(self.output_slices)
@@ -202,7 +202,7 @@ class BaseLinearLayerWithLoRA(BaseLayerWithLoRA):
             return self._apply_sync(x, bias)
 
     def _apply_sync(
-        self, x: torch.Tensor, bias: torch.Tensor | None = None
+        self, x: torch.Tensor, bias: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         output = self._get_quant_method().apply(self.base_layer, x, bias)
         return self._apply_lora_to_output(x, output)
@@ -224,7 +224,7 @@ class BaseLinearLayerWithLoRA(BaseLayerWithLoRA):
             output = output.flatten(0, 1)
             x = x.flatten(0, 1)
 
-        lora_output: torch.Tensor | None = self.punica_wrapper.add_lora_linear(
+        lora_output: torch.Optional[Tensor] = self.punica_wrapper.add_lora_linear(
             output, x, self.lora_a_stacked, self.lora_b_stacked, 1.0, self.output_slices
         )
         if not current_platform.can_update_inplace():
@@ -238,7 +238,7 @@ class BaseLinearLayerWithLoRA(BaseLayerWithLoRA):
         return output
 
     def _apply_async_impl(
-        self, x: torch.Tensor, bias: torch.Tensor | None = None
+        self, x: torch.Tensor, bias: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         """
         Forward pass with base linear and LoRA on separate CUDA streams
@@ -321,7 +321,7 @@ class BaseLinearLayerWithLoRA(BaseLayerWithLoRA):
             raise ValueError(f"Unsupported base layer: {self.base_layer}")
 
     @property
-    def bias(self) -> torch.Tensor | None:
+    def bias(self) -> torch.Optional[Tensor]:
         if hasattr(self.base_layer, "bias"):
             return self.base_layer.bias
         else:

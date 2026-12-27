@@ -86,7 +86,7 @@ def grouped_topk(
     topk_group: int = 0,
     scoring_func: str = "softmax",
     routed_scaling_factor: float = 1.0,
-    e_score_correction_bias: torch.Tensor | None = None,
+    e_score_correction_bias: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     if (
         envs.VLLM_USE_FUSED_MOE_GROUPED_TOPK
@@ -192,7 +192,7 @@ class GroupedTopk(CustomOp):
         self,
         hidden_states: torch.Tensor,
         gating_output: torch.Tensor,
-        e_score_correction_bias: torch.Tensor | None = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         return self.native_impl(
             hidden_states,
@@ -210,7 +210,7 @@ class GroupedTopk(CustomOp):
         self,
         hidden_states: torch.Tensor,
         gating_output: torch.Tensor,
-        e_score_correction_bias: torch.Tensor | None = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         return self.forward_native(
             hidden_states, gating_output, e_score_correction_bias
@@ -220,7 +220,7 @@ class GroupedTopk(CustomOp):
         self,
         hidden_states: torch.Tensor,
         gating_output: torch.Tensor,
-        e_score_correction_bias: torch.Tensor | None = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if rocm_aiter_ops.is_fused_moe_enabled():
             if not rocm_aiter_ops.is_fusion_moe_shared_experts_enabled():
@@ -255,9 +255,9 @@ class GroupedTopKRouter(BaseRouter):
         renormalize: bool = True,
         scoring_func: str = "softmax",
         routed_scaling_factor: float = 1.0,
-        e_score_correction_bias: torch.Tensor | None = None,
+        e_score_correction_bias: torch.Optional[Tensor] = None,
         num_fused_shared_experts: int = 0,
-        eplb_state: EplbLayerState | None = None,
+        eplb_state: Optional[EplbLayerState] = None,
     ):
         super().__init__(
             top_k=top_k,
@@ -287,9 +287,9 @@ class GroupedTopKRouter(BaseRouter):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        indices_type: torch.dtype | None,
+        indices_type: torch.Optional[dtype],
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute routing using grouped top-k."""
 

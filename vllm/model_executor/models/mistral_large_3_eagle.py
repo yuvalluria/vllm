@@ -4,7 +4,7 @@
 import copy
 from collections.abc import Iterable
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import regex
 import torch
@@ -105,7 +105,7 @@ class EagleMistralLarge3Model(DeepseekV2Model):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if inputs_embeds is None:
             inputs_embeds = self.embed_input_ids(input_ids)
@@ -120,7 +120,7 @@ class EagleMistralLarge3Model(DeepseekV2Model):
 class EagleMistralLarge3ForCausalLM(
     _EagleMistralLarge3ForCausalLMBase, SupportsMultiModalEmbeddings
 ):
-    hf_to_vllm_mapper = MistralLarge3ForCausalLM.hf_to_vllm_mapper | WeightsMapper(
+    hf_to_vllm_mapper = MistralLarge3ForCausalLM.Union[hf_to_vllm_mapper, WeightsMapper](
         orig_to_new_regex={
             regex.compile(r"\Aeagle_linear\.weight\Z"): r"model.fc.weight",
             regex.compile(r"\Aeagle_linear\.qscale_act\Z"): r"model.fc.input_scale",
@@ -155,7 +155,7 @@ class EagleMistralLarge3ForCausalLM(
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         hidden_states = self.model(input_ids, positions, hidden_states, inputs_embeds)
         return hidden_states, hidden_states

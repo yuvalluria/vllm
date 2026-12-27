@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping, Sequence
-from typing import Any, Protocol
+from typing import Optional, Any, Protocol
 
 END_OF_TEXT = "<|endoftext|>"
 MESSAGE_USER = "<|message_user|>"
@@ -96,7 +96,7 @@ def render_inkling_messages(
     *,
     add_generation_prompt: bool = True,
     tools: Sequence[Mapping[str, Any]] | None = None,
-    reasoning_effort: float | None = None,
+    reasoning_effort: Optional[float] = None,
 ) -> list[int]:
     """Render chat messages to Inkling input ids.
 
@@ -232,7 +232,7 @@ def _append_message(
     kind: str,
     text: str,
     *,
-    author_name: str | None = None,
+    author_name: Optional[str] = None,
 ) -> None:
     input_ids.append(tokenizer.encode_special(ROLE_MESSAGE_TOKENS[role]))
     if author_name:

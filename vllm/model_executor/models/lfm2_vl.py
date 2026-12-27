@@ -5,7 +5,7 @@ import itertools
 import math
 import typing
 from collections.abc import Hashable, Iterable, Mapping, Sequence
-from typing import Annotated, Any, Literal
+from typing import Optional, Union, Annotated, Any, Literal
 
 import torch
 import torch.nn as nn
@@ -110,7 +110,7 @@ class Lfm2VLProcessingInfo(BaseProcessingInfo):
     def get_default_tok_params(self) -> TokenizeParams:
         return super().get_default_tok_params().with_kwargs(add_special_tokens=False)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_image_size_with_most_features(self) -> ImageSize:
@@ -233,7 +233,7 @@ class Lfm2VLProcessingInfo(BaseProcessingInfo):
         tile_size = mm_kwargs.get("tile_size", image_processor.tile_size)
         assert isinstance(downsample_factor, int)
         assert isinstance(encoder_patch_size, int)
-        assert isinstance(max_pixels_tolerance, int | float)
+        assert isinstance(max_pixels_tolerance, Union[int, float])
         assert isinstance(min_tiles, int)
         assert isinstance(max_tiles, int)
         assert isinstance(max_image_tokens, int)
@@ -637,7 +637,7 @@ class Lfm2VLForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<image>"
 
@@ -725,7 +725,7 @@ class Lfm2VLForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> LFM2VLImageInputs | None:
+    ) -> Optional[LFM2VLImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         spatial_shapes = kwargs.pop("spatial_shapes", None)
         num_patches = kwargs.pop("num_patches", None)
@@ -824,7 +824,7 @@ class Lfm2VLForConditionalGeneration(
     def _process_image_input(
         self,
         image_input: LFM2VLImageInputs,
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         pixel_values = image_input["pixel_values"]
         spatial_shapes = image_input["spatial_shapes"]
         num_patches = image_input["num_patches"]
@@ -1247,12 +1247,12 @@ class Lfm2VLForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -1267,7 +1267,7 @@ class Lfm2VLForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

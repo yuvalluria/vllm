@@ -57,8 +57,8 @@ class GroupedGemmaRMSNorm(nn.Module):
         self,
         hidden_size: int,
         eps: float,
-        group_size: int | None,
-        dtype: torch.dtype | None,
+        group_size: Optional[int],
+        dtype: torch.Optional[dtype],
     ) -> None:
         super().__init__()
         if group_size is not None and hidden_size % group_size:
@@ -101,8 +101,8 @@ class HyperConnectionBase(nn.Module):
     def __init__(
         self,
         config: HyperConnectionConfig,
-        layer_idx: int | None = None,
-        role: str | None = None,
+        layer_idx: Optional[int] = None,
+        role: Optional[str] = None,
     ) -> None:
         super().__init__()
         self.config = config
@@ -152,8 +152,8 @@ class GatedResidual(HyperConnectionBase):
     def __init__(
         self,
         config: HyperConnectionConfig,
-        layer_idx: int | None = None,
-        role: str | None = None,
+        layer_idx: Optional[int] = None,
+        role: Optional[str] = None,
         use_mix: bool = True,
         use_combine: bool = True,
     ) -> None:

@@ -3,7 +3,7 @@
 
 import json
 from http import HTTPStatus
-from typing import Any
+from typing import Optional, Union, Any
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
@@ -39,7 +39,7 @@ async def collective_rpc(raw_request: Request):
     # User-defined `method` is responsible for deserialization if needed.
     args: list[str] = body.get("args", [])
     kwargs: dict[str, str] = body.get("kwargs", {})
-    timeout: float | None = body.get("timeout")
+    timeout: Optional[float] = body.get("timeout")
     results = await engine_client(raw_request).collective_rpc(
         method=method, timeout=timeout, args=tuple(args), kwargs=kwargs
     )
@@ -47,7 +47,7 @@ async def collective_rpc(raw_request: Request):
         return Response(status_code=200)
     response: list[Any] = []
     for result in results:
-        if result is None or isinstance(result, dict | list):
+        if result is None or isinstance(result, Union[dict, list]):
             response.append(result)
         else:
             response.append(str(result))

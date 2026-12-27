@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import torch.nn as nn
@@ -30,12 +30,12 @@ class DefaultModelState(ModelState):
         self,
         vllm_config: VllmConfig,
         model: nn.Module,
-        encoder_cache: EncoderCache | None,
+        encoder_cache: Optional[EncoderCache],
         device: torch.device,
     ):
         super().__init__(vllm_config, model, encoder_cache, device)
 
-        self.prompt_embeds_state: PromptEmbedsState | None = None
+        self.prompt_embeds_state: Optional[PromptEmbedsState] = None
         if self.model_config.enable_prompt_embeds:
             self.prompt_embeds_state = PromptEmbedsState(
                 self.max_num_reqs, self.inputs_embeds_size, self.dtype, self.device
@@ -142,7 +142,7 @@ class DefaultModelState(ModelState):
 
     def prepare_inputs(
         self, input_batch: InputBatch, req_states: RequestState
-    ) -> dict[str, torch.Tensor | None]:
+    ) -> dict[str, torch.Optional[Tensor]]:
         if self.rope_state is None:
             return {}  # Common case (1D positions).
 

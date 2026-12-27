@@ -49,13 +49,13 @@ _FP8_AMAX_HISTORY_LEN = 16
 # triggered by the first layer whose amax buffer wraps. Path and margin are
 # captured during layer init (set_current_vllm_config context only lives
 # across model init, not forward passes).
-_fp8_scale_save_path: str | None = None
+_fp8_scale_save_path: Optional[str] = None
 _fp8_scale_save_margin: float = MultiModalConfig.mm_encoder_fp8_scale_save_margin
 _fp8_saved_scale_refs: dict[str, tuple[torch.Tensor, torch.Tensor, torch.Tensor]] = {}
 
 
 @functools.cache
-def _load_fp8_scales_file(path: str | None) -> dict[str, dict[str, float]]:
+def _load_fp8_scales_file(path: Optional[str]) -> dict[str, dict[str, float]]:
     """Load per-layer FP8 Q/K/V scales from a JSON file. Results are cached.
 
     Expected format (keys ``q_scale`` / ``k_scale`` / ``v_scale`` also accepted)::
@@ -170,7 +170,7 @@ FLASHINFER_MAX_SEQLEN_BUCKETS = [
 
 # Workspace buffer for FlashInfer CuDNN backend
 FLASHINFER_CUDNN_WORKSPACE_SIZE_BYTES = 128 * 1024 * 1024
-_flashinfer_workspace_buffer: torch.Tensor | None = None
+_flashinfer_workspace_buffer: torch.Optional[Tensor] = None
 
 
 def _get_flashinfer_workspace_buffer() -> torch.Tensor:
@@ -248,7 +248,7 @@ class MMEncoderAttention(CustomOp):
         attn_backend: AttentionBackendEnum,
         cu_seqlens: np.ndarray,
         device: torch.device,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         if (oot_class := maybe_get_oot_by_class(cls)) is not cls:
             return oot_class.maybe_compute_seq_lens(attn_backend, cu_seqlens, device)  # type: ignore[attr-defined]
 
@@ -269,7 +269,7 @@ class MMEncoderAttention(CustomOp):
         hidden_size: int,
         tp_size: int,
         device: torch.device,
-        fp8_padded_hidden_size: int | None = None,
+        fp8_padded_hidden_size: Optional[int] = None,
     ) -> torch.Tensor:
         if (oot_class := maybe_get_oot_by_class(cls)) is not cls:
             return oot_class.maybe_recompute_cu_seqlens(  # type: ignore[attr-defined]
@@ -318,8 +318,8 @@ class MMEncoderAttention(CustomOp):
         self,
         num_heads: int,
         head_size: int,
-        scale: float | None = None,
-        num_kv_heads: int | None = None,
+        scale: Optional[float] = None,
+        num_kv_heads: Optional[int] = None,
         prefix: str = "",
     ) -> None:
         """
@@ -383,7 +383,7 @@ class MMEncoderAttention(CustomOp):
         # ``self.fp8_enabled`` and related state without AttributeError.
         self.fp8_enabled = False
         self._fp8_dynamic_scale = False
-        self.fp8_quant: QuantFP8 | None = None
+        self.fp8_quant: Optional[QuantFP8] = None
         self.skip_scale_q = False
         self.skip_scale_k = False
         self.skip_scale_v = False
@@ -532,7 +532,7 @@ class MMEncoderAttention(CustomOp):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Input shape:
         (batch_size x seq_len x hidden_size) or
@@ -561,8 +561,8 @@ class MMEncoderAttention(CustomOp):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
     ) -> torch.Tensor:
         """Input shape:
         (batch_size x seq_len x hidden_size) or
@@ -598,8 +598,8 @@ class MMEncoderAttention(CustomOp):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
     ) -> torch.Tensor:
         """Input shape:
         (batch_size x seq_len x hidden_size) or
@@ -702,10 +702,9 @@ class MMEncoderAttention(CustomOp):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,
-        sequence_lengths: torch.Tensor
-        | None = None,  # Only used for FlashInfer CuDNN backend
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,
+        sequence_lengths: torch.Optional[Tensor] = None,  # Only used for FlashInfer CuDNN backend
     ) -> torch.Tensor:
         if self.fp8_enabled:
             query, key, value = self._quantize_qkv_fp8(query, key, value)
@@ -735,8 +734,8 @@ class MMEncoderAttention(CustomOp):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert (cu_seqlens is not None and max_seqlen is not None) or (
             cu_seqlens is None and max_seqlen is None
@@ -773,10 +772,9 @@ class MMEncoderAttention(CustomOp):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
-        sequence_lengths: torch.Tensor
-        | None = None,  # Only used for FlashInfer CuDNN backend
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
+        sequence_lengths: torch.Optional[Tensor] = None,  # Only used for FlashInfer CuDNN backend
     ) -> torch.Tensor:
         return self._forward_sdpa(query, key, value, cu_seqlens)
 
@@ -785,10 +783,9 @@ class MMEncoderAttention(CustomOp):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
-        sequence_lengths: torch.Tensor
-        | None = None,  # Only used for FlashInfer CuDNN backend
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
+        sequence_lengths: torch.Optional[Tensor] = None,  # Only used for FlashInfer CuDNN backend
     ) -> torch.Tensor:
         if self.fp8_enabled and self.attn_backend == AttentionBackendEnum.ROCM_AITER_FA:
             return self._forward_aiter_fp8(query, key, value, cu_seqlens, max_seqlen)
@@ -813,10 +810,9 @@ class MMEncoderAttention(CustomOp):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
-        sequence_lengths: torch.Tensor
-        | None = None,  # Only used for FlashInfer CuDNN backend
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
+        sequence_lengths: torch.Optional[Tensor] = None,  # Only used for FlashInfer CuDNN backend
     ) -> torch.Tensor:
         return self._forward_sdpa(query, key, value, cu_seqlens)
 
@@ -825,10 +821,9 @@ class MMEncoderAttention(CustomOp):
         query: torch.Tensor,
         key: torch.Tensor,
         value: torch.Tensor,
-        cu_seqlens: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
-        sequence_lengths: torch.Tensor
-        | None = None,  # Only used for FlashInfer CuDNN backend
+        cu_seqlens: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
+        sequence_lengths: torch.Optional[Tensor] = None,  # Only used for FlashInfer CuDNN backend
     ) -> torch.Tensor:
         if self.attn_backend == AttentionBackendEnum.FLASH_ATTN:
             return self._forward_fa(query, key, value, cu_seqlens, max_seqlen)

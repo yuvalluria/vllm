@@ -13,7 +13,7 @@ or kernel implementation, add it to this __init__.py to maintain
 import stability.
 """
 
-from typing import TypeVar
+from typing import Optional, Union, TypeVar
 
 import torch
 
@@ -445,7 +445,7 @@ _POSSIBLE_FP8_KERNELS: dict[PlatformEnum, list[type[FP8ScaledMMLinearKernel]]] =
 
 # in priority/performance order (when available)
 _POSSIBLE_FP8_BLOCK_KERNELS: dict[
-    PlatformEnum, list[type[Fp8BlockScaledMMLinearKernel | FP8ScaledMMLinearKernel]]
+    PlatformEnum, list[type[Union[Fp8BlockScaledMMLinearKernel, FP8ScaledMMLinearKernel]]]
 ] = {
     PlatformEnum.CUDA: [
         FlashInferFp8DeepGEMMDynamicBlockScaledKernel,
@@ -591,12 +591,12 @@ _POSSIBLE_MXFP4_KERNELS: dict[PlatformEnum, list[type[MxFp4LinearKernel]]] = {
 
 # TODO make all kernels inherit from MMLinearKernel
 # then bound _KernelT only to MMLinearKernel
-_KernelT = TypeVar("_KernelT", bound=ScaledMMLinearKernel | MMLinearKernel)
+_KernelT = TypeVar("_KernelT", bound=Union[ScaledMMLinearKernel, MMLinearKernel])
 _KernelConfigT = TypeVar("_KernelConfigT", bound=MMLinearLayerConfig)
 
 
 def is_supported_and_can_implement_kernel(
-    kernel: type[_KernelT], config: _KernelConfigT, compute_capability: int | None
+    kernel: type[_KernelT], config: _KernelConfigT, compute_capability: Optional[int]
 ) -> tuple[bool, str]:
     if kernel.__name__ in envs.VLLM_DISABLED_KERNELS:
         return False, f" {kernel.__name__} is disabled by environment variable"
@@ -623,7 +623,7 @@ def is_supported_and_can_implement_kernel(
 def choose_scaled_mm_linear_kernel(
     config: _KernelConfigT,
     possible_kernels: dict[PlatformEnum, list[type[_KernelT]]],
-    compute_capability: int | None = None,
+    compute_capability: Optional[int] = None,
     force_kernel: type[_KernelT] | None = None,
 ) -> type[_KernelT]:
     """
@@ -691,8 +691,8 @@ def init_fp8_linear_kernel(
     out_dtype: torch.dtype,
     weight_shape: tuple[int, int],
     force_kernel: type[FP8ScaledMMLinearKernel] | None = None,
-    module_name: str | None = None,
-) -> FP8ScaledMMLinearKernel | Fp8BlockScaledMMLinearKernel:
+    module_name: Optional[str] = None,
+) -> Union[FP8ScaledMMLinearKernel, Fp8BlockScaledMMLinearKernel]:
     scaled_mm_linear_kernel_config = FP8ScaledMMLinearLayerConfig(
         weight_quant_key=weight_quant_key,
         activation_quant_key=activation_quant_key,
@@ -794,7 +794,7 @@ def init_int8_linear_kernel(
 
 
 def choose_mp_linear_kernel(
-    config: MPLinearLayerConfig, compute_capability: int | None = None
+    config: MPLinearLayerConfig, compute_capability: Optional[int] = None
 ) -> type[MPLinearKernel]:
     """
     Choose an MPLinearKernel that can implement the given config for the given
@@ -858,7 +858,7 @@ def choose_mp_linear_kernel(
     )
 
 
-def init_mxfp8_linear_kernel(*, bmm_batch_size: int | None = None) -> Mxfp8LinearKernel:
+def init_mxfp8_linear_kernel(*, bmm_batch_size: Optional[int] = None) -> Mxfp8LinearKernel:
     """Select and instantiate the best MXFP8 linear kernel for the
     current platform."""
     config = Mxfp8LinearLayerConfig(bmm_batch_size=bmm_batch_size)
@@ -905,7 +905,7 @@ def init_mxfp8_linear_kernel(*, bmm_batch_size: int | None = None) -> Mxfp8Linea
 
 
 def init_mxfp4_linear_kernel(
-    activation_quant_key: QuantKey | None = None,
+    activation_quant_key: Optional[QuantKey] = None,
 ) -> MxFp4LinearKernel:
     """Select and instantiate the best MXFP4 linear kernel for the
     current platform."""
@@ -948,7 +948,7 @@ def init_mxfp4_linear_kernel(
 
 def init_mxfp6_linear_kernel(
     weight_quant_key: QuantKey,
-    activation_quant_key: QuantKey | None = None,
+    activation_quant_key: Optional[QuantKey] = None,
 ) -> MxFp6LinearKernel:
     """Select and instantiate the best MXFP6 linear kernel for the
     current platform."""
@@ -1006,7 +1006,7 @@ def init_wfp8_a16_linear_kernel(
     input_dtype: torch.dtype,
     out_dtype: torch.dtype,
     force_kernel: type[FP8ScaledMMLinearKernel] | None = None,
-    module_name: str | None = None,
+    module_name: Optional[str] = None,
 ) -> FP8ScaledMMLinearKernel:
     config = FP8ScaledMMLinearLayerConfig(
         weight_quant_key=weight_quant_key,

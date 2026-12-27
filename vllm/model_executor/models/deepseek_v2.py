@@ -129,8 +129,8 @@ logger = init_logger(__name__)
 
 
 def _get_moe_router_dtype(
-    config: DeepseekV2Config | DeepseekV3Config,
-) -> torch.dtype | None:
+    config: Union[DeepseekV2Config, DeepseekV3Config],
+) -> torch.Optional[dtype]:
     router_dtype = getattr(config, "moe_router_dtype", None)
     if getattr(config, "model_type", None) == "glm_moe_dsa":
         # Older GLM-5/5.2 configs require fp32 routing but do not expose
@@ -147,12 +147,12 @@ class DeepseekAttention(nn.Module):
     def __init__(
         self,
         vllm_config: VllmConfig,
-        config: DeepseekV2Config | DeepseekV3Config,
+        config: Union[DeepseekV2Config, DeepseekV3Config],
         hidden_size: int,
         num_heads: int,
         max_position_embeddings: int = 8192,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
         **kwargs,
@@ -243,7 +243,7 @@ class DeepseekV2MLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         is_sequence_parallel=False,
         prefix: str = "",
@@ -287,9 +287,9 @@ class DeepseekV2MLP(nn.Module):
 class DeepseekV2MoE(nn.Module):
     def __init__(
         self,
-        config: DeepseekV2Config | DeepseekV3Config,
+        config: Union[DeepseekV2Config, DeepseekV3Config],
         parallel_config: ParallelConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
         apply_routed_scale_to_output: bool = False,
@@ -451,18 +451,18 @@ class DeepseekV2Attention(nn.Module):
     def __init__(
         self,
         vllm_config: VllmConfig,
-        config: DeepseekV2Config | DeepseekV3Config,
+        config: Union[DeepseekV2Config, DeepseekV3Config],
         hidden_size: int,
         num_heads: int,
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
         v_head_dim: int,
-        q_lora_rank: int | None,
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         max_position_embeddings: int = 8192,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        topk_indices_buffer: torch.Tensor | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         reduce_results: bool = True,
         prefix: str = "",
     ) -> None:
@@ -587,7 +587,7 @@ class DeepseekV2Attention(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        llama_4_scaling: torch.Tensor | None,
+        llama_4_scaling: torch.Optional[Tensor],
     ) -> torch.Tensor:
         if self.q_lora_rank is not None:
             q = self.q_a_proj(hidden_states)[0]
@@ -668,12 +668,12 @@ class Indexer(nn.Module):
     def __init__(
         self,
         vllm_config: VllmConfig,
-        config: DeepseekV2Config | DeepseekV3Config,
+        config: Union[DeepseekV2Config, DeepseekV3Config],
         hidden_size: int,
         q_lora_rank: int,
-        quant_config: QuantizationConfig | None,
-        cache_config: CacheConfig | None,
-        topk_indices_buffer: torch.Tensor | None,
+        quant_config: Optional[QuantizationConfig],
+        cache_config: Optional[CacheConfig],
+        topk_indices_buffer: torch.Optional[Tensor],
         prefix: str = "",
         is_inplace_rope: bool = False,
     ):
@@ -945,7 +945,7 @@ class DeepSeekV2FusedQkvAProjLinear(MergedColumnParallelLinear):
         self,
         input_size: int,
         output_size: list[int],
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__(
@@ -974,7 +974,7 @@ class DeepSeekV2FusedQkvAProjLinear(MergedColumnParallelLinear):
     def forward(
         self,
         input_,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.nn.Parameter | None]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.nn.Optional[Parameter]]:
         if self._use_min_latency_gemm:
             output = torch.ops.vllm.min_latency_fused_qkv_a_proj(input_, self.weight)
             if not self.return_bias:
@@ -999,20 +999,20 @@ class DeepseekV2MLAAttention(nn.Module):
     def __init__(
         self,
         vllm_config: VllmConfig,
-        config: DeepseekV2Config | DeepseekV3Config,
+        config: Union[DeepseekV2Config, DeepseekV3Config],
         hidden_size: int,
         num_heads: int,
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
         v_head_dim: int,
-        q_lora_rank: int | None,
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         max_position_embeddings: int = 8192,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
-        topk_indices_buffer: torch.Tensor | None = None,
-        input_size: int | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
+        input_size: Optional[int] = None,
         reduce_results: bool = True,
         non_causal_multi_token_decode: bool = False,
     ) -> None:
@@ -1158,8 +1158,8 @@ class DeepseekV2MLAAttention(nn.Module):
         if self.is_v32 and (not _skip_topk or is_mtp_layer):
             assert q_lora_rank is not None
             assert cache_config is not None
-            self.indexer_rope_emb: nn.Module | None
-            self.indexer: Indexer | None
+            self.indexer_rope_emb: nn.Optional[Module]
+            self.indexer: Optional[Indexer]
             self.indexer_rope_emb = get_rope(
                 qk_rope_head_dim,
                 max_position=max_position_embeddings,
@@ -1230,7 +1230,7 @@ class DeepseekV2MLAAttention(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        llama_4_scaling: torch.Tensor | None,
+        llama_4_scaling: torch.Optional[Tensor],
     ) -> torch.Tensor:
         return self.mla_attn(positions, hidden_states, llama_4_scaling)
 
@@ -1240,8 +1240,8 @@ class DeepseekV2DecoderLayer(nn.Module):
         self,
         vllm_config: VllmConfig,
         prefix: str,
-        config: DeepseekV2Config | None = None,
-        topk_indices_buffer: torch.Tensor | None = None,
+        config: Optional[DeepseekV2Config] = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
     ) -> None:
         super().__init__()
 
@@ -1335,8 +1335,8 @@ class DeepseekV2DecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
-        llama_4_scaling: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor],
+        llama_4_scaling: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         full_num_tokens = positions.shape[0]
         input_is_sequence_parallel = (
@@ -1480,11 +1480,11 @@ class DeepseekV2Model(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -1503,7 +1503,7 @@ class DeepseekV2Model(nn.Module):
 
         # Compute llama 4 scaling once per forward pass if enabled
         llama_4_scaling_config = getattr(self.config, "llama_4_scaling", None)
-        llama_4_scaling: torch.Tensor | None
+        llama_4_scaling: torch.Optional[Tensor]
         if llama_4_scaling_config is not None:
             llama_4_scaling = _get_llama_4_scaling(
                 original_max_position_embeddings=llama_4_scaling_config[
@@ -1565,7 +1565,7 @@ class DeepseekV2Model(nn.Module):
         return hidden_states
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
-        stacked_params_mapping: list[tuple[str, str, int | str]] = [
+        stacked_params_mapping: list[tuple[str, str, Union[int, str]]] = [
             # (param_name, shard_name, shard_id)
             ("gate_up_proj", "gate_proj", 0),
             ("gate_up_proj", "up_proj", 1),
@@ -1807,7 +1807,7 @@ class DeepseekV2MixtureOfExperts(MixtureOfExperts):
     List of MoE MLP layers in the model.
     """
 
-    def extract_moe_parameters(self, example_moe: DeepseekV2MoE | None):
+    def extract_moe_parameters(self, example_moe: Optional[DeepseekV2MoE]):
         if example_moe is None:
             self.num_moe_layers = 0
             self.num_expert_groups = 0
@@ -1937,11 +1937,11 @@ class DeepseekV2ForCausalLM(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
@@ -1950,7 +1950,7 @@ class DeepseekV2ForCausalLM(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 

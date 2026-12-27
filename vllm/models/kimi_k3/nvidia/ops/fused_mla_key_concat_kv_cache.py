@@ -7,8 +7,8 @@ Thin wrappers over the CUDA ops in
 mirror ``fused_deepseek_v4_qnorm_rope_kv_rope_full_cache_{bf16,fp8}_insert``.
 
 - ``fused_mla_key_concat_kv_cache_insert`` (bf16): optionally apply RoPE,
-  concat the full per-head key ``[k_nope | k_pe]`` into ``k_out``, and insert
-  the latent ``[kv_c_normed | k_pe]`` into the paged cache.
+  concat the full per-head key ``[Union[k_nope, k_pe]]`` into ``k_out``, and insert
+  the latent ``[Union[kv_c_normed, k_pe]]`` into the paged cache.
 - ``fused_mla_qkv_quant_kv_cache_fp8_insert`` (fp8): additionally quantize
   ``q``/``k``/``v`` to E4M3 with ``q_scale`` / ``k_scale`` / ``v_scale`` (the
   cache shares ``k_scale``, as in ``concat_and_cache_mla``).
@@ -32,8 +32,8 @@ def fused_mla_key_concat_kv_cache_insert(
     kv_c_normed: torch.Tensor,  # [Tp, kv_lora_rank]
     kv_cache: torch.Tensor,  # [num_blocks, block_size, kv_lora_rank + rope]
     slot_mapping: torch.Tensor,  # [Tp] int64
-    positions: torch.Tensor | None = None,  # [Tp] int64
-    cos_sin_cache: torch.Tensor | None = None,  # [max_position, rope]
+    positions: torch.Optional[Tensor] = None,  # [Tp] int64
+    cos_sin_cache: torch.Optional[Tensor] = None,  # [max_position, rope]
 ) -> torch.Tensor:
     """Apply optional RoPE, concat K, and insert the paged latent (bf16).
 
@@ -70,8 +70,8 @@ def fused_mla_key_concat_ds_mla_insert(
     kv_c_normed: torch.Tensor,  # [Tp, kv_lora_rank]
     kv_cache: torch.Tensor,  # [num_blocks, block_size, 656] uint8 (fp8_ds_mla)
     slot_mapping: torch.Tensor,  # [Tp] int64
-    positions: torch.Tensor | None = None,  # [Tp] int64
-    cos_sin_cache: torch.Tensor | None = None,  # [max_position, rope]
+    positions: torch.Optional[Tensor] = None,  # [Tp] int64
+    cos_sin_cache: torch.Optional[Tensor] = None,  # [max_position, rope]
 ) -> torch.Tensor:
     """Concat full K (bf16) and insert the latent in the fp8_ds_mla layout.
 
@@ -115,8 +115,8 @@ def fused_mla_qkv_quant_kv_cache_fp8_insert(
     k_scale_inv: torch.Tensor,  # scalar fp32, 1 / k scale (attention key)
     v_scale_inv: torch.Tensor,  # scalar fp32, 1 / v scale (attention value)
     cache_scale_inv: torch.Tensor,  # scalar fp32, 1 / kv scale (cache latent)
-    positions: torch.Tensor | None = None,  # [Tp] int64
-    cos_sin_cache: torch.Tensor | None = None,  # [max_position, rope]
+    positions: torch.Optional[Tensor] = None,  # [Tp] int64
+    cos_sin_cache: torch.Optional[Tensor] = None,  # [max_position, rope]
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Quantize q/k/v to fp8 and insert the fp8 latent into the paged cache.
 
@@ -174,7 +174,7 @@ def fused_mla_kv_concat(
     k_nope: torch.Tensor,  # [T, H, qk_nope_head_dim], may be strided
     k_pe: torch.Tensor,  # [T, rope] or [T, 1, rope], same dtype as k_nope
 ) -> torch.Tensor:
-    """Concat ``k = [k_nope | k_pe]`` into a contiguous key, in one launch.
+    """Concat ``k = [Union[k_nope, k_pe]]`` into a contiguous key, in one launch.
 
     The chunked-context counterpart of ``fused_mla_key_concat_kv_cache_insert``:
     no query, no cache insert and no RoPE (the gathered ``k_pe`` is already
@@ -221,13 +221,13 @@ def fused_mla_decode_q_concat_kv_cache_insert(
     slot_mapping: torch.Tensor,  # [B] int64
     *,
     ds_mla: bool = False,
-    q_scale_inv: torch.Tensor | None = None,  # scalar fp32, 1 / q scale
-    cache_scale_inv: torch.Tensor | None = None,  # scalar fp32, 1 / kv scale
-    positions: torch.Tensor | None = None,  # [B] int64
-    cos_sin_cache: torch.Tensor | None = None,  # [max_position, rope]
+    q_scale_inv: torch.Optional[Tensor] = None,  # scalar fp32, 1 / q scale
+    cache_scale_inv: torch.Optional[Tensor] = None,  # scalar fp32, 1 / kv scale
+    positions: torch.Optional[Tensor] = None,  # [B] int64
+    cos_sin_cache: torch.Optional[Tensor] = None,  # [max_position, rope]
 ) -> torch.Tensor:
-    """Concat the latent decode query ``mqa_q = [ql_nope | q_pe]`` and insert the
-    latent ``[kv_c_normed | k_pe]`` into the paged cache, in one launch (runs
+    """Concat the latent decode query ``mqa_q = [Union[ql_nope, q_pe]]`` and insert the
+    latent ``[Union[kv_c_normed, k_pe]]`` into the paged cache, in one launch (runs
     right before ``forward_mqa``).
 
     Dispatched by cache format:

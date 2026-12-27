@@ -3,7 +3,7 @@
 """Utility functions for sparse MLA backends."""
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -146,7 +146,7 @@ class ConvertReqIndexToGlobalIndexKernel(
         # Guard block_table access
         valid_block = (block_id < max_num_blocks_per_req) & (block_id >= 0)
         bt_ptr = block_table_ptr + req * bt_stride0 + block_id * bt_stride1
-        is_invalid_tok |= ~valid_block | is_remote
+        is_invalid_tok |= ~Union[valid_block, is_remote]
         base = tl.load(bt_ptr, mask=valid_block & ~is_prefill & ~is_remote, other=0)
         out_val = base * BLOCK_STRIDE_ROWS + inblock_off
 
@@ -335,9 +335,9 @@ class ConvertReqIndexToGlobalIndexKernel(
         block_table: torch.Tensor,
         token_indices: torch.Tensor,
         out: torch.Tensor,
-        valid_counts: torch.Tensor | None,
-        prefill_workspace_request_ids: torch.Tensor | None,
-        prefill_workspace_starts: torch.Tensor | None,
+        valid_counts: torch.Optional[Tensor],
+        prefill_workspace_request_ids: torch.Optional[Tensor],
+        prefill_workspace_starts: torch.Optional[Tensor],
         *,
         max_num_blocks_per_req: int,
         BLOCK_SIZE: int,
@@ -400,14 +400,14 @@ def triton_convert_req_index_to_global_index(
     block_table: torch.Tensor,  # int32 [num_requests, max_num_blocks_per_req]
     token_indices: torch.Tensor,  # int32 [num_tokens, NUM_TOPK_TOKENS]
     BLOCK_SIZE: int = 64,
-    BLOCK_STRIDE_ROWS: int | None = None,
+    BLOCK_STRIDE_ROWS: Optional[int] = None,
     NUM_TOPK_TOKENS: int = 2048,
     BLOCK_N: int = 128,  # tile width along columns
     HAS_PREFILL_WORKSPACE: bool = False,
-    prefill_workspace_request_ids: torch.Tensor | None = None,
-    prefill_workspace_starts: torch.Tensor | None = None,
+    prefill_workspace_request_ids: torch.Optional[Tensor] = None,
+    prefill_workspace_starts: torch.Optional[Tensor] = None,
     return_valid_counts: bool = False,
-) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
     """
     out[token_id, indice_id] =
         block_table[req_id[token_id],
@@ -467,7 +467,7 @@ def triton_convert_req_index_to_global_index(
     else:
         out = torch.empty_like(token_indices_c)
 
-    valid_counts: torch.Tensor | None = None
+    valid_counts: torch.Optional[Tensor] = None
     if return_valid_counts:
         # Zero-init only matters for the atomic accumulation path.
         alloc = torch.empty if single_tile else torch.zeros
@@ -519,12 +519,12 @@ def triton_filter_and_convert_dcp_index(
     dcp_rank: int,
     cp_kv_cache_interleave_size: int = 1,
     BLOCK_SIZE: int = 64,
-    BLOCK_STRIDE_ROWS: int | None = None,
+    BLOCK_STRIDE_ROWS: Optional[int] = None,
     NUM_TOPK_TOKENS: int = 2048,
     BLOCK_N: int = 128,
     return_valid_counts: bool = False,
     compact_valid_to_front: bool = True,
-) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
     """Filter global per-request indices to this DCP rank's local slots.
 
     With ``compact_valid_to_front`` (default), the conversion kernel scatters
@@ -581,7 +581,7 @@ def triton_filter_and_convert_dcp_index(
     else:
         out = torch.empty_like(token_indices_c)
 
-    valid_counts: torch.Tensor | None = None
+    valid_counts: torch.Optional[Tensor] = None
     if count_valid:
         # Zero-init only matters for the atomic accumulation path.
         alloc = torch.empty if single_tile else torch.zeros

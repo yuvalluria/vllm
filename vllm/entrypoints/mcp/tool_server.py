@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from abc import ABC, abstractmethod
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 from openai_harmony import ToolDescription, ToolNamespaceConfig
 
@@ -84,7 +84,7 @@ class ToolServer(ABC):
     @abstractmethod
     def get_tool_description(
         self, tool_name: str, allowed_tools: list[str] | None = None
-    ) -> ToolNamespaceConfig | None:
+    ) -> Optional[ToolNamespaceConfig]:
         """
         Return the tool description for the given tool name.
         If the tool is not supported, return None.
@@ -155,7 +155,7 @@ class MCPToolServer(ToolServer):
         self,
         server_label: str,
         allowed_tools: list[str] | None = None,
-    ) -> ToolNamespaceConfig | None:
+    ) -> Optional[ToolNamespaceConfig]:
         cfg = self.harmony_tool_descriptions.get(server_label)
         if cfg is None:
             return None
@@ -217,7 +217,7 @@ class DemoToolServer(ToolServer):
 
     def get_tool_description(
         self, tool_name: str, allowed_tools: list[str] | None = None
-    ) -> ToolNamespaceConfig | None:
+    ) -> Optional[ToolNamespaceConfig]:
         if tool_name not in self.tools:
             return None
         if tool_name == "browser":
@@ -236,7 +236,7 @@ class DemoToolServer(ToolServer):
         yield self.tools[tool_name]
 
 
-async def init_tool_server(args: "Namespace") -> ToolServer | None:
+async def init_tool_server(args: "Namespace") -> Optional[ToolServer]:
     tool_server = getattr(args, "tool_server", None)
     if tool_server == "demo":
         demo_server = DemoToolServer()

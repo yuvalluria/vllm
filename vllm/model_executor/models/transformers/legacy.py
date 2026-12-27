@@ -16,7 +16,7 @@
 # limitations under the License.
 """Transformers modeling backend mixin for legacy models."""
 
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -57,11 +57,11 @@ class LegacyMixin:
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if self.is_roberta:
             # RoBERTa positions start at padding_idx + 1.
             # Non-in-place add to avoid mutating the persistent GPU buffer --

@@ -37,8 +37,8 @@ class GateLinear(ReplicatedLinear):
         input_size: int,
         output_size: int,
         bias: bool = False,
-        out_dtype: torch.dtype | None = None,
-        params_dtype: torch.dtype | None = None,
+        out_dtype: torch.Optional[dtype] = None,
+        params_dtype: torch.Optional[dtype] = None,
         force_fp32_compute: bool = False,
         prefix: str = "",
     ):
@@ -164,7 +164,7 @@ class GateLinear(ReplicatedLinear):
 
     def forward(
         self, x: torch.Tensor
-    ) -> torch.Tensor | tuple[torch.Tensor, Parameter | None]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, Optional[Parameter]]:
         # Tier 1: cuteDSL ll_bf16_gemm (SM90+, any dims)
         if self.allow_ll_bf16_gemm and x.shape[0] <= 16 and x.dtype == torch.bfloat16:
             from vllm.model_executor.kernels.linear.cute_dsl.ll_bf16 import (

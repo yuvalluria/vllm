@@ -47,7 +47,7 @@ and requires weight dtype to match x dtype."""
     "aiter", supports_args=rms_no_var_16bit_only, supported=AITER_SUPPORTED
 )
 def rms_norm(
-    x: Tensor, weight: Tensor | None, epsilon: float, variance_size: int | None = None
+    x: Tensor, weight: Optional[Tensor], epsilon: float, variance_size: Optional[int] = None
 ) -> Tensor:
     assert variance_size is None
     assert x.dtype in (torch.float16, torch.bfloat16)
@@ -92,9 +92,9 @@ Requires weight dtype to match x dtype.
 def fused_add_rms_norm(
     x: Tensor,
     x_residual: Tensor,
-    weight: Tensor | None,
+    weight: Optional[Tensor],
     epsilon: float,
-    variance_size: int | None = None,
+    variance_size: Optional[int] = None,
 ) -> tuple[Tensor, Tensor]:
     assert variance_size is None
     assert x.dtype in (torch.float16, torch.bfloat16)

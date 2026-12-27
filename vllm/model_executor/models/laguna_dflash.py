@@ -161,7 +161,7 @@ class DFlashLagunaModel(DFlashQwen3Model, EagleModelMixin):
             [a.qkv_proj.weight[a.q_size :] for a in layers_attn], dim=0
         ).contiguous()
         if has_bias:
-            self._kv_biases: torch.Tensor | None = torch.stack(
+            self._kv_biases: torch.Optional[Tensor] = torch.stack(
                 [a.qkv_proj.bias[a.q_size :] for a in layers_attn], dim=0
             ).contiguous()
         else:
@@ -269,8 +269,8 @@ class DFlashLagunaForCausalLM(nn.Module, SupportsEagle3):
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: NestedTensors | None = None,
-        is_multimodal: torch.Tensor | None = None,
+        multimodal_embeddings: Optional[NestedTensors] = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model.embed_input_ids(input_ids)
 
@@ -278,21 +278,21 @@ class DFlashLagunaForCausalLM(nn.Module, SupportsEagle3):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model(input_ids, positions, inputs_embeds)
 
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.logits_processor(self.lm_head, hidden_states)
 
     def precompute_and_store_context_kv(
         self,
         context_states: torch.Tensor,
         context_positions: torch.Tensor,
-        context_slot_mapping: torch.Tensor | None = None,
+        context_slot_mapping: torch.Optional[Tensor] = None,
     ) -> None:
         self.model.precompute_and_store_context_kv(
             context_states, context_positions, context_slot_mapping

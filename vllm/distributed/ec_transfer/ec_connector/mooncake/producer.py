@@ -15,7 +15,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -63,10 +63,10 @@ class ProducerPushRecord:
     reservation_future: Future[list[dict[str, Any]]]
     reservations: list[dict[str, Any]] = field(default_factory=list)
     shard_futures: list[Future[Any]] = field(default_factory=list)
-    source_tensor: torch.Tensor | None = None
-    source_event: torch.Event | None = None
+    source_tensor: torch.Optional[Tensor] = None
+    source_event: torch.Optional[Event] = None
     batch_future: Future[None] | None = None
-    error: str | None = None
+    error: Optional[str] = None
 
 
 _ALLOWED_TRANSITIONS = {
@@ -149,7 +149,7 @@ class ProducerPushManager:
         self,
         mm_hash: str,
         tensor: torch.Tensor,
-        ready_event: torch.Event | None,
+        ready_event: torch.Optional[Event],
     ) -> None:
         with self._lock:
             waiters = self._source_waiters.pop(mm_hash, OrderedDict())

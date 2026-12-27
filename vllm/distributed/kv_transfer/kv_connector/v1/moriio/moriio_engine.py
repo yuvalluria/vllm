@@ -4,7 +4,7 @@ import threading
 import time
 from collections import OrderedDict, defaultdict
 from queue import Empty, Queue
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 from weakref import ref as weakref_ref
 
 import msgpack
@@ -514,7 +514,7 @@ class MoRIIOWrapper:
 
     def __init__(
         self,
-        moriio_engine: "IOEngine | None" = None,
+        moriio_engine: "Optional[IOEngine]" = None,
         tp_rank: int = 0,
         dp_rank: int = 0,
         transfer_timeout: float = MoRIIOConstants.DEFAULT_TRANSFER_TIMEOUT,
@@ -526,15 +526,15 @@ class MoRIIOWrapper:
         self.local_memory_registered = False
         self.local_memory_metadata = None
         self.transfer_status: list[Any] = []
-        self.remote_engine_ip: str | None = None
-        self.notify_port: int | None = None
+        self.remote_engine_ip: Optional[str] = None
+        self.notify_port: Optional[int] = None
         self.lock = threading.Lock()
         self.done_req_ids: list[MoRIIOTransferAck] = []
         self.done_remote_allocate_req_dict: dict[TransferId, RemoteAllocInfo] = {}
         self.done_write_cache_req_ids: list[str] = []
         self._terminal_transfer_ids: OrderedDict[TransferId, None] = OrderedDict()
         self._transfer_timeout = transfer_timeout
-        self.notify_thread: threading.Thread | None = None
+        self.notify_thread: threading.Optional[Thread] = None
         self.sessions: list[IOEngine.Session] = []
         self.paths: dict[str, zmq.Socket] = {}
 
@@ -838,7 +838,7 @@ class MoRIIOWrapper:
         req_ids,
         remote_ip,
         remote_port,
-        message_type: str | None = None,
+        message_type: Optional[str] = None,
         message_fields: dict[str, Any] | None = None,
     ):
         if not remote_ip or not remote_port:

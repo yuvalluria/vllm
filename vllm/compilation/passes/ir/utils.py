@@ -9,14 +9,14 @@ from vllm.logger import init_logger
 logger = init_logger(__name__)
 
 
-def overload_or_default(op: OpOverload | OpOverloadPacket) -> OpOverload:
+def overload_or_default(op: Union[OpOverload, OpOverloadPacket]) -> OpOverload:
     if isinstance(op, OpOverloadPacket):
         return op.default
     assert isinstance(op, OpOverload), "Expected an OpOverload or OpOverloadPacket"
     return op
 
 
-def get_ir_op(node: fx.Node) -> IrOp | None:
+def get_ir_op(node: fx.Node) -> Optional[IrOp]:
     if node.op != "call_function":
         return None
 

@@ -28,7 +28,7 @@ class HfHubResolver(FilesystemResolver):
 
     async def resolve_lora(
         self, base_model_name: str, lora_name: str
-    ) -> LoRARequest | None:
+    ) -> Optional[LoRARequest]:
         """Resolves potential LoRA requests in a remote repo on HF Hub.
         This is effectively the same behavior as the filesystem resolver, but
         with a snapshot_download on dirs containing an adapter config prior
@@ -59,7 +59,7 @@ class HfHubResolver(FilesystemResolver):
         )
         return maybe_lora_request
 
-    async def _resolve_repo(self, lora_name: str) -> str | None:
+    async def _resolve_repo(self, lora_name: str) -> Optional[str]:
         """Given a fully qualified path to a LoRA with respect to its HF Hub
         repo, match the right repo to potentially download from if one exists.
 
@@ -77,8 +77,8 @@ class HfHubResolver(FilesystemResolver):
         return None
 
     async def _resolve_repo_subpath(
-        self, lora_name: str, maybe_repo: str | None
-    ) -> str | None:
+        self, lora_name: str, maybe_repo: Optional[str]
+    ) -> Optional[str]:
         """Given the fully qualified path of the LoRA with respect to the HF
         Repo, get the subpath to download from assuming it's actually got an
         adapter in it.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Any, Literal, get_args
+from typing import Optional, Union, Any, Literal, get_args
 
 from pydantic import model_validator
 from pydantic_core import ArgsKwargs
@@ -30,12 +30,12 @@ POOLER_CONFIG_LOG_FIELDS = (
 class PoolerConfig:
     """Controls the behavior of output pooling in pooling models."""
 
-    task: PoolingTask | None = None
+    task: Optional[PoolingTask] = None
     """
     The task used for pooling.
     """
 
-    pooling_type: SequencePoolingType | TokenPoolingType | None = None
+    pooling_type: Union[SequencePoolingType, Optional][TokenPoolingType] = None
     """
     The pooling method used for pooling.
 
@@ -47,24 +47,24 @@ class PoolerConfig:
     `seq_pooling_type` or `tok_pooling_type` instead of `pooling_type`.
     """
 
-    seq_pooling_type: SequencePoolingType | None = None
+    seq_pooling_type: Optional[SequencePoolingType] = None
     """
     The pooling method used for sequence pooling.
     """
 
-    tok_pooling_type: TokenPoolingType | None = None
+    tok_pooling_type: Optional[TokenPoolingType] = None
     """
     The pooling method used for tokenwise pooling.
     """
 
-    use_activation: bool | None = None
+    use_activation: Optional[bool] = None
     """
     Whether to apply activation function to the pooler outputs.
     `None` uses the pooler's default, which is `True` in most cases.
     """
 
     ## for embedding models
-    dimensions: int | None = None
+    dimensions: Optional[int] = None
     """
     Reduce the dimensions of embeddings if model
     support matryoshka representation. Defaults to None.
@@ -77,7 +77,7 @@ class PoolerConfig:
     This allows embedding models to handle arbitrarily long text without CUDA
     errors. Defaults to False.
     """
-    max_embed_len: int | None = None
+    max_embed_len: Optional[int] = None
     """
     Maximum input length allowed for embedding generation. When set, allows
     inputs longer than max_embed_len to be accepted for embedding models.
@@ -87,14 +87,14 @@ class PoolerConfig:
     """
 
     ## for classification models — affine score calibration
-    logit_mean: float | None = None
+    logit_mean: Optional[float] = None
     """
     If provided, subtract this value from classification logits before
     activation. Used for affine score calibration (Platt scaling):
     activation((logit - logit_mean) / logit_sigma). Defaults to None.
     """
 
-    logit_sigma: float | None = None
+    logit_sigma: Optional[float] = None
     """
     If provided, divide the classification logits by this value after
     mean subtraction. Used for affine score calibration (Platt scaling):
@@ -102,7 +102,7 @@ class PoolerConfig:
     """
 
     ## for reward models
-    step_tag_id: int | None = None
+    step_tag_id: Optional[int] = None
     """
     If set, only the score corresponding to the `step_tag_id` in the
     generated sentence should be returned. Otherwise, the scores for all tokens

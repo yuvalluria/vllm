@@ -5,7 +5,7 @@ import os
 import platform
 from datetime import timedelta
 from functools import cache, lru_cache, wraps
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import regex as re
 import torch
@@ -83,7 +83,7 @@ _ROCM_DEVICE_ID_NAME_MAP: dict[str, str] = {
 
 
 @lru_cache(maxsize=8)
-def _rocm_device_count_stateless(cuda_visible_devices: str | None = None) -> int:
+def _rocm_device_count_stateless(cuda_visible_devices: Optional[str] = None) -> int:
     """Get number of ROCm devices, caching based on the value of CUDA_VISIBLE_DEVICES
     at the time of call.
 
@@ -391,8 +391,8 @@ def use_rocm_custom_paged_attention(
     max_seq_len: int,
     sliding_window: int,
     kv_cache_dtype: str,
-    alibi_slopes: torch.Tensor | None = None,
-    sinks: torch.Tensor | None = None,
+    alibi_slopes: torch.Optional[Tensor] = None,
+    sinks: torch.Optional[Tensor] = None,
 ) -> bool:
     # custom paged attn always supported on V0. On V1, requires sliding window
     # disabled due to observed numerical discrepancy.
@@ -571,7 +571,7 @@ class RocmPlatform(Platform):
         cls,
         device_capability: DeviceCapability,
         attn_selector_config: "AttentionSelectorConfig",
-        num_heads: int | None = None,
+        num_heads: Optional[int] = None,
     ) -> tuple[
         list[tuple["AttentionBackendEnum", int]],
         dict["AttentionBackendEnum", list[str]],
@@ -619,7 +619,7 @@ class RocmPlatform(Platform):
         cls,
         selected_backend: "AttentionBackendEnum",
         attn_selector_config: "AttentionSelectorConfig",
-        num_heads: int | None = None,
+        num_heads: Optional[int] = None,
     ) -> str:
         device_capability = cls.get_device_capability()
         assert device_capability is not None
@@ -746,7 +746,7 @@ class RocmPlatform(Platform):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        backend: "AttentionBackendEnum | None" = None,
+        backend: "Optional[AttentionBackendEnum]" = None,
     ) -> "AttentionBackendEnum":
         if backend is not None:
             assert backend in cls.get_supported_vit_attn_backends(), (
@@ -799,7 +799,7 @@ class RocmPlatform(Platform):
 
     @classmethod
     @lru_cache(maxsize=8)
-    def get_device_capability(cls, device_id: int = 0) -> DeviceCapability | None:
+    def get_device_capability(cls, device_id: int = 0) -> Optional[DeviceCapability]:
         cap = _capability_from_gcn_arch(_GCN_ARCH)
         if cap is not None:
             return DeviceCapability(major=cap[0], minor=cap[1])
@@ -967,7 +967,7 @@ class RocmPlatform(Platform):
 
     @classmethod
     def get_current_memory_usage(
-        cls, device: torch.types.Device | None = None
+        cls, device: torch.types.Optional[Device] = None
     ) -> float:
         torch.cuda.empty_cache()
         torch.cuda.reset_peak_memory_stats(device)

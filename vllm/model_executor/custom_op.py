@@ -18,8 +18,8 @@ logger = init_logger(__name__)
 # Examples:
 # - MyOp.enabled()
 # - op_registry["my_op"].enabled()
-op_registry: dict[str, type["CustomOp"] | type["PluggableLayer"]] = {}
-op_registry_oot: dict[str, type["CustomOp"] | type["PluggableLayer"]] = {}
+op_registry: Union[dict[str, type["CustomOp"], type["PluggableLayer"]]] = {}
+op_registry_oot: Union[dict[str, type["CustomOp"], type["PluggableLayer"]]] = {}
 
 
 def maybe_get_oot_by_class(class_type: type) -> type:
@@ -81,7 +81,7 @@ class PluggableLayer(nn.Module):
     #   if in-tree layer class is registered with an oot_custom_layer,
     #   the oot_custom_layer will be used instead.
     @classmethod
-    def register_oot(cls, _decorated_layer_cls=None, name: str | None = None):
+    def register_oot(cls, _decorated_layer_cls=None, name: Optional[str] = None):
         def decorator(layer_cls):
             reg_name = name if name is not None else cls.__name__
             assert reg_name not in op_registry_oot, f"Duplicate layer name: {reg_name}"
@@ -315,7 +315,7 @@ class CustomOp(nn.Module):
     def register(
         cls,
         name: str,
-        dynamic_arg_dims: dict[str, int | list[int]] | None = None,
+        dynamic_arg_dims: dict[str, Union[int, list][int]] | None = None,
     ):
         def decorator(op_cls):
             assert name not in op_registry, f"Duplicate op name: {name}"
@@ -336,7 +336,7 @@ class CustomOp(nn.Module):
     # or
     # - @CustomOP.register_oot(name="UnquantizedFusedMoEMethod")
     @classmethod
-    def register_oot(cls, _decorated_op_cls=None, name: str | None = None):
+    def register_oot(cls, _decorated_op_cls=None, name: Optional[str] = None):
         def decorator(op_cls):
             reg_name = name if name is not None else cls.__name__
             assert reg_name not in op_registry_oot, f"Duplicate op name: {reg_name}"

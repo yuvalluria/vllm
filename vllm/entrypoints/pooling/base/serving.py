@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator, Mapping
 from concurrent.futures import Executor
 from http import HTTPStatus
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 from fastapi import Request
@@ -42,7 +42,7 @@ class PoolingBaseServing(ABC, BaseServing):
         engine_client: EngineClient,
         models: OpenAIServingModels,
         *,
-        request_logger: RequestLogger | None,
+        request_logger: Optional[RequestLogger],
         chat_template_config: ChatTemplateConfig,
         return_tokens_as_token_ids: bool = False,
         log_error_stack: bool = False,
@@ -70,7 +70,7 @@ class PoolingBaseServing(ABC, BaseServing):
     async def __call__(
         self,
         request: AnyPoolingRequest,
-        raw_request: Request | None = None,
+        raw_request: Optional[Request] = None,
     ) -> Response:
         io_processor = self.get_io_processor(request)
         ctx = await self._init_ctx(io_processor, request, raw_request)
@@ -106,7 +106,7 @@ class PoolingBaseServing(ABC, BaseServing):
         self,
         io_processor: PoolingIOProcessor,
         request: AnyPoolingRequest,
-        raw_request: Request | None = None,
+        raw_request: Optional[Request] = None,
     ):
         base_request_id = self._base_request_id(
             raw_request, getattr(request, "request_id", None)
@@ -195,7 +195,7 @@ class PoolingBaseServing(ABC, BaseServing):
             raise ValueError("Result generator not available")
 
         num_inputs = len(ctx.engine_inputs)
-        final_res_batch: list[PoolingRequestOutput | None]
+        final_res_batch: list[Optional[PoolingRequestOutput]]
         final_res_batch = [None] * num_inputs
 
         async for i, res in ctx.result_generator:
@@ -215,8 +215,8 @@ class PoolingBaseServing(ABC, BaseServing):
 
     async def _check_model(
         self,
-        request: AnyRequest | AnyPoolingRequest,
-    ) -> ErrorResponse | None:
+        request: Union[AnyRequest, AnyPoolingRequest],
+    ) -> Optional[ErrorResponse]:
         if self._is_model_supported(request.model):
             return None
         if request.model in self.models.lora_requests:

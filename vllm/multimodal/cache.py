@@ -5,7 +5,7 @@ import sys
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from multiprocessing.synchronize import Lock as LockType
-from typing import TYPE_CHECKING, Generic, TypeAlias, TypeVar, cast
+from typing import Optional, Union, TYPE_CHECKING, Generic, TypeAlias, TypeVar, cast
 
 import torch
 from typing_extensions import override
@@ -108,10 +108,8 @@ class MultiModalProcessorCacheItemMetadata:
 
 
 MultiModalCacheValue: TypeAlias = (
-    MultiModalProcessorCacheItem
-    | MultiModalProcessorCacheItemMetadata
-    | MultiModalKwargsItems
-    | MultiModalKwargsItem
+    Union[MultiModalProcessorCacheItem, MultiModalProcessorCacheItemMetadata]
+    | Union[MultiModalKwargsItems, MultiModalKwargsItem]
     | Mapping[str, NestedTensors]
 )
 
@@ -314,7 +312,7 @@ MultiModalProcessorCacheInItem: TypeAlias = (
 
 
 MultiModalProcessorCacheOutItem: TypeAlias = tuple[
-    MultiModalKwargsItem | None, Sequence["ResolvedPromptUpdate"]
+    Optional[MultiModalKwargsItem], Sequence["ResolvedPromptUpdate"]
 ]
 
 
@@ -654,7 +652,7 @@ class ShmObjectStoreSenderCache(BaseMultiModalProcessorCache):
 
 
 class BaseMultiModalReceiverCache(
-    BaseMultiModalCache[MultiModalKwargsItem | None, MultiModalKwargsItem]
+    BaseMultiModalCache[Optional[MultiModalKwargsItem], MultiModalKwargsItem]
 ):
     """The required interface for caches on P1."""
 
@@ -693,7 +691,7 @@ class BaseMultiModalReceiverCache(
     def touch_receiver_cache_item(
         self,
         mm_hash: str,
-        mm_item: MultiModalKwargsItem | None = None,
+        mm_item: Optional[MultiModalKwargsItem] = None,
     ) -> None:
         """
         Update the cache eviction order for a multi-modal item.
@@ -733,7 +731,7 @@ class MultiModalReceiverCache(BaseMultiModalReceiverCache):
     @override
     def get_and_update_item(
         self,
-        mm_item: MultiModalKwargsItem | None,
+        mm_item: Optional[MultiModalKwargsItem],
         mm_hash: str,
     ) -> MultiModalKwargsItem:
         if (cached_item := self._cache.get(mm_hash)) is not None:
@@ -752,7 +750,7 @@ class MultiModalReceiverCache(BaseMultiModalReceiverCache):
     def touch_receiver_cache_item(
         self,
         mm_hash: str,
-        mm_item: MultiModalKwargsItem | None = None,
+        mm_item: Optional[MultiModalKwargsItem] = None,
     ) -> None:
         self._cache.touch(mm_hash)
 
@@ -809,7 +807,7 @@ class ShmObjectStoreReceiverCache(BaseMultiModalReceiverCache):
     @override
     def get_and_update_item(
         self,
-        mm_item: MultiModalKwargsItem | None,
+        mm_item: Optional[MultiModalKwargsItem],
         mm_hash: str,
     ) -> MultiModalKwargsItem:
         assert mm_item is not None, f"Expected an address item for {mm_hash=}"
@@ -824,7 +822,7 @@ class ShmObjectStoreReceiverCache(BaseMultiModalReceiverCache):
     def touch_receiver_cache_item(
         self,
         mm_hash: str,
-        mm_item: MultiModalKwargsItem | None = None,
+        mm_item: Optional[MultiModalKwargsItem] = None,
     ) -> None:
         """Touch the item in shared memory cache to prevent eviction.
         Increments reader_count on receiver side."""

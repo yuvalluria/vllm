@@ -197,7 +197,7 @@ class XPUWorker(Worker):
             # If usage stat is enabled, collect relevant info.
             report_usage_stats(self.vllm_config)
 
-    def profile(self, is_start: bool = True, profile_prefix: str | None = None):
+    def profile(self, is_start: bool = True, profile_prefix: Optional[str] = None):
         if self.profiler_config is None or self.profiler_config.profiler is None:
             raise RuntimeError(
                 "Profiling is not enabled. Please set --profiler-config to enable "

@@ -97,9 +97,9 @@ def mhc_pre_delayed_tilelang(
     hc_sinkhorn_eps: float,
     hc_post_mult_value: float,
     sinkhorn_repeat: int,
-    pre_mix: torch.Tensor | None = None,
-    x: torch.Tensor | None = None,
-    norm_weight: torch.Tensor | None = None,
+    pre_mix: torch.Optional[Tensor] = None,
+    x: torch.Optional[Tensor] = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 1e-6,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Run mHC pre with a carried pre-mix and return the next pre-mix.
@@ -251,9 +251,9 @@ def _mhc_pre_delayed_tilelang_fake(
     hc_sinkhorn_eps: float,
     hc_post_mult_value: float,
     sinkhorn_repeat: int,
-    pre_mix: torch.Tensor | None = None,
-    x: torch.Tensor | None = None,
-    norm_weight: torch.Tensor | None = None,
+    pre_mix: torch.Optional[Tensor] = None,
+    x: torch.Optional[Tensor] = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 1e-6,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     num_tokens, hc_mult, hidden_size = residual.shape
@@ -282,7 +282,7 @@ def mhc_pre_tilelang(
     hc_post_mult_value: float,
     sinkhorn_repeat: int,
     n_splits: int = 1,
-    norm_weight: torch.Tensor | None = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 1e-6,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """
@@ -457,7 +457,7 @@ def _mhc_pre_tilelang_fake(
     hc_post_mult_value: float,
     sinkhorn_repeat: int,
     n_splits: int = 1,
-    norm_weight: torch.Tensor | None = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 1e-6,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     hc_mult = residual.shape[-2]
@@ -500,9 +500,9 @@ def mhc_pre_broadcast_tilelang(
     hc_post_mult_value: float,
     sinkhorn_repeat: int,
     n_splits: int = 1,
-    norm_weight: torch.Tensor | None = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 1e-6,
-    fn_broadcast: torch.Tensor | None = None,
+    fn_broadcast: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """First-layer mHC pre for a residual broadcast from ``(T, H)``."""
     from vllm.model_executor.kernels.mhc.tilelang_kernels import (
@@ -634,7 +634,7 @@ def mhc_fused_post_pre_tilelang(
     sinkhorn_repeat: int,
     n_splits: int = 1,
     tile_n: int = 1,
-    norm_weight: torch.Tensor | None = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 1e-6,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """
@@ -870,7 +870,7 @@ def _mhc_fused_post_pre_tilelang_fake(
     sinkhorn_repeat: int,
     n_splits: int = 1,
     tile_n: int = 1,
-    norm_weight: torch.Tensor | None = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 1e-6,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     hc_mult = residual.shape[-2]

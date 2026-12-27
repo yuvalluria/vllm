@@ -53,12 +53,12 @@ _ATTENTION_PARAMS_MAPPING = [
 ]
 
 
-def _mtp_depth_from_name(name: str) -> int | None:
+def _mtp_depth_from_name(name: str) -> Optional[int]:
     m = re.search(r"\.mtp\.layers\.(\d+)\.", name)
     return int(m.group(1)) if m else None
 
 
-def _select_mtp_depth_count(n_predict: int, num_spec: int | None) -> int:
+def _select_mtp_depth_count(n_predict: int, num_spec: Optional[int]) -> int:
     num_layers = min(n_predict, num_spec) if num_spec else n_predict
     if num_layers <= 0:
         raise ValueError(
@@ -160,9 +160,9 @@ class InklingMultiTokenPredictor(nn.Module):
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: object | None = None,
+        multimodal_embeddings: Optional[object] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Draft-prefill embedding: fused gather + backbone embed_norm, then
         the target's tower embeddings scattered in unnormed (the backbone
@@ -190,7 +190,7 @@ class InklingMultiTokenPredictor(nn.Module):
         layer: InklingMTPDepthLayer,
         previous_hidden: torch.Tensor,
         input_ids: torch.Tensor,
-        inputs_embeds: torch.Tensor | None,
+        inputs_embeds: torch.Optional[Tensor],
     ) -> torch.Tensor:
         """The depth layer's [rmsnorm(hidden) | embed_norm(embed)] input in one
         launch: embedding row gather + the backbone embed_norm + the depth
@@ -225,7 +225,7 @@ class InklingMultiTokenPredictor(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         previous_hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
     ) -> torch.Tensor:
         # The draft's short conv is a paged SWA-cache layer (its conv_owner is
@@ -262,14 +262,14 @@ class InklingMTP(nn.Module, SupportsMultiModalEmbeddings):
             org_vocab_size=config.vocab_size,
             soft_cap=config.final_logit_softcapping,
         )
-        self._logits_zero: torch.Tensor | None = None
+        self._logits_zero: torch.Optional[Tensor] = None
 
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: object | None = None,
+        multimodal_embeddings: Optional[object] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model.embed_input_ids(
             input_ids, multimodal_embeddings, is_multimodal=is_multimodal
@@ -280,8 +280,8 @@ class InklingMTP(nn.Module, SupportsMultiModalEmbeddings):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
     ) -> torch.Tensor:
         return self.model(
@@ -296,7 +296,7 @@ class InklingMTP(nn.Module, SupportsMultiModalEmbeddings):
         self,
         hidden_states: torch.Tensor,
         spec_step_idx: int = 0,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         # The MTP shares the base model's LM head, which is trained on
         # ``hidden / mup``-scaled inputs, so apply the same mup scaling here
         # for a matching logit scale — folded into the lm_head GEMM alpha

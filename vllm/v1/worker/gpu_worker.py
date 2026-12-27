@@ -9,7 +9,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from datetime import timedelta
 from types import NoneType
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import numpy as np
 import regex as re
@@ -111,7 +111,7 @@ def _num_workspace_lanes(vllm_config: VllmConfig, use_v2_model_runner: bool) -> 
     )
 
 
-def maybe_rocm_profiling_fallback(profile_result: MemoryProfilingResult) -> int | None:
+def maybe_rocm_profiling_fallback(profile_result: MemoryProfilingResult) -> Optional[int]:
     """Memory in bytes to size the KV cache from when profiling measured a
     release on ROCm, or None to keep what profiling measured.
 
@@ -200,7 +200,7 @@ class Worker(WorkerBase):
         from vllm.distributed.elastic_ep.elastic_execute import ElasticEPScalingExecutor
 
         self.elastic_ep_executor = ElasticEPScalingExecutor(self)
-        self.worker_sentinel: WorkerSentinel | None = None
+        self.worker_sentinel: Optional[WorkerSentinel] = None
         if self.parallel_config.enable_fault_tolerance:
             self.worker_sentinel = WorkerSentinel(worker=self)
         # Buffers saved before sleep
@@ -209,14 +209,14 @@ class Worker(WorkerBase):
 
         # Weight transfer engine is created in `load_model` once the model
         # is available, since the engine needs a reference to the model.
-        self.weight_transfer_engine: WeightTransferEngine | None = None
+        self.weight_transfer_engine: Optional[WeightTransferEngine] = None
         self._weight_update_active = False
         self._weight_update_is_draft = False
 
         # Worker profiler. Enabled and configured through profiler_config.
         # Profiler wrapper is created lazily in profile() when start is called,
         # so we have all the information needed for proper trace naming.
-        self.profiler: Any | None = None
+        self.profiler: Optional[Any] = None
         self.profiler_config = vllm_config.profiler_config
 
         self.use_v2_model_runner = vllm_config.use_v2_model_runner
@@ -225,7 +225,7 @@ class Worker(WorkerBase):
         self._pp_send_work: list[Handle] = []
 
         # Resolved lazily on first sleep/wake; persists worker-process state.
-        self._sleep_mode_backend: SleepModeBackend | None = None
+        self._sleep_mode_backend: Optional[SleepModeBackend] = None
 
     @property
     def sleep_mode_backend(self) -> "SleepModeBackend":
@@ -949,7 +949,7 @@ class Worker(WorkerBase):
     def get_model(self) -> nn.Module:
         return self.model_runner.get_model()
 
-    def get_draft_model(self) -> nn.Module | None:
+    def get_draft_model(self) -> nn.Optional[Module]:
         return self.model_runner.get_draft_model()
 
     def supports_draft_weight_updates(self) -> bool:
@@ -993,7 +993,7 @@ class Worker(WorkerBase):
 
         return get_match_table()
 
-    def get_encoder_timing_stats(self) -> dict[str, dict[str, float | int]]:
+    def get_encoder_timing_stats(self) -> dict[str, dict[str, Union[float, int]]]:
         """Get encoder timing stats from model runner."""
         return self.model_runner.get_encoder_timing_stats()
 
@@ -1113,15 +1113,15 @@ class Worker(WorkerBase):
     @torch.inference_mode()
     @with_gpu_sync_check
     def sample_tokens(
-        self, grammar_output: "GrammarOutput | None"
-    ) -> ModelRunnerOutput | AsyncModelRunnerOutput:
+        self, grammar_output: "Optional[GrammarOutput]"
+    ) -> Union[ModelRunnerOutput, AsyncModelRunnerOutput]:
         return self.model_runner.sample_tokens(grammar_output)
 
     @torch.inference_mode()
     @with_gpu_sync_check
     def execute_model(
         self, scheduler_output: "SchedulerOutput"
-    ) -> ModelRunnerOutput | AsyncModelRunnerOutput | None:
+    ) -> Union[ModelRunnerOutput, Optional][AsyncModelRunnerOutput]:
         # Wait for the previous step's sends so this forward pass cannot
         # overwrite buffers they are still reading.
         if self._pp_send_work:
@@ -1190,7 +1190,7 @@ class Worker(WorkerBase):
             ):
                 output = self.model_runner.pool()  # type: ignore
             if isinstance(
-                output, ModelRunnerOutput | AsyncModelRunnerOutput | NoneType
+                output, Union[ModelRunnerOutput, AsyncModelRunnerOutput] | NoneType
             ):
                 return output
 
@@ -1213,10 +1213,10 @@ class Worker(WorkerBase):
 
         return None
 
-    def take_draft_token_ids(self) -> DraftTokenIds | None:
+    def take_draft_token_ids(self) -> Optional[DraftTokenIds]:
         return self.model_runner.take_draft_token_ids()
 
-    def profile(self, is_start: bool = True, profile_prefix: str | None = None):
+    def profile(self, is_start: bool = True, profile_prefix: Optional[str] = None):
         # Check if profiling is enabled
         if self.profiler_config is None or self.profiler_config.profiler is None:
             raise RuntimeError(
@@ -1303,8 +1303,8 @@ class Worker(WorkerBase):
     def save_sharded_state(
         self,
         path: str,
-        pattern: str | None = None,
-        max_size: int | None = None,
+        pattern: Optional[str] = None,
+        max_size: Optional[int] = None,
     ) -> None:
         from vllm.model_executor.model_loader import ShardedStateLoader
 
@@ -1388,7 +1388,7 @@ class Worker(WorkerBase):
         self._weight_update_active = True
         self._weight_update_is_draft = is_draft
 
-    def update_weights(self, update_info: dict | list[dict]) -> None:
+    def update_weights(self, update_info: Union[dict, list][dict]) -> None:
         """
         Receive one weight update chunk from the trainer.
 
@@ -1481,7 +1481,7 @@ class Worker(WorkerBase):
 def init_worker_distributed_environment(
     vllm_config: VllmConfig,
     rank: int,
-    distributed_init_method: str | None = None,
+    distributed_init_method: Optional[str] = None,
     local_rank: int = -1,
     backend: str = "nccl",
 ) -> None:

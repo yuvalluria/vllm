@@ -6,7 +6,7 @@ import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import Optional, TYPE_CHECKING, Any, NamedTuple
 
 import msgspec
 import regex as re
@@ -84,11 +84,11 @@ class RemoteAllocInfo:
 
     block_ids: list[int]
     writes_done: int = 0
-    writes_expected: int | None = None
+    writes_expected: Optional[int] = None
     decode_dp_rank: int = 0
-    completion_request_id: str | None = None
-    completion_remote_notify_port: int | None = None
-    completion_remote_ip: str | None = None
+    completion_request_id: Optional[str] = None
+    completion_remote_notify_port: Optional[int] = None
+    completion_remote_ip: Optional[str] = None
     completion_notified: bool = False
     transfer_statuses: list[Any] = field(default_factory=list)
     transfer_offsets: dict[
@@ -120,7 +120,7 @@ class MoRIIOAgentMetadata(
 class RoleManager:
     """Manages role state across the connector."""
 
-    _instance: "RoleManager | None" = None
+    _instance: "Optional[RoleManager]" = None
     _lock = threading.Lock()
 
     def __init__(self) -> None:
@@ -416,7 +416,7 @@ def parse_moriio_zmq_address(
     return host, handshake_port, notify_port
 
 
-def get_peer_zmq_from_request_id(request_id: str, is_producer: bool) -> str | None:
+def get_peer_zmq_from_request_id(request_id: str, is_producer: bool) -> Optional[str]:
     """Extract the *peer's* zmq_address from the vLLM router request_id.
 
     The producer (prefill) needs the decode's address; the consumer (decode)
@@ -592,7 +592,7 @@ def zmq_ctx(socket_type: Any, addr: str) -> Iterator[zmq.Socket]:
     if socket_type not in (zmq.ROUTER, zmq.REQ, zmq.DEALER):
         raise ValueError(f"Unexpected socket type: {socket_type}")
 
-    ctx: zmq.Context | None = None
+    ctx: zmq.Optional[Context] = None
     try:
         ctx = zmq.Context()  # type: ignore[attr-defined]
         yield make_zmq_socket(

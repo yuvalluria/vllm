@@ -4,7 +4,7 @@
 
 import ast
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, TYPE_CHECKING, ClassVar
 
 from torch import fx, nn
 
@@ -40,7 +40,7 @@ class QKVFuser(StackedFuser):
     q_name: str
     k_name: str
     v_name: str
-    o_name: str | None
+    o_name: Optional[str]
     merged_name: ClassVar[str] = "qkv_proj"
     merged_cls_name: ClassVar[str] = "QKVParallelLinear"
 
@@ -80,7 +80,7 @@ class QKVFuser(StackedFuser):
         return q_node, k_node, v_node
 
     @classmethod
-    def match(cls, graph: fx.Graph, module: nn.Module) -> "QKVFuser | None":
+    def match(cls, graph: fx.Graph, module: nn.Module) -> "Optional[QKVFuser]":
         if (qkv_nodes := cls._get_qkv_nodes(graph, module)) is None:
             return None
         q, k, v = qkv_nodes

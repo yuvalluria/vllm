@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -65,7 +65,7 @@ class FlashInferB12xExperts(mk.FusedMoEExpertsModular):
         # calibrated (now-zeroed) a2_gscale for static-quant checkpoints, or
         # a synthesized uniform-1.0 tensor for W4A16 checkpoints that lack
         # one. Holding it on the instance keeps apply() alloc-free.
-        self._fc2_input_scale: torch.Tensor | None = None
+        self._fc2_input_scale: torch.Optional[Tensor] = None
 
         # Shape params for B12xMoEWrapper construction.
         self.global_num_experts = moe_config.num_experts
@@ -87,9 +87,9 @@ class FlashInferB12xExperts(mk.FusedMoEExpertsModular):
         self._activation_str = self._ACTIVATION_MAP[activation]
 
         # Lazily created on first apply() call.
-        self._wrapper: Any | None = None
-        self.w1_sf_mma: torch.Tensor | None = None
-        self.w2_sf_mma: torch.Tensor | None = None
+        self._wrapper: Optional[Any] = None
+        self.w1_sf_mma: torch.Optional[Tensor] = None
+        self.w2_sf_mma: torch.Optional[Tensor] = None
 
     def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
         # Normalise block scales to absorb the per-expert weight global scale
@@ -176,8 +176,8 @@ class FlashInferB12xExperts(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         # b12x performs in-kernel BF16->FP4 activation quant, so W4A16
         # NVFP4 checkpoints (activation_key=None, e.g. mixed-precision
@@ -216,7 +216,7 @@ class FlashInferB12xExperts(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # b12x_fused_moe manages its own internal workspace.
@@ -260,13 +260,13 @@ class FlashInferB12xExperts(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
-        workspace13: torch.Tensor | None,
-        workspace2: torch.Tensor | None,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
-        apply_router_weight_on_input: bool | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
+        workspace13: torch.Optional[Tensor],
+        workspace2: torch.Optional[Tensor],
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
+        apply_router_weight_on_input: Optional[bool],
     ):
         assert self.w1_scale is not None and self.w2_scale is not None, (
             "w1_scale and w2_scale must not be None for FlashInferB12xExperts"

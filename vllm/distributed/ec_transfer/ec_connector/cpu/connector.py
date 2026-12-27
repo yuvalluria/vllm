@@ -8,7 +8,7 @@ GPU copy plumbing. An ec_both instance reuses encoder outputs it has already
 offloaded to CPU instead of recomputing them.
 """
 
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -131,7 +131,7 @@ class ECCPUConnector(ECConnectorBase):
             self.connector_worker.flush_saves()
         return None, None
 
-    def build_connector_worker_meta(self) -> ECConnectorWorkerMetadata | None:
+    def build_connector_worker_meta(self) -> Optional[ECConnectorWorkerMetadata]:
         if self.connector_worker is not None:
             return self.connector_worker.build_connector_worker_meta()
         return None

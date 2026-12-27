@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Union, Any
 
 import cutlass
 import cutlass.cute as cute
@@ -29,7 +29,7 @@ from vllm.triton_utils import tl, triton
 def stable_topk_from_gathered_candidates_cutedsl(
     gathered: torch.Tensor,
     topk: int,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     if out is None:
         out = torch.empty(
@@ -48,7 +48,7 @@ def pack_dcp_topk_candidates_cutedsl(
     dcp_rank: int,
     dcp_world_size: int,
     cp_interleave: int,
-    row_starts: torch.Tensor | None,
+    row_starts: torch.Optional[Tensor],
 ) -> None:
     topk = topk_indices.shape[1]
     row_starts_arg = row_starts if row_starts is not None else topk_indices
@@ -344,7 +344,7 @@ class StableTopKFromGatheredCandidatesKernel(
                 mask = Uint32(0xFFFFFFFF)
             score_key = Uint64(bits ^ mask) << Uint64(32)
             id_key = Uint64(~Uint32(token_id))
-            key = score_key | id_key
+            key = Union[score_key, id_key]
             if token_id < Int32(0):
                 key = Uint64(0)
             return key

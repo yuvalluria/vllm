@@ -189,7 +189,7 @@ class Gemma4UnifiedProcessingInfo(Gemma4ProcessingInfo):
         self,
         image_width: int,
         image_height: int,
-        max_soft_tokens: int | None = None,
+        max_soft_tokens: Optional[int] = None,
     ) -> int:
         vision_cfg = self.get_hf_config().vision_config
         patch_size = vision_cfg.patch_size

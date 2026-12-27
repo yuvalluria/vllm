@@ -54,8 +54,8 @@ class XPUExperts(mk.FusedMoEExpertsModular):
         self,
         moe_config: FusedMoEConfig,
         quant_config: FusedMoEQuantConfig,
-        max_num_tokens: int | None = None,
-        num_dispatchers: int | None = None,
+        max_num_tokens: Optional[int] = None,
+        num_dispatchers: Optional[int] = None,
     ):
         super().__init__(
             moe_config,
@@ -64,7 +64,7 @@ class XPUExperts(mk.FusedMoEExpertsModular):
             num_dispatchers,
         )
         self.gemm1_clamp_limit = quant_config.gemm1_clamp_limit
-        self.fused_moe_impl: XpuFusedMoe | None = None
+        self.fused_moe_impl: Optional[XpuFusedMoe] = None
         is_xe2_or_xe3 = torch.ops._xpu_C.is_xe2_arch() or torch.ops._xpu_C.is_xe3_arch()
         if not is_xe2_or_xe3:
             raise NotImplementedError(
@@ -104,8 +104,8 @@ class XPUExperts(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (None, None),
@@ -125,7 +125,7 @@ class XPUExperts(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         workspace1 = (0,)
@@ -143,12 +143,12 @@ class XPUExperts(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ):
         if self.fused_moe_impl is None:
@@ -188,8 +188,8 @@ class XPUExpertsFp8(XPUExperts):
         self,
         moe_config: FusedMoEConfig,
         quant_config: FusedMoEQuantConfig,
-        max_num_tokens: int | None = None,
-        num_dispatchers: int | None = None,
+        max_num_tokens: Optional[int] = None,
+        num_dispatchers: Optional[int] = None,
     ):
         super().__init__(
             moe_config,
@@ -200,8 +200,8 @@ class XPUExpertsFp8(XPUExperts):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kFp8StaticTensorSym, None),
@@ -215,8 +215,8 @@ class XPUExpertsMxFp8(XPUExpertsFp8):
         self,
         moe_config: FusedMoEConfig,
         quant_config: FusedMoEQuantConfig,
-        max_num_tokens: int | None = None,
-        num_dispatchers: int | None = None,
+        max_num_tokens: Optional[int] = None,
+        num_dispatchers: Optional[int] = None,
     ):
         super().__init__(
             moe_config,
@@ -228,8 +228,8 @@ class XPUExpertsMxFp8(XPUExpertsFp8):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kMxfp8Static, None),
@@ -243,8 +243,8 @@ class XPUExpertsBlockFp8(XPUExperts):
         self,
         moe_config: FusedMoEConfig,
         quant_config: FusedMoEQuantConfig,
-        max_num_tokens: int | None = None,
-        num_dispatchers: int | None = None,
+        max_num_tokens: Optional[int] = None,
+        num_dispatchers: Optional[int] = None,
     ):
         super().__init__(
             moe_config,
@@ -255,8 +255,8 @@ class XPUExpertsBlockFp8(XPUExperts):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kFp8Static128BlockSym, kFp8Dynamic128Sym),
@@ -281,8 +281,8 @@ class XPUExpertsWNA16(XPUExperts):
         self,
         moe_config: FusedMoEConfig,
         quant_config: FusedMoEQuantConfig,
-        max_num_tokens: int | None = None,
-        num_dispatchers: int | None = None,
+        max_num_tokens: Optional[int] = None,
+        num_dispatchers: Optional[int] = None,
     ):
         super().__init__(
             moe_config,
@@ -293,8 +293,8 @@ class XPUExpertsWNA16(XPUExperts):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return (weight_key, activation_key) in (
             (kInt4Static, None),
@@ -307,8 +307,8 @@ class XPUExpertsMxFp4(XPUExperts):
         self,
         moe_config: FusedMoEConfig,
         quant_config: FusedMoEQuantConfig,
-        max_num_tokens: int | None = None,
-        num_dispatchers: int | None = None,
+        max_num_tokens: Optional[int] = None,
+        num_dispatchers: Optional[int] = None,
     ):
         super().__init__(
             moe_config,
@@ -325,7 +325,7 @@ class XPUExpertsMxFp4(XPUExperts):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         # K = a1q.size(-1). When activations are pre-quantized packed mxfp4,
@@ -337,8 +337,8 @@ class XPUExpertsMxFp4(XPUExperts):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kMxfp4Static, None),

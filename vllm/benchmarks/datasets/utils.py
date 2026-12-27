@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 # Type alias: a single float applies to both ISL and OSL; a dict allows
 # specifying them independently via ``{"input": …, "output": …}``.
-RangeRatio = float | dict[str, float]
+RangeRatio = Union[float, dict][str, float]
 
 
 def _resolve_range_ratios(

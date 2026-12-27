@@ -33,7 +33,7 @@ _EMPTY_INBOX: tuple[dict, ...] = ()
 _EMPTY_NEW_CONNECTIONS: tuple[ControlConnection, ...] = ()
 
 
-def _tcp_addr(host: str, port: int | str) -> str:
+def _tcp_addr(host: str, port: Union[int, str]) -> str:
     return f"tcp://{host}:{port}"
 
 

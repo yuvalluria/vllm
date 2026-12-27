@@ -4,7 +4,7 @@ import itertools
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Sequence
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 from vllm.logger import init_logger
 from vllm.utils.math_utils import cdiv
@@ -58,7 +58,7 @@ class SingleTypeKVCacheManager(ABC):
         dcp_world_size: int = 1,
         pcp_world_size: int = 1,
         needs_kv_cache_zeroing: bool = False,
-        max_admission_blocks_per_request: int | None = None,
+        max_admission_blocks_per_request: Optional[int] = None,
     ) -> None:
         """
         Initializes the SingleTypeKVCacheManager.
@@ -450,7 +450,7 @@ class SingleTypeKVCacheManager(ABC):
         self,
         request: Request,
         num_tokens: int,
-        retention_interval: int | None = None,
+        retention_interval: Optional[int] = None,
         *,
         replay_boundaries: Sequence[int],
     ) -> None:
@@ -508,13 +508,13 @@ class SingleTypeKVCacheManager(ABC):
         cls,
         start_block: int,
         end_block: int,
-        alignment_tokens: int | None,
+        alignment_tokens: Optional[int],
         kv_cache_spec: KVCacheSpec,
         use_eagle: bool,
-        retention_interval: int | None = None,
+        retention_interval: Optional[int] = None,
         reachable_boundaries: Sequence[int] = (),
         dcp_world_size: int = 1,
-        final_segment_end_block: int | None = None,
+        final_segment_end_block: Optional[int] = None,
     ) -> list[bool] | None:
         """Per-block mask for ``cache_full_blocks``. ``None`` means cache
         every (non-null) block — the default for full attention.
@@ -661,7 +661,7 @@ class SingleTypeKVCacheManager(ABC):
         self,
         request_id: str,
         processed_computed_tokens: int,
-        num_prompt_tokens: int | None = None,
+        num_prompt_tokens: Optional[int] = None,
     ) -> None:
         """
         Remove and free the blocks that are no longer needed for attention computation.
@@ -730,7 +730,7 @@ class FullAttentionManager(SingleTypeKVCacheManager):
         pcp_world_size: int = 1,
     ) -> tuple[tuple[list[KVCacheBlock], ...], int]:
         assert isinstance(
-            kv_cache_spec, FullAttentionSpec | ChunkedLocalAttentionSpec
+            kv_cache_spec, Union[FullAttentionSpec, ChunkedLocalAttentionSpec]
         ), (
             "FullAttentionManager can only be used for full attention "
             "and chunked local attention groups"
@@ -818,7 +818,7 @@ class FullAttentionManager(SingleTypeKVCacheManager):
         self,
         request: Request,
         num_tokens: int,
-        retention_interval: int | None = None,
+        retention_interval: Optional[int] = None,
         *,
         replay_boundaries: Sequence[int],
     ) -> None:
@@ -891,7 +891,7 @@ class RSWAManager(FullAttentionManager):
         self,
         request_id: str,
         processed_computed_tokens: int,
-        num_prompt_tokens: int | None = None,
+        num_prompt_tokens: Optional[int] = None,
     ) -> None:
         """Free gap blocks that are no longer needed for attention.
 
@@ -1045,13 +1045,13 @@ class SlidingWindowManager(SingleTypeKVCacheManager):
         cls,
         start_block: int,
         end_block: int,
-        alignment_tokens: int | None,
+        alignment_tokens: Optional[int],
         kv_cache_spec: KVCacheSpec,
         use_eagle: bool,
-        retention_interval: int | None = None,
+        retention_interval: Optional[int] = None,
         reachable_boundaries: Sequence[int] = (),
         dcp_world_size: int = 1,
-        final_segment_end_block: int | None = None,
+        final_segment_end_block: Optional[int] = None,
     ) -> list[bool] | None:
         assert isinstance(kv_cache_spec, SlidingWindowSpec)
         if alignment_tokens is None:
@@ -1228,7 +1228,7 @@ class CircularBufferManager(FullAttentionManager):
         self,
         request: Request,
         num_tokens: int,
-        retention_interval: int | None = None,
+        retention_interval: Optional[int] = None,
         *,
         replay_boundaries: Sequence[int],
     ) -> None:
@@ -1247,7 +1247,7 @@ class CircularBufferManager(FullAttentionManager):
         self,
         request_id: str,
         processed_computed_tokens: int,
-        num_prompt_tokens: int | None = None,
+        num_prompt_tokens: Optional[int] = None,
     ) -> None:
         return
 
@@ -1376,7 +1376,7 @@ class ChunkedLocalAttentionManager(SingleTypeKVCacheManager):
 
         Example 1:
         chunk size = 8, num_computed_tokens = 13
-        Tokens:  [ 0 1 2 3 4 5 6 7 | 8 9 10 11 12 13 14 15 ] ...
+        Tokens:  [ 0 1 2 3 4 5 6 Union[7, 8] 9 10 11 12 13 14 15 ] ...
                  | ----- computed ---------------|
                                                   ^^ next token to be computed
                                    |----------------| <-- attention window for
@@ -1386,7 +1386,7 @@ class ChunkedLocalAttentionManager(SingleTypeKVCacheManager):
 
         Example 2:
         chunk size = 8, num_computed_tokens = 8
-        Tokens:  [ 0 1 2 3 4 5 6 7 | 8 9 10 11 12 13 14 15 ] ...
+        Tokens:  [ 0 1 2 3 4 5 6 Union[7, 8] 9 10 11 12 13 14 15 ] ...
                  | --- computed ---|
                                      ^ next token to be computed
                                    |--| <-- attention window for next token
@@ -1395,7 +1395,7 @@ class ChunkedLocalAttentionManager(SingleTypeKVCacheManager):
 
         Example 3:
         chunk size = 8, num_computed_tokens = 7
-        Tokens:  [ 0 1 2 3 4 5 6 7 | 8 9 10 11 12 13 14 15 ] ...
+        Tokens:  [ 0 1 2 3 4 5 6 Union[7, 8] 9 10 11 12 13 14 15 ] ...
                  |---computed---|
                                  ^ next token to be computed
                  |-----------------| <-- attention window for next token
@@ -1539,13 +1539,13 @@ class MambaManager(SingleTypeKVCacheManager):
         cls,
         start_block: int,
         end_block: int,
-        alignment_tokens: int | None,
+        alignment_tokens: Optional[int],
         kv_cache_spec: KVCacheSpec,
         use_eagle: bool,
-        retention_interval: int | None = None,
+        retention_interval: Optional[int] = None,
         reachable_boundaries: Sequence[int] = (),
         dcp_world_size: int = 1,
-        final_segment_end_block: int | None = None,
+        final_segment_end_block: Optional[int] = None,
     ) -> list[bool] | None:
         """Sparse Mamba state-snapshot retention.
 
@@ -1598,7 +1598,7 @@ class MambaManager(SingleTypeKVCacheManager):
         self,
         request_id: str,
         processed_computed_tokens: int,
-        num_prompt_tokens: int | None = None,
+        num_prompt_tokens: Optional[int] = None,
     ) -> None:
         assert isinstance(self.kv_cache_spec, MambaSpec)
 
@@ -1940,7 +1940,7 @@ class MambaManager(SingleTypeKVCacheManager):
         self,
         request: Request,
         num_tokens: int,
-        retention_interval: int | None = None,
+        retention_interval: Optional[int] = None,
         *,
         replay_boundaries: Sequence[int],
     ) -> None:
@@ -1988,7 +1988,7 @@ class MambaManager(SingleTypeKVCacheManager):
         self,
         request: Request,
         num_tokens: int,
-    ) -> BlockHashWithGroupId | None:
+    ) -> Optional[BlockHashWithGroupId]:
         hash_block_size = self.block_pool.hash_block_size
         # Re-key the reserved block at its exported checkpoint boundary.
         checkpoint = self._checkpoints.get(request.request_id)
@@ -2090,7 +2090,7 @@ class CrossAttentionManager(SingleTypeKVCacheManager):
         self,
         request: Request,
         num_tokens: int,
-        retention_interval: int | None = None,
+        retention_interval: Optional[int] = None,
         *,
         replay_boundaries: Sequence[int],
     ) -> None:

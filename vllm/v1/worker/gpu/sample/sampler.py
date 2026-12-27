@@ -41,7 +41,7 @@ class Sampler:
         num_speculative_tokens: int = 1,
         use_fp64_gumbel: bool = False,
         enable_trace_replay: bool = False,
-        reasoning_config: ReasoningConfig | None = None,
+        reasoning_config: Optional[ReasoningConfig] = None,
         return_sampling_mask: bool = False,
     ):
         self.logprobs_mode = logprobs_mode
@@ -323,8 +323,8 @@ class Sampler:
         expanded_idx_mapping: torch.Tensor,
         idx_mapping_np: np.ndarray,
         pos: torch.Tensor,
-        top_k: torch.Tensor | None,
-        top_p: torch.Tensor | None,
+        top_k: torch.Optional[Tensor],
+        top_p: torch.Optional[Tensor],
         use_flashinfer: bool,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if use_flashinfer:

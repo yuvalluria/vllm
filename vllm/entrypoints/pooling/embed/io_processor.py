@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import Optional, Union, Any, Literal, cast
 
 import torch
 from openai.types.chat import (
@@ -55,7 +55,7 @@ logger = init_logger(__name__)
 
 @dataclass
 class _ChunkedPromptAggregator:
-    weighted_sum: torch.Tensor | None = None
+    weighted_sum: torch.Optional[Tensor] = None
     total_weight: int = 0
 
 
@@ -350,8 +350,8 @@ class EmbedIOProcessor(PoolingIOProcessor):
 
     @staticmethod
     def _load_st_prompts(
-        model: str | Any,
-        revision: str | None,
+        model: Union[str, Any],
+        revision: Optional[str],
     ) -> dict[str, str] | None:
         """Load ``task_instructions`` from ``config_sentence_transformers.json``."""
         from vllm.transformers_utils.repo_utils import get_hf_file_to_dict
@@ -374,7 +374,7 @@ class EmbedIOProcessor(PoolingIOProcessor):
     def _mixed_input_to_messages(
         inp: CohereEmbedInput,
         *,
-        task_prefix: str | None = None,
+        task_prefix: Optional[str] = None,
     ) -> list[ChatCompletionMessageParam]:
         """Build chat messages from a mixed text+image input.
 
@@ -412,7 +412,7 @@ class EmbedIOProcessor(PoolingIOProcessor):
     @staticmethod
     def _check_cohere_max_tokens(
         outputs: list[PoolingRequestOutput],
-        max_tokens_check: int | None,
+        max_tokens_check: Optional[int],
     ) -> None:
         """Raise if any output exceeds *max_tokens_check* tokens.
 
@@ -433,7 +433,7 @@ class EmbedIOProcessor(PoolingIOProcessor):
     @staticmethod
     def _resolve_cohere_truncation(
         request: CohereEmbedRequest,
-    ) -> tuple[int | None, Literal["left", "right"] | None]:
+    ) -> tuple[Optional[int], Literal["left", "right"] | None]:
         """Return ``(truncate_prompt_tokens, truncation_side)``."""
         if request.truncate == "NONE":
             return None, None
@@ -549,7 +549,7 @@ class EmbedIOProcessor(PoolingIOProcessor):
         self,
         ctx: PoolingServeContext,
         texts: list[str],
-        truncate_prompt_tokens: int | None,
+        truncate_prompt_tokens: Optional[int],
         truncation_side: Literal["left", "right"] | None,
     ) -> Sequence[AnyRenderParam]:
         request = ctx.request
@@ -570,7 +570,7 @@ class EmbedIOProcessor(PoolingIOProcessor):
         self,
         ctx: PoolingServeContext,
         all_messages: Sequence[list[ChatCompletionMessageParam]],
-        truncate_prompt_tokens: int | None,
+        truncate_prompt_tokens: Optional[int],
         truncation_side: Literal["left", "right"] | None,
     ) -> Sequence[AnyRenderParam]:
         """Batch-render multiple conversations through the chat template."""
@@ -588,7 +588,7 @@ class EmbedIOProcessor(PoolingIOProcessor):
         ctx.request = request
         return requests
 
-    def _validate_input_type(self, input_type: str | None) -> None:
+    def _validate_input_type(self, input_type: Optional[str]) -> None:
         """Raise if *input_type* is not supported by this model."""
         if input_type is None:
             return
@@ -606,7 +606,7 @@ class EmbedIOProcessor(PoolingIOProcessor):
     def _apply_task_instruction(
         self,
         texts: list[str],
-        input_type: str | None,
+        input_type: Optional[str],
     ) -> list[str]:
         """Prepend the task-instruction prefix for *input_type*.
 
@@ -617,7 +617,7 @@ class EmbedIOProcessor(PoolingIOProcessor):
             return texts
         return [prefix + t for t in texts]
 
-    def _get_task_instruction_prefix(self, input_type: str | None) -> str | None:
+    def _get_task_instruction_prefix(self, input_type: Optional[str]) -> Optional[str]:
         """Return the task-instruction prefix for *input_type*, or ``None``."""
         if not self.task_instructions or input_type is None:
             return None

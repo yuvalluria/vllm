@@ -111,7 +111,7 @@ class FusedMoEWithLoRA(BaseLayerWithLoRA):
         return self.moe_config.intermediate_size_per_partition
 
     def _init_lora_stream_context(self) -> None:
-        self._lora_stream: torch.cuda.Stream | None = None
+        self._lora_stream: torch.cuda.Optional[Stream] = None
         self._events: tuple[torch.cuda.Event, ...] | None = None
         if not self._enable_aux_cuda_stream:
             return
@@ -245,7 +245,7 @@ class FusedMoEWithLoRA(BaseLayerWithLoRA):
         self,
         max_loras: int,
         lora_config: LoRAConfig,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> None:
         """Initializes lora matrices."""
 
@@ -378,8 +378,8 @@ class FusedMoEWithLoRA(BaseLayerWithLoRA):
     def set_lora(
         self,
         index: int,
-        lora_a: torch.Tensor | list[torch.Tensor],
-        lora_b: torch.Tensor | list[torch.Tensor],
+        lora_a: torch.Union[Tensor, list][torch.Tensor],
+        lora_b: torch.Union[Tensor, list][torch.Tensor],
     ):
         """Overwrites lora tensors at index."""
         # Make mypy happy
@@ -472,7 +472,7 @@ class FusedMoEWithLoRA(BaseLayerWithLoRA):
         source_layer: nn.Module,
         lora_config: LoRAConfig,
         packed_modules_list: list,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> bool:
         """Returns True if the layer can be replaced by this LoRA layer."""
 
@@ -519,7 +519,7 @@ class FusedMoE3DWithLoRA(FusedMoEWithLoRA):
         self,
         max_loras: int,
         lora_config: LoRAConfig,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> None:
         """Initializes lora matrices."""
 
@@ -572,8 +572,8 @@ class FusedMoE3DWithLoRA(FusedMoEWithLoRA):
     def set_lora(
         self,
         index: int,
-        lora_a: torch.Tensor | list[torch.Tensor],
-        lora_b: torch.Tensor | list[torch.Tensor],
+        lora_a: torch.Union[Tensor, list][torch.Tensor],
+        lora_b: torch.Union[Tensor, list][torch.Tensor],
     ):
         """Overwrites lora tensors at index."""
         # Make mypy happy
@@ -641,7 +641,7 @@ class FusedMoE3DWithLoRA(FusedMoEWithLoRA):
         source_layer: nn.Module,
         lora_config: LoRAConfig,
         packed_modules_list: list,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> bool:
         """Returns True if the layer can be replaced by this LoRA layer."""
         # source_layer is MoERunner

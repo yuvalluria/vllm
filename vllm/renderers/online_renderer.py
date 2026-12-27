@@ -4,7 +4,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, TypeAlias
+from typing import Optional, Union, TYPE_CHECKING, Any, TypeAlias
 
 from openai.types.responses import ResponseFunctionToolCall, ResponseOutputItem
 from openai.types.responses.tool import Mcp, Tool
@@ -71,7 +71,7 @@ if TYPE_CHECKING:
 
 
 ResponsesPreviousMessages: TypeAlias = (
-    list[ChatCompletionMessageParam] | list[OpenAIMessage]
+    Union[list[ChatCompletionMessageParam], list[OpenAIMessage]]
 )
 
 
@@ -119,14 +119,14 @@ class OnlineRenderer:
         model_config: ModelConfig,
         renderer: BaseRenderer,
         *,
-        request_logger: RequestLogger | None,
-        chat_template: str | None,
+        request_logger: Optional[RequestLogger],
+        chat_template: Optional[str],
         chat_template_content_format: ChatTemplateContentFormatOption,
         trust_request_chat_template: bool = False,
         enable_auto_tools: bool = False,
         exclude_tools_when_tool_choice_none: bool = False,
-        tool_parser: str | None = None,
-        reasoning_parser: str | None = None,
+        tool_parser: Optional[str] = None,
+        reasoning_parser: Optional[str] = None,
         default_chat_template_kwargs: dict[str, Any] | None = None,
         log_error_stack: bool = False,
     ) -> None:
@@ -274,11 +274,11 @@ class OnlineRenderer:
         self,
         request: ResponsesRequest,
         *,
-        previous_messages: ResponsesPreviousMessages | None = None,
+        previous_messages: Optional[ResponsesPreviousMessages] = None,
         previous_response_outputs: list[ResponseOutputItem] | None = None,
-        tool_server: "ToolServer | None" = None,
+        tool_server: "Optional[ToolServer]" = None,
         skip_mm_cache: bool = False,
-    ) -> ResponsesRenderResult | ErrorResponse:
+    ) -> Union[ResponsesRenderResult, ErrorResponse]:
         """Render a Responses request using only explicitly supplied history."""
         template_error = self.validate_chat_template(
             request_chat_template=None,
@@ -346,10 +346,10 @@ class OnlineRenderer:
         self,
         request: ResponsesRequest,
         *,
-        previous_messages: ResponsesPreviousMessages | None,
+        previous_messages: Optional[ResponsesPreviousMessages],
         previous_response_outputs: list[ResponseOutputItem] | None,
-        tool_server: "ToolServer | None",
-    ) -> ResponsesRenderResult | ErrorResponse:
+        tool_server: "Optional[ToolServer]",
+    ) -> Union[ResponsesRenderResult, ErrorResponse]:
         if self.parser is not None:
             # HarmonyParser doesn't need chat_template_kwargs
             # TODO: Unify adjust_request() call with non-harmony branch
@@ -433,10 +433,10 @@ class OnlineRenderer:
         self,
         tools: list[Tool],
         tool_types: set[str],
-        tool_server: "ToolServer | None",
-    ) -> dict[str, ToolNamespaceConfig | None]:
+        tool_server: "Optional[ToolServer]",
+    ) -> dict[str, Optional[ToolNamespaceConfig]]:
         allowed_tools = _extract_allowed_tools_from_mcp_requests(tools)
-        descriptions: dict[str, ToolNamespaceConfig | None] = {}
+        descriptions: dict[str, Optional[ToolNamespaceConfig]] = {}
         for server_name, request_name in BUILTIN_TOOL_TO_MCP_SERVER_LABEL.items():
             description = (
                 tool_server.get_tool_description(
@@ -455,8 +455,8 @@ class OnlineRenderer:
         self,
         messages: list[OpenAIMessage],
         *,
-        cache_salt: str | None,
-        tok_params: TokenizeParams | None = None,
+        cache_salt: Optional[str],
+        tok_params: Optional[TokenizeParams] = None,
     ) -> EngineInput:
         arrival_time = time.time()
         prompt = TokensPrompt(prompt_token_ids=render_for_completion(messages))
@@ -473,7 +473,7 @@ class OnlineRenderer:
         self,
         messages: list[ChatCompletionMessageParam],
         engine_inputs: list[EngineInput],
-    ) -> ResponsesRenderResult | ErrorResponse:
+    ) -> Union[ResponsesRenderResult, ErrorResponse]:
         if len(engine_inputs) != 1:
             return self.create_error_response(
                 f"Expected exactly 1 engine prompt, got {len(engine_inputs)}"
@@ -569,19 +569,19 @@ class OnlineRenderer:
 
     def create_error_response(
         self,
-        message: str | Exception,
+        message: Union[str, Exception],
         err_type: str = "BadRequestError",
         status_code: HTTPStatus = HTTPStatus.BAD_REQUEST,
-        param: str | None = None,
+        param: Optional[str] = None,
     ) -> ErrorResponse:
         return create_error_response(message, err_type, status_code, param)
 
     def validate_chat_template(
         self,
-        request_chat_template: str | None,
+        request_chat_template: Optional[str],
         chat_template_kwargs: dict[str, Any] | None,
         trust_request_chat_template: bool,
-    ) -> ErrorResponse | None:
+    ) -> Optional[ErrorResponse]:
         """Copied from GenerateBaseServing._validate_chat_template."""
         if not trust_request_chat_template and (
             request_chat_template is not None
@@ -600,13 +600,13 @@ class OnlineRenderer:
     async def preprocess_completion(
         self,
         request: Any,
-        prompt_input: str | list[str] | list[int] | list[list[int]] | None,
-        prompt_embeds: bytes | list[bytes] | None,
+        prompt_input: Union[str, Union][list[str], list[int]] | list[list[int]] | None,
+        prompt_embeds: Union[bytes, list][bytes] | None,
         *,
         skip_mm_cache: bool = False,
     ) -> list[EngineInput]:
         """Copied from GenerateBaseServing._preprocess_completion."""
-        prompts = list[SingletonPrompt | bytes]()
+        prompts = list[Union[SingletonPrompt, bytes]]()
         if prompt_embeds is not None:  # embeds take higher priority
             prompts.extend(prompt_to_seq(prompt_embeds))
         if prompt_input is not None:
@@ -616,7 +616,7 @@ class OnlineRenderer:
     async def preprocess_cmpl(
         self,
         request: Any,
-        prompts: Sequence[PromptType | bytes],
+        prompts: Sequence[Union[PromptType, bytes]],
         *,
         skip_mm_cache: bool = False,
     ) -> list[EngineInput]:
@@ -649,7 +649,7 @@ class OnlineRenderer:
         self,
         request: Any,
         messages: list[Any],
-        default_template: str | None,
+        default_template: Optional[str],
         default_template_content_format: ChatTemplateContentFormatOption,
         default_template_kwargs: dict[str, Any] | None,
         tool_dicts: list[dict[str, Any]] | None = None,
@@ -727,7 +727,7 @@ class OnlineRenderer:
                 or is_mistral_grammar_eligible
             )
             if should_adjust_request:
-                if not isinstance(request, ChatCompletionRequest | ResponsesRequest):
+                if not isinstance(request, Union[ChatCompletionRequest, ResponsesRequest]):
                     msg = (
                         "Tool usage is only supported "
                         "for Chat Completions API or Responses API requests, "

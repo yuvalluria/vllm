@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from copy import copy
 from dataclasses import fields as dataclass_fields
-from typing import Any
+from typing import Optional, Any
 
 from pydantic import ConfigDict
 from pydantic.dataclasses import dataclass
@@ -25,7 +25,7 @@ class ModelArchitectureConfig:
     model_type: str
     """Model type identifier (e.g., 'llama', 'gpt_oss')."""
 
-    text_model_type: str | None
+    text_model_type: Optional[str]
     """Text model type identifier (e.g., 'llama4_text')."""
 
     hidden_size: int
@@ -61,10 +61,10 @@ class ModelArchitectureConfig:
     is_mm_prefix_lm: bool
     """Whether the model uses image bidirectional attention."""
 
-    rswa_window: int | None
+    rswa_window: Optional[int]
     """Reference Sliding Window Attention window size (None disables R-SWA)."""
 
-    derived_max_model_len_and_key: tuple[float, str | None]
+    derived_max_model_len_and_key: tuple[float, Optional[str]]
     """Derived maximum model length and key from the hf config."""
 
     per_layer_overrides: "list[dict[str, Any]] | None" = None

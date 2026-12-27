@@ -12,7 +12,7 @@ latencies by ~7% (see qwen2_5_vl for example usage)
 To use these ops, you must have a recent version of PyTorch installed (>= 2.4.0)
 """
 
-from typing import Any
+from typing import Optional, Any
 
 import einops
 import torch
@@ -30,10 +30,10 @@ def flash_attn_maxseqlen_wrapper(
     v: torch.Tensor,
     batch_size: int,
     is_rocm_aiter: bool,
-    fa_version: int | None,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
+    fa_version: Optional[int],
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     kwargs: dict[str, Any] = {}
     if is_rocm_aiter:
@@ -82,10 +82,10 @@ def flash_attn_maxseqlen_wrapper_fake(
     v: torch.Tensor,
     batch_size: int,
     is_rocm_aiter: bool,
-    fa_version: int | None,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
+    fa_version: Optional[int],
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     return torch.empty_like(q)
 
@@ -103,10 +103,10 @@ def vit_flash_attn_wrapper(
     v: torch.Tensor,
     batch_size: int,
     is_rocm_aiter: bool,
-    fa_version: int | None,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
+    fa_version: Optional[int],
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     return torch.ops.vllm.flash_attn_maxseqlen_wrapper(
         q,
@@ -130,9 +130,9 @@ def vit_aiter_fp8_attn_wrapper(
     v_descale: torch.Tensor,
     batch_size: int,
     output_dtype: torch.dtype,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     return rocm_aiter_ops.fp8_attn_wrapper(
         q,
@@ -154,9 +154,9 @@ def triton_attn_wrapper(
     k: torch.Tensor,
     v: torch.Tensor,
     batch_size: int,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     from vllm.v1.attention.ops.triton_prefill_attention import context_attention_fwd
 
@@ -197,9 +197,9 @@ def triton_attn_wrapper_fake(
     k: torch.Tensor,
     v: torch.Tensor,
     batch_size: int,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     return torch.empty_like(q)
 
@@ -216,9 +216,9 @@ def vit_triton_attn_wrapper(
     k: torch.Tensor,
     v: torch.Tensor,
     batch_size: int,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     return torch.ops.vllm.triton_attn_wrapper(
         q,
@@ -235,7 +235,7 @@ def apply_sdpa(
     q: torch.Tensor,
     k: torch.Tensor,
     v: torch.Tensor,
-    scale: float | None = None,
+    scale: Optional[float] = None,
     enable_gqa: bool = False,
 ) -> torch.Tensor:
     """
@@ -256,8 +256,8 @@ def torch_sdpa_wrapper(
     q: torch.Tensor,
     k: torch.Tensor,
     v: torch.Tensor,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
     enable_gqa: bool = False,
 ) -> torch.Tensor:
     # Never remove the contiguous logic for ROCm
@@ -289,8 +289,8 @@ def torch_sdpa_wrapper_fake(
     q: torch.Tensor,
     k: torch.Tensor,
     v: torch.Tensor,
-    scale: float | None,
-    cu_seqlens: torch.Tensor | None,
+    scale: Optional[float],
+    cu_seqlens: torch.Optional[Tensor],
     enable_gqa: bool = False,
 ) -> torch.Tensor:
     return torch.empty_like(q)
@@ -307,8 +307,8 @@ def vit_torch_sdpa_wrapper(
     q: torch.Tensor,
     k: torch.Tensor,
     v: torch.Tensor,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
     enable_gqa: bool = False,
 ) -> torch.Tensor:
     return torch.ops.vllm.torch_sdpa_wrapper(
@@ -322,13 +322,13 @@ def flashinfer_wrapper(
     v: torch.Tensor,
     scale: float,
     workspace_buffer: torch.Tensor,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
-    sequence_lengths: torch.Tensor | None = None,
-    q_scale: torch.Tensor | None = None,
-    k_scale: torch.Tensor | None = None,
-    v_scale: torch.Tensor | None = None,
-    o_data_type: torch.dtype | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
+    sequence_lengths: torch.Optional[Tensor] = None,
+    q_scale: torch.Optional[Tensor] = None,
+    k_scale: torch.Optional[Tensor] = None,
+    v_scale: torch.Optional[Tensor] = None,
+    o_data_type: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     from flashinfer.prefill import cudnn_batch_prefill_with_kv_cache
 
@@ -389,13 +389,13 @@ def vit_flashinfer_wrapper_fake(
     v: torch.Tensor,
     scale: float,
     workspace_buffer: torch.Tensor,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
-    sequence_lengths: torch.Tensor | None = None,
-    q_scale: torch.Tensor | None = None,
-    k_scale: torch.Tensor | None = None,
-    v_scale: torch.Tensor | None = None,
-    o_data_type: torch.dtype | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
+    sequence_lengths: torch.Optional[Tensor] = None,
+    q_scale: torch.Optional[Tensor] = None,
+    k_scale: torch.Optional[Tensor] = None,
+    v_scale: torch.Optional[Tensor] = None,
+    o_data_type: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     return torch.empty_like(q, dtype=o_data_type or q.dtype)
 
@@ -413,13 +413,13 @@ def vit_flashinfer_wrapper(
     v: torch.Tensor,
     scale: float,
     workspace_buffer: torch.Tensor,
-    cu_seqlens: torch.Tensor | None = None,
-    max_seqlen: torch.Tensor | None = None,
-    sequence_lengths: torch.Tensor | None = None,
-    q_scale: torch.Tensor | None = None,
-    k_scale: torch.Tensor | None = None,
-    v_scale: torch.Tensor | None = None,
-    o_data_type: torch.dtype | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    max_seqlen: torch.Optional[Tensor] = None,
+    sequence_lengths: torch.Optional[Tensor] = None,
+    q_scale: torch.Optional[Tensor] = None,
+    k_scale: torch.Optional[Tensor] = None,
+    v_scale: torch.Optional[Tensor] = None,
+    o_data_type: torch.Optional[dtype] = None,
 ) -> torch.Tensor:
     return torch.ops.vllm.flashinfer_wrapper(
         q,

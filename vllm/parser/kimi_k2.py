@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import regex as re
 
@@ -176,7 +176,7 @@ class KimiK2Parser(ParserEngine):
         self._tool_section_start_token_id = vocab.get(TOOL_SECTION_START)
 
     @staticmethod
-    def _extract_tool_id_and_name(header: str | None) -> tuple[str | None, str | None]:
+    def _extract_tool_id_and_name(header: Optional[str]) -> tuple[Optional[str], Optional[str]]:
         if header is None:
             return None, None
         match = _TOOL_ID_RE.match(header.strip())
@@ -191,7 +191,7 @@ class KimiK2Parser(ParserEngine):
         self,
         idx: int,
         deltas: list[DeltaToolCall],
-        name: str | None,
+        name: Optional[str],
     ) -> None:
         tool_id, tool_name = self._extract_tool_id_and_name(name)
         if not tool_name:
@@ -273,8 +273,8 @@ class KimiK2Parser(ParserEngine):
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         if not self.thinking_enabled:
             return None, model_output
         return super().extract_reasoning(model_output, request)

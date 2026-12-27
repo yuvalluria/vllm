@@ -8,7 +8,7 @@ import math
 import warnings
 from dataclasses import dataclass
 from json import JSONDecodeError, JSONDecoder
-from typing import Any, TypeAlias
+from typing import Optional, Union, Any, TypeAlias
 
 import partial_json_parser
 from openai.types.responses import (
@@ -31,7 +31,7 @@ from vllm.entrypoints.openai.chat_completion.protocol import (
 )
 from vllm.logger import init_logger
 
-Tool: TypeAlias = ChatCompletionToolsParam | ResponsesTool
+Tool: TypeAlias = Union[ChatCompletionToolsParam, ResponsesTool]
 
 logger = init_logger(__name__)
 
@@ -175,7 +175,7 @@ _NAMESPACE_TOOL_SEPARATOR = "__"
 @dataclass(frozen=True)
 class ResponsesToolCallName:
     name: str
-    namespace: str | None = None
+    namespace: Optional[str] = None
 
 
 def flat_namespace_tool_name(namespace: str, name: str) -> str:
@@ -379,9 +379,9 @@ def _get_json_schema_from_tools(
 
 
 def get_json_schema_from_tools(
-    tool_choice: str | ToolChoiceFunction | ChatCompletionNamedToolChoiceParam,
+    tool_choice: Union[str, ToolChoiceFunction] | ChatCompletionNamedToolChoiceParam,
     tools: list[Tool] | None,
-) -> str | dict | None:
+) -> Union[str, Optional][dict]:
     # tool_choice: "none"
     if tool_choice in ("none", None) or tools is None:
         return None
@@ -586,7 +586,7 @@ def escape_ctrl_chars_in_strings(text: str) -> str:
     Text outside string literals is returned unchanged.
     """
     out: list[str] = []
-    quote: str | None = None
+    quote: Optional[str] = None
     index, length = 0, len(text)
     while index < length:
         char = text[index]
@@ -633,7 +633,7 @@ def rename_reserved_kwargs(text: str) -> tuple[str, bool]:
     keywords inside string arguments are never touched.
     """
     out: list[str] = []
-    quote: str | None = None
+    quote: Optional[str] = None
     changed = False
     last_sig = ""
     index, length = 0, len(text)
@@ -715,7 +715,7 @@ def normalize_leading_zero_ints(text: str) -> str:
     ``0o``/``0b`` prefixes (the digit run stops at the prefix letter).
     """
     out: list[str] = []
-    quote: str | None = None
+    quote: Optional[str] = None
     index, length = 0, len(text)
     while index < length:
         char = text[index]
@@ -1077,7 +1077,7 @@ _TYPE_ALIASES: dict[str, str] = {
 }
 
 
-def coerce_to_schema_type(value: str, schema_type: str | list[str]) -> Any:
+def coerce_to_schema_type(value: str, schema_type: Union[str, list][str]) -> Any:
     """Best-effort coercion of a raw string value to a JSON Schema type.
 
     Tries each type in priority order (null > integer > number > boolean >
@@ -1169,7 +1169,7 @@ def compute_tool_delta(
     new_call: ToolCall,
     index: int,
     withheld_suffix: str,
-) -> DeltaToolCall | None:
+) -> Optional[DeltaToolCall]:
     """Compute the incremental delta between previously streamed arguments
     and the current tool call state.
 

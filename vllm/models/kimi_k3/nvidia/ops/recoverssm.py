@@ -4,7 +4,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -590,14 +590,14 @@ def kda_recoverssm_verify(
     raw_beta: torch.Tensor,
     A_log: torch.Tensor,
     dt_bias: torch.Tensor,
-    lower_bound: float | None,
+    lower_bound: Optional[float],
     checkpoint_state: torch.Tensor,
     correction_cache: torch.Tensor,
     kg_cache: torch.Tensor,
     query_start_loc: torch.Tensor,
     state_indices: torch.Tensor,
     spec_query_len: int,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Verify a KDA speculative window without modifying its checkpoint."""
     if q.ndim != 4 or q.shape[0] != 1:
@@ -751,7 +751,7 @@ class KDARecoverSSMCommitContext:
     boundary_recovery_lens: torch.Tensor
     A_log: torch.Tensor
     dt_bias: torch.Tensor
-    lower_bound: float | None
+    lower_bound: Optional[float]
     spec_query_len: int
 
     @classmethod
@@ -911,10 +911,10 @@ class KDARecoverSSMCommitContext:
         num_accepted_tokens: torch.Tensor,
         state_indices: torch.Tensor,
         query_start_loc: torch.Tensor,
-        request_indices: torch.Tensor | None = None,
-        block_table: torch.Tensor | None = None,
-        num_computed_tokens: torch.Tensor | None = None,
-        mamba_block_size: int | None = None,
+        request_indices: torch.Optional[Tensor] = None,
+        block_table: torch.Optional[Tensor] = None,
+        num_computed_tokens: torch.Optional[Tensor] = None,
+        mamba_block_size: Optional[int] = None,
     ) -> None:
         """Fold accepted KDA and convolution inputs into every layer."""
         batch = state_indices.shape[0]

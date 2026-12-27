@@ -40,7 +40,7 @@ def make_input_embedding(
     num_embeddings: int,
     embedding_dim: int,
     *,
-    params_dtype: torch.dtype | None = None,
+    params_dtype: torch.Optional[dtype] = None,
     quant_config=None,
     prefix: str = "",
     tie_word_embeddings: bool = False,
@@ -111,9 +111,9 @@ def _fused_embed_norm_kernel(
 def fused_embed_norm(
     input_ids: torch.Tensor,
     embed_table: torch.Tensor,
-    chain_weight: torch.Tensor | None = None,
+    chain_weight: torch.Optional[Tensor] = None,
     eps: float = 0.0,
-) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
     """Fused embedding row gather (``embed_table[input_ids]``).
 
     Requires the full vocab on-rank (replicated embedding). When

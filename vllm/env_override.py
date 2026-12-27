@@ -254,7 +254,7 @@ def get_graph_partition_signature_patched(
             OrderedSet(
                 [
                     x.name
-                    for x in read_writes.reads | read_writes.writes
+                    for x in read_writes.Union[reads, read_writes].writes
                     if not is_none_layout(x.name)
                 ]
             )
@@ -406,7 +406,7 @@ def should_partition_patched(self, node, should_log: bool = False) -> bool:
 
     # avoid duplicating logs when should_partition is called multiple times
     # on the same node
-    def noop_log(msg: str, node: BaseSchedulerNode | None) -> None:
+    def noop_log(msg: str, node: Optional[BaseSchedulerNode]) -> None:
         return
 
     log_partition_reason = maybe_log_cudagraph_partition if should_log else noop_log

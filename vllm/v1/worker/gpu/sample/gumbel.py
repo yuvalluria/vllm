@@ -256,8 +256,8 @@ def gumbel_sample(
     pos: torch.Tensor,  # [num_tokens]
     apply_temperature: bool,
     is_drafting: bool,
-    logits_cache: torch.Tensor | None = None,  # [max_num_reqs, num_cols, vocab_size]
-    logits_cache_col: torch.Tensor | None = None,  # scalar or [num_tokens]
+    logits_cache: torch.Optional[Tensor] = None,  # [max_num_reqs, num_cols, vocab_size]
+    logits_cache_col: torch.Optional[Tensor] = None,  # scalar or [num_tokens]
     use_fp64: bool = False,
 ) -> torch.Tensor:
     # Enforce contiguity on non-strided input tensors

@@ -20,7 +20,7 @@ import stat
 import struct
 import tempfile
 from dataclasses import dataclass, fields
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -114,7 +114,7 @@ def _fp8_round_trips_via_ipc(quant_config: Any) -> bool:
 
 
 # quantization name -> predicate(quant_config) -> True when verified safe.
-IPC_QUANT_ALLOWLIST: dict[str | None, Any] = {
+IPC_QUANT_ALLOWLIST: dict[Optional[str], Any] = {
     None: lambda _quant_config: True,  # unquantized
     "fp8": _fp8_round_trips_via_ipc,
     "modelopt_fp4": lambda _quant_config: True,
@@ -127,7 +127,7 @@ IPC_QUANT_ALLOWLIST: dict[str | None, Any] = {
 }
 
 
-def is_ipc_quant_supported(quantization: str | None, quant_config: Any) -> bool:
+def is_ipc_quant_supported(quantization: Optional[str], quant_config: Any) -> bool:
     predicate = IPC_QUANT_ALLOWLIST.get(quantization)
     return False if predicate is None else bool(predicate(quant_config))
 
@@ -166,7 +166,7 @@ def check_ipc_quant_support(model_config: ModelConfig, *, where: str) -> None:
     )
 
 
-def get_physical_device_id(device_index: int) -> int | None:
+def get_physical_device_id(device_index: int) -> Optional[int]:
     """Map a local CUDA device index to the physical GPU id.
 
     Returns None if CUDA_VISIBLE_DEVICES contains non-integer entries
@@ -182,7 +182,7 @@ def get_physical_device_id(device_index: int) -> int | None:
         return None
 
 
-def get_socket_dir(socket_dir: str | None = None) -> str:
+def get_socket_dir(socket_dir: Optional[str] = None) -> str:
     """Return the directory that holds the daemon sockets.
 
     When no explicit directory is given, use a per-user private directory
@@ -196,7 +196,7 @@ def get_socket_dir(socket_dir: str | None = None) -> str:
     )
 
 
-def get_socket_path(gpu_id: int, socket_dir: str | None = None) -> str:
+def get_socket_path(gpu_id: int, socket_dir: Optional[str] = None) -> str:
     directory = get_socket_dir(socket_dir)
     return os.path.join(directory, SOCKET_NAME_TEMPLATE.format(gpu_id=gpu_id))
 
@@ -299,7 +299,7 @@ def _safetensors_header(path: str) -> bytes:
         return size_bytes + f.read(header_len)
 
 
-def hash_checkpoint(model: str) -> str | None:
+def hash_checkpoint(model: str) -> Optional[str]:
     """Fingerprint checkpoint content from local safetensors metadata.
 
     Hashes each shard's safetensors header so a daemon and an engine pointing
@@ -342,9 +342,9 @@ class WeightCacheKey:
     tp_size: int
     tp_rank: int
     dtype: str
-    quantization: str | None
+    quantization: Optional[str]
     quant_config_hash: str
-    revision: str | None
+    revision: Optional[str]
     vllm_version: str
 
     @classmethod
@@ -396,8 +396,8 @@ class TensorEntry:
 
     kind: str
     """Either "param" or "buffer"."""
-    ipc_args: tuple | None = None
-    cpu_tensor: torch.Tensor | None = None
+    ipc_args: Optional[tuple] = None
+    cpu_tensor: torch.Optional[Tensor] = None
 
     @classmethod
     def from_tensor(cls, tensor: torch.Tensor, kind: str) -> "TensorEntry":

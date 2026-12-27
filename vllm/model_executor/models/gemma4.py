@@ -228,7 +228,7 @@ class Gemma4MLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_activation: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -269,7 +269,7 @@ class Gemma4Router(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -319,7 +319,7 @@ class Gemma4MoE(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -385,9 +385,9 @@ class Gemma4Attention(nn.Module):
         num_kv_heads: int,
         head_dim: int,
         max_position_embeddings: int,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        attn_logits_soft_cap: float | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        attn_logits_soft_cap: Optional[float] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -575,8 +575,8 @@ class Gemma4DecoderLayer(nn.Module):
     def __init__(
         self,
         config,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -644,11 +644,11 @@ class Gemma4DecoderLayer(nn.Module):
         self.enable_moe_block = getattr(config, "enable_moe_block", False) or getattr(
             config, "use_second_mlp_block", False
         )
-        self.router: Gemma4Router | None
-        self.moe: Gemma4MoE | None
-        self.post_feedforward_layernorm_1: RMSNorm | None
-        self.post_feedforward_layernorm_2: RMSNorm | None
-        self.pre_feedforward_layernorm_2: RMSNorm | None
+        self.router: Optional[Gemma4Router]
+        self.moe: Optional[Gemma4MoE]
+        self.post_feedforward_layernorm_1: Optional[RMSNorm]
+        self.post_feedforward_layernorm_2: Optional[RMSNorm]
+        self.pre_feedforward_layernorm_2: Optional[RMSNorm]
         if self.enable_moe_block:
             self.router = Gemma4Router(
                 config,
@@ -677,9 +677,9 @@ class Gemma4DecoderLayer(nn.Module):
             self.pre_feedforward_layernorm_2 = None
 
         # Per-Layer Embedding (PLE) components — present in each decoder layer
-        self.per_layer_input_gate: ReplicatedLinear | None
-        self.per_layer_projection: ReplicatedLinear | None
-        self.post_per_layer_input_norm: RMSNorm | None
+        self.per_layer_input_gate: Optional[ReplicatedLinear]
+        self.per_layer_projection: Optional[ReplicatedLinear]
+        self.post_per_layer_input_norm: Optional[RMSNorm]
         if (
             self.hidden_size_per_layer_input is not None
             and self.hidden_size_per_layer_input > 0
@@ -718,8 +718,8 @@ class Gemma4DecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
-        per_layer_input: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor],
+        per_layer_input: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         # Gemma4 residual pattern:
@@ -787,7 +787,7 @@ def _run_decoder_layers(
     layer_idx_start: int,
     positions: torch.Tensor,
     hidden_states: torch.Tensor,
-    per_layer_inputs: torch.Tensor | None = None,
+    per_layer_inputs: torch.Optional[Tensor] = None,
     **kwargs,
 ) -> torch.Tensor:
     """Run a slice of decoder layers with PLE extraction."""
@@ -826,12 +826,12 @@ class Gemma4SelfDecoderLayers(nn.Module):
         layer_idx_start: int,
         embed_tokens: VocabParallelEmbedding,
         normalizer: torch.Tensor,
-        embed_tokens_per_layer: VocabParallelEmbedding | None,
-        embed_scale_per_layer: torch.Tensor | None,
-        per_layer_model_projection: ColumnParallelLinear | None,
-        per_layer_projection_norm: RMSNorm | None,
-        per_layer_input_scale: torch.Tensor | None,
-        per_layer_projection_scale: torch.Tensor | None,
+        embed_tokens_per_layer: Optional[VocabParallelEmbedding],
+        embed_scale_per_layer: torch.Optional[Tensor],
+        per_layer_model_projection: Optional[ColumnParallelLinear],
+        per_layer_projection_norm: Optional[RMSNorm],
+        per_layer_input_scale: torch.Optional[Tensor],
+        per_layer_projection_scale: torch.Optional[Tensor],
     ):
         super().__init__()
         self.decoder_layers = decoder_layers
@@ -860,7 +860,7 @@ class Gemma4SelfDecoderLayers(nn.Module):
     def embed_input_ids(self, input_ids: torch.Tensor) -> torch.Tensor:
         return self.embed_tokens(input_ids) * self.normalizer
 
-    def get_per_layer_inputs(self, input_ids: torch.Tensor) -> torch.Tensor | None:
+    def get_per_layer_inputs(self, input_ids: torch.Tensor) -> torch.Optional[Tensor]:
         """Get per-layer embeddings from embed_tokens_per_layer.
 
         Returns:
@@ -887,8 +887,8 @@ class Gemma4SelfDecoderLayers(nn.Module):
     def project_per_layer_inputs(
         self,
         inputs_embeds: torch.Tensor,
-        per_layer_inputs: torch.Tensor | None,
-    ) -> torch.Tensor | None:
+        per_layer_inputs: torch.Optional[Tensor],
+    ) -> torch.Optional[Tensor]:
         """Project inputs_embeds and combine with per_layer_inputs.
 
         Steps:
@@ -915,12 +915,12 @@ class Gemma4SelfDecoderLayers(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
-        per_layer_inputs: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        per_layer_inputs: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if inputs_embeds is not None:
             hidden_states = inputs_embeds
             per_layer_inputs = self.project_per_layer_inputs(
@@ -966,7 +966,7 @@ class Gemma4CrossDecoderLayers(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        per_layer_inputs: torch.Tensor | None = None,
+        per_layer_inputs: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         return _run_decoder_layers(
@@ -1007,9 +1007,9 @@ class Gemma4Model(nn.Module, EagleModelMixin):
         )
 
         # Per-Layer Embedding (PLE) components
-        self.embed_tokens_per_layer: VocabParallelEmbedding | None
-        self.per_layer_model_projection: ColumnParallelLinear | None
-        self.per_layer_projection_norm: RMSNorm | None
+        self.embed_tokens_per_layer: Optional[VocabParallelEmbedding]
+        self.per_layer_model_projection: Optional[ColumnParallelLinear]
+        self.per_layer_projection_norm: Optional[RMSNorm]
         if (
             self.hidden_size_per_layer_input is not None
             and self.hidden_size_per_layer_input > 0
@@ -1193,7 +1193,7 @@ class Gemma4Model(nn.Module, EagleModelMixin):
     def embed_input_ids(self, input_ids: torch.Tensor) -> torch.Tensor:
         return self.self_decoder.embed_input_ids(input_ids)
 
-    def get_per_layer_inputs(self, input_ids: torch.Tensor) -> torch.Tensor | None:
+    def get_per_layer_inputs(self, input_ids: torch.Tensor) -> torch.Optional[Tensor]:
         """Get per-layer embeddings from embed_tokens_per_layer.
 
         Returns:
@@ -1205,8 +1205,8 @@ class Gemma4Model(nn.Module, EagleModelMixin):
     def project_per_layer_inputs(
         self,
         inputs_embeds: torch.Tensor,
-        per_layer_inputs: torch.Tensor | None,
-    ) -> torch.Tensor | None:
+        per_layer_inputs: torch.Optional[Tensor],
+    ) -> torch.Optional[Tensor]:
         """Project inputs_embeds and combine with per_layer_inputs.
 
         Steps:
@@ -1222,10 +1222,10 @@ class Gemma4Model(nn.Module, EagleModelMixin):
 
     def fast_prefill_forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
-        per_layer_inputs: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        per_layer_inputs: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         logits_indices_padded, num_logits_indices = None, None
@@ -1307,13 +1307,13 @@ class Gemma4Model(nn.Module, EagleModelMixin):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-        per_layer_inputs: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+        per_layer_inputs: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | IntermediateTensors | tuple[torch.Tensor, list[torch.Tensor]]:
+    ) -> torch.Union[Tensor, IntermediateTensors] | tuple[torch.Tensor, list[torch.Tensor]]:
         if self.fast_prefill_enabled:
             hidden_states = self.fast_prefill_forward(
                 input_ids,
@@ -1534,7 +1534,7 @@ class Gemma4Model(nn.Module, EagleModelMixin):
 class Gemma4ForCausalLM(
     nn.Module, SupportsLoRA, SupportsPP, MixtureOfExperts, SupportsEagle3
 ):
-    hf_to_vllm_mapper = _GEMMA4_EXPERT_PARENT_MAPPER | WeightsMapper(
+    hf_to_vllm_mapper = Union[_GEMMA4_EXPERT_PARENT_MAPPER, WeightsMapper](
         orig_to_new_prefix={
             # Gemma4ForConditionalGeneration already loads the text stack
             # from `model.language_model.*`. We reuse that same checkpoint
@@ -1595,7 +1595,7 @@ class Gemma4ForCausalLM(
 
         # --- MixtureOfExperts protocol ---
         self.moe_layers: list[nn.Module] = []
-        example_moe: Gemma4MoE | None = None
+        example_moe: Optional[Gemma4MoE] = None
 
         for layer in self.model.layers:
             if hasattr(layer, "moe") and isinstance(layer.moe, Gemma4MoE):
@@ -1626,10 +1626,10 @@ class Gemma4ForCausalLM(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | IntermediateTensors | tuple[torch.Tensor, list[torch.Tensor]]:
+    ) -> torch.Union[Tensor, IntermediateTensors] | tuple[torch.Tensor, list[torch.Tensor]]:
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds, **kwargs
         )
@@ -1638,7 +1638,7 @@ class Gemma4ForCausalLM(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.logits_processor(self.lm_head, hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

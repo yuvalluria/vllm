@@ -33,7 +33,7 @@ kernel but not wired yet (it needs a group-quantizing cache-write op).
 """
 
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Optional, Union, Any, ClassVar
 
 import torch
 
@@ -74,7 +74,7 @@ class FlashInferMLASparseSM90Backend(AttentionBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(64)]
 
     @staticmethod
@@ -111,14 +111,14 @@ class FlashInferMLASparseSM90Backend(AttentionBackend):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: CacheDType | None,
-        block_size: int | None,
+        kv_cache_dtype: Optional[CacheDType],
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
         use_mm_prefix: bool,
         device_capability: DeviceCapability,
-    ) -> str | None:
+    ) -> Optional[str]:
         if not has_flashinfer_sm90_nope_mla():
             return (
                 "FLASHINFER_MLA_SPARSE_SM90 requires FlashInfer with SM90 "
@@ -258,7 +258,7 @@ class _SM90State:
 
 @dataclass
 class FlashInferMLASparseSM90Metadata(FlashInferMLASparseMetadata):
-    state: _SM90State | None = None
+    state: Optional[_SM90State] = None
 
 
 class FlashInferMLASparseSM90Builder(FlashInferMLASparseMetadataBuilder):
@@ -389,13 +389,13 @@ class FlashInferMLASparseSM90Impl(SparseMLACommonImpl[FlashInferMLASparseSM90Met
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
-        topk_indices_buffer: torch.Tensor | None = None,
-        indexer: Any | None = None,
+        kv_sharing_target_layer_name: Optional[str],
+        topk_indices_buffer: torch.Optional[Tensor] = None,
+        indexer: Optional[Any] = None,
         **mla_args: Any,
     ) -> None:
         if any([alibi_slopes, sliding_window, logits_soft_cap]):
@@ -424,11 +424,11 @@ class FlashInferMLASparseSM90Impl(SparseMLACommonImpl[FlashInferMLASparseSM90Met
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: FlashInferMLASparseSM90Metadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if not isinstance(q, tuple):
             raise NotImplementedError(
                 "FlashInferMLASparseSM90Impl expects split (q_nope, q_rope)."

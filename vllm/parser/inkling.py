@@ -27,7 +27,7 @@ from __future__ import annotations
 import functools
 import json
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.entrypoints.generate.base.protocol import ExtractedToolCallInformation
 from vllm.parser.engine.events import EventType
@@ -65,7 +65,7 @@ INKLING_SPECIAL_TOKENS = (
 _WS = " \t\r\n"
 
 
-def _scan_json_value(raw: str, start: int) -> int | None:
+def _scan_json_value(raw: str, start: int) -> Optional[int]:
     """Return the end index (exclusive) of the JSON object starting at
     ``raw[start]``, or ``None`` when the object is still unterminated."""
     depth = 0
@@ -93,7 +93,7 @@ def _scan_json_value(raw: str, start: int) -> int | None:
     return None
 
 
-def _args_value_span(raw: str) -> str | None:
+def _args_value_span(raw: str) -> Optional[str]:
     """Extract the raw text span of the top-level ``"args"`` value from a
     (possibly incomplete) ``{"name":...,"args":{...}}`` wrapper.
 
@@ -106,7 +106,7 @@ def _args_value_span(raw: str) -> str | None:
     in_string = False
     escape = False
     string_start = -1
-    last_string: str | None = None
+    last_string: Optional[str] = None
     for i, ch in enumerate(raw):
         if escape:
             escape = False
@@ -382,8 +382,8 @@ class InklingParser(ParserEngine):
         self,
         text: str,
         token_ids: Sequence[int],
-        initial_state: ParserState | None = None,
-    ) -> tuple[str | None, str | None, ExtractedToolCallInformation]:
+        initial_state: Optional[ParserState] = None,
+    ) -> tuple[Optional[str], Optional[str], ExtractedToolCallInformation]:
         reasoning, content, tool_call_info = super()._single_pass_parse(
             text, token_ids, initial_state=initial_state
         )
@@ -405,7 +405,7 @@ class InklingParser(ParserEngine):
         return reasoning, content, tool_call_info
 
     @staticmethod
-    def _extract_args_value(parsed: dict) -> str | None:
+    def _extract_args_value(parsed: dict) -> Optional[str]:
         # Inkling wraps arguments under "args" rather than "arguments".
         for key in ("args", "arguments", "parameters"):
             if key in parsed:

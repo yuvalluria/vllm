@@ -8,7 +8,7 @@ import os
 from argparse import Namespace
 from logging import Logger
 from string import Template
-from typing import Any
+from typing import Optional, Union, Any
 
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
@@ -168,11 +168,11 @@ def cli_env_setup():
 
 def get_max_tokens(
     max_model_len: int,
-    max_tokens: int | None,
+    max_tokens: Optional[int],
     input_length: int,
     default_sampling_params: dict,
-    override_max_tokens: int | None = None,
-    truncate_prompt_tokens: int | None = None,
+    override_max_tokens: Optional[int] = None,
+    truncate_prompt_tokens: Optional[int] = None,
 ) -> int:
     if truncate_prompt_tokens is not None:
         limit = truncate_prompt_tokens
@@ -205,7 +205,7 @@ def get_max_tokens(
     )
 
 
-def get_non_default_args(args: Namespace | EngineArgs) -> dict[str, Any]:
+def get_non_default_args(args: Union[Namespace, EngineArgs]) -> dict[str, Any]:
     from vllm.entrypoints.launchers.cli_args import make_arg_parser
 
     non_default_args = {}
@@ -236,7 +236,7 @@ def get_non_default_args(args: Namespace | EngineArgs) -> dict[str, Any]:
 
 
 def _jsonify_arg_value(value: Any) -> Any:
-    if value is None or isinstance(value, bool | int | float | str):
+    if value is None or isinstance(value, Union[bool, int] | Union[float, str]):
         return value
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return {
@@ -245,7 +245,7 @@ def _jsonify_arg_value(value: Any) -> Any:
         }
     if isinstance(value, dict):
         return {str(key): _jsonify_arg_value(val) for key, val in value.items()}
-    if isinstance(value, tuple | list):
+    if isinstance(value, Union[tuple, list]):
         return [_jsonify_arg_value(item) for item in value]
     if (model_dump := getattr(value, "model_dump", None)) is not None:
         return _jsonify_arg_value(model_dump(mode="json"))
@@ -255,7 +255,7 @@ def _jsonify_arg_value(value: Any) -> Any:
 
 
 def jsonify_non_default_args(
-    args: Namespace | EngineArgs,
+    args: Union[Namespace, EngineArgs],
     *,
     exclude: set[str] | None = None,
 ) -> dict[str, Any]:
@@ -281,13 +281,13 @@ def redact_sensitive_args(args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def log_non_default_args(args: Namespace | EngineArgs):
+def log_non_default_args(args: Union[Namespace, EngineArgs]):
     non_default_args = get_non_default_args(args)
     logger.info("non-default args: %s", redact_sensitive_args(non_default_args))
 
 
 def should_include_usage(
-    stream_options: StreamOptions | None, enable_force_include_usage: bool
+    stream_options: Optional[StreamOptions], enable_force_include_usage: bool
 ) -> tuple[bool, bool]:
     if enable_force_include_usage:
         return True, True

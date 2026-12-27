@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from types import TracebackType
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, Union, TYPE_CHECKING, ClassVar
 
 from typing_extensions import Self, override
 
@@ -52,7 +52,7 @@ class PlotFilterBase(ABC):
 class PlotEqualTo(PlotFilterBase):
     @override
     def apply(self, df: "pd.DataFrame") -> "pd.DataFrame":
-        target: float | str
+        target: Union[float, str]
         try:
             target = float(self.target)
         except ValueError:
@@ -65,7 +65,7 @@ class PlotEqualTo(PlotFilterBase):
 class PlotNotEqualTo(PlotFilterBase):
     @override
     def apply(self, df: "pd.DataFrame") -> "pd.DataFrame":
-        target: float | str
+        target: Union[float, str]
         try:
             target = float(self.target)
         except ValueError:
@@ -231,8 +231,8 @@ class DummyExecutor:
     def __exit__(
         self,
         exc_type: type[BaseException] | None,
-        exc_value: BaseException | None,
-        exc_traceback: TracebackType | None,
+        exc_value: Optional[BaseException],
+        exc_traceback: Optional[TracebackType],
     ) -> None:
         return None
 
@@ -248,8 +248,8 @@ def _plot_fig(
     var_y: str,
     filter_by: PlotFilters,
     bin_by: PlotBinners,
-    scale_x: str | None,
-    scale_y: str | None,
+    scale_x: Optional[str],
+    scale_y: Optional[str],
     dry_run: bool,
     fig_name: str,
     error_bars: bool,
@@ -428,8 +428,8 @@ def plot(
     var_y: str,
     filter_by: PlotFilters,
     bin_by: PlotBinners,
-    scale_x: str | None,
-    scale_y: str | None,
+    scale_x: Optional[str],
+    scale_y: Optional[str],
     dry_run: bool,
     fig_name: str = "FIGURE",
     error_bars: bool = True,
@@ -491,8 +491,8 @@ class SweepPlotArgs:
     var_y: str
     filter_by: PlotFilters
     bin_by: PlotBinners
-    scale_x: str | None
-    scale_y: str | None
+    scale_x: Optional[str]
+    scale_y: Optional[str]
     dry_run: bool
     fig_name: str = "FIGURE"
     error_bars: bool = True

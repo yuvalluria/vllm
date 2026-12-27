@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from abc import ABC, abstractmethod
 from collections.abc import Set
-from typing import TypeAlias
+from typing import Union, TypeAlias
 
 import torch
 import torch.nn as nn
@@ -13,7 +13,7 @@ from vllm.tasks import PoolingTask
 from vllm.utils.torch_utils import async_tensor_h2d
 from vllm.v1.pool.metadata import PoolingMetadata
 
-SequencePoolingMethodOutput: TypeAlias = torch.Tensor | list[torch.Tensor]
+SequencePoolingMethodOutput: TypeAlias = torch.Union[Tensor, list][torch.Tensor]
 
 _MEAN_POOL_ACCUMULATION_CHUNK_BYTES = 16 * 1024 * 1024  # 16MB
 
@@ -107,7 +107,7 @@ class MeanPool(SequencePoolingMethod):
 
 
 def get_seq_pooling_method(
-    pooling_type: SequencePoolingType | str,
+    pooling_type: Union[SequencePoolingType, str],
 ) -> SequencePoolingMethod:
     if pooling_type == "CLS":
         return CLSPool()

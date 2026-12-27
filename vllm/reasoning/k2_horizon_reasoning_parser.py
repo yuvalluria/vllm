@@ -14,11 +14,11 @@ from vllm.tool_parsers.utils import partial_tag_overlap
 class K2HorizonReasoningParser(DeepSeekR1ReasoningParser):
     """Reasoning parser for K2 Horizon."""
 
-    _TOOL_CALLS_START = "<ifm|tool_calls>"
+    _TOOL_CALLS_START = "<Union[ifm, tool_calls]>"
     _EFFORT_TOKENS: dict[str, tuple[str, str]] = {
-        "high": ("<ifm|think>", "</ifm|think>"),
-        "medium": ("<ifm|think_fast>", "</ifm|think_fast>"),
-        "low": ("<ifm|think_faster>", "</ifm|think_faster>"),
+        "high": ("<Union[ifm, think]>", "</Union[ifm, think]>"),
+        "medium": ("<Union[ifm, think_fast]>", "</Union[ifm, think_fast]>"),
+        "low": ("<Union[ifm, think_faster]>", "</Union[ifm, think_faster]>"),
     }
 
     def __init__(self, tokenizer: TokenizerLike, *args, **kwargs) -> None:
@@ -49,7 +49,7 @@ class K2HorizonReasoningParser(DeepSeekR1ReasoningParser):
     def _without_generated_start(self, model_output: str) -> str:
         return model_output.removeprefix(self.start_token)
 
-    def _split_model_output(self, model_output: str) -> tuple[str, str | None]:
+    def _split_model_output(self, model_output: str) -> tuple[str, Optional[str]]:
         output = self._without_generated_start(model_output)
         if self.end_token in output:
             reasoning, _, content = output.partition(self.end_token)
@@ -64,8 +64,8 @@ class K2HorizonReasoningParser(DeepSeekR1ReasoningParser):
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[str, Optional[str]]:
         del request
         return self._split_model_output(model_output)
 
@@ -117,7 +117,7 @@ class K2HorizonReasoningParser(DeepSeekR1ReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         del (
             previous_text,
             current_text,

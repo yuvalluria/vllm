@@ -4,7 +4,7 @@
 import itertools
 from collections.abc import Iterable
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import Optional, TYPE_CHECKING, Any, TypeVar
 
 import torch
 import torch.nn as nn
@@ -37,7 +37,7 @@ _GENERATE_SUFFIXES = [
 ]
 
 
-def _load_st_projector(model_config: "ModelConfig") -> nn.Module | None:
+def _load_st_projector(model_config: "ModelConfig") -> nn.Optional[Module]:
     """Load Sentence-Transformers Dense projection layers."""
 
     dense_modules = try_get_dense_modules(
@@ -585,7 +585,7 @@ def load_weights_using_from_2_way_softmax(
     )
     loaded_weights.add(score_weight_name)
 
-    lm_head_name: str | None = "lm_head.weight"
+    lm_head_name: Optional[str] = "lm_head.weight"
     if hf_to_vllm_mapper := getattr(model, "hf_to_vllm_mapper", None):
         lm_head_name = hf_to_vllm_mapper._map_name(lm_head_name)
     if lm_head_name is not None:
@@ -651,7 +651,7 @@ def load_weights_no_post_processing(model, weights: Iterable[tuple[str, torch.Te
     )
     loaded_weights.add(score_weight_name)
 
-    lm_head_name: str | None = "lm_head.weight"
+    lm_head_name: Optional[str] = "lm_head.weight"
     if hf_to_vllm_mapper := getattr(model, "hf_to_vllm_mapper", None):
         lm_head_name = hf_to_vllm_mapper._map_name(lm_head_name)
     if lm_head_name is not None:

@@ -21,7 +21,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import json
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import regex as re
 
@@ -58,13 +58,13 @@ DSML_TOOL_START_VARIANTS: tuple[str, ...] = (
 
 _ESCAPED_DSML = re.escape(_DSML)
 _PARAM_RE = re.compile(
-    rf'<{_ESCAPED_DSML}parameter\s+name="([^"]+)"\s+string="(true|false)">'
+    rf'<{_ESCAPED_DSML}parameter\s+name="([^"]+)"\s+string="(Union[true, false])">'
     rf"(.*?)"
     rf"(?:</{_ESCAPED_DSML}parameter>|(?=<{_ESCAPED_DSML}parameter\s+name=))",
     re.DOTALL,
 )
 _PARTIAL_PARAM_RE = re.compile(
-    rf'<{_ESCAPED_DSML}parameter\s+name="([^"]+)"\s+string="(true|false)">'
+    rf'<{_ESCAPED_DSML}parameter\s+name="([^"]+)"\s+string="(Union[true, false])">'
     rf"(.*)$",
     re.DOTALL,
 )
@@ -107,7 +107,7 @@ def _dsml_arg_converter(
 def _unwrap_wrapper_args(
     args_json: str,
     tools: list[Tool] | None,
-    func_name: str | None,
+    func_name: Optional[str],
 ) -> str:
     if not tools or not func_name:
         return args_json

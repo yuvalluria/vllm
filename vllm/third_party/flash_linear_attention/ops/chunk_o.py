@@ -143,12 +143,12 @@ def chunk_fwd_o(
     k: torch.Tensor,
     v: torch.Tensor,
     h: torch.Tensor,
-    g: torch.Tensor | None = None,  # cumsum of log decay
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
+    g: torch.Optional[Tensor] = None,  # cumsum of log decay
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
     chunk_size: int = FLA_CHUNK_SIZE,
-    core_attn_out: torch.Tensor | None = None,
+    core_attn_out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     B, T, Hg, K, V = *q.shape, v.shape[-1]
     H = v.shape[-2]

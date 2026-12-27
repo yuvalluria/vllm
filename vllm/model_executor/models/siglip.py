@@ -3,7 +3,7 @@
 
 from collections.abc import Callable, Iterable, Mapping
 from functools import cached_property, partial
-from typing import Annotated, Literal
+from typing import Optional, Union, Annotated, Literal
 
 import torch
 from torch import nn
@@ -114,7 +114,7 @@ class SiglipProcessingInfo(BaseProcessingInfo):
     def get_hf_processor(self, **kwargs: object):
         return self.ctx.get_hf_processor(SiglipProcessor, **kwargs)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": 1}
 
     def get_num_image_tokens(
@@ -336,11 +336,11 @@ class SiglipVisionEmbeddings(nn.Module):
 class SiglipAttention(nn.Module):
     def __init__(
         self,
-        config: SiglipVisionConfig | SiglipTextConfig,
-        quant_config: QuantizationConfig | None = None,
+        config: Union[SiglipVisionConfig, SiglipTextConfig],
+        quant_config: Optional[QuantizationConfig] = None,
         *,
         prefix: str = "",
-        attn_cls: type[EncoderOnlyAttention] | type[MMEncoderAttention],
+        attn_cls: Union[type[EncoderOnlyAttention], type[MMEncoderAttention]],
     ) -> None:
         super().__init__()
 
@@ -411,8 +411,8 @@ class SiglipAttention(nn.Module):
 class SiglipMLP(nn.Module):
     def __init__(
         self,
-        config: SiglipVisionConfig | SiglipTextConfig,
-        quant_config: QuantizationConfig | None = None,
+        config: Union[SiglipVisionConfig, SiglipTextConfig],
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -456,11 +456,11 @@ class SiglipMLP(nn.Module):
 class SiglipEncoderLayer(nn.Module):
     def __init__(
         self,
-        config: SiglipVisionConfig | SiglipTextConfig,
-        quant_config: QuantizationConfig | None = None,
+        config: Union[SiglipVisionConfig, SiglipTextConfig],
+        quant_config: Optional[QuantizationConfig] = None,
         *,
         prefix: str = "",
-        attn_cls: type[EncoderOnlyAttention] | type[MMEncoderAttention],
+        attn_cls: Union[type[EncoderOnlyAttention], type[MMEncoderAttention]],
     ) -> None:
         super().__init__()
 
@@ -501,12 +501,12 @@ class SiglipEncoderLayer(nn.Module):
 class SiglipEncoder(nn.Module):
     def __init__(
         self,
-        config: SiglipVisionConfig | SiglipTextConfig,
-        quant_config: QuantizationConfig | None = None,
-        num_hidden_layers_override: int | None = None,
+        config: Union[SiglipVisionConfig, SiglipTextConfig],
+        quant_config: Optional[QuantizationConfig] = None,
+        num_hidden_layers_override: Optional[int] = None,
         *,
         prefix: str = "",
-        attn_cls: type[EncoderOnlyAttention] | type[MMEncoderAttention],
+        attn_cls: Union[type[EncoderOnlyAttention], type[MMEncoderAttention]],
     ) -> None:
         super().__init__()
 
@@ -533,7 +533,7 @@ class SiglipEncoder(nn.Module):
         self,
         inputs_embeds: torch.Tensor,
         return_all_hidden_states: bool,
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         hidden_states_pool = [inputs_embeds]
         hidden_states = inputs_embeds
 
@@ -560,7 +560,7 @@ class SiglipTextTransformer(nn.Module):
     def __init__(
         self,
         config: SiglipTextConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
         prefix: str = "",
     ) -> None:
@@ -586,9 +586,9 @@ class SiglipTextTransformer(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         position_ids: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         hidden_states = self.embeddings(input_ids, position_ids, inputs_embeds)
 
@@ -611,7 +611,7 @@ class SiglipMultiheadAttentionPoolingHead(nn.Module):
     def __init__(
         self,
         config: SiglipVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -657,12 +657,12 @@ class SiglipVisionTransformer(nn.Module):
     def __init__(
         self,
         config: SiglipVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
-        num_hidden_layers_override: int | None = None,
-        require_post_norm: bool | None = None,
+        num_hidden_layers_override: Optional[int] = None,
+        require_post_norm: Optional[bool] = None,
         prefix: str = "",
-        use_head: bool | None = False,
+        use_head: Optional[bool] = False,
     ) -> None:
         super().__init__()
 
@@ -725,7 +725,7 @@ class SiglipVisionTransformer(nn.Module):
         if self.head is None:
             drops["head."] = None
         if drops:
-            self.hf_to_vllm_mapper = self.hf_to_vllm_mapper | WeightsMapper(
+            self.hf_to_vllm_mapper = self.Union[hf_to_vllm_mapper, WeightsMapper](
                 orig_to_new_prefix=drops
             )
 
@@ -743,7 +743,7 @@ class SiglipVisionTransformer(nn.Module):
         *,
         interpolate_pos_encoding: bool = False,
         select_layers: list[int] | None = None,
-        feature_select_strategy: VisionFeatureSelectStrategy | None = None,
+        feature_select_strategy: Optional[VisionFeatureSelectStrategy] = None,
     ) -> torch.Tensor:
         hidden_states = self.embeddings(
             pixel_values,
@@ -808,12 +808,12 @@ class SiglipVisionModel(nn.Module):
     def __init__(
         self,
         config: SiglipVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
-        num_hidden_layers_override: int | None = None,
-        require_post_norm: bool | None = None,
+        num_hidden_layers_override: Optional[int] = None,
+        require_post_norm: Optional[bool] = None,
         prefix: str = "",
-        use_head: bool | None = False,
+        use_head: Optional[bool] = False,
     ) -> None:
         super().__init__()
 
@@ -843,7 +843,7 @@ class SiglipVisionModel(nn.Module):
         pixel_values: torch.Tensor,
         interpolate_pos_encoding: bool = False,
         select_layers: list[int] | None = None,
-        feature_select_strategy: VisionFeatureSelectStrategy | None = None,
+        feature_select_strategy: Optional[VisionFeatureSelectStrategy] = None,
     ) -> torch.Tensor:
         return self.vision_model(
             pixel_values=pixel_values,
@@ -875,9 +875,9 @@ class SiglipTextEmbeddings(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         position_ids: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if inputs_embeds is None:
             inputs_embeds = self.token_embedding(input_ids)
@@ -903,7 +903,7 @@ class SiglipEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
     packed_modules_mapping = {"qkv_proj": ["q_proj", "k_proj", "v_proj"]}
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return None
 
@@ -949,13 +949,13 @@ class SiglipEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
 
         # Set in embed_input_ids; consumed by forward.
         self._has_text_tokens = True
-        self._mm_token_mask: torch.Tensor | None = None
+        self._mm_token_mask: torch.Optional[Tensor] = None
 
     def get_text_features(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         position_ids: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         last_hidden_state = self.text_model(
             input_ids=input_ids,
@@ -1020,7 +1020,7 @@ class SiglipEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
     def get_image_features(
         self,
         pixel_values: torch.Tensor,
-        feature_select_strategy: VisionFeatureSelectStrategy | None = None,
+        feature_select_strategy: Optional[VisionFeatureSelectStrategy] = None,
     ) -> torch.Tensor:
         if feature_select_strategy is None:
             pooling_type = self.pooler_config.seq_pooling_type
@@ -1037,7 +1037,7 @@ class SiglipEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> SiglipImagePixelInputs | None:
+    ) -> Optional[SiglipImagePixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         if pixel_values is None:
             return None
@@ -1059,7 +1059,7 @@ class SiglipEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
         input_ids: torch.Tensor,
         embed_input_ids: Callable[[torch.Tensor], torch.Tensor],
         *,
-        is_multimodal: torch.Tensor | None,
+        is_multimodal: torch.Optional[Tensor],
     ) -> torch.Tensor:
         inputs_embeds = super()._embed_text_input_ids(
             input_ids,
@@ -1090,9 +1090,9 @@ class SiglipEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         has_mm_embeddings = (
             multimodal_embeddings is not None and len(multimodal_embeddings) > 0
@@ -1121,10 +1121,10 @@ class SiglipEmbeddingModel(nn.Module, SupportsMultiModal, SupportsQuant):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> torch.Tensor:
         if intermediate_tensors is not None:

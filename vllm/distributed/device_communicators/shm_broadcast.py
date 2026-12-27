@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from multiprocessing import shared_memory
 from pickle import PickleBuffer
-from typing import TYPE_CHECKING, Any, cast
+from typing import Optional, Union, TYPE_CHECKING, Any, cast
 from unittest.mock import patch
 
 import torch
@@ -188,7 +188,7 @@ class SpinCondition:
             logger.debug("Canceling waiting reads on SHM Buffer")
             self.write_cancel_socket.send(b"\x00")
 
-    def wait(self, timeout_ms: int | None = None) -> None:
+    def wait(self, timeout_ms: Optional[int] = None) -> None:
         """Wait for data on the shared memory buffer.
 
         Yields the scheduler then returns immediately if it has been less than
@@ -253,7 +253,7 @@ class ShmRingBuffer:
         n_reader: int,
         max_chunk_bytes: int,
         max_chunks: int,
-        name: str | None = None,
+        name: Optional[str] = None,
     ):
         """
         A shared memory ring buffer implementation for broadcast communication.
@@ -269,14 +269,12 @@ class ShmRingBuffer:
                     | (current_idx)                        | (current_idx)
                     v                                      v
         +-------------------------------+----------------------------------------+
-        | chunk0 | chunk1 | ... | chunk | metadata0 | metadata1 | ... | metadata |
+        | Union[chunk0, chunk1] | ... | Union[chunk, metadata0] | metadata1 | ... | metadata |
         +-------------------------------+----------------------------------------+
-        | max_chunks x max_chunk_bytes  | max_chunks x (1 + n_reader) bytes      |
-
-        metadata memory layout: each byte is a flag, the first byte is the written
+        | max_chunks x Union[max_chunk_bytes, max_chunks] x (1 + n_reader) Union[bytes, metadata] memory layout: each byte is a flag, the first byte is the written
         flag, and the rest are reader flags. The flags are set to 0 by default.
         +--------------+--------------+--------------+-----+--------------+
-        | written_flag | reader0_flag | reader1_flag | ... | readerN_flag |
+        | Union[written_flag, reader0_flag] | reader1_flag | ... | readerN_flag |
         +--------------+--------------+--------------+-----+--------------+
 
         The state of metadata is as follows:
@@ -455,9 +453,9 @@ class Handle:
     local_reader_ranks: list[int] = field(default_factory=list)
 
     buffer_handle: tuple[int, int, int, str] | None = None
-    local_subscribe_addr: str | None = None
-    local_notify_addr: str | None = None
-    remote_subscribe_addr: str | None = None
+    local_subscribe_addr: Optional[str] = None
+    local_notify_addr: Optional[str] = None
+    remote_subscribe_addr: Optional[str] = None
     remote_addr_ipv6: bool = False
 
 
@@ -471,7 +469,7 @@ class MessageQueue:
         # bitmask tensors for large batches (1024 requests).
         max_chunk_bytes: int = 1024 * 1024 * 24,
         max_chunks: int = 10,
-        connect_ip: str | None = None,
+        connect_ip: Optional[str] = None,
     ):
         if local_reader_ranks is None:
             local_reader_ranks = list(range(n_local_reader))
@@ -645,7 +643,7 @@ class MessageQueue:
             self._spin_condition.cancel()
 
     @contextmanager
-    def acquire_write(self, timeout: float | None = None):
+    def acquire_write(self, timeout: Optional[float] = None):
         assert self._is_writer, "Only writers can acquire write"
         start_time = time.monotonic()
         n_warning = 1
@@ -717,12 +715,12 @@ class MessageQueue:
                 break
 
     class ReadTimeoutWithWarnings:
-        def __init__(self, timeout: float | None, should_warn: bool) -> None:
+        def __init__(self, timeout: Optional[float], should_warn: bool) -> None:
             self.started = time.monotonic()
             self.deadline = sys.maxsize if timeout is None else self.started + timeout
 
             # if should_warn, we need to wake up periodically to log
-            self.warning_wait_time_ms: int | None = (
+            self.warning_wait_time_ms: Optional[int] = (
                 VLLM_RINGBUFFER_WARNING_INTERVAL * 1000 if should_warn else None
             )
 
@@ -760,7 +758,7 @@ class MessageQueue:
     @contextmanager
     def acquire_read(
         self,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
         indefinite: bool = False,
     ):
         assert self._is_local_reader, "Only readers can acquire read"
@@ -820,7 +818,7 @@ class MessageQueue:
                         self._spin_condition.record_read()
                 break
 
-    def enqueue(self, obj, timeout: float | None = None):
+    def enqueue(self, obj, timeout: Optional[float] = None):
         """Write to message queue with optional timeout (in seconds)"""
         assert self._is_writer, "Only writers can enqueue"
         all_buffers: list[SizedBuffer] = [b""]
@@ -881,7 +879,7 @@ class MessageQueue:
 
     def dequeue(
         self,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
         indefinite: bool = False,
     ):
         """Read from message queue with optional timeout (in seconds)"""
@@ -907,7 +905,7 @@ class MessageQueue:
         return obj
 
     @staticmethod
-    def recv(socket: zmq.Socket, timeout: float | None) -> Any:
+    def recv(socket: zmq.Socket, timeout: Optional[float]) -> Any:
         # Ensure non-negative timeout passed to zmq poll.
         timeout_ms = None if timeout is None else max(0, int(timeout * 1000))
         if not socket.poll(timeout=timeout_ms):
@@ -975,7 +973,7 @@ class MessageQueue:
 
     @staticmethod
     def create_from_process_group(
-        pg: ProcessGroup | StatelessProcessGroup,
+        pg: Union[ProcessGroup, StatelessProcessGroup],
         max_chunk_bytes,
         max_chunks,
         writer_rank: int = 0,
@@ -992,7 +990,7 @@ class MessageQueue:
         broadcasts the handle from the writer to all readers.
 
         Args:
-            pg (ProcessGroup | StatelessProcessGroup): The torch distributed process
+            pg (Union[ProcessGroup, StatelessProcessGroup]): The torch distributed process
                 group.
             max_chunk_bytes (int): Maximum size in bytes for each chunk in the buffer.
             max_chunks (int): Maximum number of chunks in the buffer.

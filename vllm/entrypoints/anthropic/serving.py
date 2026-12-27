@@ -10,7 +10,7 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncGenerator
-from typing import Any
+from typing import Optional, Union, Any
 
 import jinja2
 from fastapi import Request
@@ -53,7 +53,7 @@ logger = logging.getLogger(__name__)
 
 
 def _build_anthropic_usage(
-    usage: UsageInfo | None,
+    usage: Optional[UsageInfo],
 ) -> AnthropicUsage:
     """Build an AnthropicUsage from UsageInfo.
 
@@ -105,13 +105,13 @@ class AnthropicServingMessages(OpenAIServingChat):
         response_role: str,
         *,
         online_renderer: "OnlineRenderer",
-        request_logger: RequestLogger | None,
-        chat_template: str | None,
+        request_logger: Optional[RequestLogger],
+        chat_template: Optional[str],
         chat_template_content_format: ChatTemplateContentFormatOption,
         return_tokens_as_token_ids: bool = False,
         reasoning_parser: str = "",
         enable_auto_tools: bool = False,
-        tool_parser: str | None = None,
+        tool_parser: Optional[str] = None,
         enable_prompt_tokens_details: bool = False,
         enable_force_include_usage: bool = False,
         default_chat_template_kwargs: dict[str, Any] | None = None,
@@ -140,7 +140,7 @@ class AnthropicServingMessages(OpenAIServingChat):
         self._merge_inline_system = self._detect_merge_inline_system(chat_template)
 
     @staticmethod
-    def _detect_merge_inline_system(chat_template: str | None) -> bool:
+    def _detect_merge_inline_system(chat_template: Optional[str]) -> bool:
         """Auto-detect whether the chat template requires system-first ordering.
 
         Renders a [system, user, system, user] conversation against the
@@ -192,7 +192,7 @@ class AnthropicServingMessages(OpenAIServingChat):
     @classmethod
     def to_chat_completion_request(
         cls,
-        anthropic_request: AnthropicMessagesRequest | AnthropicCountTokensRequest,
+        anthropic_request: Union[AnthropicMessagesRequest, AnthropicCountTokensRequest],
         *,
         merge_inline_system: bool = False,
     ) -> ChatCompletionRequest:
@@ -219,7 +219,7 @@ class AnthropicServingMessages(OpenAIServingChat):
     @classmethod
     def _convert_system_message(
         cls,
-        anthropic_request: AnthropicMessagesRequest | AnthropicCountTokensRequest,
+        anthropic_request: Union[AnthropicMessagesRequest, AnthropicCountTokensRequest],
         openai_messages: list[dict[str, Any]],
         *,
         merge_inline_system: bool = False,
@@ -255,7 +255,7 @@ class AnthropicServingMessages(OpenAIServingChat):
             openai_messages.append({"role": "system", "content": "".join(system_parts)})
 
     @classmethod
-    def _extract_system_text(cls, msg) -> str | None:
+    def _extract_system_text(cls, msg) -> Optional[str]:
         """Extract text from a system message, stripping billing headers."""
         if isinstance(msg.content, str):
             text = msg.content
@@ -465,7 +465,7 @@ class AnthropicServingMessages(OpenAIServingChat):
     @classmethod
     def _build_base_request(
         cls,
-        anthropic_request: AnthropicMessagesRequest | AnthropicCountTokensRequest,
+        anthropic_request: Union[AnthropicMessagesRequest, AnthropicCountTokensRequest],
         openai_messages: list[dict[str, Any]],
     ) -> ChatCompletionRequest:
         """Build base ChatCompletionRequest"""
@@ -496,12 +496,12 @@ class AnthropicServingMessages(OpenAIServingChat):
     def _handle_output_config(
         cls,
         req: ChatCompletionRequest,
-        anthropic_request: AnthropicMessagesRequest | AnthropicCountTokensRequest,
+        anthropic_request: Union[AnthropicMessagesRequest, AnthropicCountTokensRequest],
     ) -> None:
         """Handle output configuration such as output format and effort"""
         if isinstance(anthropic_request, AnthropicCountTokensRequest):
             return
-        output_config: AnthropicOutputConfig | None = anthropic_request.output_config
+        output_config: Optional[AnthropicOutputConfig] = anthropic_request.output_config
         if output_config and output_config.format and output_config.format.json_schema:
             req.response_format = ResponseFormat(
                 type=output_config.format.type,
@@ -517,7 +517,7 @@ class AnthropicServingMessages(OpenAIServingChat):
     def _handle_streaming_options(
         cls,
         req: ChatCompletionRequest,
-        anthropic_request: AnthropicMessagesRequest | AnthropicCountTokensRequest,
+        anthropic_request: Union[AnthropicMessagesRequest, AnthropicCountTokensRequest],
     ) -> None:
         """Handle streaming configuration"""
         if isinstance(anthropic_request, AnthropicCountTokensRequest):
@@ -531,7 +531,7 @@ class AnthropicServingMessages(OpenAIServingChat):
     @classmethod
     def _convert_tool_choice(
         cls,
-        anthropic_request: AnthropicMessagesRequest | AnthropicCountTokensRequest,
+        anthropic_request: Union[AnthropicMessagesRequest, AnthropicCountTokensRequest],
         req: ChatCompletionRequest,
     ) -> None:
         """Convert Anthropic tool_choice to OpenAI format"""
@@ -560,7 +560,7 @@ class AnthropicServingMessages(OpenAIServingChat):
     @classmethod
     def _convert_tools(
         cls,
-        anthropic_request: AnthropicMessagesRequest | AnthropicCountTokensRequest,
+        anthropic_request: Union[AnthropicMessagesRequest, AnthropicCountTokensRequest],
         req: ChatCompletionRequest,
     ) -> None:
         """Convert Anthropic tools to OpenAI format"""
@@ -591,8 +591,8 @@ class AnthropicServingMessages(OpenAIServingChat):
     async def create_messages(
         self,
         request: AnthropicMessagesRequest,
-        raw_request: Request | None = None,
-    ) -> AsyncGenerator[str, None] | AnthropicMessagesResponse | ErrorResponse:
+        raw_request: Optional[Request] = None,
+    ) -> AsyncGenerator[str, None] | Union[AnthropicMessagesResponse, ErrorResponse]:
         """
         Messages API similar to Anthropic's API.
 
@@ -688,11 +688,11 @@ class AnthropicServingMessages(OpenAIServingChat):
             class _ActiveBlockState:
                 def __init__(self) -> None:
                     self.content_block_index = 0
-                    self.block_type: str | None = None
-                    self.block_index: int | None = None
-                    self.block_signature: str | None = None
+                    self.block_type: Optional[str] = None
+                    self.block_index: Optional[int] = None
+                    self.block_signature: Optional[str] = None
                     self.signature_emitted: bool = False
-                    self.tool_use_id: str | None = None
+                    self.tool_use_id: Optional[str] = None
                     self.pending_content: list[str] = []
 
                 def reset(self) -> None:
@@ -723,7 +723,7 @@ class AnthropicServingMessages(OpenAIServingChat):
             finish_reason = None
             # Matched stop string, when generation stopped on one (a str);
             # int stop-token-id / None are not stop sequences.
-            stop_sequence: int | str | None = None
+            stop_sequence: Union[int, Optional][str] = None
             state = _ActiveBlockState()
             # Map from tool call index to tool_use_id
             tool_index_to_id: dict[int, str] = {}
@@ -1019,8 +1019,8 @@ class AnthropicServingMessages(OpenAIServingChat):
     async def count_tokens(
         self,
         request: AnthropicCountTokensRequest,
-        raw_request: Request | None = None,
-    ) -> AnthropicCountTokensResponse | ErrorResponse:
+        raw_request: Optional[Request] = None,
+    ) -> Union[AnthropicCountTokensResponse, ErrorResponse]:
         """Implements Anthropic's messages.count_tokens endpoint."""
         chat_req = self.to_chat_completion_request(
             request,

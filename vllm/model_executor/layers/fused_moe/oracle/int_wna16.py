@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import sys
 from enum import Enum
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 from compressed_tensors.quantization import (
@@ -126,11 +126,11 @@ def _get_priority_backends() -> list[WNA16MoEBackend]:
 def _backend_incompatibility_reason(
     backend: WNA16MoEBackend,
     moe_config: FusedMoEConfig,
-    quant_config: QuantizationConfig | QuantizationArgs,
+    quant_config: Union[QuantizationConfig, QuantizationArgs],
     may_have_zp: bool,
     may_have_bias: bool,
     allow_tile_padding: bool,
-) -> str | None:
+) -> Optional[str]:
     if backend == WNA16MoEBackend.FLASHINFER_TRTLLM and (may_have_zp or may_have_bias):
         return "zero points and bias are not supported"
 
@@ -202,7 +202,7 @@ def map_wna16_backend(runner_backend: MoEBackend) -> WNA16MoEBackend:
 def select_wna16_moe_backend(
     config: FusedMoEConfig,
     weight_key: QuantKey,
-    quant_config: QuantizationConfig | QuantizationArgs,
+    quant_config: Union[QuantizationConfig, QuantizationArgs],
     may_have_zp: bool,
     may_have_bias: bool,
     allow_tile_padding: bool = False,
@@ -230,7 +230,7 @@ def select_wna16_moe_backend(
     def _make_log_backend(backend: WNA16MoEBackend):
         return f"Using '{backend.value}' WNA16 MoE backend."
 
-    def _make_log_unsupported(backend: WNA16MoEBackend, reason: str | None) -> str:
+    def _make_log_unsupported(backend: WNA16MoEBackend, reason: Optional[str]) -> str:
         if reason:
             return (
                 f"WNA16 MoE backend '{backend.value}' does not support the "
@@ -244,11 +244,11 @@ def select_wna16_moe_backend(
     def _return_or_raise(
         backend: WNA16MoEBackend,
         config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
     ) -> tuple[WNA16MoEBackend, type[mk.FusedMoEExperts]]:
-        reason: str | None = None
+        reason: Optional[str] = None
         for k_cls in backend_to_kernel_cls(backend):
             supported, reason = k_cls.is_supported_config(
                 k_cls, config, weight_key, activation_key, activation_format
@@ -312,15 +312,15 @@ def make_wna16_moe_quant_config(
     w2_scale: torch.Tensor,
     group_size: int,
     num_bits: int,
-    w1_zp: torch.Tensor | None = None,
-    w2_zp: torch.Tensor | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
-    a1_gscale: torch.Tensor | None = None,
-    a2_gscale: torch.Tensor | None = None,
-    gemm1_clamp_limit: float | None = None,
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
+    w1_zp: torch.Optional[Tensor] = None,
+    w2_zp: torch.Optional[Tensor] = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
+    a1_gscale: torch.Optional[Tensor] = None,
+    a2_gscale: torch.Optional[Tensor] = None,
+    gemm1_clamp_limit: Optional[float] = None,
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
 ) -> FusedMoEQuantConfig:
     """Create the FusedMoEQuantConfig for 4 or 8-bit WNA16 MoE."""
     if num_bits == 4:
@@ -435,19 +435,19 @@ def _process_weights_flashinfer(
     w2_qweight: torch.Tensor,
     w13_scales: torch.Tensor,
     w2_scales: torch.Tensor,
-    w13_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w13_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
 ) -> tuple[
     torch.Tensor,  # w13_qweight
     torch.Tensor,  # w2_qweight
     torch.Tensor,  # w13_scales
     torch.Tensor,  # w2_scales
-    torch.Tensor | None,  # w13_qzeros
-    torch.Tensor | None,  # w2_qzeros
-    torch.Tensor | None,  # w13_input_global_scale
-    torch.Tensor | None,  # w2_input_global_scale
-    torch.Tensor | None,  # w13_bias
-    torch.Tensor | None,  # w2_bias
+    torch.Optional[Tensor],  # w13_qzeros
+    torch.Optional[Tensor],  # w2_qzeros
+    torch.Optional[Tensor],  # w13_input_global_scale
+    torch.Optional[Tensor],  # w2_input_global_scale
+    torch.Optional[Tensor],  # w13_bias
+    torch.Optional[Tensor],  # w2_bias
 ]:
     """Flashinfer (TRT-LLM MXINT4) weight post-processing.
 
@@ -511,7 +511,7 @@ def _pad_w13_bias(bias: torch.Tensor, n: int, padded_n: int) -> torch.Tensor:
 
 def _process_weights_marlin(
     layer: torch.nn.Module,
-    input_dtype: torch.dtype | None,
+    input_dtype: torch.Optional[dtype],
     num_bits: int,
     pack_factor: int,
     group_size: int,
@@ -519,21 +519,21 @@ def _process_weights_marlin(
     w2_qweight: torch.Tensor,
     w13_scales: torch.Tensor,
     w2_scales: torch.Tensor,
-    w13_qzeros: torch.Tensor | None = None,
-    w2_qzeros: torch.Tensor | None = None,
-    w13_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w13_qzeros: torch.Optional[Tensor] = None,
+    w2_qzeros: torch.Optional[Tensor] = None,
+    w13_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
 ) -> tuple[
     torch.Tensor,  # w13_qweight
     torch.Tensor,  # w2_qweight
     torch.Tensor,  # w13_scales
     torch.Tensor,  # w2_scales
-    torch.Tensor | None,  # w13_qzeros
-    torch.Tensor | None,  # w2_qzeros
-    torch.Tensor | None,  # w13_input_global_scale
-    torch.Tensor | None,  # w2_input_global_scale
-    torch.Tensor | None,  # w13_bias
-    torch.Tensor | None,  # w2_bias
+    torch.Optional[Tensor],  # w13_qzeros
+    torch.Optional[Tensor],  # w2_qzeros
+    torch.Optional[Tensor],  # w13_input_global_scale
+    torch.Optional[Tensor],  # w2_input_global_scale
+    torch.Optional[Tensor],  # w13_bias
+    torch.Optional[Tensor],  # w2_bias
 ]:
     """Standard Marlin weight post-processing shared by MARLIN and
     BATCHED_MARLIN backends.
@@ -551,10 +551,10 @@ def _process_weights_marlin(
     marlin_w2_qweight: torch.Tensor
     marlin_w13_scales: torch.Tensor
     marlin_w2_scales: torch.Tensor
-    w13_input_global_scale: torch.Tensor | None = None
-    w2_input_global_scale: torch.Tensor | None = None
-    w13_bias_out: torch.Tensor | None = None
-    w2_bias_out: torch.Tensor | None = None
+    w13_input_global_scale: torch.Optional[Tensor] = None
+    w2_input_global_scale: torch.Optional[Tensor] = None
+    w13_bias_out: torch.Optional[Tensor] = None
+    w2_bias_out: torch.Optional[Tensor] = None
 
     # --- FP8 weight / scale adjustment ---
     if input_dtype == torch.float8_e4m3fn:
@@ -673,26 +673,26 @@ def _process_awq_weights_marlin(
     weight_bits: int,
     pack_factor: int,
     group_size: int,
-    input_dtype: torch.dtype | None,
+    input_dtype: torch.Optional[dtype],
     w13_qweight: torch.Tensor,
     w2_qweight: torch.Tensor,
     w13_scales: torch.Tensor,
     w2_scales: torch.Tensor,
     w13_qzeros: torch.Tensor,
     w2_qzeros: torch.Tensor,
-    w13_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w13_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
 ) -> tuple[
     torch.Tensor,  # w13_qweight
     torch.Tensor,  # w2_qweight
     torch.Tensor,  # w13_scales
     torch.Tensor,  # w2_scales
-    torch.Tensor | None,  # w13_qzeros
-    torch.Tensor | None,  # w2_qzeros
-    torch.Tensor | None,  # w13_input_global_scale
-    torch.Tensor | None,  # w2_input_global_scale
-    torch.Tensor | None,  # w13_bias
-    torch.Tensor | None,  # w2_bias
+    torch.Optional[Tensor],  # w13_qzeros
+    torch.Optional[Tensor],  # w2_qzeros
+    torch.Optional[Tensor],  # w13_input_global_scale
+    torch.Optional[Tensor],  # w2_input_global_scale
+    torch.Optional[Tensor],  # w13_bias
+    torch.Optional[Tensor],  # w2_bias
 ]:
     """AWQ-specific Marlin weight post-processing.
 
@@ -700,10 +700,10 @@ def _process_awq_weights_marlin(
     AWQ-specific weight repacking and zero-point conversion before Marlin runs.
     """
     is_a_8bit = input_dtype is not None and input_dtype.itemsize == 1
-    w13_input_global_scale: torch.Tensor | None = None
-    w2_input_global_scale: torch.Tensor | None = None
-    w13_bias_out: torch.Tensor | None = None
-    w2_bias_out: torch.Tensor | None = None
+    w13_input_global_scale: torch.Optional[Tensor] = None
+    w2_input_global_scale: torch.Optional[Tensor] = None
+    w13_bias_out: torch.Optional[Tensor] = None
+    w2_bias_out: torch.Optional[Tensor] = None
 
     if input_dtype == torch.float8_e4m3fn:
         ops.marlin_int4_fp8_preprocess(
@@ -812,26 +812,26 @@ def _process_awq_weights_marlin(
 
 
 def _process_weights_cpu(
-    quant_config: QuantizationConfig | QuantizationArgs | None,
+    quant_config: Union[QuantizationConfig, Optional][QuantizationArgs],
     w13: torch.Tensor,
     w2: torch.Tensor,
     w13_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    w13_qzeros: torch.Tensor | None = None,
-    w2_qzeros: torch.Tensor | None = None,
-    w13_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w13_qzeros: torch.Optional[Tensor] = None,
+    w2_qzeros: torch.Optional[Tensor] = None,
+    w13_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
 ) -> tuple[
     torch.Tensor,  # w13_qweight
     torch.Tensor,  # w2_qweight
     torch.Tensor,  # w13_scales
     torch.Tensor,  # w2_scales
-    torch.Tensor | None,  # w13_qzeros
-    torch.Tensor | None,  # w2_qzeros
-    torch.Tensor | None,  # w13_input_global_scale
-    torch.Tensor | None,  # w2_input_global_scale
-    torch.Tensor | None,  # w13_bias
-    torch.Tensor | None,  # w2_bias
+    torch.Optional[Tensor],  # w13_qzeros
+    torch.Optional[Tensor],  # w2_qzeros
+    torch.Optional[Tensor],  # w13_input_global_scale
+    torch.Optional[Tensor],  # w2_input_global_scale
+    torch.Optional[Tensor],  # w13_bias
+    torch.Optional[Tensor],  # w2_bias
 ]:
     """CPU INT4 W4A16 weight post-processing."""
     from vllm.model_executor.layers.fused_moe.experts.cpu_moe import (
@@ -867,8 +867,8 @@ def _process_weights_cpu(
         )
 
     # Determine zero points for repacking.
-    w13_zeros: torch.Tensor | None = None
-    w2_zeros: torch.Tensor | None = None
+    w13_zeros: torch.Optional[Tensor] = None
+    w2_zeros: torch.Optional[Tensor] = None
     if w13_qzeros is not None:
         w13_zeros = (
             w13_qzeros.data.view(torch.int32)
@@ -919,15 +919,15 @@ def _process_weights_xpu(
     w2_qweight: torch.Tensor,
     w13_scales: torch.Tensor,
     w2_scales: torch.Tensor,
-    w13_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w13_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
 ) -> tuple[
     torch.Tensor,  # w13_qweight
     torch.Tensor,  # w2_qweight
     torch.Tensor,  # w13_scales
     torch.Tensor,  # w2_scales
-    torch.Tensor | None,  # w13_bias
-    torch.Tensor | None,  # w2_bias
+    torch.Optional[Tensor],  # w13_bias
+    torch.Optional[Tensor],  # w2_bias
 ]:
     """Repack GPTQ-format INT4 MoE weights into the layout
     `vllm_xpu_kernels.fused_moe_interface.xpu_fused_moe(is_int4=True)` expects:
@@ -947,7 +947,7 @@ def _process_weights_xpu(
     int4-packed bytes along the input dim. Each packed int32 holds 8 nibbles
     `(n7<<28)|(n6<<24)|...|(n1<<4)|n0` in ascending K order; on a
     little-endian host the int32→uint8 view exposes them as bytes
-    `[n1<<4|n0, n3<<4|n2, n5<<4|n4, n7<<4|n6]`, i.e. two nibbles per byte
+    `[n1<<Union[4, n0], n3<<Union[4, n2], n5<<Union[4, n4], n7<<Union[4, n6]]`, i.e. two nibbles per byte
     with the lower nibble = lower input-K index. xpu_fused_moe(is_int4=True)
     expects this convention; on a big-endian host the byte order reverses
     and the kernel would silently miscompute, so we hard-fail.
@@ -976,7 +976,7 @@ def _process_weights_xpu(
 
 
 def _humming_wna16_weight_schema(
-    quant_config: QuantizationConfig | QuantizationArgs | None,
+    quant_config: Union[QuantizationConfig, Optional][QuantizationArgs],
 ) -> dict[str, Any]:
     """Humming weight schema for a WNA16 checkpoint, derived from the quant
     config rather than the running kernel."""
@@ -1056,7 +1056,7 @@ class _MoeWNA16HummingWeightSchema:
         shape_n_stacks: list[int],
         shape_k_stacks: list[int],
         param_dtype: torch.dtype,
-        num_experts: int | None = None,
+        num_experts: Optional[int] = None,
     ) -> tuple[Any, dict[str, torch.Tensor]]:
         del shape_n_stacks, shape_k_stacks, num_experts
         from vllm.utils.humming import HummingWeightSchema, dtypes
@@ -1076,7 +1076,7 @@ class _MoeWNA16HummingWeightSchema:
 def _unpack_and_dequant_int4_gptq(
     w_int32: torch.Tensor,
     scale: torch.Tensor,
-    qzeros: torch.Tensor | None,
+    qzeros: torch.Optional[Tensor],
     transpose_output: bool,
     output_dtype: torch.dtype = torch.bfloat16,
 ) -> torch.Tensor:
@@ -1135,7 +1135,7 @@ def _unpack_and_dequant_int4_gptq(
 def _unpack_and_dequant_int4_awq(
     w_int32: torch.Tensor,
     scale: torch.Tensor,
-    qzeros: torch.Tensor | None,
+    qzeros: torch.Optional[Tensor],
     transpose_output: bool,
     output_dtype: torch.dtype = torch.bfloat16,
 ) -> torch.Tensor:
@@ -1207,8 +1207,8 @@ def _process_weights_emulation_gptq(
     w2: torch.Tensor,
     w13_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    w13_qzeros: torch.Tensor | None,
-    w2_qzeros: torch.Tensor | None,
+    w13_qzeros: torch.Optional[Tensor],
+    w2_qzeros: torch.Optional[Tensor],
 ) -> tuple:
     """Dequantize int4 weights to BF16 for the emulation backend.
 
@@ -1256,8 +1256,8 @@ def _process_weights_emulation_awq(
     w2: torch.Tensor,
     w13_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    w13_qzeros: torch.Tensor | None,
-    w2_qzeros: torch.Tensor | None,
+    w13_qzeros: torch.Optional[Tensor],
+    w2_qzeros: torch.Optional[Tensor],
 ) -> tuple:
     """Dequantize AWQ int4 weights to BF16 for the emulation backend.
 
@@ -1305,28 +1305,28 @@ def _process_weights_emulation_awq(
 def convert_to_wna16_moe_kernel_format(
     backend: WNA16MoEBackend,
     layer: torch.nn.Module,
-    quant_config: QuantizationConfig | QuantizationArgs | None,
-    input_dtype: torch.dtype | None,
+    quant_config: Union[QuantizationConfig, Optional][QuantizationArgs],
+    input_dtype: torch.Optional[dtype],
     w13: torch.Tensor,
     w2: torch.Tensor,
     w13_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    w13_qzeros: torch.Tensor | None = None,
-    w2_qzeros: torch.Tensor | None = None,
-    w13_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w13_qzeros: torch.Optional[Tensor] = None,
+    w2_qzeros: torch.Optional[Tensor] = None,
+    w13_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
 ) -> (
     tuple[
         torch.Tensor,  # w13_qweight
         torch.Tensor,  # w2_qweight
         torch.Tensor,  # w13_scales
         torch.Tensor,  # w2_scales
-        torch.Tensor | None,  # w13_qzeros
-        torch.Tensor | None,  # w2_qzeros
-        torch.Tensor | None,  # w13_input_global_scale
-        torch.Tensor | None,  # w2_input_global_scale
-        torch.Tensor | None,  # w13_bias
-        torch.Tensor | None,  # w2_bias
+        torch.Optional[Tensor],  # w13_qzeros
+        torch.Optional[Tensor],  # w2_qzeros
+        torch.Optional[Tensor],  # w13_input_global_scale
+        torch.Optional[Tensor],  # w2_input_global_scale
+        torch.Optional[Tensor],  # w13_bias
+        torch.Optional[Tensor],  # w2_bias
     ]
     | None
 ):

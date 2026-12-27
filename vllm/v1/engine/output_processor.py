@@ -5,7 +5,7 @@ import asyncio
 from collections import defaultdict, deque
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Optional, Union, Any, cast
 
 import numpy as np
 import torch
@@ -57,12 +57,12 @@ class RequestOutputCollector:
     def __init__(self, output_kind: RequestOutputKind, request_id: str):
         self.aggregate = output_kind == RequestOutputKind.DELTA
         self.request_id = request_id
-        self.output: RequestOutput | PoolingRequestOutput | Exception | None = None
+        self.output: Union[RequestOutput, PoolingRequestOutput] | Optional[Exception] = None
         self.ready = asyncio.Event()
 
-        self._input_stream_task: asyncio.Task | None = None
+        self._input_stream_task: asyncio.Optional[Task] = None
 
-    def put(self, output: RequestOutput | PoolingRequestOutput | Exception) -> None:
+    def put(self, output: Union[RequestOutput, PoolingRequestOutput] | Exception) -> None:
         """Non-blocking put operation."""
         if self.output is None or isinstance(output, Exception):
             self.output = output
@@ -78,7 +78,7 @@ class RequestOutputCollector:
         ):
             self.output = output
 
-    async def get(self) -> RequestOutput | PoolingRequestOutput:
+    async def get(self) -> Union[RequestOutput, PoolingRequestOutput]:
         """Get operation blocks on put event."""
         while (output := self.output) is None:
             await self.ready.wait()
@@ -88,7 +88,7 @@ class RequestOutputCollector:
             raise output
         return output
 
-    def get_nowait(self) -> RequestOutput | PoolingRequestOutput | None:
+    def get_nowait(self) -> Union[RequestOutput, Optional][PoolingRequestOutput]:
         """Non-blocking get operation."""
         output = self.output
         if output is not None:
@@ -111,7 +111,7 @@ class RequestOutputCollector:
 
 @dataclass
 class OutputProcessorOutput:
-    request_outputs: list[RequestOutput | PoolingRequestOutput]
+    request_outputs: list[Union[RequestOutput, PoolingRequestOutput]]
     reqs_to_abort: list[str]
 
 
@@ -123,7 +123,7 @@ class StreamingUpdate:
     when the current sub-request completes.
     """
 
-    prompt: str | None
+    prompt: Optional[str]
     prompt_token_ids: list[int] | None
     arrival_time: float
     final: bool = False
@@ -134,23 +134,23 @@ class RequestState:
         self,
         request_id: str,
         external_req_id: str,
-        parent_req: ParentRequest | None,
+        parent_req: Optional[ParentRequest],
         request_index: int,
-        lora_request: LoRARequest | None,
+        lora_request: Optional[LoRARequest],
         output_kind: RequestOutputKind,
-        prompt: str | None,
+        prompt: Optional[str],
         prompt_token_ids: list[int] | None,
-        prompt_embeds: torch.Tensor | None,
-        logprobs_processor: LogprobsProcessor | None,
-        detokenizer: IncrementalDetokenizer | None,
-        max_tokens_param: int | None,
+        prompt_embeds: torch.Optional[Tensor],
+        logprobs_processor: Optional[LogprobsProcessor],
+        detokenizer: Optional[IncrementalDetokenizer],
+        max_tokens_param: Optional[int],
         arrival_time: float,
-        queue: RequestOutputCollector | None,
+        queue: Optional[RequestOutputCollector],
         log_stats: bool,
         stream_interval: int,
-        top_p: float | None = None,
-        n: int | None = None,
-        temperature: float | None = None,
+        top_p: Optional[float] = None,
+        n: Optional[int] = None,
+        temperature: Optional[float] = None,
         stream_input: bool = False,
     ):
         self.request_id = request_id
@@ -178,7 +178,7 @@ class RequestState:
         self.num_cache_creation_tokens = 0
         # Per-sequence spec-decode accumulator; arrives once (on finish) via
         # EngineCoreOutput, then attached to this sequence's CompletionOutput.
-        self.spec_decode_metrics: RequestSpecDecodeMetrics | None = None
+        self.spec_decode_metrics: Optional[RequestSpecDecodeMetrics] = None
 
         self.stats = RequestStateStats(arrival_time=arrival_time) if log_stats else None
 
@@ -218,12 +218,12 @@ class RequestState:
     @classmethod
     def from_new_request(
         cls,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         request: EngineCoreRequest,
-        prompt: str | None,
-        parent_req: ParentRequest | None,
+        prompt: Optional[str],
+        parent_req: Optional[ParentRequest],
         request_index: int,
-        queue: RequestOutputCollector | None,
+        queue: Optional[RequestOutputCollector],
         log_stats: bool,
         stream_interval: int,
     ) -> "RequestState":
@@ -283,12 +283,12 @@ class RequestState:
     def make_request_output(
         self,
         new_token_ids: list[int],
-        pooling_output: torch.Tensor | None,
-        finish_reason: FinishReason | None,
-        stop_reason: int | str | None,
+        pooling_output: torch.Optional[Tensor],
+        finish_reason: Optional[FinishReason],
+        stop_reason: Union[int, Optional][str],
         kv_transfer_params: dict[str, Any] | None = None,
         ec_transfer_params: dict[str, Any] | None = None,
-    ) -> RequestOutput | PoolingRequestOutput | None:
+    ) -> Union[RequestOutput, Optional][PoolingRequestOutput]:
         finished = finish_reason is not None
         final_only = self.output_kind == RequestOutputKind.FINAL_ONLY
 
@@ -349,11 +349,11 @@ class RequestState:
     def _new_request_output(
         self,
         external_req_id: str,
-        outputs: list[CompletionOutput] | list[PoolingOutput],
+        outputs: Union[list[CompletionOutput], list[PoolingOutput]],
         finished: bool,
         kv_transfer_params: dict[str, Any] | None = None,
         ec_transfer_params: dict[str, Any] | None = None,
-    ) -> RequestOutput | PoolingRequestOutput:
+    ) -> Union[RequestOutput, PoolingRequestOutput]:
         # If prompt embeds were used, put placeholder prompt token ids
         prompt_token_ids = self.prompt_token_ids
         if prompt_token_ids is None and self.prompt_embeds is not None:
@@ -395,8 +395,8 @@ class RequestState:
     def _new_completion_output(
         self,
         token_ids: list[int],
-        finish_reason: FinishReason | None,
-        stop_reason: int | str | None,
+        finish_reason: Optional[FinishReason],
+        stop_reason: Union[int, Optional][str],
     ) -> CompletionOutput:
         assert self.detokenizer is not None
         assert self.logprobs_processor is not None
@@ -450,7 +450,7 @@ class OutputProcessor:
 
     def __init__(
         self,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         *,
         log_stats: bool,
         stream_interval: int = 1,
@@ -558,10 +558,10 @@ class OutputProcessor:
     def add_request(
         self,
         request: EngineCoreRequest,
-        prompt: str | None,
-        parent_req: ParentRequest | None = None,
+        prompt: Optional[str],
+        parent_req: Optional[ParentRequest] = None,
         request_index: int = 0,
-        queue: RequestOutputCollector | None = None,
+        queue: Optional[RequestOutputCollector] = None,
     ) -> None:
         request_id = request.request_id
         req_state = self.request_states.get(request_id)
@@ -587,7 +587,7 @@ class OutputProcessor:
         self.external_req_ids[req_state.external_req_id].append(request_id)
 
     def _update_streaming_request_state(
-        self, req_state: RequestState, request: EngineCoreRequest, prompt: str | None
+        self, req_state: RequestState, request: EngineCoreRequest, prompt: Optional[str]
     ) -> None:
         """Queue a streaming update instead of immediately applying it."""
         if not request.resumable:
@@ -622,8 +622,8 @@ class OutputProcessor:
     def process_outputs(
         self,
         engine_core_outputs: list[EngineCoreOutput],
-        engine_core_timestamp: float | None = None,
-        iteration_stats: IterationStats | None = None,
+        engine_core_timestamp: Optional[float] = None,
+        iteration_stats: Optional[IterationStats] = None,
     ) -> OutputProcessorOutput:
         """
         Process the EngineCoreOutputs:
@@ -647,7 +647,7 @@ class OutputProcessor:
         within the loop below.
         """
 
-        request_outputs: list[RequestOutput | PoolingRequestOutput] = []
+        request_outputs: list[Union[RequestOutput, PoolingRequestOutput]] = []
         reqs_to_abort: list[str] = []
         for engine_core_output in engine_core_outputs:
             req_id = engine_core_output.request_id
@@ -764,14 +764,14 @@ class OutputProcessor:
         if parent_req and not parent_req.child_requests:
             self.parent_requests.pop(parent_req.request_id, None)
 
-    def update_scheduler_stats(self, scheduler_stats: SchedulerStats | None):
+    def update_scheduler_stats(self, scheduler_stats: Optional[SchedulerStats]):
         self.lora_states.update_scheduler_stats(scheduler_stats)
 
     def do_tracing(
         self,
         engine_core_output: EngineCoreOutput,
         req_state: RequestState,
-        iteration_stats: IterationStats | None,
+        iteration_stats: Optional[IterationStats],
     ) -> None:
         assert req_state.stats is not None
         assert iteration_stats is not None
@@ -833,8 +833,8 @@ class OutputProcessor:
         self,
         req_state: RequestState,
         engine_core_output: EngineCoreOutput,
-        engine_core_timestamp: float | None,
-        iteration_stats: IterationStats | None,
+        engine_core_timestamp: Optional[float],
+        iteration_stats: Optional[IterationStats],
     ):
         if iteration_stats is None:
             return
@@ -853,8 +853,8 @@ class OutputProcessor:
     def _update_stats_from_finished(
         self,
         req_state: RequestState,
-        finish_reason: FinishReason | None,
-        iteration_stats: IterationStats | None,
+        finish_reason: Optional[FinishReason],
+        iteration_stats: Optional[IterationStats],
     ):
         if iteration_stats is None:
             return

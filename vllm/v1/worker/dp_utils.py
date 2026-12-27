@@ -109,7 +109,7 @@ def _synchronize_dp_ranks(
     should_attempt_ubatching: bool,
     cudagraph_mode: int,
     parallel_config: ParallelConfig,
-) -> tuple[bool, torch.Tensor | None, int]:
+) -> tuple[bool, torch.Optional[Tensor], int]:
     """
     1. Decides if each DP rank is going to microbatch. Either all ranks
     run with microbatching or none of them do.
@@ -176,10 +176,10 @@ def coordinate_batch_across_dp(
     num_tokens_unpadded: int,
     allow_microbatching: bool,
     parallel_config: ParallelConfig,
-    num_tokens_padded: int | None = None,
-    uniform_decode: bool | None = None,
+    num_tokens_padded: Optional[int] = None,
+    uniform_decode: Optional[bool] = None,
     cudagraph_mode: int = 0,
-) -> tuple[bool, torch.Tensor | None, int]:
+) -> tuple[bool, torch.Optional[Tensor], int]:
     """
     Coordinates amongst all DP ranks to determine if and how the full batch
     should be split into microbatches.

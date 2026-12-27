@@ -235,7 +235,7 @@ def _lora_shrink_fp8(
     num_active_loras: int,  # number of active LoRAs (unused here, for API compat)
     scaling: float,
     b_scale: list[torch.Tensor],  # LoRA weight scale per slice
-    a_scale: torch.Tensor | None = None,  # Activation scale - per-token or block-wise
+    a_scale: torch.Optional[Tensor] = None,  # Activation scale - per-token or block-wise
     group_k: int = 0,  # Block size for K in block-wise quantization (0 = tensor-wise)
     group_n: int = 0,  # Block size for N in block-wise quantization
     use_fp8_w8a8: bool = False,

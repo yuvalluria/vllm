@@ -7,7 +7,7 @@ computes MLA prefill attention by slicing the ragged (varlen) q/k/v tensors
 per request and evaluating dense attention in PyTorch.
 """
 
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -47,7 +47,7 @@ class CPUSDPAMLAPrefillBackend(MLAPrefillBackend):
         kv_cu_seq_lens: torch.Tensor,
         causal: bool,
         return_softmax_lse: bool,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         # q/k/v: [num_tokens, num_heads, head_dim] (ragged, concatenated).
         # q_cu_seq_lens/kv_cu_seq_lens: [num_reqs + 1] row offsets for each
         # request's query and key/value tokens.
@@ -93,9 +93,9 @@ class CPUSDPAMLAPrefillBackend(MLAPrefillBackend):
         k: torch.Tensor,
         v: torch.Tensor,
         return_softmax_lse: bool,
-        out: torch.Tensor | None = None,
-        output_scale: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        out: torch.Optional[Tensor] = None,
+        output_scale: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         assert output_scale is None, (
             "CPU MLA prefill backend does not support fused FP8 output"
         )
@@ -120,7 +120,7 @@ class CPUSDPAMLAPrefillBackend(MLAPrefillBackend):
         q: torch.Tensor,
         k: torch.Tensor,
         v: torch.Tensor,
-        out: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         assert out is None, "CPU MLA context prefill does not support in-place output"
         result = self._ragged_sdpa(

@@ -6,7 +6,7 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
-from typing import ClassVar, NamedTuple
+from typing import Optional, Union, ClassVar, NamedTuple
 
 import torch
 import torch._dynamo.decorators
@@ -150,7 +150,7 @@ class FlexAttentionBackend(AttentionBackend):
         return []
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(16)]
 
 
@@ -372,9 +372,9 @@ class FlexAttentionMetadata:
 
     use_cascade: bool
     common_prefix_len: int
-    cu_prefix_query_lens: torch.Tensor | None
-    prefix_kv_lens: torch.Tensor | None
-    suffix_kv_lens: torch.Tensor | None
+    cu_prefix_query_lens: torch.Optional[Tensor]
+    prefix_kv_lens: torch.Optional[Tensor]
+    suffix_kv_lens: torch.Optional[Tensor]
 
     # Block info
     total_cache_tokens: int
@@ -393,23 +393,23 @@ class FlexAttentionMetadata:
 
     # Flex Metadata
     num_blocks = 0
-    block_mask: BlockMask | None = None
-    score_mod: _score_mod_signature | None = None
+    block_mask: Optional[BlockMask] = None
+    score_mod: Optional[_score_mod_signature] = None
     logical_mask_mod: _mask_mod_signature = causal_mask_mod
     uses_paged_kv: bool = True
-    doc_ids: torch.Tensor | None = None
+    doc_ids: torch.Optional[Tensor] = None
     direct_build: bool = True
     q_block_size: int = 16
     kv_block_size: int = 16
-    transformed_score_mod: _score_mod_signature | None = None
-    sliding_window: int | None = None
+    transformed_score_mod: Optional[_score_mod_signature] = None
+    sliding_window: Optional[int] = None
     mm_prefix_range: dict[int, list[tuple[int, int]]] | None = None
-    block_sparsity_hint: BlockSparsityHint | None = None
+    block_sparsity_hint: Optional[BlockSparsityHint] = None
     # Reference Sliding Window Attention (R-SWA): per-request prefix length
     # (prompt/image tokens stay globally visible) plus a sliding window over
     # generated tokens. Both must be set to enable.
-    rswa_prefix_lens: torch.Tensor | None = None
-    rswa_window: int | None = None
+    rswa_prefix_lens: torch.Optional[Tensor] = None
+    rswa_window: Optional[int] = None
 
     @cached_property
     def logical_block_ids(self):
@@ -599,7 +599,7 @@ class FlexAttentionMetadata:
             prefix_len = prefix_lens[q_req]
             in_prefix = logical_kv_idx < prefix_len
             in_window = (logical_q_idx - logical_kv_idx) < window
-            return in_prefix | in_window
+            return Union[in_prefix, in_window]
 
         def final_mask_mod(
             b: torch.Tensor,
@@ -642,7 +642,7 @@ class FlexAttentionMetadata:
             mask_mod = and_masks(mask_mod, self.get_rswa_mask_mod())
         return mask_mod
 
-    def get_transformed_score_mod(self) -> _score_mod_signature | None:
+    def get_transformed_score_mod(self) -> Optional[_score_mod_signature]:
         """Creates the transformed score_mod function for FlexAttention.
 
         This function wraps the user's score_mod to handle physical-to-logical
@@ -917,8 +917,8 @@ class FlexAttentionMetadataBuilder(AttentionMetadataBuilder[FlexAttentionMetadat
         )
         # Persistent buffer for R-SWA per-request prefix lengths so the device
         # address stays stable across steps (required for CUDA graph replay).
-        self.rswa_window: int | None = self.model_config.rswa_window
-        self.persistent_rswa_prefix_lens: torch.Tensor | None = None
+        self.rswa_window: Optional[int] = self.model_config.rswa_window
+        self.persistent_rswa_prefix_lens: torch.Optional[Tensor] = None
         if self.rswa_window is not None:
             self.persistent_rswa_prefix_lens = torch.empty(
                 max_num_seqs, dtype=torch.int32, device=device
@@ -932,7 +932,7 @@ class FlexAttentionMetadataBuilder(AttentionMetadataBuilder[FlexAttentionMetadat
         self.persistent_kv_indices = None
         self.persistent_rswa_kv_indices = None
 
-        self.custom_logical_mask_mod: _mask_mod_signature | None = None
+        self.custom_logical_mask_mod: Optional[_mask_mod_signature] = None
         if self._uses_full_cudagraphs():
             layers = get_layers_from_vllm_config(
                 vllm_config, Attention, self.layer_names
@@ -993,7 +993,7 @@ class FlexAttentionMetadataBuilder(AttentionMetadataBuilder[FlexAttentionMetadat
             common_prefix_len=0, common_attn_metadata=common_attn_metadata
         )
 
-    def _maybe_get_custom_mask_mod(self, layers) -> _mask_mod_signature | None:
+    def _maybe_get_custom_mask_mod(self, layers) -> Optional[_mask_mod_signature]:
         mask_mods = {
             getattr(layer, "logical_mask_mod", None) for layer in layers.values()
         }
@@ -1168,12 +1168,12 @@ class FlexAttentionMetadataBuilder(AttentionMetadataBuilder[FlexAttentionMetadat
 
 
 class FlexAttentionImpl(AttentionImpl):
-    sliding_window: int | None
-    alibi_slopes: torch.Tensor | None
-    logits_soft_cap: float | None
+    sliding_window: Optional[int]
+    alibi_slopes: torch.Optional[Tensor]
+    logits_soft_cap: Optional[float]
     mm_prefix_range: dict[int, list[tuple[int, int]]] | None = None
-    logical_mask_mod: _mask_mod_signature | None = None
-    block_sparsity_hint: BlockSparsityHint | None = None
+    logical_mask_mod: Optional[_mask_mod_signature] = None
+    block_sparsity_hint: Optional[BlockSparsityHint] = None
 
     def __init__(
         self,
@@ -1182,13 +1182,13 @@ class FlexAttentionImpl(AttentionImpl):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None = None,
+        logits_soft_cap: Optional[float] = None,
         attn_type: AttentionType = AttentionType.DECODER,
-        kv_sharing_target_layer_name: str | None = None,
-        block_m: int | None = None,
-        block_n: int | None = None,
+        kv_sharing_target_layer_name: Optional[str] = None,
+        block_m: Optional[int] = None,
+        block_n: Optional[int] = None,
         **kwargs,
     ) -> None:
         self.num_heads = num_heads
@@ -1281,8 +1281,8 @@ class FlexAttentionImpl(AttentionImpl):
         kv_cache: torch.Tensor,
         attn_metadata: FlexAttentionMetadata,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Forward pass with FLexAttention.
 
@@ -1419,8 +1419,8 @@ class FlexAttentionImpl(AttentionImpl):
 
 def get_kernel_options(
     query, block_m, block_n, use_direct_build: bool
-) -> dict[str, int | bool]:
-    kernel_options: dict[str, int | bool] = {
+) -> dict[str, Union[int, bool]]:
+    kernel_options: dict[str, Union[int, bool]] = {
         "FORCE_USE_FLEX_ATTENTION": True,
     }
 

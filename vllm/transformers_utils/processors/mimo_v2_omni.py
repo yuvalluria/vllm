@@ -12,7 +12,7 @@ import math
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Optional, Union, Any, Literal
 
 import numpy as np
 import regex as re
@@ -50,33 +50,33 @@ _mean_std_cache: dict[str, tuple[torch.Tensor, torch.Tensor]] = {}
 
 @dataclass
 class ImageInput:
-    # PIL.Image | torch.Tensor (C,H,W)
+    # PIL.Union[Image, torch].Tensor (C,H,W)
     image: Any
-    max_pixels: int | None = None
-    min_pixels: int | None = None
+    max_pixels: Optional[int] = None
+    min_pixels: Optional[int] = None
 
 
 @dataclass
 class VideoInput:
     # tuple[frames_TCHW: torch.Tensor, timestamps_T: torch.Tensor]
     video: Any
-    min_pixels: int | None = None
-    max_pixels: int | None = None
-    total_max_pixels: int | None = None
-    fps: float | None = None
-    num_frames: int | None = None
-    max_frames: int | None = None
-    min_frames: int | None = None
-    do_include_last_frame: bool | None = False
-    start_time: float | None = None
-    end_time: float | None = None
+    min_pixels: Optional[int] = None
+    max_pixels: Optional[int] = None
+    total_max_pixels: Optional[int] = None
+    fps: Optional[float] = None
+    num_frames: Optional[int] = None
+    max_frames: Optional[int] = None
+    min_frames: Optional[int] = None
+    do_include_last_frame: Optional[bool] = False
+    start_time: Optional[float] = None
+    end_time: Optional[float] = None
     segment_type: Literal["individual", "partial"] = "individual"
 
 
 @dataclass
 class AudioInput:
     # tuple[waveform_1D, sr]
-    # | np.ndarray | torch.Tensor (T,n_vq)
+    # | np.Union[ndarray, torch].Tensor (T,n_vq)
     audio: Any
 
 
@@ -84,16 +84,16 @@ class AudioInput:
 class VideoAudioInput:
     video: Any  # same as VideoInput.video
     audio: Any  # same as AudioInput.audio
-    min_pixels: int | None = None
-    max_pixels: int | None = None
-    total_max_pixels: int | None = None
-    fps: float | None = None
-    num_frames: int | None = None
-    max_frames: int | None = None
-    min_frames: int | None = None
-    do_include_last_frame: bool | None = False
-    start_time: float | None = None
-    end_time: float | None = None
+    min_pixels: Optional[int] = None
+    max_pixels: Optional[int] = None
+    total_max_pixels: Optional[int] = None
+    fps: Optional[float] = None
+    num_frames: Optional[int] = None
+    max_frames: Optional[int] = None
+    min_frames: Optional[int] = None
+    do_include_last_frame: Optional[bool] = False
+    start_time: Optional[float] = None
+    end_time: Optional[float] = None
     segment_type: Literal["individual", "partial"] = "individual"
 
 
@@ -101,13 +101,13 @@ class VideoAudioInput:
 class Content:
     type: Literal["text", "image", "video", "audio", "video_audio"]
     content: Any
-    is_target: bool | None = None
+    is_target: Optional[bool] = None
 
 
 @dataclass
 class MiMoVLInputSample:
     input_ids: torch.Tensor
-    labels: torch.Tensor | None
+    labels: torch.Optional[Tensor]
     pixel_values: list[torch.Tensor]
     pixel_values_videos: list[torch.Tensor]
     image_thw_grids: list[torch.Tensor]
@@ -119,8 +119,8 @@ class MiMoVLInputSample:
     va_audio_inputs: list[torch.Tensor] = field(default_factory=list)
     video_audio_n_segs: list[int] = field(default_factory=list)
     video_audio_seg_lens: list[int] = field(default_factory=list)
-    position_ids: torch.Tensor | None = None
-    rope_deltas: torch.Tensor | None = None
+    position_ids: torch.Optional[Tensor] = None
+    rope_deltas: torch.Optional[Tensor] = None
     extra: dict = field(default_factory=dict)
 
 
@@ -171,7 +171,7 @@ def _transform_batch(
     factor: int,
     min_px: int,
     max_px: int,
-    device: torch.device | None = None,
+    device: torch.Optional[device] = None,
 ) -> tuple[torch.Tensor, int, int]:
     if device is not None:
         frames = frames.to(device)
@@ -188,7 +188,7 @@ def _transform_single(
     factor: int,
     min_px: int,
     max_px: int,
-    device: torch.device | None = None,
+    device: torch.Optional[device] = None,
 ) -> tuple[torch.Tensor, int, int]:
     if isinstance(img, torch.Tensor):
         t = img.float()
@@ -241,35 +241,35 @@ class MiMoVLProcessor:
         audio_hop_length: int = 240,
         audio_window_size: int = 960,
         audio_fmin: float = 0.0,
-        audio_fmax: float | None = None,
+        audio_fmax: Optional[float] = None,
         audio_n_mels: int = 128,
         audio_segment_size: int = 6000,
         audio_channels: int = 8,
         audio_group_size: int = 4,
         audio_input_id_per_second: float = 25.0,
         audio_zeroemb_idx: int = 4096,
-        image_min_pixels: int | None = None,
-        image_max_pixels: int | None = None,
-        video_min_pixels: int | None = None,
-        video_max_pixels: int | None = None,
-        video_total_max_pixels: int | None = None,
-        fps: float | None = None,
-        num_frames: int | None = None,
-        max_frames: int | None = None,
-        min_frames: int | None = None,
-        image_token_id: int | None = None,
-        video_token_id: int | None = None,
-        audio_token_id: int | None = None,
-        vision_start_token_id: int | None = None,
-        vision_end_token_id: int | None = None,
-        audio_start_token_id: int | None = None,
-        audio_end_token_id: int | None = None,
-        video_start_token_id: int | None = None,
-        video_end_token_id: int | None = None,
-        pad_token_id: int | None = None,
+        image_min_pixels: Optional[int] = None,
+        image_max_pixels: Optional[int] = None,
+        video_min_pixels: Optional[int] = None,
+        video_max_pixels: Optional[int] = None,
+        video_total_max_pixels: Optional[int] = None,
+        fps: Optional[float] = None,
+        num_frames: Optional[int] = None,
+        max_frames: Optional[int] = None,
+        min_frames: Optional[int] = None,
+        image_token_id: Optional[int] = None,
+        video_token_id: Optional[int] = None,
+        audio_token_id: Optional[int] = None,
+        vision_start_token_id: Optional[int] = None,
+        vision_end_token_id: Optional[int] = None,
+        audio_start_token_id: Optional[int] = None,
+        audio_end_token_id: Optional[int] = None,
+        video_start_token_id: Optional[int] = None,
+        video_end_token_id: Optional[int] = None,
+        pad_token_id: Optional[int] = None,
         rope_type: str = "rope",
         video_process_num_threads: int = 16,
-        device: Any | None = None,
+        device: Optional[Any] = None,
         **kwargs: Any,
     ) -> None:
         self.tokenizer = tokenizer
@@ -331,7 +331,7 @@ class MiMoVLProcessor:
             power=1.0,
             center=True,
         )
-        self._mel_spectrogram: Any | None = None
+        self._mel_spectrogram: Optional[Any] = None
         self._resamplers: OrderedDict = OrderedDict()
         self._resamplers_max = 16
 
@@ -868,13 +868,13 @@ class MiMoOmniProcessor(ProcessorMixin):
         merge_size: int = 2,
         temporal_patch_size: int = 2,
         temporal_compression_ratio: int = 1,
-        image_min_pixels: int | None = None,
-        image_max_pixels: int | None = None,
-        video_min_pixels: int | None = None,
-        video_max_pixels: int | None = None,
-        video_total_max_pixels: int | None = None,
+        image_min_pixels: Optional[int] = None,
+        image_max_pixels: Optional[int] = None,
+        video_min_pixels: Optional[int] = None,
+        video_max_pixels: Optional[int] = None,
+        video_total_max_pixels: Optional[int] = None,
         fps: float = 2.0,
-        num_frames: int | None = None,
+        num_frames: Optional[int] = None,
         max_frames: int = 256,
         min_frames: int = 8,
         video_audio_interleave_length: int = 0,
@@ -883,7 +883,7 @@ class MiMoOmniProcessor(ProcessorMixin):
         audio_hop_length: int = 240,
         audio_window_size: int = 960,
         audio_fmin: float = 0.0,
-        audio_fmax: float | None = None,
+        audio_fmax: Optional[float] = None,
         audio_n_mels: int = 128,
         audio_segment_size: int = 6000,
         audio_kernel_size: int = 3,
@@ -893,15 +893,15 @@ class MiMoOmniProcessor(ProcessorMixin):
         audio_group_size: int = 4,
         audio_input_id_per_second: float = 25.0,
         audio_zeroemb_idx: int = 4096,
-        image_token_id: int | None = None,
-        video_token_id: int | None = None,
-        audio_token_id: int | None = None,
-        vision_start_token_id: int | None = None,
-        vision_end_token_id: int | None = None,
-        audio_start_token_id: int | None = None,
-        audio_end_token_id: int | None = None,
-        video_start_token_id: int | None = None,
-        video_end_token_id: int | None = None,
+        image_token_id: Optional[int] = None,
+        video_token_id: Optional[int] = None,
+        audio_token_id: Optional[int] = None,
+        vision_start_token_id: Optional[int] = None,
+        vision_end_token_id: Optional[int] = None,
+        audio_start_token_id: Optional[int] = None,
+        audio_end_token_id: Optional[int] = None,
+        video_start_token_id: Optional[int] = None,
+        video_end_token_id: Optional[int] = None,
         rope_type: str = "rope",
     ) -> None:
         self.tokenizer = tokenizer
@@ -971,7 +971,7 @@ class MiMoOmniProcessor(ProcessorMixin):
 
         pc: dict = getattr(hf_config, "processor_config", {}) or {}
         ac = getattr(hf_config, "audio_config", None)
-        audio_sr: int | None = pc.get("audio_sampling_rate")
+        audio_sr: Optional[int] = pc.get("audio_sampling_rate")
         if audio_sr is None and ac is not None:
             if isinstance(ac, dict):
                 audio_sr = ac.get("sampling_rate") or ac.get("sample_rate")
@@ -1051,12 +1051,12 @@ class MiMoOmniProcessor(ProcessorMixin):
 
     def __call__(
         self,
-        text: str | list[str] | None = None,
+        text: Union[str, list][str] | None = None,
         images: Any = None,
         videos: Any = None,
         audio: Any = None,
         video_audio: Any = None,
-        return_tensors: str | TensorType | None = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs: Any,
     ) -> BatchFeature:
         """Process multimodal inputs into model-ready tensors.

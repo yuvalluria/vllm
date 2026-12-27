@@ -8,7 +8,7 @@ INT32-packed UE8M0 on SM100) so fp8_einsum skips transform_sf_into_required_layo
 """
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -206,10 +206,10 @@ class FusedInvRopeFP8QuantKernel(
         nope_dim: int,
         rope_dim: int,
         quant_group_size: int,
-        runtime_fp8_max: float | None = None,
-        runtime_chunks_per_head: int | None = None,
-        runtime_nope_dim: int | None = None,
-        runtime_half_rope: int | None = None,
+        runtime_fp8_max: Optional[float] = None,
+        runtime_chunks_per_head: Optional[int] = None,
+        runtime_nope_dim: Optional[int] = None,
+        runtime_half_rope: Optional[int] = None,
         **compile_key_fields: bool,
     ) -> CompileKey:
         fp8_max = (

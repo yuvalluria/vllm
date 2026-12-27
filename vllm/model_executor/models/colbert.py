@@ -54,8 +54,8 @@ class ColBERTMixin(nn.Module, SupportsLateInteraction):
     """
 
     # Set during _init_colbert_components
-    colbert_dim: int | None
-    colbert_linear: nn.Linear | None
+    colbert_dim: Optional[int]
+    colbert_linear: nn.Optional[Linear]
     hidden_size: int
     head_dtype: torch.dtype
 
@@ -64,7 +64,7 @@ class ColBERTMixin(nn.Module, SupportsLateInteraction):
     def _init_colbert_components(
         self,
         hidden_size: int,
-        colbert_dim: int | None,
+        colbert_dim: Optional[int],
         head_dtype: torch.dtype,
     ) -> None:
         """Initialise ColBERT projection layer.
@@ -113,7 +113,7 @@ class ColBERTMixin(nn.Module, SupportsLateInteraction):
     # --------------------------------------------------------- config helper
 
     @classmethod
-    def get_colbert_dim_from_config(cls, hf_config) -> int | None:
+    def get_colbert_dim_from_config(cls, hf_config) -> Optional[int]:
         """Extract ColBERT dimension from a HuggingFace config.
 
         Checks ``colbert_dim``, ``dim`` and ``projection_dim`` in that order.
@@ -223,7 +223,7 @@ class ColBERTModel(ColBERTMixin, BertEmbeddingModel):
         mapper = WeightsMapper(orig_to_new_prefix={"bert.": "model."})
         loader = AutoWeightsLoader(self)
         loaded = loader.load_weights(other_weights, mapper=mapper)
-        return loaded | colbert_loaded
+        return Union[loaded, colbert_loaded]
 
 
 # -----------------------------------------------------------------------
@@ -272,7 +272,7 @@ class ColBERTModernBertModel(ColBERTMixin, nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         intermediate_tensors=None,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model(
             input_ids=input_ids,
@@ -346,7 +346,7 @@ class ColBERTJinaRobertaModel(ColBERTMixin, nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         intermediate_tensors=None,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model(
             input_ids=input_ids,
@@ -365,7 +365,7 @@ class ColBERTJinaRobertaModel(ColBERTMixin, nn.Module):
 
         loader = AutoWeightsLoader(self)
         loaded = loader.load_weights(other_weights, mapper=mapper)
-        return loaded | colbert_loaded
+        return Union[loaded, colbert_loaded]
 
 
 # -----------------------------------------------------------------------
@@ -430,7 +430,7 @@ class ColBERTLfm2Model(ColBERTMixin, nn.Module, HasInnerState, IsHybrid):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         intermediate_tensors=None,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model(
             input_ids=input_ids,

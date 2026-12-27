@@ -26,7 +26,7 @@
 import math
 from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from functools import partial
-from typing import Annotated, Any, Literal
+from typing import Optional, Union, Annotated, Any, Literal
 
 import numpy as np
 import torch
@@ -126,7 +126,7 @@ class Ernie4_5_VisionAttention(nn.Module):
         embed_dim: int,
         num_heads: int,
         projection_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -201,7 +201,7 @@ class Ernie4_5_VisionAttention(nn.Module):
         x: torch.Tensor,
         cu_seqlens: torch.Tensor,
         rotary_pos_emb: torch.Tensor,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
     ) -> torch.Tensor:
         # [s, b, c] --> [s, b, head * 3 * head_dim]
         x, _ = self.qkv(x)
@@ -238,7 +238,7 @@ class Ernie4_5_VisionMLP(nn.Module):
         in_features: int,
         hidden_features: int,
         act_layer: type[nn.Module] = QuickGELU,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -271,7 +271,7 @@ class Ernie4_5_VisionBlock(nn.Module):
         mlp_ratio: float,
         act_layer: type[nn.Module] = QuickGELU,
         norm_layer: Callable[[int], nn.Module] | None = None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -303,7 +303,7 @@ class Ernie4_5_VisionBlock(nn.Module):
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
         rotary_pos_emb: torch.Tensor,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
     ) -> torch.Tensor:
         hidden_states = hidden_states + self.attn(
             self.norm1(hidden_states),
@@ -364,7 +364,7 @@ class Ernie4_5_VisionTransformer(nn.Module):
         self,
         vision_config,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -457,7 +457,7 @@ class Ernie4_5_VisionTransformer(nn.Module):
         rotary_pos_emb = rotary_pos_emb_full[pos_ids].flatten(1)
         return rotary_pos_emb
 
-    def compute_attn_mask_seqlen(self, cu_seqlens: torch.Tensor) -> torch.Tensor | None:
+    def compute_attn_mask_seqlen(self, cu_seqlens: torch.Tensor) -> torch.Optional[Tensor]:
         max_seqlen = None
         if self.attn_backend in {
             AttentionBackendEnum.FLASH_ATTN,
@@ -469,12 +469,12 @@ class Ernie4_5_VisionTransformer(nn.Module):
 
     def prepare_encoder_metadata(
         self,
-        grid_thw: torch.Tensor | list[list[int]],
+        grid_thw: torch.Union[Tensor, list][list[int]],
         *,
         num_pad: int = 0,
-        max_batch_size: int | None = None,
-        max_seqlen_override: int | None = None,
-        device: torch.device | None = None,
+        max_batch_size: Optional[int] = None,
+        max_seqlen_override: Optional[int] = None,
+        device: torch.Optional[device] = None,
     ) -> dict[str, torch.Tensor]:
         """Compute encoder metadata outside the CUDA graph.
 
@@ -549,7 +549,7 @@ class Ernie4_5_VisionTransformer(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        grid_thw: torch.Tensor | None = None,
+        grid_thw: torch.Optional[Tensor] = None,
         num_pad: int = 0,
         *,
         encoder_metadata: dict[str, torch.Tensor] | None = None,
@@ -637,15 +637,15 @@ Ernie4_5_VLVideoInputs = Ernie4_5_VLVideoPixelInputs
 # === Vision Processor === #
 
 
-def round_by_factor(number: int | float, factor: int) -> int:
+def round_by_factor(number: Union[int, float], factor: int) -> int:
     return round(number / factor) * factor
 
 
-def ceil_by_factor(number: int | float, factor: int) -> int:
+def ceil_by_factor(number: Union[int, float], factor: int) -> int:
     return math.ceil(number / factor) * factor
 
 
-def floor_by_factor(number: int | float, factor: int) -> int:
+def floor_by_factor(number: Union[int, float], factor: int) -> int:
     return math.floor(number / factor) * factor
 
 
@@ -892,7 +892,7 @@ class Ernie4_5_VLProcessingInfo(BaseProcessingInfo):
             expected_hidden_size=self._get_expected_hidden_size(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": None}
 
     def get_mm_max_tokens_per_item(
@@ -933,7 +933,7 @@ class Ernie4_5_VLProcessingInfo(BaseProcessingInfo):
         mm_kwargs = self.ctx.get_merged_mm_kwargs(mm_kwargs)
         size = image_processor.size
         if override_size := mm_kwargs.get("size"):
-            size = size | override_size
+            size = Union[size, override_size]
         if (override_min_pixels := mm_kwargs.get("min_pixels")) is not None:
             size = size | {min_pixels_key: override_min_pixels}
         if (override_max_pixels := mm_kwargs.get("max_pixels")) is not None:
@@ -1321,7 +1321,7 @@ class Ernie4_5_VLDummyInputsBuilder(BaseDummyInputsBuilder[Ernie4_5_VLProcessing
         height: int,
         num_frames: int,
         num_videos: int,
-        overrides: VideoDummyOptions | None = None,
+        overrides: Optional[VideoDummyOptions] = None,
     ):
         # ernie4.5-vl requires at least 2 frames
         num_frames = max(num_frames, 2)
@@ -1399,7 +1399,7 @@ class Ernie4_5_VLMoeForConditionalGeneration(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|IMAGE_START|><|image@placeholder|><|IMAGE_END|>"
         if modality.startswith("video"):
@@ -1468,7 +1468,7 @@ class Ernie4_5_VLMoeForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def _vision_forward(
@@ -1576,7 +1576,7 @@ class Ernie4_5_VLMoeForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Ernie4_5_VLImageInputs | None:
+    ) -> Optional[Ernie4_5_VLImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
 
@@ -1591,7 +1591,7 @@ class Ernie4_5_VLMoeForConditionalGeneration(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> Ernie4_5_VLVideoInputs | None:
+    ) -> Optional[Ernie4_5_VLVideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)
 
@@ -1820,7 +1820,7 @@ class Ernie4_5_VLMoeForConditionalGeneration(
 
     def _parse_and_validate_multimodal_inputs(self, **kwargs: object) -> dict:
         modalities: dict[
-            str, Ernie4_5_VLImageInputs | Ernie4_5_VLVideoInputs | None
+            str, Union[Ernie4_5_VLImageInputs, Optional][Ernie4_5_VLVideoInputs]
         ] = {}
 
         # Preserve the order of modalities if there are multiple of them
@@ -1839,7 +1839,7 @@ class Ernie4_5_VLMoeForConditionalGeneration(
 
         return modalities
 
-    def embed_multimodal(self, **kwargs: object) -> MultiModalEmbeddings | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[MultiModalEmbeddings]:
         modalities = self._parse_and_validate_multimodal_inputs(**kwargs)
         if not modalities:
             return None
@@ -1865,9 +1865,9 @@ class Ernie4_5_VLMoeForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if multimodal_embeddings is not None and len(multimodal_embeddings) > 0:
             self._set_visual_token_mask(input_ids)
@@ -1884,10 +1884,10 @@ class Ernie4_5_VLMoeForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
     ):
         forward_kwargs = {

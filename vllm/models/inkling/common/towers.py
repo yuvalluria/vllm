@@ -10,7 +10,7 @@ Both use vLLM's standard ``RMSNorm`` (CPU-friendly, with a native fallback).
 from __future__ import annotations
 
 from itertools import combinations
-from typing import cast
+from typing import Optional, cast
 
 import numpy as np
 import torch
@@ -175,7 +175,7 @@ class HMLPPatchEncoder(nn.Module):
                 )
                 self.layers[f"norm_{i}"] = RMSNorm(end_scale[3])
 
-        self.final_norm: RMSNorm | None = None
+        self.final_norm: Optional[RMSNorm] = None
         if self.use_vision_norm:
             assert self.decoder_dmodel is not None
             self.final_norm = RMSNorm(self.decoder_dmodel)
@@ -282,7 +282,7 @@ class InklingAudio(nn.Module):
         self.encoder = nn.Embedding(
             config.n_mel_bins * config.mel_vocab_size, config.decoder_dmodel
         )
-        self.final_norm: RMSNorm | None = None
+        self.final_norm: Optional[RMSNorm] = None
         if self.use_audio_norm:
             assert config.decoder_dmodel is not None
             self.final_norm = RMSNorm(config.decoder_dmodel, eps=1e-6)

@@ -19,7 +19,7 @@ Processor class for MiniCPMO.
 """
 
 import math
-from typing import Literal, TypeAlias
+from typing import Optional, Union, Literal, TypeAlias
 
 import numpy as np
 import regex
@@ -74,17 +74,17 @@ class MiniCPMOProcessor(ProcessorMixin):
 
     def __call__(
         self,
-        text: TextInput | PreTokenizedInput | list[TextInput] | list[PreTokenizedInput],
+        text: Union[TextInput, PreTokenizedInput] | Union[list[TextInput], list[PreTokenizedInput]],
         images: ImageInput = None,
-        audios: np.ndarray | list[np.ndarray] | list[list[np.ndarray]] = None,
-        audio_parts: list | None = None,
-        max_length: int | None = None,
-        do_pad: bool | None = True,
-        max_slice_nums: int | None = None,
+        audios: np.Union[ndarray, Union][list[np.ndarray], list[list[np.ndarray]]] = None,
+        audio_parts: Optional[list] = None,
+        max_length: Optional[int] = None,
+        do_pad: Optional[bool] = True,
+        max_slice_nums: Optional[int] = None,
         use_image_id: bool = True,
         chunk_input: bool = False,
-        return_tensors: str | TensorType | None = TensorType.PYTORCH,
-        sampling_rate: int | None = 16000,
+        return_tensors: Union[str, Optional][TensorType] = TensorType.PYTORCH,
+        sampling_rate: Optional[int] = 16000,
         **kwargs,
     ) -> MiniCPMOBatchFeature:
         if images is not None:
@@ -151,11 +151,11 @@ class MiniCPMOProcessor(ProcessorMixin):
 
     def audio_feature_extract(
         self,
-        audios: np.ndarray | list[np.ndarray] | list[list[np.ndarray]],
-        audio_parts: list | None = None,
-        chunk_input: bool | None = False,
-        sampling_rate: int | None = None,
-        chunk_length: int | None = 1,
+        audios: np.Union[ndarray, Union][list[np.ndarray], list[list[np.ndarray]]],
+        audio_parts: Optional[list] = None,
+        chunk_input: Optional[bool] = False,
+        sampling_rate: Optional[int] = None,
+        chunk_length: Optional[int] = 1,
         **kwargs,
     ):
         if isinstance(audios, np.ndarray):
@@ -293,7 +293,7 @@ class MiniCPMOProcessor(ProcessorMixin):
             result = result[:-1]
         return self.tokenizer.decode(result, *args[1:], **kwargs).strip()
 
-    def _convert(self, input_str, max_inp_length: int | None = None, **kwargs):
+    def _convert(self, input_str, max_inp_length: Optional[int] = None, **kwargs):
         input_ids = self.tokenizer.encode(input_str, **kwargs)
         if max_inp_length is not None:
             input_ids = input_ids[:max_inp_length]
@@ -344,7 +344,7 @@ class MiniCPMOProcessor(ProcessorMixin):
         self,
         images,
         audio_phs,
-        texts: str | list[str],
+        texts: Union[str, list][str],
         truncation=None,
         max_length=None,
         max_slice_nums=None,

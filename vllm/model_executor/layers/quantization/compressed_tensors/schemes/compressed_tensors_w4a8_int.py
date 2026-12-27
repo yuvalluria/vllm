@@ -36,7 +36,7 @@ class CompressedTensorsW4A8Int(CompressedTensorsScheme):
         self,
         strategy: str,
         num_bits: int,
-        group_size: int | None = None,
+        group_size: Optional[int] = None,
         is_static_input_scheme: bool = False,
         input_symmetric: bool = True,
     ):
@@ -145,6 +145,6 @@ class CompressedTensorsW4A8Int(CompressedTensorsScheme):
         self.kernel.process_weights_after_loading(layer)
 
     def apply_weights(
-        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Tensor | None
+        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Optional[Tensor]
     ) -> torch.Tensor:
         return self.kernel.apply_weights(layer, x, bias)

@@ -88,7 +88,7 @@ class MiniMaxVLAttention(nn.Module):
         self,
         embed_dim: int,
         num_heads: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -183,7 +183,7 @@ class MiniMaxVLAttention(nn.Module):
         rotary_sin: torch.Tensor,
         max_seqlen: torch.Tensor,
         rotary_segment_lengths: list[int] | None = None,
-        sequence_lengths: torch.Tensor | None = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # x: (N, 1, embed_dim)  [seq=N, batch=1, chan=embed_dim]
         x_qkv, _ = self.qkv_proj(x)  # (N, 1, 3 * heads_per_part * head_dim)
@@ -232,7 +232,7 @@ class MiniMaxVLEncoderLayer(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -272,7 +272,7 @@ class MiniMaxVLEncoderLayer(nn.Module):
         rotary_sin: torch.Tensor,
         max_seqlen: torch.Tensor,
         rotary_segment_lengths: list[int] | None = None,
-        sequence_lengths: torch.Tensor | None = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # x: (N, 1, hidden_size)
         x = x + self.self_attn(
@@ -295,8 +295,8 @@ class MiniMaxVLEncoder(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        num_hidden_layers_override: int | None = None,
-        quant_config: QuantizationConfig | None = None,
+        num_hidden_layers_override: Optional[int] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -324,7 +324,7 @@ class MiniMaxVLEncoder(nn.Module):
         rotary_sin: torch.Tensor,
         max_seqlen: torch.Tensor,
         rotary_segment_lengths: list[int] | None = None,
-        sequence_lengths: torch.Tensor | None = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         for layer in self.layers:
             x = layer(
@@ -349,16 +349,16 @@ class MiniMaxVLVisionTransformer(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        num_hidden_layers_override: int | None = None,
-        require_post_norm: bool | None = None,
-        quant_config: QuantizationConfig | None = None,
+        num_hidden_layers_override: Optional[int] = None,
+        require_post_norm: Optional[bool] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
         compression = config.img_token_compression_config
         self.spatial_merge_size: int = compression.get("spatial_merge_size", 2)
         self.temporal_patch_size: int = compression.get("temporal_patch_size", 2)
-        self.vision_segment_max_frames: int | None = getattr(
+        self.vision_segment_max_frames: Optional[int] = getattr(
             config, "vision_segment_max_frames", None
         )
         self.use_data_parallel = is_vit_use_data_parallel()
@@ -596,10 +596,10 @@ class MiniMaxVLMultiModalProjector(nn.Module):
         self,
         vision_hidden_size: int,
         text_hidden_size: int,
-        projector_hidden_size: int | None,
+        projector_hidden_size: Optional[int],
         multimodal_projector_bias: bool,
         projector_hidden_act: str = "gelu",
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -635,10 +635,10 @@ class MiniMaxVLPatchMerger(nn.Module):
         self,
         spatial_merge_size: int,
         text_hidden_size: int,
-        projector_hidden_size: int | None,
+        projector_hidden_size: Optional[int],
         patch_merge_bias: bool,
         projector_hidden_act: str = "gelu",
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -680,8 +680,8 @@ class MiniMaxVLVisionModel(nn.Module):
         self,
         config: PretrainedConfig,
         text_hidden_size: int,
-        projector_hidden_size: int | None = None,
-        quant_config: QuantizationConfig | None = None,
+        projector_hidden_size: Optional[int] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()

@@ -14,7 +14,7 @@ from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from copy import deepcopy
 from functools import partial
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 import torch.fx as fx
@@ -58,7 +58,7 @@ logger = init_logger(__name__)
 
 def make_copy_and_call(
     sym_tensor_indices: list[int],
-    input_buffers: list[torch.Tensor | None],
+    input_buffers: list[torch.Optional[Tensor]],
     callable_fn: Callable[..., Any],
 ) -> Callable[..., Any]:
     """Create a wrapper that copies inputs to static buffers before calling.
@@ -449,7 +449,7 @@ def _merge_empty_only_subgraphs(
         nodes_by_subgraph_id[subgraph_id].append(node)
 
     splitting_subgraphs = set(split_op_graphs)
-    prev_non_splitting_subgraph_id: int | None = None
+    prev_non_splitting_subgraph_id: Optional[int] = None
 
     max_subgraph_id = max(node_to_subgraph_id.values(), default=-1)
     for subgraph_id in range(max_subgraph_id + 1):
@@ -502,7 +502,7 @@ def _decompose_size_nodes(graph: fx.GraphModule) -> None:
         )
 
         # Build per-dim replacements: sym_size.int node or literal int.
-        dims: list[fx.Node | int] = []
+        dims: list[fx.Union[Node, int]] = []
         with graph.graph.inserting_after(tensor_node):
             for i in range(ev.dim()):
                 dim_val = ev.shape[i]
@@ -976,7 +976,7 @@ class VllmBackend:
         pass_cfg = cc.pass_config
 
         # Helper to convert lists to comma-separated strings for tlparse display
-        def list_to_str(lst: list | None) -> str:
+        def list_to_str(lst: Optional[list]) -> str:
             if lst is None:
                 return ""
             return ", ".join(str(x) for x in lst)

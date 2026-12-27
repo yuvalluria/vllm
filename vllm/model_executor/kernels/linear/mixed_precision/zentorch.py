@@ -37,7 +37,7 @@ class ZentorchWNA16LinearKernel(CPUWNA16LinearKernel):
     """W4A16 GPTQ kernel backed by ``torch.ops.zentorch.zentorch_woq_linear``."""
 
     @classmethod
-    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, Optional[str]]:
         ok, reason = super().can_implement(c)
         if not ok:
             return ok, reason
@@ -184,7 +184,7 @@ class ZentorchWNA16LinearKernel(CPUWNA16LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if getattr(layer, "_zentorch_processed_weights", False):
             return torch.ops.zentorch.zentorch_woq_linear.default(

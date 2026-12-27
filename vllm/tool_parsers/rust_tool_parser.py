@@ -3,7 +3,7 @@
 
 import importlib
 from collections.abc import Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 from openai.types.responses.function_tool import FunctionTool
 
@@ -59,12 +59,12 @@ class RustToolParser(ToolParser):
     supports_required_and_named = False
 
     rust_parser_name: str
-    tool_call_start_token: str | None = None
+    tool_call_start_token: Optional[str] = None
 
     def __init__(self, tokenizer: TokenizerLike, tools: list[Tool] | None = None):
         super().__init__(tokenizer, tools)
-        self._parser: Any | None = None
-        self._error: Exception | None = None
+        self._parser: Optional[Any] = None
+        self._error: Optional[Exception] = None
 
         if not self.model_tokenizer:
             raise ValueError(
@@ -77,8 +77,8 @@ class RustToolParser(ToolParser):
         )
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         """Adjust request options without installing Python-side constraints.
 
         Rust-backed parsers are treated as source-of-truth opaque parsers.  The
@@ -142,8 +142,8 @@ class RustToolParser(ToolParser):
             self.streamed_args_for_tool.append("")
 
     def _record_delta(
-        self, index: int, name: str | None, arguments: str | None
-    ) -> str | None:
+        self, index: int, name: Optional[str], arguments: Optional[str]
+    ) -> Optional[str]:
         """Mirror a Rust parser delta into vLLM streaming bookkeeping.
 
         ``prev_tool_call_arr`` and ``streamed_args_for_tool`` are read later by
@@ -170,8 +170,8 @@ class RustToolParser(ToolParser):
         return tool_call_id
 
     def _delta_message_from_parser_output(
-        self, parser_output: Any | None
-    ) -> DeltaMessage | None:
+        self, parser_output: Optional[Any]
+    ) -> Optional[DeltaMessage]:
         """Translate one Rust parser output into a vLLM ``DeltaMessage``."""
         if parser_output is None:
             return None
@@ -181,7 +181,7 @@ class RustToolParser(ToolParser):
         for tool_call in parser_output.calls:
             index = tool_call.tool_index
             name = tool_call.name
-            arguments: str | None = tool_call.arguments
+            arguments: Optional[str] = tool_call.arguments
             if name is None and arguments is None:
                 continue
 
@@ -291,7 +291,7 @@ class RustToolParser(ToolParser):
         current_token_ids: Sequence[int],  # pylint: disable=unused-argument
         delta_token_ids: Sequence[int],  # pylint: disable=unused-argument
         request: ChatCompletionRequest,  # pylint: disable=unused-argument
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """Extract tool calls from streaming model output.
 
         The Rust parser owns the incremental buffer, so this adapter feeds only

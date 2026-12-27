@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 from enum import IntEnum
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -107,8 +107,8 @@ class HpcRopeNorm(CustomOp, HpcModule):
         head_dim: int,
         cos_sin_cache: torch.Tensor,
         use_qk_norm: bool,
-        fallback_qnorm: torch.nn.Module | None,
-        fallback_knorm: torch.nn.Module | None,
+        fallback_qnorm: torch.nn.Optional[Module],
+        fallback_knorm: torch.nn.Optional[Module],
         kv_cache_dtype: str,
         layer_name: str,
         qk_norm_policy: QkNormPolicy = QkNormPolicy.ROPE_THEN_NORM,
@@ -145,14 +145,14 @@ class HpcRopeNorm(CustomOp, HpcModule):
         # copy_() so refit does not invalidate captured graph tensor pointers.
         # Shape is [head_dim] to match the HPC kernel's q/k_norm_weight layout.
         if use_qk_norm and fallback_qnorm is not None:
-            self.qnorm_weight: torch.nn.Parameter | None = torch.nn.Parameter(
+            self.qnorm_weight: torch.nn.Optional[Parameter] = torch.nn.Parameter(
                 torch.empty(head_dim, dtype=torch.float32),
                 requires_grad=False,
             )
         else:
             self.qnorm_weight = None
         if use_qk_norm and fallback_knorm is not None:
-            self.knorm_weight: torch.nn.Parameter | None = torch.nn.Parameter(
+            self.knorm_weight: torch.nn.Optional[Parameter] = torch.nn.Parameter(
                 torch.empty(head_dim, dtype=torch.float32),
                 requires_grad=False,
             )
@@ -167,7 +167,7 @@ class HpcRopeNorm(CustomOp, HpcModule):
 
         # Register layer_name + add self to the global instance registry so the
         # module-level custom op (hpc_rope_norm_forward) can route back here.
-        self.layer_name: str | None = None
+        self.layer_name: Optional[str] = None
         self.register_layer_name(layer_name)
 
         import hpc

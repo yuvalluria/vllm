@@ -3,7 +3,7 @@
 
 import time
 from collections.abc import Mapping
-from typing import Any, Literal
+from typing import Optional, Union, Any, Literal
 
 import vllm.envs as envs
 from vllm.config import VllmConfig
@@ -39,7 +39,7 @@ class InputProcessor:
     def __init__(
         self,
         vllm_config: VllmConfig,
-        renderer: BaseRenderer | None = None,
+        renderer: Optional[BaseRenderer] = None,
         *,
         mm_registry: MultiModalRegistry = MULTIMODAL_REGISTRY,
     ) -> None:
@@ -75,7 +75,7 @@ class InputProcessor:
         )
 
     @property
-    def tokenizer(self) -> TokenizerLike | None:
+    def tokenizer(self) -> Optional[TokenizerLike]:
         return self.renderer.tokenizer
 
     def get_tokenizer(self) -> TokenizerLike:
@@ -83,7 +83,7 @@ class InputProcessor:
 
     def _validate_params(
         self,
-        params: SamplingParams | PoolingParams,
+        params: Union[SamplingParams, PoolingParams],
         supported_tasks: tuple[SupportedTask, ...],
     ) -> None:
         """Raise `ValueError` if SamplingParams or PoolingParams is not valid."""
@@ -182,7 +182,7 @@ class InputProcessor:
         sampling_params.stop_token_ids = []
         sampling_params._all_stop_token_ids = set()
 
-    def _validate_lora(self, lora_request: LoRARequest | None) -> None:
+    def _validate_lora(self, lora_request: Optional[LoRARequest]) -> None:
         if lora_request is None:
             return
 
@@ -204,7 +204,7 @@ class InputProcessor:
     def _get_mm_identifier(
         self,
         mm_hash: str,
-        lora_request: LoRARequest | None,
+        lora_request: Optional[LoRARequest],
     ) -> str:
         """
         When enable_tower_connector_lora is True, multi-modal embeddings
@@ -281,17 +281,17 @@ class InputProcessor:
     def process_inputs(
         self,
         request_id: str,
-        prompt: PromptType | EngineInput,
-        params: SamplingParams | PoolingParams,
+        prompt: Union[PromptType, EngineInput],
+        params: Union[SamplingParams, PoolingParams],
         supported_tasks: tuple[SupportedTask, ...],
-        arrival_time: float | None = None,
-        lora_request: LoRARequest | None = None,
+        arrival_time: Optional[float] = None,
+        lora_request: Optional[LoRARequest] = None,
         tokenization_kwargs: dict[str, Any] | None = None,
         trace_headers: Mapping[str, str] | None = None,
         priority: int = 0,
-        data_parallel_rank: int | None = None,
+        data_parallel_rank: Optional[int] = None,
         resumable: bool = False,
-        session_id: str | None = None,
+        session_id: Optional[str] = None,
     ) -> EngineCoreRequest:
         self._validate_params(params, supported_tasks)
         self._validate_lora(lora_request)
@@ -546,7 +546,7 @@ class InputProcessor:
 
     def _validate_model_inputs(
         self,
-        encoder_input: SingletonInput | None,
+        encoder_input: Optional[SingletonInput],
         decoder_input: SingletonInput,
     ):
         if encoder_input is not None:

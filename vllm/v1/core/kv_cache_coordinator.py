@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import Optional, NamedTuple
 
 from vllm.logger import init_logger
 from vllm.utils.math_utils import cdiv, round_down
@@ -32,7 +32,7 @@ logger = init_logger(__name__)
 
 
 def _validate_prefix_cache_retention_interval(
-    retention_interval: int | None,
+    retention_interval: Optional[int],
     scheduler_block_size: int,
     kv_cache_config: KVCacheConfig,
 ) -> None:
@@ -82,7 +82,7 @@ class KVCacheCoordinator(ABC):
         pcp_world_size: int,
         scheduler_block_size: int,
         hash_block_size: int,
-        metrics_collector: KVCacheMetricsCollector | None = None,
+        metrics_collector: Optional[KVCacheMetricsCollector] = None,
         num_prefill_lookahead: int = 0,
     ):
         self.kv_cache_config = kv_cache_config
@@ -402,7 +402,7 @@ class KVCacheCoordinator(ABC):
         self,
         request_id: str,
         processed_computed_tokens: int,
-        num_prompt_tokens: int | None = None,
+        num_prompt_tokens: Optional[int] = None,
     ) -> None:
         """
         Remove the blocks that are no longer needed from `blocks` and replace
@@ -466,7 +466,7 @@ class KVCacheCoordinatorNoPrefixCache(KVCacheCoordinator):
         pcp_world_size: int,
         scheduler_block_size: int,
         hash_block_size: int,
-        metrics_collector: KVCacheMetricsCollector | None = None,
+        metrics_collector: Optional[KVCacheMetricsCollector] = None,
         num_prefill_lookahead: int = 0,
     ):
         super().__init__(
@@ -518,7 +518,7 @@ class UnitaryKVCacheCoordinator(KVCacheCoordinator):
         pcp_world_size: int,
         scheduler_block_size: int,
         hash_block_size: int,
-        metrics_collector: KVCacheMetricsCollector | None = None,
+        metrics_collector: Optional[KVCacheMetricsCollector] = None,
         num_prefill_lookahead: int = 0,
     ):
         super().__init__(
@@ -603,7 +603,7 @@ class HybridKVCacheCoordinator(KVCacheCoordinator):
         pcp_world_size: int,
         scheduler_block_size: int,
         hash_block_size: int,
-        metrics_collector: KVCacheMetricsCollector | None = None,
+        metrics_collector: Optional[KVCacheMetricsCollector] = None,
         num_prefill_lookahead: int = 0,
     ):
         super().__init__(
@@ -750,7 +750,7 @@ class HybridKVCacheCoordinator(KVCacheCoordinator):
         # so any group reporting a longer per-group hit implies the union of
         # per-group hits is not consistent at a single boundary (#46453).
         first = self.attention_groups[0]
-        self.full_attention_group_id: int | None = (
+        self.full_attention_group_id: Optional[int] = (
             first.group_ids[0] if isinstance(first.spec, FullAttentionSpec) else None
         )
 
@@ -985,7 +985,7 @@ def get_kv_cache_coordinator(
     pcp_world_size: int,
     scheduler_block_size: int,
     hash_block_size: int,
-    metrics_collector: KVCacheMetricsCollector | None = None,
+    metrics_collector: Optional[KVCacheMetricsCollector] = None,
     num_prefill_lookahead: int = 0,
 ) -> KVCacheCoordinator:
     if not enable_caching:

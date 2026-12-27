@@ -5,7 +5,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
-from typing import (
+from typing import Optional, Union, (
     TYPE_CHECKING,
     Any,
     ClassVar,
@@ -27,7 +27,7 @@ from vllm.config.weight_transfer import WeightTransferConfig
 TInitInfo = TypeVar("TInitInfo", bound="WeightTransferInitInfo")
 TUpdateInfo = TypeVar("TUpdateInfo", bound="WeightTransferUpdateInfo")
 TTrainerInitInfo = TypeVar("TTrainerInitInfo", bound="TrainerInitInfo")
-WeightTransferUpdatePayload = dict[str, Any] | list[dict[str, Any]]
+WeightTransferUpdatePayload = Union[dict[str, Any], list[dict[str, Any]]]
 
 # A trainer supplies its parameters as a `WeightSource` (defined below): a
 # re-iterable stream of materialized `(name, tensor)` pairs plus a `metadata()`
@@ -548,7 +548,7 @@ class VLLMWeightSyncClient(Protocol):
 
     def update_weights(self, update_info: WeightTransferUpdatePayload) -> None: ...
 
-    def finish_weight_update(self, weight_version: str | None = None) -> None: ...
+    def finish_weight_update(self, weight_version: Optional[str] = None) -> None: ...
 
 
 class TrainerWeightTransferEngine(ABC, Generic[TTrainerInitInfo]):
@@ -589,7 +589,7 @@ class TrainerWeightTransferEngine(ABC, Generic[TTrainerInitInfo]):
         self,
         *,
         client: "VLLMWeightSyncClient",
-        source: "WeightSource | None" = None,
+        source: "Optional[WeightSource]" = None,
         is_sender: bool = True,
     ) -> None:
         self.is_sender = is_sender
@@ -605,7 +605,7 @@ class TrainerWeightTransferEngine(ABC, Generic[TTrainerInitInfo]):
         init_info: TTrainerInitInfo,
         *,
         client: "VLLMWeightSyncClient",
-        source: "WeightSource | None" = None,
+        source: "Optional[WeightSource]" = None,
     ) -> Self:
         """Rendezvous with the inference side and return a ready instance.
 

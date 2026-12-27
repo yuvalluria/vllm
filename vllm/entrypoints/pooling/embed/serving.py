@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import TypeAlias, cast
+from typing import Union, TypeAlias, cast
 
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from typing_extensions import assert_never
@@ -71,7 +71,7 @@ class ServingEmbedding(PoolingServing):
     def _build_openai_response(
         self,
         ctx: EmbeddingServeContext,
-    ) -> JSONResponse | StreamingResponse:
+    ) -> Union[JSONResponse, StreamingResponse]:
         encoding_format = ctx.request.encoding_format
         embed_dtype = ctx.request.embed_dtype
         endianness = ctx.request.endianness

@@ -208,9 +208,9 @@ def fused_recurrent_gated_delta_rule_fwd(
     scale: float,
     initial_state: torch.Tensor,
     inplace_final_state: bool = True,
-    cu_seqlens: torch.Tensor | None = None,
-    ssm_state_indices: torch.Tensor | None = None,
-    num_accepted_tokens: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    ssm_state_indices: torch.Optional[Tensor] = None,
+    num_accepted_tokens: torch.Optional[Tensor] = None,
     use_qk_l2norm_in_kernel: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     B, T, H, K, V = *k.shape, v.shape[-1]
@@ -527,9 +527,9 @@ class FusedRecurrentFunction(torch.autograd.Function):
         scale: float,
         initial_state: torch.Tensor,
         inplace_final_state: bool = True,
-        cu_seqlens: torch.Tensor | None = None,
-        ssm_state_indices: torch.Tensor | None = None,
-        num_accepted_tokens: torch.Tensor | None = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
+        ssm_state_indices: torch.Optional[Tensor] = None,
+        num_accepted_tokens: torch.Optional[Tensor] = None,
         use_qk_l2norm_in_kernel: bool = False,
     ):
         o, final_state = fused_recurrent_gated_delta_rule_fwd(
@@ -559,9 +559,9 @@ def fused_recurrent_gated_delta_rule(
     scale: float = None,
     initial_state: torch.Tensor = None,
     inplace_final_state: bool = True,
-    cu_seqlens: torch.Tensor | None = None,
-    ssm_state_indices: torch.Tensor | None = None,
-    num_accepted_tokens: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    ssm_state_indices: torch.Optional[Tensor] = None,
+    num_accepted_tokens: torch.Optional[Tensor] = None,
     use_qk_l2norm_in_kernel: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     r"""

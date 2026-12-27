@@ -5,7 +5,7 @@
 import io
 import json
 import math
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import pybase64 as base64
@@ -72,7 +72,7 @@ def navit_resize_image(
     merge_kernel_size: int,
     in_patch_limit: int,
     patch_limit_on_one_side: int,
-    fixed_output_tokens: int | None,
+    fixed_output_tokens: Optional[int],
 ) -> dict[str, int]:
     s1 = math.sqrt(
         in_patch_limit
@@ -115,9 +115,9 @@ def navit_resize_video(
     merge_kernel_size: int,
     in_patch_limit_each_frame: int,
     patch_limit_on_one_side: int,
-    in_patch_limit_total: int | None,
-    max_num_frames_each_video: int | None,
-    fixed_output_tokens_each_frame: int | None,
+    in_patch_limit_total: Optional[int],
+    max_num_frames_each_video: Optional[int],
+    fixed_output_tokens_each_frame: Optional[int],
 ) -> dict[str, int]:
     sample_fps = min(sample_fps, avg_fps)
     sampled_nframes = max(round(nframes * sample_fps / avg_fps), 1)
@@ -237,7 +237,7 @@ class KimiK25FusedVisionProcessor(BaseImageProcessor):
     def preprocess(
         self,
         medias: list[dict[str, Any]],
-        return_tensors: str | TensorType | None = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
     ) -> BatchFeature:
         if not isinstance(medias, list):
             medias = [medias]

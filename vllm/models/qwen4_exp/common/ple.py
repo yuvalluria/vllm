@@ -26,7 +26,7 @@ def compute_ple_shard_overlap(
     checkpoint_rows: int,
     tp_start: int,
     tp_end: int,
-) -> PLEShardOverlap | None:
+) -> Optional[PLEShardOverlap]:
     """Compute the overlap of a checkpoint shard and one TP vocabulary range."""
 
     if checkpoint_start < 0 or checkpoint_rows < 0:
@@ -86,7 +86,7 @@ class PLEVocabParallelEmbedding(VocabParallelEmbedding):
         self,
         param: torch.Tensor,
         loaded_weight: torch.Tensor,
-        checkpoint_start: int | None = None,
+        checkpoint_start: Optional[int] = None,
     ) -> None:
         if checkpoint_start is None:
             super().weight_loader(param, loaded_weight)

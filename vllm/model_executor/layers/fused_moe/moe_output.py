@@ -34,13 +34,13 @@ class UnfinalizedMoEOutput:
 
 
 def convert_flashinfer_moe_output(
-    flashinfer_output: torch.Tensor | list[torch.Tensor],
+    flashinfer_output: torch.Union[Tensor, list][torch.Tensor],
     *,
     do_finalize: bool,
     num_tokens: int,
     top_k: int,
-    finalized_output: torch.Tensor | None = None,
-) -> torch.Tensor | UnfinalizedMoEOutput:
+    finalized_output: torch.Optional[Tensor] = None,
+) -> torch.Union[Tensor, UnfinalizedMoEOutput]:
     """Normalize the two FlashInfer TRTLLM MoE return layouts.
 
     Args:
@@ -142,9 +142,9 @@ class MoEOutput:
     """
 
     # Un-reduced routed output, either finalized or not.
-    routed: torch.Tensor | UnfinalizedMoEOutput
+    routed: torch.Union[Tensor, UnfinalizedMoEOutput]
     # Un-reduced shared-expert output, folded in by whoever finalizes.
-    shared_output: torch.Tensor | None = None
+    shared_output: torch.Optional[Tensor] = None
     # Applied to the routed sum before the shared add. Already folded into the
     # routing weights for methods that do so, in which case this is 1.0.
     routed_scaling_factor: float = 1.0

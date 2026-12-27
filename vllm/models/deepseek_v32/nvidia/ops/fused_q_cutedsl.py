@@ -27,7 +27,7 @@ def _make_fake_tensor(dtype, shape, divisibility):
 
 def is_fused_q_cutedsl_supported(
     q_pe: torch.Tensor,
-    index_q: torch.Tensor | None,
+    index_q: torch.Optional[Tensor],
     ql_nope: torch.Tensor,
     *,
     has_indexer: bool,

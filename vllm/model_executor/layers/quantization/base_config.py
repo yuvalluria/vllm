@@ -3,7 +3,7 @@
 
 import inspect
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import regex as re
 import torch
@@ -111,7 +111,7 @@ class QuantizationConfig(ABC):
     """Suffixes of quantization parameters that may be present in the checkpoint but
     not in the model, and should be ignored if unexpected during loading. These are used
     after remapping, so should be in vLLM format (e.g. .q_scale, not .q.scale)."""
-    online_quantization_config: "OnlineQuantizationConfig | None" = None
+    online_quantization_config: "Optional[OnlineQuantizationConfig]" = None
 
     def __init__(self):
         super().__init__()
@@ -155,9 +155,9 @@ class QuantizationConfig(ABC):
     def override_quantization_method(
         cls,
         hf_quant_cfg: dict[str, Any],
-        user_quant: str | None,
+        user_quant: Optional[str],
         hf_config: Any = None,
-    ) -> QuantizationMethods | None:
+    ) -> Optional[QuantizationMethods]:
         """
         Detects if this quantization method can support a given checkpoint
         format by overriding the user specified quantization method --
@@ -193,7 +193,7 @@ class QuantizationConfig(ABC):
     @abstractmethod
     def get_quant_method(
         self, layer: torch.nn.Module, prefix: str
-    ) -> QuantizeMethodBase | None:
+    ) -> Optional[QuantizeMethodBase]:
         """Get the quantize method to use for the quantized layer, from the
         pre-quantized checkpoint quant_method.
 
@@ -265,8 +265,8 @@ class QuantizationConfig(ABC):
     def maybe_update_config(  # noqa: B027
         self,
         model_name: str,
-        hf_config: PretrainedConfig | None = None,
-        revision: str | None = None,
+        hf_config: Optional[PretrainedConfig] = None,
+        revision: Optional[str] = None,
     ):
         """
         Interface to update values after config initialization.
@@ -284,7 +284,7 @@ class QuantizationConfig(ABC):
 
 def resolve_quant_method(
     quant_config: QuantizationConfig, layer: torch.nn.Module, prefix: str
-) -> QuantizeMethodBase | None:
+) -> Optional[QuantizeMethodBase]:
     """Return the checkpoint method with configured online quantization."""
     from vllm.model_executor.layers.fused_moe import RoutedExperts
     from vllm.model_executor.layers.fused_moe.unquantized_fused_moe_method import (

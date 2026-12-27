@@ -48,7 +48,7 @@ from vllm.model_executor.layers.quantization import QuantizationConfig
 DEFAULT_LN = partial(nn.LayerNorm, eps=1e-6)
 
 
-def get_abs_pos(abs_pos: torch.Tensor, tgt_size: torch.Tensor | int) -> torch.Tensor:
+def get_abs_pos(abs_pos: torch.Tensor, tgt_size: torch.Union[Tensor, int]) -> torch.Tensor:
     # abs_pos: L, C
     # tgt_size: (H, W)
     # return: M, C
@@ -122,7 +122,7 @@ def get_2d_sincos_pos_embed_from_grid(
 
 def get_2d_sincos_pos_embed(
     embed_dim: int,
-    grid_size: int | tuple[int, int],
+    grid_size: Union[int, tuple][int, int],
     cls_token: bool = False,
     version: tuple[int, int] = (2, 0),
 ) -> torch.Tensor:
@@ -166,10 +166,10 @@ class BaseResampler(nn.Module):
         num_queries: int,
         embed_dim: int,
         num_heads: int,
-        kv_dim: int | None = None,
+        kv_dim: Optional[int] = None,
         norm_layer: Callable[[int], nn.LayerNorm] = DEFAULT_LN,
         do_post_projection: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -220,11 +220,11 @@ class Resampler2(BaseResampler):
         grid_size: int,
         embed_dim: int,
         num_heads: int,
-        kv_dim: int | None = None,
+        kv_dim: Optional[int] = None,
         norm_layer: Callable[[int], nn.LayerNorm] = DEFAULT_LN,
         adaptive: bool = False,
         do_post_projection: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__(
@@ -248,8 +248,8 @@ class Resampler2(BaseResampler):
     def forward(
         self,
         x: torch.Tensor,
-        tgt_sizes: torch.Tensor | None = None,
-        attn_mask: torch.Tensor | None = None,
+        tgt_sizes: torch.Optional[Tensor] = None,
+        attn_mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if tgt_sizes is None:
             tgt_sizes = int(math.sqrt(x.size(1)))

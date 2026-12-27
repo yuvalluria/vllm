@@ -24,7 +24,7 @@ rms_no_var_size = lambda x, weight, epsilon, variance_size=None: (
     "vllm_c", supports_args=rms_no_var_size, supported=GPGPU_DEVICE
 )
 def rms_norm(
-    x: Tensor, weight: Tensor | None, epsilon: float, variance_size: int | None = None
+    x: Tensor, weight: Optional[Tensor], epsilon: float, variance_size: Optional[int] = None
 ) -> Tensor:
     assert variance_size is None
     # ROCm's vLLM C RMSNorm kernel operates on contiguous 2D tensors.
@@ -60,9 +60,9 @@ matching input/weight dtype."""
 def fused_add_rms_norm(
     x: Tensor,
     x_residual: Tensor,
-    weight: Tensor | None,
+    weight: Optional[Tensor],
     epsilon: float,
-    variance_size: int | None = None,
+    variance_size: Optional[int] = None,
 ) -> tuple[Tensor, Tensor]:
     assert variance_size is None
     if IS_ROCM and (not x.is_contiguous() or not x_residual.is_contiguous()):

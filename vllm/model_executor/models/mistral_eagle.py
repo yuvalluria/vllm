@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 import torch.nn as nn
@@ -53,11 +53,11 @@ class EagleMistralDecoderLayer(MistralDecoderLayer):
         self,
         vllm_config: VllmConfig,
         prefix: str = "",
-        config: LlamaConfig | None = None,
+        config: Optional[LlamaConfig] = None,
     ) -> None:
         super().__init__(vllm_config, prefix=prefix, config=config)
 
-    def get_quant_config(self, vllm_config: VllmConfig) -> QuantizationConfig | None:
+    def get_quant_config(self, vllm_config: VllmConfig) -> Optional[QuantizationConfig]:
         return get_draft_quant_config(vllm_config)
 
 
@@ -113,7 +113,7 @@ class EagleMistralModel(_EagleMistralModelBase):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if inputs_embeds is None:
             inputs_embeds = self.embed_input_ids(input_ids)
@@ -162,16 +162,16 @@ class EagleMistralForCausalLM(
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         return self.model(input_ids, positions, hidden_states, inputs_embeds)
 
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         inputs_embeds = super().embed_input_ids(input_ids)
 

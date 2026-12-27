@@ -76,7 +76,7 @@ import hashlib
 import json
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Sequence
-from typing import Literal, NamedTuple
+from typing import Optional, Literal, NamedTuple
 
 CancelMode = Literal["immediate", "wait"]
 
@@ -107,7 +107,7 @@ class DataTransport(ABC):
                        (compatible with any peer).
     """
 
-    def __init__(self, view: memoryview, config_fields: dict | None = None) -> None:
+    def __init__(self, view: memoryview, config_fields: Optional[dict] = None) -> None:
         assert view.shape is not None
         self._view = view
         self._base_addr = ctypes.addressof(ctypes.c_char.from_buffer(view))
@@ -140,7 +140,7 @@ class DataTransport(ABC):
         return self._config_fingerprint
 
     @staticmethod
-    def _compute_fingerprint(config_fields: dict | None) -> str:
+    def _compute_fingerprint(config_fields: Optional[dict]) -> str:
         if not config_fields:
             return ""
         canonical = json.dumps(config_fields, sort_keys=True, separators=(",", ":"))
@@ -191,7 +191,7 @@ class DataTransport(ABC):
         peer_id: str,
         local_idxs: list[int],
         remote_idxs: list[int],
-    ) -> int | None:
+    ) -> Optional[int]:
         """Submit a WRITE transfer: local blocks → remote peer's blocks.
 
         Args:
@@ -207,7 +207,7 @@ class DataTransport(ABC):
         ...
 
     @abstractmethod
-    def poll(self, peer_id: str | None = None) -> PollResult:
+    def poll(self, peer_id: Optional[str] = None) -> PollResult:
         """Poll inflight transfers for completion.
 
         Args:

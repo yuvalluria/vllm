@@ -82,10 +82,10 @@ class BailingMoeV25MLAAttention(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         layer_id: int = 0,
         prefix: str = "attention",
-        cache_config: CacheConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
     ) -> None:
         super().__init__()
         self.hidden_size = config.hidden_size
@@ -133,7 +133,7 @@ class BailingMoeV25MLAAttention(nn.Module):
 
         if self.q_lora_rank is not None:
             # Use fused_qkv_a_proj when q_lora_rank is set
-            self.fused_qkv_a_proj: MergedColumnParallelLinear | None = (
+            self.fused_qkv_a_proj: Optional[MergedColumnParallelLinear] = (
                 MergedColumnParallelLinear(
                     self.hidden_size,
                     [self.q_lora_rank, self.kv_lora_rank + self.qk_rope_head_dim],
@@ -143,11 +143,11 @@ class BailingMoeV25MLAAttention(nn.Module):
                     disable_tp=True,
                 )
             )
-            self.q_a_layernorm: RMSNorm | None = RMSNorm(
+            self.q_a_layernorm: Optional[RMSNorm] = RMSNorm(
                 self.q_lora_rank,
                 eps=config.rms_norm_eps,
             )
-            self.q_b_proj: ColumnParallelLinear | None = ColumnParallelLinear(
+            self.q_b_proj: Optional[ColumnParallelLinear] = ColumnParallelLinear(
                 self.q_lora_rank,
                 self.num_heads * self.qk_head_dim,
                 bias=False,
@@ -235,7 +235,7 @@ class BailingMoEGate(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        params_dtype: torch.dtype | None = None,
+        params_dtype: torch.Optional[dtype] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -268,7 +268,7 @@ class BailingMoeV25(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         layer_id: int = 0,
         prefix: str = "",
     ):
@@ -285,7 +285,7 @@ class BailingMoeV25(nn.Module):
         self.hidden_size = config.hidden_size
         self.quant_config = quant_config
         self.num_shared_experts = config.num_shared_experts
-        self.score_function: str | None = getattr(config, "score_function", None)
+        self.score_function: Optional[str] = getattr(config, "score_function", None)
         self.n_group = getattr(config, "n_group", None)
         self.topk_group = getattr(config, "topk_group", None)
         self.use_grouped_topk = self.n_group is not None and self.topk_group is not None
@@ -323,7 +323,7 @@ class BailingMoeV25(nn.Module):
             else:
                 intermediate_size = config.moe_intermediate_size
             intermediate_size *= config.num_shared_experts
-            self.shared_experts: BailingMLP | None = BailingMLP(
+            self.shared_experts: Optional[BailingMLP] = BailingMLP(
                 intermediate_size=intermediate_size,
                 config=config,
                 quant_config=quant_config,
@@ -431,9 +431,9 @@ class BailingMoeV25DecoderLayer(nn.Module):
         self,
         hidden_states: torch.Tensor,
         positions: torch.Tensor,
-        attn_metadata: AttentionMetadata | None = None,
-        residual: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        attn_metadata: Optional[AttentionMetadata] = None,
+        residual: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         # Input layernorm
         if residual is None:
             residual = hidden_states
@@ -543,10 +543,10 @@ class BailingMoeV25Model(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         forward_context = get_forward_context()
         attn_metadata = forward_context.attn_metadata
@@ -634,7 +634,7 @@ class BailingMoeV25Model(nn.Module):
             loaded_params.add(name)
             return True
 
-        def normalize_name(name: str) -> str | None:
+        def normalize_name(name: str) -> Optional[str]:
             """Normalize checkpoint name to model parameter name."""
             # Skip special weights
             if name.startswith("model.mtp"):
@@ -757,10 +757,10 @@ class BailingMoeV25ForCausalLM(nn.Module, HasInnerState, IsHybrid, SupportsPP):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         hidden_states = self.model(
             input_ids=input_ids,

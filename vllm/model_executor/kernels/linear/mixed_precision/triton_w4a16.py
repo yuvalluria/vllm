@@ -166,7 +166,7 @@ def _triton_w4a16_gemm_impl(
     a: torch.Tensor,  # [M, K] fp16/bf16
     b_q: torch.Tensor,  # [K, N//8] int32
     scales: torch.Tensor,  # [K//G, N] fp16/bf16
-    qzeros: torch.Tensor | None,  # [K//G, N//8] int32, or None
+    qzeros: torch.Optional[Tensor],  # [K//G, N//8] int32, or None
     group_size: int,
     zp_bias: int = 8,  # bias for uint4b8 when qzeros is None
 ) -> torch.Tensor:
@@ -275,7 +275,7 @@ def _triton_w4a16_gemm_fake(
     a: torch.Tensor,
     b_q: torch.Tensor,
     scales: torch.Tensor,
-    qzeros: torch.Tensor | None,
+    qzeros: torch.Optional[Tensor],
     group_size: int,
     zp_bias: int = 8,
 ) -> torch.Tensor:
@@ -294,7 +294,7 @@ def triton_w4a16_gemm(
     a: torch.Tensor,
     b_q: torch.Tensor,
     scales: torch.Tensor,
-    qzeros: torch.Tensor | None,
+    qzeros: torch.Optional[Tensor],
     group_size: int,
     zp_bias: int = 8,
 ) -> torch.Tensor:
@@ -318,7 +318,7 @@ class TritonW4A16LinearKernel(MPLinearKernel):
         return 0
 
     @classmethod
-    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, Optional[str]]:
         if not (current_platform.is_rocm() or current_platform.is_cuda()):
             return False, "TritonW4A16LinearKernel requires CUDA or ROCm"
 
@@ -461,7 +461,7 @@ class TritonW4A16LinearKernel(MPLinearKernel):
                 )
 
     def apply_weights(
-        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Tensor | None = None
+        self, layer: torch.nn.Module, x: torch.Tensor, bias: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         c = self.config
         w_q, w_s, w_zp = self._get_weight_params(layer)

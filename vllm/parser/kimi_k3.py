@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from vllm.entrypoints.generate.base.protocol import (
     DeltaMessage,
@@ -27,10 +27,10 @@ class KimiK3Parser(DelegatingParser):
     # path is covered there.
     def _extract_tool_calls(
         self,
-        content: str | None,
-        request: ChatCompletionRequest | ResponsesRequest,
+        content: Optional[str],
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         enable_auto_tools: bool = False,
-    ) -> tuple[list[FunctionCall] | None, str | None]:
+    ) -> tuple[list[FunctionCall] | None, Optional[str]]:
         if self._tool_parser is None or not enable_auto_tools:
             return super()._extract_tool_calls(content, request, enable_auto_tools)
 
@@ -61,11 +61,11 @@ class KimiK3Parser(DelegatingParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-        request: ChatCompletionRequest | ResponsesRequest,
-        tool_call_idx: int | None = None,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+        tool_call_idx: Optional[int] = None,
         tool_call_id_type: str = "random",
         function_name_returned: bool = False,
-    ) -> tuple[DeltaMessage | None, bool]:
+    ) -> tuple[Optional[DeltaMessage], bool]:
         if request.tool_choice != "none":
             return super()._extract_tool_calls_streaming(
                 previous_text,
@@ -97,11 +97,11 @@ class KimiK3Parser(DelegatingParser):
         self,
         delta_text: str,
         delta_token_ids: list[int],
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         prompt_token_ids: list[int] | None = None,
         *,
         finished: bool,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         state = self._stream_state
         previous_content = state.previous_text if state.reasoning_ended else ""
         delta_message = super().parse_delta(

@@ -30,7 +30,7 @@ class LateInteractionRunner:
         self._doc_query_keys.clear()
 
     def register_request(
-        self, req_id: str, pooling_params: PoolingParams | None
+        self, req_id: str, pooling_params: Optional[PoolingParams]
     ) -> None:
         mode, query_key, _ = self._parse_late_interaction_meta(pooling_params)
         if mode == LATE_INTERACTION_MODE_SCORE_DOC and query_key is not None:
@@ -71,7 +71,7 @@ class LateInteractionRunner:
         if not any(p.late_interaction_params is not None for p in pooling_params):
             return raw_pooler_output
 
-        outputs: list[torch.Tensor | None] = list(raw_pooler_output)
+        outputs: list[torch.Optional[Tensor]] = list(raw_pooler_output)
         score_indices: list[int] = []
         score_req_ids: list[str] = []
         score_query_keys: list[str] = []
@@ -136,8 +136,8 @@ class LateInteractionRunner:
 
     @staticmethod
     def _parse_late_interaction_meta(
-        pooling_params: PoolingParams | None,
-    ) -> tuple[str | None, str | None, int | None]:
+        pooling_params: Optional[PoolingParams],
+    ) -> tuple[Optional[str], Optional[str], Optional[int]]:
         if pooling_params is None or pooling_params.late_interaction_params is None:
             return None, None, None
 

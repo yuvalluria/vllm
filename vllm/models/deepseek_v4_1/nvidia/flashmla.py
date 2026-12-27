@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING, ClassVar, cast
+from typing import Optional, TYPE_CHECKING, ClassVar, cast
 
 import torch
 
@@ -134,13 +134,13 @@ class DeepseekV4FlashMLAAttention(DeepseekV4Attention):
         # Compressed-cache metadata lives on the kv-source layer's prefix;
         # consumers share that cache and its block table.
         flashmla_metadata = cast(
-            DeepseekV4FlashMLAMetadata | None,
+            Optional[DeepseekV4FlashMLAMetadata],
             attn_metadata.get(self.compressed_cache_prefix)
             if self.compressed_cache_prefix is not None
             else None,
         )
         swa_metadata = cast(
-            "DeepseekSparseSWAMetadata | None",
+            "Optional[DeepseekSparseSWAMetadata]",
             attn_metadata.get(self.swa_cache_layer.prefix),
         )
         assert swa_metadata is not None
@@ -180,9 +180,9 @@ class DeepseekV4FlashMLAAttention(DeepseekV4Attention):
     def _forward_decode(
         self,
         q: torch.Tensor,
-        kv_cache: torch.Tensor | None,  # None for SWA-only layers
+        kv_cache: torch.Optional[Tensor],  # None for SWA-only layers
         swa_metadata: "DeepseekSparseSWAMetadata",
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_only: bool,
         output: torch.Tensor,
     ) -> None:
@@ -262,10 +262,10 @@ class DeepseekV4FlashMLAAttention(DeepseekV4Attention):
         self,
         q: torch.Tensor,
         positions: torch.Tensor,
-        compressed_k_cache: torch.Tensor | None,  # None for SWA-only layers
+        compressed_k_cache: torch.Optional[Tensor],  # None for SWA-only layers
         swa_k_cache: torch.Tensor,
         output: torch.Tensor,
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_metadata: "DeepseekSparseSWAMetadata",
     ) -> None:
         swa_only = self.compress_ratio == 0

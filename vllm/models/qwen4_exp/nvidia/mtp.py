@@ -88,7 +88,7 @@ def _remap_quantized_layers(
     }
 
 
-def _remap_mtp_weight_name(name: str) -> str | None:
+def _remap_mtp_weight_name(name: str) -> Optional[str]:
     """Map Qwen4Exp checkpoint paths into the standalone draft model."""
 
     for checkpoint_prefix in (
@@ -165,7 +165,7 @@ def _make_draft_vllm_config(
 
 
 class Qwen4ExpMultiTokenPredictor(nn.Module):
-    hf_to_vllm_mapper = Qwen3_5Model.hf_to_vllm_mapper | _EXTRA_WEIGHTS_MAPPER
+    hf_to_vllm_mapper = Qwen3_5Model.Union[hf_to_vllm_mapper, _EXTRA_WEIGHTS_MAPPER]
 
     def __init__(self, *, vllm_config: VllmConfig, prefix: str = "") -> None:
         super().__init__()
@@ -279,16 +279,16 @@ class Qwen4ExpMultiTokenPredictor(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        hidden_states: torch.Tensor | None = None,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        hidden_states: torch.Optional[Tensor] = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor] | IntermediateTensors:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor] | IntermediateTensors:
         hc_count = self.hc_count
         hidden_size = self.hidden_size
-        prev_block_output: torch.Tensor | None = None
+        prev_block_output: torch.Optional[Tensor] = None
 
         if get_pp_group().is_first_rank:
             assert hidden_states is not None
@@ -353,7 +353,7 @@ class Qwen4ExpMultiTokenPredictor(nn.Module):
             n_shared_experts=1,
             ckpt_prefix="mlp.shared_expert",
         )
-        mapper = self.hf_to_vllm_mapper | WeightsMapper(
+        mapper = self.Union[hf_to_vllm_mapper, WeightsMapper](
             orig_to_new_substr={"hyper_connection_mixer.block_inject_weight": None}
         )
         loader = AutoWeightsLoader(
@@ -419,13 +419,13 @@ class Qwen4ExpMTP(nn.Module, SupportsPP, Qwen4ExpMixtureOfExperts):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        hidden_states: torch.Tensor | None = None,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        hidden_states: torch.Optional[Tensor] = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor] | IntermediateTensors:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor] | IntermediateTensors:
         return self.model(
             input_ids,
             positions,
@@ -437,7 +437,7 @@ class Qwen4ExpMTP(nn.Module, SupportsPP, Qwen4ExpMixtureOfExperts):
 
     def compute_logits(
         self, hidden_states: torch.Tensor, spec_step_idx: int = 0
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.logits_processor(self.lm_head, hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

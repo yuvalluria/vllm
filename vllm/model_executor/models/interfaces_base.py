@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import (
+from typing import Optional, (
     TYPE_CHECKING,
     Any,
     ClassVar,
@@ -117,7 +117,7 @@ class VllmModelForTextGeneration(VllmModel[T], Protocol[T]):
     def compute_logits(
         self,
         hidden_states: T,
-    ) -> T | None:
+    ) -> Optional[T]:
         """Return `None` if TP rank > 0."""
         ...
 

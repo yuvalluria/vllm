@@ -6,7 +6,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, TYPE_CHECKING, ClassVar
 
 from vllm.utils.argparse_utils import FlexibleArgumentParser
 from vllm.utils.collection_utils import full_groupby
@@ -32,7 +32,7 @@ def _get_numeric(
     keys: list[str],
     *,
     allow_zero: bool = True,
-) -> float | None:
+) -> Optional[float]:
     value = _first_present(run_data, keys)
     if value is None:
         return None
@@ -53,8 +53,8 @@ def _get_numeric(
 
 def _infer_user_count(
     run_data: dict[str, object],
-    user_count_var: str | None,
-) -> float | None:
+    user_count_var: Optional[str],
+) -> Optional[float]:
     candidates = [user_count_var] if user_count_var else []
     candidates.extend(["request_rate"])
     user_count = _get_numeric(run_data, candidates, allow_zero=False)
@@ -67,7 +67,7 @@ def _infer_user_count(
 
 def _infer_gpu_count(
     run_data: dict[str, object],
-    gpu_count_var: str | None,
+    gpu_count_var: Optional[str],
 ) -> float:
     direct_candidates = [gpu_count_var] if gpu_count_var else []
     direct_gpu_count = _get_numeric(run_data, direct_candidates, allow_zero=False)
@@ -105,8 +105,8 @@ def _get_throughput(
 def _prepare_records(
     all_data: list[dict[str, object]],
     *,
-    user_count_var: str | None,
-    gpu_count_var: str | None,
+    user_count_var: Optional[str],
+    gpu_count_var: Optional[str],
 ) -> tuple[list[dict[str, object]], int]:
     prepared = []
     skipped_missing_users = 0
@@ -257,8 +257,8 @@ def _plot_fig(
 
 def plot_pareto(
     output_dir: Path,
-    user_count_var: str | None,
-    gpu_count_var: str | None,
+    user_count_var: Optional[str],
+    gpu_count_var: Optional[str],
     label_by: list[str],
     *,
     dry_run: bool,
@@ -315,8 +315,8 @@ def plot_pareto(
 @dataclass
 class SweepPlotParetoArgs:
     output_dir: Path
-    user_count_var: str | None
-    gpu_count_var: str | None
+    user_count_var: Optional[str]
+    gpu_count_var: Optional[str]
     label_by: list[str]
     dry_run: bool
 

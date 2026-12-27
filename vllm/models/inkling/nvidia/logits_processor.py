@@ -42,11 +42,11 @@ class InklingLogitsProcessor(LogitsProcessor):
     def __init__(
         self,
         vocab_size: int,
-        org_vocab_size: int | None = None,
+        org_vocab_size: Optional[int] = None,
         scale: float = 1.0,
         logits_as_input: bool = False,
-        soft_cap: float | None = None,
-        logits_mup_width_multiplier: float | None = None,
+        soft_cap: Optional[float] = None,
+        logits_mup_width_multiplier: Optional[float] = None,
     ) -> None:
         super().__init__(
             vocab_size=vocab_size,
@@ -56,15 +56,15 @@ class InklingLogitsProcessor(LogitsProcessor):
             soft_cap=soft_cap,
         )
         self.logits_mup_width_multiplier = logits_mup_width_multiplier
-        self._logits_zero: torch.Tensor | None = None
+        self._logits_zero: torch.Optional[Tensor] = None
 
     def forward(
         self,
         lm_head: VocabParallelEmbedding,
         hidden_states: torch.Tensor,
-        embedding_bias: torch.Tensor | None = None,
+        embedding_bias: torch.Optional[Tensor] = None,
         skip_gather: bool = False,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         # ``base_layer`` exists only on the LogitsProcessorWithLoRA wrapper,
         # which calls this forward with ``self`` bound to the wrapper. The
         # wrapper is not an ``InklingLogitsProcessor`` instance, so dispatch
@@ -81,9 +81,9 @@ class InklingLogitsProcessor(LogitsProcessor):
         self,
         lm_head: VocabParallelEmbedding,
         hidden_states: torch.Tensor,
-        embedding_bias: torch.Tensor | None = None,
+        embedding_bias: torch.Optional[Tensor] = None,
         skip_gather: bool = False,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         # ``self`` is the LogitsProcessorWithLoRA wrapper here: ``_get_logits``
         # returns the base logits plus the lm_head LoRA delta. Apply the muP
         # divisor on the full logits so the LoRA delta is scaled too.
@@ -106,9 +106,9 @@ class InklingLogitsProcessor(LogitsProcessor):
         self,
         lm_head: VocabParallelEmbedding,
         hidden_states: torch.Tensor,
-        embedding_bias: torch.Tensor | None = None,
+        embedding_bias: torch.Optional[Tensor] = None,
         skip_gather: bool = False,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         mup = self.logits_mup_width_multiplier
         if not mup:
             return super().forward(lm_head, hidden_states, embedding_bias, skip_gather)

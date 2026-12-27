@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from enum import Enum
-from typing import TYPE_CHECKING, Literal, Union
+from typing import Optional, TYPE_CHECKING, Literal, Union
 
 import torch
 
@@ -381,7 +381,7 @@ def _get_priority_backends() -> list[Mxfp4MoeBackend]:
     return _AVAILABLE_BACKENDS
 
 
-def _backend_activation_key(backend: Mxfp4MoeBackend) -> QuantKey | None:
+def _backend_activation_key(backend: Mxfp4MoeBackend) -> Optional[QuantKey]:
     """Map backend to its activation key (FP8, MXFP8, or None for BF16)."""
     if backend == Mxfp4MoeBackend.DEEPGEMM_MXFP4:
         return kFp8Dynamic128Sym
@@ -399,7 +399,7 @@ def _backend_activation_key(backend: Mxfp4MoeBackend) -> QuantKey | None:
     return None  # BF16 activation
 
 
-def _user_moe_activation_override() -> QuantKey | None:
+def _user_moe_activation_override() -> Optional[QuantKey]:
     """User's MoE activation override from quantization_config, or None."""
     args = get_current_vllm_config().model_config.quantization_config
     if not isinstance(args, QuantizationConfigArgs) or args.moe is None:
@@ -408,8 +408,8 @@ def _user_moe_activation_override() -> QuantKey | None:
 
 
 def _resolve_activation_key(
-    model_activation_key: QuantKey | None,
-) -> QuantKey | None:
+    model_activation_key: Optional[QuantKey],
+) -> Optional[QuantKey]:
     """Combine the model-supplied activation key with the user override.
     Raises on conflict (both set and disagreeing)."""
     user_override = _user_moe_activation_override()
@@ -428,7 +428,7 @@ def _make_log_backend(backend: Mxfp4MoeBackend) -> str:
     return f"Using '{backend.value}' Mxfp4 MoE backend."
 
 
-def _make_log_unsupported(backend: Mxfp4MoeBackend, reason: str | None) -> str:
+def _make_log_unsupported(backend: Mxfp4MoeBackend, reason: Optional[str]) -> str:
     base = (
         f"Mxfp4 MoE backend '{backend.value}' does not support the "
         f"deployment configuration"
@@ -439,12 +439,12 @@ def _make_log_unsupported(backend: Mxfp4MoeBackend, reason: str | None) -> str:
 def _return_or_raise(
     backend: Mxfp4MoeBackend,
     config: FusedMoEConfig,
-    weight_key: QuantKey | None,
-    activation_key: QuantKey | None,
+    weight_key: Optional[QuantKey],
+    activation_key: Optional[QuantKey],
     activation_format: mk.FusedMoEActivationFormat,
     scope: Literal["process", "global", "local"] = "local",
 ) -> tuple[Mxfp4MoeBackend, type[mk.FusedMoEExperts]]:
-    reason: str | None = None
+    reason: Optional[str] = None
     for k_cls in backend_to_kernel_cls(backend):
         supported, reason = k_cls.is_supported_config(
             k_cls, config, weight_key, activation_key, activation_format
@@ -457,7 +457,7 @@ def _return_or_raise(
 
 def _filter_by_activation(
     backends: list[Mxfp4MoeBackend],
-    requested_activation_key: QuantKey | None,
+    requested_activation_key: Optional[QuantKey],
 ) -> list[Mxfp4MoeBackend]:
     """Pick variants matching ``requested_activation_key``; without one,
     prefer BF16 if the list has any, else keep the list as-is so explicit
@@ -475,7 +475,7 @@ def _filter_by_activation(
 
 def _get_requested_backends(
     runner_backend: MoEBackend,
-    requested_activation_key: QuantKey | None,
+    requested_activation_key: Optional[QuantKey],
 ) -> list[Mxfp4MoeBackend]:
     backends = map_mxfp4_backend(runner_backend)
     if runner_backend == "b12x":
@@ -491,7 +491,7 @@ def _get_requested_backends(
 
 def _requires_qwen38_tep8_emulation(
     config: FusedMoEConfig,
-    activation_key: QuantKey | None,
+    activation_key: Optional[QuantKey],
 ) -> bool:
     """Avoid the inaccurate native gfx950 kernel for Qwen3.8 TEP8.
 
@@ -524,7 +524,7 @@ def _requires_qwen38_tep8_emulation(
 
 def select_mxfp4_moe_backend(
     config: FusedMoEConfig,
-    activation_key: QuantKey | None = None,
+    activation_key: Optional[QuantKey] = None,
 ) -> tuple[Mxfp4MoeBackend, type[mk.FusedMoEExperts] | None]:
     """
     Select the primary MXFP4 MoE backend.
@@ -560,7 +560,7 @@ def select_mxfp4_moe_backend(
                 f"moe_backend={runner_backend!r} does not support "
                 f"activation={requested_activation_key}"
             )
-        last_error: Exception | None = None
+        last_error: Optional[Exception] = None
         for requested_backend in requested_backends:
             act_key = (
                 requested_activation_key
@@ -674,7 +674,7 @@ def select_deepseek_v4_mxfp4_moe_backend(
                 Mxfp4MoeBackend.BATCHED_MARLIN if b == Mxfp4MoeBackend.MARLIN else b
                 for b in requested_backends
             ]
-        last_error: Exception | None = None
+        last_error: Optional[Exception] = None
         for requested_backend in requested_backends:
             try:
                 return _return_or_raise(
@@ -724,7 +724,7 @@ def mxfp4_round_up_hidden_size_and_intermediate_size(
     backend: Mxfp4MoeBackend,
     hidden_size: int,
     intermediate_size: int,
-    activation: MoEActivation | None = None,
+    activation: Optional[MoEActivation] = None,
 ) -> tuple[int, int]:
     """Round up hidden_size and intermediate_size based on backend requirements."""
     if backend in B12X_BACKENDS:
@@ -785,18 +785,18 @@ def convert_gpt_oss_weight_to_mxfp4_moe_kernel_format(
     w2_weight: torch.Tensor,
     w13_weight_scale: torch.Tensor,
     w2_weight_scale: torch.Tensor,
-    w13_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
-    w13_input_scale: torch.Tensor | None = None,
-    w2_input_scale: torch.Tensor | None = None,
+    w13_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
+    w13_input_scale: torch.Optional[Tensor] = None,
+    w2_input_scale: torch.Optional[Tensor] = None,
     _cache_permute_indices: dict[torch.Size, torch.Tensor] | None = None,
 ) -> tuple[
     torch.Tensor,
     torch.Tensor,
     Union[torch.Tensor, "PrecisionConfig"],
     Union[torch.Tensor, "PrecisionConfig"],
-    torch.Tensor | None,
-    torch.Tensor | None,
+    torch.Optional[Tensor],
+    torch.Optional[Tensor],
 ]:
     """Convert loaded weights into backend-specific kernel format."""
 
@@ -1361,17 +1361,17 @@ def convert_weight_to_mxfp4_moe_kernel_format(
     w2_weight: torch.Tensor,
     w13_weight_scale: torch.Tensor,
     w2_weight_scale: torch.Tensor,
-    w13_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    w13_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     _cache_permute_indices: dict[torch.Size, torch.Tensor] | None = None,
-    activation: MoEActivation | None = None,
+    activation: Optional[MoEActivation] = None,
 ) -> tuple[
     torch.Tensor,
     torch.Tensor,
     Union[torch.Tensor, "PrecisionConfig"],
     Union[torch.Tensor, "PrecisionConfig"],
-    torch.Tensor | None,
-    torch.Tensor | None,
+    torch.Optional[Tensor],
+    torch.Optional[Tensor],
 ]:
     """Convert loaded weights into backend-specific kernel format.
 
@@ -1842,15 +1842,15 @@ def make_mxfp4_moe_quant_config(
     mxfp4_backend: Mxfp4MoeBackend,
     w1_scale: Union[torch.Tensor, "PrecisionConfig"],
     w2_scale: Union[torch.Tensor, "PrecisionConfig"],
-    gemm1_alpha: float | None = None,
-    gemm1_beta: float | None = None,
-    swiglu_limit: float | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
-    a1_scale: torch.Tensor | None = None,
-    a2_scale: torch.Tensor | None = None,
-    layer: "RoutedExperts | None" = None,
-) -> FusedMoEQuantConfig | None:
+    gemm1_alpha: Optional[float] = None,
+    gemm1_beta: Optional[float] = None,
+    swiglu_limit: Optional[float] = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
+    a1_scale: torch.Optional[Tensor] = None,
+    a2_scale: torch.Optional[Tensor] = None,
+    layer: "Optional[RoutedExperts]" = None,
+) -> Optional[FusedMoEQuantConfig]:
     """Create a FusedMoEQuantConfig for the given MXFP4 backend."""
     if mxfp4_backend == Mxfp4MoeBackend.B12X_MXFP4_MXFP8:
         return mxfp4_mxfp8_moe_quant_config(

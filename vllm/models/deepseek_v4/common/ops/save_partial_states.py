@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -167,7 +167,7 @@ class SavePartialStatesKernel(
         block_size: int,
         state_width: int,
         compress_ratio: int,
-        pdl_kwargs: dict | None = None,
+        pdl_kwargs: Optional[dict] = None,
     ) -> LaunchSpec:
         """Write packed [kv, score+ape] partial states into the compressor cache.
 

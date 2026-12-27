@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from enum import Enum, auto
 from random import choices
 from string import ascii_letters, digits
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Optional, Union, TYPE_CHECKING, Any, Literal
 
 import ijson
 import regex as re
@@ -278,12 +278,12 @@ class MistralParser(ParserEngine):
         )
         super().__init__(tokenizer, tools, **kwargs)
 
-        self._tool_calls_token_id: int | None = self.vocab.get(_TOOL_CALLS)
+        self._tool_calls_token_id: Optional[int] = self.vocab.get(_TOOL_CALLS)
 
         # Tool calls use the legacy parser for all tokenizer versions;
         # reasoning is handled by the engine.
         self.bot_token: str = _TOOL_CALLS
-        self.bot_token_id: int | None = self._tool_calls_token_id
+        self.bot_token_id: Optional[int] = self._tool_calls_token_id
         if self.bot_token_id is None:
             raise RuntimeError(
                 "Mistral parser could not locate the tool call token in the tokenizer!"
@@ -294,8 +294,8 @@ class MistralParser(ParserEngine):
         self.current_tool_id: int = -1
         self.streaming_state: StreamingState = StreamingState.WAITING_FOR_TOOL_START
         self.tool_call_started: bool = False
-        self.current_tool_name: str | None = None
-        self.current_tool_mistral_id: str | None = None
+        self.current_tool_name: Optional[str] = None
+        self.current_tool_mistral_id: Optional[str] = None
         self.starting_new_tool: bool = False
         self.streamed_args_for_tool: list[str] = []
         self._is_pre_v11: bool = _is_pre_v11_tokeniser(tokenizer)
@@ -307,8 +307,8 @@ class MistralParser(ParserEngine):
         self.tool_call_regex = re.compile(r"\[{.*}\]", re.DOTALL)
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         if not isinstance(request, ResponsesRequest) and request._grammar_from_parser:
             return request
         so_non_supported_attributes = [
@@ -526,7 +526,7 @@ class MistralParser(ParserEngine):
     def _legacy_extract_tool_calls(
         self,
         model_output: str,
-        request: ChatCompletionRequest | None,
+        request: Optional[ChatCompletionRequest],
     ) -> ExtractedToolCallInformation:
         """Pre-v11 non-streaming extraction.
 
@@ -545,7 +545,7 @@ class MistralParser(ParserEngine):
                 tools_called=False, tool_calls=[], content=model_output
             )
 
-        content: str | None = None
+        content: Optional[str] = None
         if self.bot_token in model_output:
             content_and_raw_tool_calls = model_output.split(self.bot_token)
             content = content_and_raw_tool_calls[0]
@@ -630,8 +630,8 @@ class MistralParser(ParserEngine):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> DeltaMessage | None:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Optional[DeltaMessage]:
         if not self._is_pre_v11:
             return super().extract_tool_calls_streaming(
                 previous_text,
@@ -691,7 +691,7 @@ class MistralParser(ParserEngine):
         self,
         delta_text: str,
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """Extract tool calls for pre-v11 Mistral models.
 
         Handles ``[TOOL_CALLS][{"name": "add", "arguments":{"a": 3.5}}]``.
@@ -912,8 +912,8 @@ class MistralParser(ParserEngine):
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         if self._reasoning_encoding == "none":
             return None, model_output
         return super().extract_reasoning(model_output, request)
@@ -924,7 +924,7 @@ class MistralParser(ParserEngine):
         # surfaces the malformed generation instead of dropping it.
         return self._is_valid_tool_name(name)
 
-    def _try_extract_name(self, idx: int) -> str | None:
+    def _try_extract_name(self, idx: int) -> Optional[str]:
         # No JSON-embedded "name" key in this format; the slot name is final.
         return self._tool_slots[idx].name
 

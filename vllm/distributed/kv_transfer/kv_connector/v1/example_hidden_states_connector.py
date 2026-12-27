@@ -6,7 +6,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import partial
 from importlib.metadata import version
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import torch
 from packaging.version import Version
@@ -104,7 +104,7 @@ class ExampleHiddenStatesConnector(KVConnectorBase_V1, SupportsHMA):
     """
 
     @classmethod
-    def _find_cache_kv_group_id(cls, kv_cache_config: "KVCacheConfig | None") -> int:
+    def _find_cache_kv_group_id(cls, kv_cache_config: "Optional[KVCacheConfig]") -> int:
         """Index of the KV cache group holding the extracted hidden states.
 
         Located by spec type so it resolves on both scheduler and worker side.
@@ -133,7 +133,7 @@ class ExampleHiddenStatesConnector(KVConnectorBase_V1, SupportsHMA):
     @staticmethod
     def _get_cache_block_size(
         vllm_config: "VllmConfig",
-        kv_cache_config: "KVCacheConfig | None",
+        kv_cache_config: "Optional[KVCacheConfig]",
         cache_kv_group_id: int,
     ) -> int:
         """Block size of the hidden-states group, read from its own spec.
@@ -191,7 +191,7 @@ class ExampleHiddenStatesConnector(KVConnectorBase_V1, SupportsHMA):
         self._request_filenames: dict[str, str] = {}
 
         # Worker-side state (set by register_kv_caches).
-        self._kv_cache: torch.Tensor | None = None
+        self._kv_cache: torch.Optional[Tensor] = None
 
         # Only TP rank 0 writes hidden states to disk; other TP ranks no-op.
         # Set in register_kv_caches (after distributed init).
@@ -200,7 +200,7 @@ class ExampleHiddenStatesConnector(KVConnectorBase_V1, SupportsHMA):
         # Async write infrastructure (worker-side).
         # Dedicated CUDA stream for DtoH copies so they don't block
         # the default stream (model forward). Thread pool for disk writes.
-        self._copy_stream: torch.cuda.Stream | None = None  # lazy init
+        self._copy_stream: torch.cuda.Optional[Stream] = None  # lazy init
         self._executor = ThreadPoolExecutor(
             max_workers=self._kv_transfer_config.get_from_extra_config(
                 "num_writer_threads", 8
@@ -272,7 +272,7 @@ class ExampleHiddenStatesConnector(KVConnectorBase_V1, SupportsHMA):
                 continue
             lock_path = filename + ".lock"
             os.makedirs(os.path.dirname(lock_path), exist_ok=True)
-            lock_fd = os.open(lock_path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o644)
+            lock_fd = os.open(lock_path, os.Union[O_CREAT, os].Union[O_WRONLY, os].O_TRUNC, 0o644)
             fcntl.flock(lock_fd, fcntl.LOCK_EX)
             self._lock_fds[req_id] = lock_fd
 
@@ -318,7 +318,7 @@ class ExampleHiddenStatesConnector(KVConnectorBase_V1, SupportsHMA):
         tensors: dict[str, torch.Tensor],
         event: torch.cuda.Event,
         filename: str,
-        lock_fd: int | None,
+        lock_fd: Optional[int],
     ) -> None:
         """Thread worker: wait for async DtoH copy, write to disk, release lock.
 
@@ -417,7 +417,7 @@ class ExampleHiddenStatesConnector(KVConnectorBase_V1, SupportsHMA):
         lock_fd = self._lock_fds.pop(pending.req_id, None)
         if lock_fd is None and self.use_lock:
             lock_path = pending.filename + ".lock"
-            lock_fd = os.open(lock_path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o644)
+            lock_fd = os.open(lock_path, os.Union[O_CREAT, os].Union[O_WRONLY, os].O_TRUNC, 0o644)
             fcntl.flock(lock_fd, fcntl.LOCK_EX)
 
         future = self._executor.submit(
@@ -435,7 +435,7 @@ class ExampleHiddenStatesConnector(KVConnectorBase_V1, SupportsHMA):
         self,
         request: "Request",
         num_computed_tokens: int,
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         """
         Get number of new tokens that can be loaded from the
         external KV cache beyond the num_computed_tokens.
@@ -586,7 +586,7 @@ class ExampleHiddenStatesConnector(KVConnectorBase_V1, SupportsHMA):
         return self.request_finished(request, block_ids[self._cache_kv_group_id])
 
     @classmethod
-    def get_required_kvcache_layout(cls, vllm_config: "VllmConfig") -> str | None:
+    def get_required_kvcache_layout(cls, vllm_config: "VllmConfig") -> Optional[str]:
         """
         Get the required KV cache layout for this connector.
         Args:

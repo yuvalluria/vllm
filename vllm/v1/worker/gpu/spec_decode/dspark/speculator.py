@@ -23,7 +23,7 @@ CUDA graphs (FULL, mirroring DFlash) cover the whole draft step: the parallel
 backbone forward AND the sequential Markov sampling.
 """
 
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -73,9 +73,9 @@ class DSparkSpeculator(DFlashSpeculator):
         )
 
         # Reduced-vocab probabilistic drafting only; set in load_draft_model.
-        self._d2t_scatter_index: torch.Tensor | None = None
-        self._draft_scatter_buf: torch.Tensor | None = None
-        self._draft_topk: int | None = getattr(
+        self._d2t_scatter_index: torch.Optional[Tensor] = None
+        self._draft_scatter_buf: torch.Optional[Tensor] = None
+        self._draft_topk: Optional[int] = getattr(
             self.draft_model_config.hf_config, "dspark_draft_topk", None
         )
 
@@ -250,7 +250,7 @@ class DSparkSpeculator(DFlashSpeculator):
         num_tokens_padded: int,
         attn_metadata: dict[str, Any] | None,
         slot_mappings: dict[str, torch.Tensor] | None,
-        num_tokens_across_dp: torch.Tensor | None,
+        num_tokens_across_dp: torch.Optional[Tensor],
         cudagraph_runtime_mode: CUDAGraphMode = CUDAGraphMode.NONE,
     ) -> None:
         # Full draft step (captured under CUDA graph): parallel backbone forward

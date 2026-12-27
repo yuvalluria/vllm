@@ -14,7 +14,7 @@ import subprocess
 from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import Optional, Union, TYPE_CHECKING, NamedTuple
 
 import psutil
 
@@ -173,7 +173,7 @@ _PCT_HIGHEST_PERF_PATH = "/sys/devices/system/cpu/cpu0/acpi_cppc/highest_perf"
 _PROC_CPUINFO_PATH = "/proc/cpuinfo"
 
 
-def _pct_sku_from_cpuinfo() -> _PctSku | None:
+def _pct_sku_from_cpuinfo() -> Optional[_PctSku]:
     """Return the ``_PctSku`` config for this host's SKU, or None.
 
     Reads ``/proc/cpuinfo``'s ``model name`` and looks the SKU up in
@@ -195,7 +195,7 @@ def _pct_sku_from_cpuinfo() -> _PctSku | None:
 
 
 @cache
-def _pct_sku_config() -> _PctSku | None:
+def _pct_sku_config() -> Optional[_PctSku]:
     """Detect a PCT-capable Granite Rapids Xeon with PCT enabled.
 
     See the comment block above ``_PCT_CAPABLE_SKUS`` for the full context
@@ -224,7 +224,7 @@ def _pct_sku_config() -> _PctSku | None:
 
 
 def _get_gpu_index(
-    parallel_config, local_rank: int, dp_local_rank: int | None = None
+    parallel_config, local_rank: int, dp_local_rank: Optional[int] = None
 ) -> int:
     """Compute the physical GPU index used for NUMA lookup."""
     if (
@@ -325,7 +325,7 @@ def _maybe_get_pct_cpu_binding(numa_nodes: list[int]) -> list[int] | None:
 
 def _get_cpu_binding(
     parallel_config, gpu_index: int, numa_nodes: list[int]
-) -> str | None:
+) -> Optional[str]:
     """Return the CPU list a process should be pinned to (or None)."""
     cpu_bindings = parallel_config.numa_bind_cpus
     if cpu_bindings is None:
@@ -343,7 +343,7 @@ def _get_cpu_binding(
 
 
 def _get_numactl_worker_args(
-    parallel_config, local_rank: int, dp_local_rank: int | None = None
+    parallel_config, local_rank: int, dp_local_rank: Optional[int] = None
 ) -> str:
     """Compute the numactl args for a single TP/PP worker subprocess."""
     gpu_index = _get_gpu_index(parallel_config, local_rank, dp_local_rank)
@@ -370,7 +370,7 @@ def _get_numactl_worker_args(
 
 
 def _get_enginecore_numa_nodes(
-    parallel_config, dp_local_rank: int | None = None
+    parallel_config, dp_local_rank: Optional[int] = None
 ) -> list[int]:
     """Return the sorted, unique NUMA nodes of the EngineCore's DP shard."""
     numa_nodes = parallel_config.numa_bind_nodes
@@ -395,7 +395,7 @@ def _get_enginecore_numa_nodes(
         )
         shard_start = dp_local_rank * tp_pp_world_size
         shard_end = min(shard_start + tp_pp_world_size, len(numa_nodes))
-        shard_indices: range | tuple[int, ...] = range(shard_start, shard_end)
+        shard_indices: Union[range, tuple][int, ...] = range(shard_start, shard_end)
     else:
         shard_indices = range(len(numa_nodes))
 
@@ -405,7 +405,7 @@ def _get_enginecore_numa_nodes(
 
 
 def _get_numactl_enginecore_args(
-    parallel_config, local_rank: int, dp_local_rank: int | None = None
+    parallel_config, local_rank: int, dp_local_rank: Optional[int] = None
 ) -> str:
     """Compute the numactl args for an EngineCore subprocess.
 
@@ -508,7 +508,7 @@ def _resolve_numactl_args(numactl_args: str) -> str:
 def configure_subprocess(
     vllm_config: "VllmConfig",
     local_rank: int,
-    dp_local_rank: int | None = None,
+    dp_local_rank: Optional[int] = None,
     process_kind: str = "worker",
 ):
     """Temporarily replace the multiprocessing executable with a numactl wrapper."""

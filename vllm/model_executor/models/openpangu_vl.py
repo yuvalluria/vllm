@@ -22,7 +22,7 @@
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from functools import lru_cache, partial
-from typing import Annotated, Literal, Optional
+from typing import Union, Annotated, Literal, Optional
 
 import torch
 import torch.nn as nn
@@ -92,7 +92,7 @@ class OpenPanguVisionAttention(nn.Module):
         embed_dim: int,
         num_heads: int,
         projection_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -176,7 +176,7 @@ class OpenPanguVisionMLP(nn.Module):
         bias: bool = False,
         act_fn: Callable[[torch.Tensor], torch.Tensor] = F.silu,
         vision_config=None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -229,7 +229,7 @@ class OpenPanguVisionBlock(nn.Module):
         act_fn: Callable[[torch.Tensor], torch.Tensor] = F.silu,
         norm_layer: Callable[[int], nn.Module] | None = None,
         vision_config=None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -341,7 +341,7 @@ class OpenPanguVisionPatchMerger(nn.Module):
         context_dim: int,
         norm_layer: Callable[[int], nn.Module] | None = None,
         spatial_merge_size: int = 2,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -380,7 +380,7 @@ class OpenPanguVisionTransformer(nn.Module):
         out_hidden_size,
         hidden_size,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         interleaved=False,
     ) -> None:
@@ -680,10 +680,10 @@ class OpenPanguVLProcessingInfo(Qwen2_5_VLProcessingInfo):
     def get_hf_processor(
         self,
         *,
-        min_pixels: int | None = None,
-        max_pixels: int | None = None,
+        min_pixels: Optional[int] = None,
+        max_pixels: Optional[int] = None,
         size: dict[str, int] | None = None,
-        fps: float | list[float] | None = None,
+        fps: Union[float, list][float] | None = None,
         **kwargs: object,
     ):
         if fps is not None:
@@ -1011,7 +1011,7 @@ class OpenPanguVLForConditionalGeneration(
                 )
         return mm_input_by_modality
 
-    def embed_multimodal(self, **kwargs: object) -> MultiModalEmbeddings | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[MultiModalEmbeddings]:
         mm_input_by_modality = self._parse_and_validate_multimodal_inputs(**kwargs)
         if not mm_input_by_modality:
             return None
@@ -1039,7 +1039,7 @@ class OpenPanguVLForConditionalGeneration(
     def get_input_embeddings(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
     ) -> torch.Tensor:
         if multimodal_embeddings is None:
             return self.language_model.embed_input_ids(input_ids)
@@ -1108,10 +1108,10 @@ class OpenPanguVLForConditionalGeneration(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -1127,7 +1127,7 @@ class OpenPanguVLForConditionalGeneration(
         self,
         hidden_states: torch.Tensor,
         sampling_metadata=None,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
@@ -1145,7 +1145,7 @@ class OpenPanguVLForConditionalGeneration(
         )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "[unused18][unused19][unused20]"
         if modality.startswith("video"):
@@ -1282,11 +1282,11 @@ def normalize(image, mean, std):
 
 @lru_cache(maxsize=10)
 def _fuse_mean_std_and_rescale_factor(
-    do_normalize: bool | None = None,
-    image_mean: float | list[float] | None = None,
-    image_std: float | list[float] | None = None,
-    do_rescale: bool | None = None,
-    rescale_factor: float | None = None,
+    do_normalize: Optional[bool] = None,
+    image_mean: Union[float, list][float] | None = None,
+    image_std: Union[float, list][float] | None = None,
+    do_rescale: Optional[bool] = None,
+    rescale_factor: Optional[float] = None,
     device: Optional["torch.device"] = None,
 ) -> tuple:
     if do_rescale and do_normalize:
@@ -1302,8 +1302,8 @@ def rescale_and_normalize(
     do_rescale: bool,
     rescale_factor: float,
     do_normalize: bool,
-    image_mean: float | list[float],
-    image_std: float | list[float],
+    image_mean: Union[float, list][float],
+    image_std: Union[float, list][float],
     dtype: torch.dtype = torch.bfloat16,
 ) -> "torch.Tensor":
     """

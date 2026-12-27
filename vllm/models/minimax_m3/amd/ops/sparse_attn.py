@@ -27,7 +27,7 @@ __all__ = ["minimax_m3_sparse_attn", "minimax_m3_sparse_attn_decode"]
 # gfx942 -> 32 (re-tune with tune_sparse_attn.py). Must divide SPARSE_BLOCK_SIZE.
 _SPARSE_ATTN_SUB_K = SPARSE_BLOCK_SIZE // 2 if on_gfx950() else SPARSE_BLOCK_SIZE // 4
 
-_SPARSE_ATTN_PREFILL_KWARG: dict | None = None
+_SPARSE_ATTN_PREFILL_KWARG: Optional[dict] = None
 
 
 def _sparse_attn_prefill_kwargs() -> dict:
@@ -252,8 +252,8 @@ def minimax_m3_sparse_attn(
     num_kv_heads: int,
     sm_scale: float,
     output: torch.Tensor,  # [total_q, num_heads, head_dim]
-    k_scale: torch.Tensor | None = None,
-    v_scale: torch.Tensor | None = None,
+    k_scale: torch.Optional[Tensor] = None,
+    v_scale: torch.Optional[Tensor] = None,
 ) -> None:
     """GQA block-sparse attention over the selected blocks. block_size_q == 1."""
     total_q, num_heads, head_dim = q.shape

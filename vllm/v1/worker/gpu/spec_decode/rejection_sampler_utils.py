@@ -427,7 +427,7 @@ def _compute_local_residual_mass_kernel(
     draft_step_idx = tl.load(expanded_local_pos_ptr + logit_idx)
     if draft_step_idx == 0 or draft_step_idx >= num_speculative_steps:
         # The acceptance threshold, h, looks one position ahead and sums
-        # over: max(p_i * M_b(x|x_{<i}) - M_s(x|x_{<i}), 0). Tokens at the
+        # over: max(p_i * M_b(Union[x, x_]{<i}) - M_s(Union[x, x_]{<i}), 0). Tokens at the
         # first and last (bonus) positions aren't needed for this computation.
         return
 
@@ -469,7 +469,7 @@ def _compute_local_residual_mass_kernel(
         True,  # HAS_DRAFT_LOGITS
     )
 
-    # Compute the residual mass: max(p_i * M_b(x|x_{<i}) - M_s(x|x_{<i}), 0)
+    # Compute the residual mass: max(p_i * M_b(Union[x, x_]{<i}) - M_s(Union[x, x_]{<i}), 0)
     p = tl.exp(tl.load(cumulative_log_p_ptr + logit_idx - 1).to(tl.float32))
     m_b = tl.exp(target_log_probs)
     m_s = tl.exp(draft_log_probs)
@@ -925,7 +925,7 @@ def rejection_sample(
     # [num_logits, V]
     target_logits: torch.Tensor,
     # [max_num_reqs, num_speculative_steps, V]
-    draft_logits: torch.Tensor | None,
+    draft_logits: torch.Optional[Tensor],
     # [num_logits]
     draft_sampled: torch.Tensor,
     # [num_reqs + 1]
@@ -944,7 +944,7 @@ def rejection_sample(
     seed: torch.Tensor,
     num_speculative_steps: int,
     # [num_speculative_steps]
-    synthetic_conditional_rates: torch.Tensor | None = None,
+    synthetic_conditional_rates: torch.Optional[Tensor] = None,
     use_fp64: bool = False,
     use_block_verification: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:

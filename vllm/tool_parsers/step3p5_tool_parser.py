@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 import json
 from collections.abc import Sequence
-from typing import Any
+from typing import Optional, Any
 from xml.parsers.expat import ParserCreate
 
 import regex as re
@@ -500,7 +500,7 @@ class StreamingXMLToolCallParser:
         # Skip blank content
         return not element
 
-    def _find_next_complete_element(self, start_pos: int) -> tuple[str | None, int]:
+    def _find_next_complete_element(self, start_pos: int) -> tuple[Optional[str], int]:
         """
         Find next complete XML element from specified position
 
@@ -788,7 +788,7 @@ class StreamingXMLToolCallParser:
         """Emit Delta response (streaming output)"""
         self.deltas.append(delta)
 
-    def _auto_close_open_parameter_if_needed(self, incoming_tag: str | None = None):
+    def _auto_close_open_parameter_if_needed(self, incoming_tag: Optional[str] = None):
         """Before starting to process new elements,
         if there are unclosed tags from before,
         automatically complete their endings to the parser.
@@ -1164,7 +1164,7 @@ class StreamingXMLToolCallParser:
         """Set tool configuration information"""
         self.tools = tools
 
-    def _extract_function_name(self, name: str, attrs: dict[str, str]) -> str | None:
+    def _extract_function_name(self, name: str, attrs: dict[str, str]) -> Optional[str]:
         """Extract function name from various formats"""
         if attrs and "name" in attrs:
             return attrs["name"]
@@ -1176,7 +1176,7 @@ class StreamingXMLToolCallParser:
 
         return None
 
-    def _extract_parameter_name(self, name: str, attrs: dict[str, str]) -> str | None:
+    def _extract_parameter_name(self, name: str, attrs: dict[str, str]) -> Optional[str]:
         """Extract parameter name from various formats"""
         if attrs and "name" in attrs:
             return attrs["name"]
@@ -1450,7 +1450,7 @@ class Step3p5ToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         if not previous_text:
             self.parser.reset_streaming_state()
             # Reset tool call tracking arrays for new streaming session

@@ -48,7 +48,7 @@ def _decode_score_program_budget(
     cache_dtype: torch.dtype,
     *,
     is_gfx950: bool,
-) -> int | None:
+) -> Optional[int]:
     if not (
         is_gfx950
         and head_dim == 128
@@ -1232,7 +1232,7 @@ def minimax_m3_index_topk(
     topk: int,
     init_blocks: int,
     local_blocks: int,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Select index top-k from a precomputed score tensor.
 
@@ -1289,13 +1289,13 @@ def minimax_m3_index_decode(
     num_kv_heads: int,
     decode_query_len: int,
     max_decode_query_len: int,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
     *,
-    attention_block_table: torch.Tensor | None = None,
-    sparse_block_table_out: torch.Tensor | None = None,
-    sparse_context_lens_out: torch.Tensor | None = None,
-    block_page_stride: int | None = None,
-    completion_counter: torch.Tensor | None = None,
+    attention_block_table: torch.Optional[Tensor] = None,
+    sparse_block_table_out: torch.Optional[Tensor] = None,
+    sparse_context_lens_out: torch.Optional[Tensor] = None,
+    block_page_stride: Optional[int] = None,
+    completion_counter: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Decode index block-score followed by fused adaptive top-k selection.
 
@@ -1407,7 +1407,7 @@ def minimax_m3_index_decode(
     # SM9+); this ROCm Triton rejects it even when False ("Keyword argument
     # launch_pdl was specified but unrecognised"). Only pass it when PDL is
     # actually supported -- on ROCm use_pdl is always False, so it's omitted.
-    pdl_kwargs: dict[str, bool | int] = {}
+    pdl_kwargs: dict[str, Union[bool, int]] = {}
     if use_pdl:
         pdl_kwargs.update({"launch_pdl": True})
     is_gfx950 = False

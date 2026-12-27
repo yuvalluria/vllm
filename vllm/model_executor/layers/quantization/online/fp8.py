@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 from torch.nn import Module
@@ -229,7 +229,7 @@ class Fp8PerTensorOnlineLinearMethod(OnlineLinearBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # if batch invariant mode is enabled, use BF16 dequant
         if envs.VLLM_BATCH_INVARIANT:
@@ -325,7 +325,7 @@ class Fp8PerBlockOnlineLinearMethod(OnlineLinearBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         assert self.weight_block_size is not None
 
@@ -409,7 +409,7 @@ class Fp8PtpcOnlineLinearMethod(OnlineLinearBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # if batch invariant mode is enabled dequant
         if envs.VLLM_BATCH_INVARIANT and not isinstance(
@@ -445,8 +445,8 @@ class _Fp8OnlineMoEBase(OnlineMoEMethodBase):
         *,
         weight_block_size: list[int] | None,
         moe: FusedMoEConfig,
-        weight_key: "QuantKey | None" = None,
-        activation_key: "QuantKey | None" = None,
+        weight_key: "Optional[QuantKey]" = None,
+        activation_key: "Optional[QuantKey]" = None,
         allow_vllm_cutlass: bool = False,
     ):
         super().__init__(moe)
@@ -481,8 +481,8 @@ class _Fp8OnlineMoEBase(OnlineMoEMethodBase):
         w2: torch.Tensor,
         w13_scale: torch.Tensor,
         w2_scale: torch.Tensor,
-        w13_input_scale: torch.Tensor | None,
-        w2_input_scale: torch.Tensor | None,
+        w13_input_scale: torch.Optional[Tensor],
+        w2_input_scale: torch.Optional[Tensor],
     ) -> None:
         from vllm.model_executor.layers.fused_moe.oracle.fp8 import (
             convert_to_fp8_moe_kernel_format,

@@ -12,7 +12,7 @@ import warnings
 from collections.abc import Iterable, Mapping, Sequence
 from functools import cached_property
 from io import BytesIO
-from typing import Annotated, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Literal, TypeAlias
 
 import torch
 import torch.nn as nn
@@ -153,12 +153,11 @@ class NanoNemotronVLImageEmbeddingInputs(TensorSchema):
     """
 
     type: Literal["image_embeds"]
-    data: Annotated[torch.Tensor | list[torch.Tensor], TensorShape("n", "f", "h")]
+    data: Annotated[torch.Union[Tensor, list][torch.Tensor], TensorShape("n", "f", "h")]
 
 
 NanoNemotronVLImageInputs: TypeAlias = (
-    NanoNemotronVLImagePixelInputs
-    | NanoNemotronVLImagePixelInputsDynamic
+    Union[NanoNemotronVLImagePixelInputs, NanoNemotronVLImagePixelInputsDynamic]
     | NanoNemotronVLImageEmbeddingInputs
 )
 
@@ -190,11 +189,11 @@ class NanoNemotronVLVideoEmbeddingInputs(TensorSchema):
     """
 
     type: Literal["video_embeds"]
-    data: Annotated[torch.Tensor | list[torch.Tensor], TensorShape("n", "f", "h")]
+    data: Annotated[torch.Union[Tensor, list][torch.Tensor], TensorShape("n", "f", "h")]
 
 
 NanoNemotronVLVideoInputs: TypeAlias = (
-    NanoNemotronVLVideoPixelInputs | NanoNemotronVLVideoEmbeddingInputs
+    Union[NanoNemotronVLVideoPixelInputs, NanoNemotronVLVideoEmbeddingInputs]
 )
 
 
@@ -222,20 +221,20 @@ class NanoNemotronVLProcessingInfo(BaseProcessingInfo):
     def supports_audio(self) -> bool:
         return self.sound_config is not None
 
-    def get_video_token(self) -> str | None:
+    def get_video_token(self) -> Optional[str]:
         return IMG_CONTEXT
 
-    def get_video_pruning_rate(self) -> float | None:
+    def get_video_pruning_rate(self) -> Optional[float]:
         return self.ctx.get_mm_config().video_pruning_rate
 
     @property
-    def sound_config(self) -> PretrainedConfig | None:
+    def sound_config(self) -> Optional[PretrainedConfig]:
         return getattr(self.get_hf_config(), "sound_config", None)
 
     def get_default_tok_params(self) -> TokenizeParams:
         return super().get_default_tok_params().with_kwargs(add_special_tokens=False)
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         image_limit = {"image": None}
         video_limit = {"video": None} if self.supports_video else {}
         audio_limit = {"audio": None} if self.supports_audio else {}
@@ -777,7 +776,7 @@ class NanoNemotronVLDummyInputsBuilder(
         height: int,
         num_frames: int,
         num_videos: int,
-        overrides: VideoDummyOptions | None = None,
+        overrides: Optional[VideoDummyOptions] = None,
     ) -> list[VideoItem]:
         videos = super()._get_dummy_videos(
             width=width,
@@ -909,7 +908,7 @@ class NemotronH_Nano_VL_V2(
     )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<image>"
         if modality.startswith("video"):
@@ -974,7 +973,7 @@ class NemotronH_Nano_VL_V2(
                 nn.Linear(vision_projection_hidden_size, llm_hidden_size, bias=False),
             )
             self.mlp1 = mlp1.to(llm_dtype)
-            self.sound_encoder: ProjectedParakeet | None = None
+            self.sound_encoder: Optional[ProjectedParakeet] = None
             if getattr(config, "sound_config", None) is not None:
                 logger.info_once(
                     "Found sound config, initializing sound encoder for Nemotron AVLM",
@@ -1060,7 +1059,7 @@ class NemotronH_Nano_VL_V2(
     def extract_feature(
         self,
         pixel_values: torch.Tensor,
-        num_frames: int | None = None,
+        num_frames: Optional[int] = None,
     ) -> torch.Tensor:
         # Process images in a micro-batch of at most 128 frames per call
         #   This is done on purpose to ensure peak GPU ram usage of huge batch
@@ -1102,7 +1101,7 @@ class NemotronH_Nano_VL_V2(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> NanoNemotronVLImageInputs | None:
+    ) -> Optional[NanoNemotronVLImageInputs]:
         if image_embeds := kwargs.pop("image_embeds", None):
             return NanoNemotronVLImageEmbeddingInputs(
                 type="image_embeds",
@@ -1341,7 +1340,7 @@ class NemotronH_Nano_VL_V2(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> NanoNemotronVLVideoPixelInputs | None:
+    ) -> Optional[NanoNemotronVLVideoPixelInputs]:
         pixel_values_flat_video = kwargs.pop("pixel_values_flat_video", None)
         video_num_patches = kwargs.pop("video_num_patches", None)
         video_embeds = kwargs.pop("video_embeds", None)
@@ -1461,12 +1460,12 @@ class NemotronH_Nano_VL_V2(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -1493,7 +1492,7 @@ class NemotronH_Nano_VL_V2(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]):

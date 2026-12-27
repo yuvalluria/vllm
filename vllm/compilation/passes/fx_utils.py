@@ -14,7 +14,7 @@ def is_func(node: fx.Node, target: Target) -> bool:
 
 
 # Returns the first auto_functionalized node with the given op (if it exists)
-def find_auto_fn_maybe(nodes: Iterable[fx.Node], op: OpOverload) -> fx.Node | None:
+def find_auto_fn_maybe(nodes: Iterable[fx.Node], op: OpOverload) -> fx.Optional[Node]:
     for node in nodes:
         if is_func(node, auto_functionalized) and node.args[0] == op:  # noqa
             return node
@@ -31,7 +31,7 @@ def find_auto_fn(nodes: Iterable[fx.Node], op: OpOverload) -> fx.Node:
 # An auto-functionalization-aware utility for finding nodes with a specific op
 # Also handles op overload packets and finds all overloads
 def find_op_nodes(
-    op: OpOverload | OpOverloadPacket, graph: fx.Graph
+    op: Union[OpOverload, OpOverloadPacket], graph: fx.Graph
 ) -> Iterator[fx.Node]:
     if isinstance(op, OpOverloadPacket):
         for overload in op.overloads():

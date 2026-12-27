@@ -138,8 +138,7 @@ class NgramProposer:
         sampled_token_ids: list[list[int]],
         num_tokens_no_spec: np.ndarray,
         token_ids_cpu: np.ndarray,
-        slot_mappings: dict[str, torch.Tensor]
-        | list[dict[str, torch.Tensor]]
+        slot_mappings: Union[dict[str, torch.Tensor], list[dict[str, torch.Tensor]]]
         | None = None,  # unused
     ) -> list[list[int]]:
         assert num_speculative_tokens <= self.k

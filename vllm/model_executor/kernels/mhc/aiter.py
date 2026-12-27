@@ -16,7 +16,7 @@ def mhc_pre_aiter(
     hc_post_mult_value: float,
     sinkhorn_repeat: int,
     n_splits: int = 1,
-    norm_weight: torch.Tensor | None = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 0.0,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """
@@ -72,7 +72,7 @@ def _mhc_pre_aiter_fake(
     hc_post_mult_value: float,
     sinkhorn_repeat: int,
     n_splits: int = 1,
-    norm_weight: torch.Tensor | None = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 0.0,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     hc_mult = residual.shape[-2]
@@ -147,7 +147,7 @@ def mhc_fused_post_pre_aiter(
     sinkhorn_repeat: int,
     n_splits: int = 1,
     tile_n: int = 1,
-    norm_weight: torch.Tensor | None = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 0.0,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Fused mHC post + next mHC pre on ROCm via AITER.
@@ -191,7 +191,7 @@ def _mhc_fused_post_pre_aiter_fake(
     sinkhorn_repeat: int,
     n_splits: int = 1,
     tile_n: int = 1,
-    norm_weight: torch.Tensor | None = None,
+    norm_weight: torch.Optional[Tensor] = None,
     norm_eps: float = 0.0,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     hc_mult = residual.shape[-2]

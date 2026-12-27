@@ -14,7 +14,7 @@ Chains are built against meta tensors, so nothing here touches Ray or a GPU.
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -100,7 +100,7 @@ class BakeSink:
     object, so iterating it yields each leaf module once.
     """
 
-    copies_by_layer: "dict[Any, list[_Scatter | None]]" = field(
+    copies_by_layer: "dict[Any, list[Optional[_Scatter]]]" = field(
         default_factory=lambda: defaultdict(list)
     )
     current: "tuple[Any, str] | None" = None
@@ -157,7 +157,7 @@ class FakeRDTTensor(torch.Tensor):
     _name: str
     _ops: OpChain
     # Handles this fake's copy_. ``None`` only on bare construction.
-    _sink: "BakeSink | None"
+    _sink: "Optional[BakeSink]"
 
     @staticmethod
     def __new__(
@@ -167,7 +167,7 @@ class FakeRDTTensor(torch.Tensor):
         dtype: torch.dtype,
         device: torch.device,
         ops: OpChain = (),
-        sink: "BakeSink | None" = None,
+        sink: "Optional[BakeSink]" = None,
     ) -> "FakeRDTTensor":
         t = torch.Tensor._make_wrapper_subclass(
             cls,
@@ -263,7 +263,7 @@ class FakeRDTTensor(torch.Tensor):
 
         # Multi-return: one child per output, each carrying base_op plus a
         # trailing __getitem__(i) so the replay can index the result.
-        if isinstance(meta_result, tuple | list):
+        if isinstance(meta_result, Union[tuple, list]):
             return tuple(
                 self_._make_child(
                     m.shape,

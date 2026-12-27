@@ -3,7 +3,7 @@
 
 import functools
 from dataclasses import dataclass
-from typing import cast
+from typing import Optional, cast
 
 import torch
 
@@ -393,8 +393,8 @@ def _copy_ragged_to_graph_buffers(
 
 @dataclass
 class DeepseekV4ROCMAiterSparseSWAMetadata(DeepseekSparseSWAMetadata):
-    decode_swa_ragged_indices: torch.Tensor | None = None
-    decode_swa_ragged_indptr: torch.Tensor | None = None
+    decode_swa_ragged_indices: torch.Optional[Tensor] = None
+    decode_swa_ragged_indptr: torch.Optional[Tensor] = None
 
 
 class DeepseekV4ROCMAiterSparseSWAMetadataBuilder(DeepseekV41SparseSWAMetadataBuilder):
@@ -493,9 +493,9 @@ class DeepseekV41ROCMAiterMLAAttention(DeepseekV4Attention):
         self.wo_a.is_bmm = False
         self._has_kv_transfer = vllm_config.kv_transfer_config is not None
         # Block scale for the preshuffled weight; None = not preshuffled.
-        self._wqa_wkv_scale: torch.Tensor | None = None
-        self._wo_b_scale: torch.Tensor | None = None
-        self._fused_compressor_weight: torch.Tensor | None
+        self._wqa_wkv_scale: torch.Optional[Tensor] = None
+        self._wo_b_scale: torch.Optional[Tensor] = None
+        self._fused_compressor_weight: torch.Optional[Tensor]
         self.register_buffer("_fused_compressor_weight", None, persistent=False)
         self._fused_compressor_split_sizes: tuple[int, int] | None = None
 
@@ -513,7 +513,7 @@ class DeepseekV41ROCMAiterMLAAttention(DeepseekV4Attention):
         )
         from vllm.model_executor.utils import replace_parameter
 
-        def _prep(linear) -> torch.Tensor | None:
+        def _prep(linear) -> torch.Optional[Tensor]:
             w = getattr(linear, "weight", None)
             if w is None or w.dim() != 2:
                 return None
@@ -568,7 +568,7 @@ class DeepseekV41ROCMAiterMLAAttention(DeepseekV4Attention):
 
     def _run_parallel_input_projections(
         self, hidden_states: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor], torch.Optional[Tensor]]:
         return super()._run_parallel_input_projections(hidden_states)
 
     @functools.cached_property
@@ -602,7 +602,7 @@ class DeepseekV41ROCMAiterMLAAttention(DeepseekV4Attention):
 
     def _split_qkv_and_norm(
         self, qr_kv: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor], torch.Tensor]:
         """Fuse q/kv RMSNorm + per-1x128 fp8 q quant into one aiter kernel.
 
         The shared path norms q and kv in one triton kernel and the wq_b
@@ -691,13 +691,13 @@ class DeepseekV41ROCMAiterMLAAttention(DeepseekV4Attention):
 
         assert isinstance(attn_metadata, dict)
         rocm_metadata = cast(
-            DeepseekV4FlashMLAMetadata | None,
+            Optional[DeepseekV4FlashMLAMetadata],
             attn_metadata.get(self.compressed_cache_prefix)
             if self.compressed_cache_prefix is not None
             else None,
         )
         swa_metadata = cast(
-            DeepseekV4ROCMAiterSparseSWAMetadata | None,
+            Optional[DeepseekV4ROCMAiterSparseSWAMetadata],
             attn_metadata.get(self.swa_cache_layer.prefix),
         )
         assert swa_metadata is not None
@@ -733,9 +733,9 @@ class DeepseekV41ROCMAiterMLAAttention(DeepseekV4Attention):
     def _forward_decode(
         self,
         q: torch.Tensor,
-        kv_cache: torch.Tensor | None,
+        kv_cache: torch.Optional[Tensor],
         swa_metadata: DeepseekV4ROCMAiterSparseSWAMetadata,
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_only: bool,
         output: torch.Tensor,
     ) -> None:
@@ -794,10 +794,10 @@ class DeepseekV41ROCMAiterMLAAttention(DeepseekV4Attention):
         self,
         q: torch.Tensor,
         positions: torch.Tensor,
-        compressed_k_cache: torch.Tensor | None,
+        compressed_k_cache: torch.Optional[Tensor],
         swa_k_cache: torch.Tensor,
         output: torch.Tensor,
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_metadata: DeepseekV4ROCMAiterSparseSWAMetadata,
     ) -> None:
         swa_only = attn_metadata is None

@@ -7,7 +7,7 @@ varlen MHA. Decode-only batches use the Triton absorbed-MQA kernel.
 """
 
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 
@@ -345,7 +345,7 @@ class Dots3NoteMLAMetadataBuilder(TritonMLAMetadataBuilder):
         query_start_loc_cpu: torch.Tensor,
         query_start_loc_device: torch.Tensor,
         num_decode_tokens: int,
-        dcp_tot_seq_lens_device: torch.Tensor | None,
+        dcp_tot_seq_lens_device: torch.Optional[Tensor],
     ) -> Dots3NoteDecodeMetadata:
         del max_seq_len, query_start_loc_device, num_decode_tokens
         query_len = int(query_start_loc_cpu[1] - query_start_loc_cpu[0])
@@ -450,11 +450,11 @@ class Dots3NoteTritonMLAImpl(TritonMLAImpl):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         **mla_args,
     ) -> None:
         assert sliding_window is not None
@@ -577,7 +577,7 @@ class Dots3NoteTritonMLAImpl(TritonMLAImpl):
         attn_metadata: MLACommonMetadata,
         k_scale: torch.Tensor,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
     ) -> None:
         prefill = attn_metadata.prefill
         sliding = getattr(prefill, "sliding_window", None)
@@ -661,11 +661,11 @@ class Dots3NoteTritonMLAImpl(TritonMLAImpl):
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: MLACommonMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         assert kv_c_and_k_pe_cache.numel() > 0
         assert attn_metadata.decode is not None
         if isinstance(q, tuple):
@@ -734,7 +734,7 @@ class Dots3NotePaddedSparseImpl(FlashAttnMLASparseImpl):
         attn_metadata: FlashAttnMLASparseMetadata,
         k_scale: torch.Tensor,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
     ) -> None:
         super().forward_mha(
             q,
@@ -749,11 +749,11 @@ class Dots3NotePaddedSparseImpl(FlashAttnMLASparseImpl):
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: FlashAttnMLASparseMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if not isinstance(q, tuple):
             raise NotImplementedError(
                 "Dots3NotePaddedSparseImpl expects split (q_nope, q_rope) input."

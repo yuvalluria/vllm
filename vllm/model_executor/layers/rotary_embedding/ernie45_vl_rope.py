@@ -14,8 +14,8 @@ class Ernie4_5_VLRotaryEmbedding(MRotaryEmbedding):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         assert positions.ndim == 1 or positions.ndim == 2
         assert key is not None
 
@@ -77,16 +77,16 @@ class Ernie4_5_VLRotaryEmbedding(MRotaryEmbedding):
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         return self.forward_native(positions, query, key)
 
     def forward_xpu(  # type: ignore[override]
         self,
         positions: torch.Tensor,
         query: torch.Tensor,
-        key: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        key: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         # No fused XPU kernel for this 3D t/h/w rope; base
         # MRotaryEmbedding.forward_xpu forwards an extra `offsets` arg that
         # this class's forward_cuda override doesn't accept. Use native path.

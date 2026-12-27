@@ -11,7 +11,7 @@ vLLM's parallel linear layers, MLA kernel, KDA kernel and fused MoE loader.
 import copy
 from collections.abc import Callable, Iterable
 from math import lcm
-from typing import TypeGuard
+from typing import Optional, Union, TypeGuard
 
 import regex as re
 import torch
@@ -151,7 +151,7 @@ def _get_kda_state_shape_for_config(
     return shapes
 
 
-def _build_rope_parameters(config: PretrainedConfig) -> dict | None:
+def _build_rope_parameters(config: PretrainedConfig) -> Optional[dict]:
     rope_parameters = copy.deepcopy(getattr(config, "rope_parameters", None)) or {}
     if "rope_theta" not in rope_parameters and hasattr(config, "rope_theta"):
         rope_parameters["rope_theta"] = config.rope_theta
@@ -192,7 +192,7 @@ def _build_mla_rotary_embedding(
     )
 
 
-def _get_layer_swiglu_limit(limit_list: list | None, layer_idx: int) -> float | None:
+def _get_layer_swiglu_limit(limit_list: Optional[list], layer_idx: int) -> Optional[float]:
     if limit_list is None or layer_idx >= len(limit_list):
         return None
     limit = limit_list[layer_idx]
@@ -213,7 +213,7 @@ def _load_a_log(param: torch.nn.Parameter, loaded_weight: torch.Tensor) -> None:
 
 
 def _is_block_fp8_config(
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
 ) -> TypeGuard[Fp8Config]:
     return (
         isinstance(quant_config, Fp8Config)
@@ -222,7 +222,7 @@ def _is_block_fp8_config(
 
 
 def _configure_ling_fp8_quant_config(
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
     config: PretrainedConfig,
 ) -> None:
     if not _is_block_fp8_config(quant_config):
@@ -252,7 +252,7 @@ _LING_MXFP4_WEIGHTS_MAPPER = WeightsMapper(
     orig_to_new_regex={
         re.compile(
             r"(\.mlp\.experts\.\d+\."
-            r"(?:gate_proj|up_proj|down_proj)\.weight_scale)_inv$"
+            r"(?:Union[gate_proj, up_proj]|down_proj)\.weight_scale)_inv$"
         ): r"\1"
     }
 )
@@ -260,7 +260,7 @@ _LING_MXFP4_WEIGHTS_MAPPER = WeightsMapper(
 
 def _maybe_remap_ling_mxfp4_weight_names(
     weights: Iterable[tuple[str, torch.Tensor]],
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
 ) -> Iterable[tuple[str, torch.Tensor]]:
     """Map Ling's MXFP4 expert scales to Mxfp4MoEMethod parameters."""
     if isinstance(quant_config, Fp8Config) and quant_config.store_dtype == "mxfp4":
@@ -269,7 +269,7 @@ def _maybe_remap_ling_mxfp4_weight_names(
 
 
 def _is_fp8_module_excluded(
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
     prefix: str,
 ) -> bool:
     """Match Ling's abbreviated FP8 exclusions against mapped vLLM prefixes."""
@@ -285,7 +285,7 @@ def _is_fp8_module_excluded(
 
 
 def _get_block_fp8_mlp_padded_intermediate_size(
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
     intermediate_size: int,
     prefix: str,
 ) -> int:
@@ -371,7 +371,7 @@ def _pad_block_fp8_mlp_checkpoint_tensor(
 
 
 def _maybe_pad_block_fp8_shared_expert_checkpoint_tensor(
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
     config: PretrainedConfig,
     name: str,
     loaded_weight: torch.Tensor,
@@ -411,10 +411,10 @@ class BailingMoeV3MLP(nn.Module):
         self,
         intermediate_size: int,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
-        swiglu_limit: float | None = None,
+        swiglu_limit: Optional[float] = None,
     ) -> None:
         super().__init__()
         self.gate_up_proj = MergedColumnParallelLinear(
@@ -447,10 +447,10 @@ class BailingMoeV3MLAAttention(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         layer_id: int = 0,
         prefix: str = "attention",
-        cache_config: CacheConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
     ) -> None:
         super().__init__()
         self.hidden_size = config.hidden_size
@@ -469,8 +469,8 @@ class BailingMoeV3MLAAttention(nn.Module):
         self.num_local_heads = self.num_heads // tp_size
         self.scaling = self.qk_head_dim**-0.5
 
-        self.q_proj: ColumnParallelLinear | None
-        self.kv_a_proj_with_mqa: ReplicatedLinear | None
+        self.q_proj: Optional[ColumnParallelLinear]
+        self.kv_a_proj_with_mqa: Optional[ReplicatedLinear]
         if self.q_lora_rank is None:
             self.q_proj = ColumnParallelLinear(
                 self.hidden_size,
@@ -626,11 +626,11 @@ class BailingMoeV3KimiDeltaAttention(PluggableLayer, MambaBase):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         layer_id: int = 0,
         prefix: str = "attention",
-        model_config: ModelConfig | None = None,
-        cache_config: CacheConfig | None = None,
+        model_config: Optional[ModelConfig] = None,
+        cache_config: Optional[CacheConfig] = None,
         num_speculative_tokens: int = 0,
     ) -> None:
         super().__init__()
@@ -653,9 +653,9 @@ class BailingMoeV3KimiDeltaAttention(PluggableLayer, MambaBase):
         projection_size = self.head_dim * self.num_heads
         self.projection_size_per_partition = projection_size // self.tp_size
         self.separate_b_proj = _is_fp8_module_excluded(quant_config, f"{prefix}.b_proj")
-        self.qkv_proj: MergedColumnParallelLinear | None
-        self.b_proj: ColumnParallelLinear | None
-        self.qkvb_proj: MergedColumnParallelLinear | None
+        self.qkv_proj: Optional[MergedColumnParallelLinear]
+        self.b_proj: Optional[ColumnParallelLinear]
+        self.qkvb_proj: Optional[MergedColumnParallelLinear]
         if self.separate_b_proj:
             self.qkv_proj = MergedColumnParallelLinear(
                 self.hidden_size,
@@ -1122,7 +1122,7 @@ class BailingMoeV3Gate(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        params_dtype: torch.dtype | None = None,
+        params_dtype: torch.Optional[dtype] = None,
     ) -> None:
         super().__init__()
         if params_dtype is None:
@@ -1144,7 +1144,7 @@ class BailingMoeV3MoE(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         layer_id: int = 0,
         prefix: str = "",
     ) -> None:
@@ -1207,11 +1207,11 @@ class BailingMoeV3DecoderLayer(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         layer_id: int = 0,
         prefix: str = "layer",
-        model_config: ModelConfig | None = None,
-        cache_config: CacheConfig | None = None,
+        model_config: Optional[ModelConfig] = None,
+        cache_config: Optional[CacheConfig] = None,
         num_speculative_tokens: int = 0,
     ) -> None:
         super().__init__()
@@ -1264,8 +1264,8 @@ class BailingMoeV3DecoderLayer(nn.Module):
         self,
         hidden_states: torch.Tensor,
         positions: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if residual is None:
             residual = hidden_states
             hidden_states = self.input_layernorm(hidden_states)
@@ -1348,11 +1348,11 @@ class BailingMoeV3Model(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             hidden_states = (
                 self.word_embeddings(input_ids)
@@ -1423,11 +1423,11 @@ class BailingMoeV3ForCausalLM(nn.Module, HasInnerState, IsHybrid, SupportsPP):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         return self.model(input_ids, positions, intermediate_tensors, inputs_embeds)
 
     def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor:
@@ -1507,7 +1507,7 @@ class BailingMoeV3ForCausalLM(nn.Module, HasInnerState, IsHybrid, SupportsPP):
             loaded_params.add(name)
             return True
 
-        def normalize_name(name: str) -> str | None:
+        def normalize_name(name: str) -> Optional[str]:
             if name.startswith("model.layers."):
                 layer_idx = int(name.split("model.layers.")[1].split(".")[0])
                 if layer_idx >= self.config.num_hidden_layers:

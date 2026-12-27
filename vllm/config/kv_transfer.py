@@ -3,7 +3,7 @@
 
 import uuid
 from dataclasses import field
-from typing import Any, Literal, get_args
+from typing import Optional, Any, Literal, get_args
 
 from vllm.config.utils import config
 from vllm.utils.hashing import safe_hash
@@ -23,11 +23,11 @@ def kv_buffer_device_default_factory() -> str:
 class KVTransferConfig:
     """Configuration for distributed KV cache transfer."""
 
-    kv_connector: str | None = None
+    kv_connector: Optional[str] = None
     """The KV connector for vLLM to transmit KV caches between vLLM instances.
     """
 
-    engine_id: str | None = None
+    engine_id: Optional[str] = None
     """The engine id for KV transfers."""
 
     kv_buffer_device: str = field(default_factory=kv_buffer_device_default_factory)
@@ -38,11 +38,11 @@ class KVTransferConfig:
     """The buffer size for TorchDistributedConnector. Measured in number of
     bytes. Recommended value: 1e9 (about 1GB)."""
 
-    kv_role: KVRole | None = None
+    kv_role: Optional[KVRole] = None
     """Whether this vLLM instance produces, consumes KV cache, or both. Choices
     are 'kv_producer', 'kv_consumer', and 'kv_both'."""
 
-    kv_rank: int | None = None
+    kv_rank: Optional[int] = None
     """The rank of this vLLM instance in the KV cache transfer. Typical value:
     0 for prefill instance, 1 for decode instance.
     Currently only 1P1D is supported."""
@@ -59,7 +59,7 @@ class KVTransferConfig:
     kv_connector_extra_config: dict[str, Any] = field(default_factory=dict)
     """any extra config that the connector may need."""
 
-    kv_connector_module_path: str | None = None
+    kv_connector_module_path: Optional[str] = None
     """The Python module path to dynamically load the KV connector from.
     Only supported in V1."""
 

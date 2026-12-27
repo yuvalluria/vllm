@@ -19,7 +19,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Any, ClassVar, Final, NamedTuple
+from typing import Optional, Any, ClassVar, Final, NamedTuple
 
 from openai.types.responses import (
     ResponseCodeInterpreterCallCodeDeltaEvent,
@@ -122,7 +122,7 @@ class StreamingState:
 
 
 def is_mcp_tool_by_namespace(
-    recipient: str | None,
+    recipient: Optional[str],
     allowed_function_tool_names: frozenset[str] | None = None,
 ) -> bool:
     """
@@ -784,7 +784,7 @@ def emit_code_interpreter_completion_events(
 def emit_tool_action_events(
     previous_item: HarmonyMessage,
     state: StreamingState,
-    tool_server: ToolServer | None,
+    tool_server: Optional[ToolServer],
 ) -> list[StreamingResponsesResponse]:
     """Emit events for a completed assistant action turn."""
     # Handle browser tool
@@ -820,8 +820,8 @@ class SimpleStreamingState:
     accumulated_text: str = ""
     tool_call_id: str = ""
     tool_call_name: str = ""
-    tool_call_namespace: str | None = None
-    tool_call_index: int | None = None
+    tool_call_namespace: Optional[str] = None
+    tool_call_index: Optional[int] = None
     has_emitted_tool_call_delta: bool = False
     current_state: _StateType = field(default_factory=lambda: _StateType.NONE)
 
@@ -1021,8 +1021,8 @@ def emit_simple_reasoning_done(
 def emit_simple_tool_call_open(
     state: SimpleStreamingState,
     name: str,
-    index: int | None,
-    namespace: str | None = None,
+    index: Optional[int],
+    namespace: Optional[str] = None,
 ) -> list[StreamingResponsesResponse]:
     state.current_state = _StateType.TOOL_CALL
     state.current_item_id = random_uuid()
@@ -1136,7 +1136,7 @@ def split_delta(delta: DeltaMessage) -> list[DeltaMessage]:
     if has_content:
         deltas.append(DeltaMessage(content=delta.content))
     if has_tools:
-        groups: dict[int | None, list[DeltaToolCall]] = {}
+        groups: dict[Optional[int], list[DeltaToolCall]] = {}
         for tc in delta.tool_calls:
             groups.setdefault(tc.index, []).append(tc)
         for tcs in groups.values():
@@ -1179,7 +1179,7 @@ class SimpleStreamingEventProcessor:
 
     def __init__(
         self,
-        state: SimpleStreamingState | None = None,
+        state: Optional[SimpleStreamingState] = None,
         tools: list[Tool] | None = None,
     ) -> None:
         self.state = state or SimpleStreamingState()

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass, field
-from typing import Any, TypeAlias, TypeVar
+from typing import Optional, Union, Any, TypeAlias, TypeVar
 
 from prometheus_client import Counter, Gauge, Histogram
 
@@ -9,7 +9,7 @@ from vllm.config import KVTransferConfig, VllmConfig
 from vllm.distributed.kv_transfer.kv_connector.factory import KVConnectorFactory
 from vllm.logger import init_logger
 
-PromMetric: TypeAlias = Gauge | Counter | Histogram
+PromMetric: TypeAlias = Union[Gauge, Counter] | Histogram
 PromMetricT = TypeVar("PromMetricT", bound=PromMetric)
 
 logger = init_logger(__name__)
@@ -40,7 +40,7 @@ class KVConnectorStats:
         """
         raise NotImplementedError
 
-    def reduce(self) -> dict[str, int | float]:
+    def reduce(self) -> dict[str, Union[int, float]]:
         """
         Reduce the observations collected during a time interval to one or
         more representative values (eg avg/median/sum of the series).
@@ -55,7 +55,7 @@ class KVConnectorStats:
 
 
 class KVConnectorLogging:
-    def __init__(self, kv_transfer_config: KVTransferConfig | None):
+    def __init__(self, kv_transfer_config: Optional[KVTransferConfig]):
         # Instantiate the connector's stats class.
         if kv_transfer_config and kv_transfer_config.kv_connector:
             self.connector_cls = KVConnectorFactory.get_connector_class(
@@ -64,7 +64,7 @@ class KVConnectorLogging:
         self.reset()
 
     def reset(self):
-        self.transfer_stats_accumulator: KVConnectorStats | None = None
+        self.transfer_stats_accumulator: Optional[KVConnectorStats] = None
 
     def observe(self, transfer_stats_data: dict[str, Any]):
         # Should not be called when a KVConnector is not configured.
@@ -157,7 +157,7 @@ class KVConnectorProm:
         labelnames: list[str],
         per_engine_labelvalues: dict[int, list[object]],
     ):
-        self.prom_metrics: KVConnectorPromMetrics | None = None
+        self.prom_metrics: Optional[KVConnectorPromMetrics] = None
         kv_transfer_config = vllm_config.kv_transfer_config
         if kv_transfer_config and kv_transfer_config.kv_connector:
             connector_cls = KVConnectorFactory.get_connector_class(kv_transfer_config)

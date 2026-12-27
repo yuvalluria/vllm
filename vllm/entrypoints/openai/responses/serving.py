@@ -7,7 +7,7 @@ from collections import deque
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Mapping, Sequence
 from contextlib import AsyncExitStack
 from http import HTTPStatus
-from typing import Any, Final, cast
+from typing import Optional, Union, Any, Final, cast
 
 from fastapi import Request
 from openai.types.responses import (
@@ -99,14 +99,14 @@ class OpenAIServingResponses(GenerateBaseServing):
         models: OpenAIServingModels,
         online_renderer: OnlineRenderer,
         *,
-        request_logger: RequestLogger | None,
-        chat_template: str | None,
+        request_logger: Optional[RequestLogger],
+        chat_template: Optional[str],
         chat_template_content_format: ChatTemplateContentFormatOption,
         return_tokens_as_token_ids: bool = False,
         reasoning_parser: str = "",
         enable_auto_tools: bool = False,
-        tool_parser: str | None = None,
-        tool_server: ToolServer | None = None,
+        tool_parser: Optional[str] = None,
+        tool_server: Optional[ToolServer] = None,
         enable_prompt_tokens_details: bool = False,
         enable_force_include_usage: bool = False,
         enable_log_outputs: bool = False,
@@ -204,7 +204,7 @@ class OpenAIServingResponses(GenerateBaseServing):
         request: ResponsesRequest,
         tokenizer: TokenizerLike,
         chat_template_kwargs: dict[str, Any],
-    ) -> Parser | None:
+    ) -> Optional[Parser]:
         if self.parser is None:
             return None
         return self.parser(
@@ -217,7 +217,7 @@ class OpenAIServingResponses(GenerateBaseServing):
     def _validate_generator_input(
         self,
         engine_input: EngineInput,
-    ) -> ErrorResponse | None:
+    ) -> Optional[ErrorResponse]:
         """Add validations to the input to the generator here."""
         prompt_len = self._extract_prompt_len(engine_input)
         max_model_len = self.model_config.max_model_len
@@ -239,7 +239,7 @@ class OpenAIServingResponses(GenerateBaseServing):
 
     def _validate_create_responses_input(
         self, request: ResponsesRequest
-    ) -> ErrorResponse | None:
+    ) -> Optional[ErrorResponse]:
         if self.use_harmony and request.is_include_output_logprobs():
             return self.create_error_response(
                 err_type="invalid_request_error",
@@ -273,11 +273,11 @@ class OpenAIServingResponses(GenerateBaseServing):
     async def _render_resolved_response_inputs(
         self,
         request: ResponsesRequest,
-        prev_response: ResponsesResponse | None,
+        prev_response: Optional[ResponsesResponse],
         *,
         skip_mm_cache: bool = False,
-    ) -> ResponsesRenderResult | ErrorResponse:
-        previous_messages: ResponsesPreviousMessages | None = None
+    ) -> Union[ResponsesRenderResult, ErrorResponse]:
+        previous_messages: Optional[ResponsesPreviousMessages] = None
         previous_response_outputs: list[ResponseOutputItem] | None = None
         if prev_response is not None:
             stored_messages = (
@@ -300,22 +300,20 @@ class OpenAIServingResponses(GenerateBaseServing):
     async def create_responses(
         self,
         request: ResponsesRequest,
-        raw_request: Request | None = None,
+        raw_request: Optional[Request] = None,
     ) -> (
         AsyncGenerator[StreamingResponsesResponse, None]
-        | ResponsesResponse
-        | ErrorResponse
+        | Union[ResponsesResponse, ErrorResponse]
     ):
         return await self._with_kv_transfer_rejection_cleanup(
             self._create_responses(request, raw_request), request, raw_request
         )
 
     async def _create_responses(
-        self, request: ResponsesRequest, raw_request: Request | None = None
+        self, request: ResponsesRequest, raw_request: Optional[Request] = None
     ) -> (
         AsyncGenerator[StreamingResponsesResponse, None]
-        | ResponsesResponse
-        | ErrorResponse
+        | Union[ResponsesResponse, ErrorResponse]
     ):
         error_check_ret = await self._check_model(request)
         if error_check_ret is not None:
@@ -610,15 +608,15 @@ class OpenAIServingResponses(GenerateBaseServing):
         engine_input: EngineInput,
         sampling_params: SamplingParams,
         context: ConversationContext,
-        tok_params: TokenizeParams | None = None,
-        lora_request: LoRARequest | None = None,
+        tok_params: Optional[TokenizeParams] = None,
+        lora_request: Optional[LoRARequest] = None,
         priority: int = 0,
         trace_headers: Mapping[str, str] | None = None,
-        session_id: str | None = None,
+        session_id: Optional[str] = None,
         reasoning_parser_kwargs: dict[str, Any] | None = None,
     ):
         max_model_len = self.model_config.max_model_len
-        cache_salt = cast(str | None, engine_input.get("cache_salt"))
+        cache_salt = cast(Optional[str], engine_input.get("cache_salt"))
 
         orig_priority = priority
         sub_request = 0
@@ -718,8 +716,8 @@ class OpenAIServingResponses(GenerateBaseServing):
         model_name: str,
         tokenizer: TokenizerLike,
         request_metadata: RequestResponseMetadata,
-        created_time: int | None = None,
-    ) -> ErrorResponse | ResponsesResponse:
+        created_time: Optional[int] = None,
+    ) -> Union[ErrorResponse, ResponsesResponse]:
         if created_time is None:
             created_time = int(time.time())
 
@@ -736,8 +734,8 @@ class OpenAIServingResponses(GenerateBaseServing):
         # "completed" is implemented as the "catch-all" for now.
         status: ResponseStatus = "completed"
 
-        input_messages: ResponseInputOutputMessage | None = None
-        output_messages: ResponseInputOutputMessage | None = None
+        input_messages: Optional[ResponseInputOutputMessage] = None
+        output_messages: Optional[ResponseInputOutputMessage] = None
         if self.use_harmony:
             assert isinstance(context, HarmonyContext)
             output = []
@@ -907,9 +905,9 @@ class OpenAIServingResponses(GenerateBaseServing):
     def _create_response_logprobs(
         self,
         token_ids: Sequence[int],
-        logprobs: SampleLogprobs | None,
+        logprobs: Optional[SampleLogprobs],
         tokenizer: TokenizerLike,
-        top_logprobs: int | None = None,
+        top_logprobs: Optional[int] = None,
     ) -> list[Logprob]:
         assert logprobs is not None, "logprobs must be provided"
         assert len(token_ids) == len(logprobs), (
@@ -944,9 +942,9 @@ class OpenAIServingResponses(GenerateBaseServing):
     def _create_stream_response_logprobs(
         self,
         token_ids: Sequence[int],
-        logprobs: SampleLogprobs | None,
+        logprobs: Optional[SampleLogprobs],
         tokenizer: TokenizerLike,
-        top_logprobs: int | None = None,
+        top_logprobs: Optional[int] = None,
     ) -> list[response_text_delta_event.Logprob]:
         lgs = self._create_response_logprobs(
             token_ids=token_ids,
@@ -973,7 +971,7 @@ class OpenAIServingResponses(GenerateBaseServing):
         request: ResponsesRequest,
         final_output: CompletionOutput,
         tokenizer: TokenizerLike,
-        parser: Parser | None = None,
+        parser: Optional[Parser] = None,
     ) -> list[ResponseOutputItem]:
         # Log complete response if output logging is enabled
         if self.enable_log_outputs and self.request_logger:
@@ -1072,7 +1070,7 @@ class OpenAIServingResponses(GenerateBaseServing):
     async def responses_background_stream_generator(
         self,
         response_id: str,
-        starting_after: int | None = None,
+        starting_after: Optional[int] = None,
     ) -> AsyncGenerator[StreamingResponsesResponse, None]:
         if response_id not in self.event_store:
             raise VLLMValidationError(
@@ -1101,11 +1099,10 @@ class OpenAIServingResponses(GenerateBaseServing):
     async def retrieve_responses(
         self,
         response_id: str,
-        starting_after: int | None,
-        stream: bool | None,
+        starting_after: Optional[int],
+        stream: Optional[bool],
     ) -> (
-        ErrorResponse
-        | ResponsesResponse
+        Union[ErrorResponse, ResponsesResponse]
         | AsyncGenerator[StreamingResponsesResponse, None]
     ):
         async with self.response_store_lock:
@@ -1124,7 +1121,7 @@ class OpenAIServingResponses(GenerateBaseServing):
     async def cancel_responses(
         self,
         response_id: str,
-    ) -> ErrorResponse | ResponsesResponse:
+    ) -> Union[ErrorResponse, ResponsesResponse]:
         async with self.response_store_lock:
             response = self.response_store.get(response_id)
             if response is None:
@@ -1162,7 +1159,7 @@ class OpenAIServingResponses(GenerateBaseServing):
         self,
         request: ResponsesRequest,
         sampling_params: SamplingParams,
-        result_generator: AsyncIterator[ConversationContext | None],
+        result_generator: AsyncIterator[Optional[ConversationContext]],
         context: ConversationContext,
         model_name: str,
         tokenizer: TokenizerLike,
@@ -1235,7 +1232,7 @@ class OpenAIServingResponses(GenerateBaseServing):
         self,
         request: ResponsesRequest,
         sampling_params: SamplingParams,
-        result_generator: AsyncIterator[ConversationContext | None],
+        result_generator: AsyncIterator[Optional[ConversationContext]],
         context: ConversationContext,
         model_name: str,
         tokenizer: TokenizerLike,
@@ -1277,12 +1274,12 @@ class OpenAIServingResponses(GenerateBaseServing):
         self,
         request: ResponsesRequest,
         sampling_params: SamplingParams,
-        result_generator: AsyncIterator[ConversationContext | None],
+        result_generator: AsyncIterator[Optional[ConversationContext]],
         context: ConversationContext,
         model_name: str,
         tokenizer: TokenizerLike,
         request_metadata: RequestResponseMetadata,
-        created_time: int | None = None,
+        created_time: Optional[int] = None,
     ) -> AsyncGenerator[StreamingResponsesResponse, None]:
         # TODO:
         # 1. Handle disconnect

@@ -33,9 +33,7 @@ class BenchmarkMMProcessorSubcommand(BenchmarkSubcommandBase):
       --random-mm-bucket-config '{(256, 256, 1): 0.7, (720, 1280, 1): 0.3}'
     ```
 
-    ## Measured Stages
-
-    | Stage | Description |
+    ## Measured Union[Stages, Stage] | Description |
     | ----- | ----------- |
     | `get_mm_hashes_secs` | Time spent hashing multimodal inputs |
     | `get_cache_missing_items_secs` | Time spent looking up the processor cache |
@@ -44,9 +42,7 @@ class BenchmarkMMProcessorSubcommand(BenchmarkSubcommandBase):
     | `apply_prompt_updates_secs` | Time spent updating prompt tokens |
     | `preprocessor_total_secs` | Total preprocessing time |
     | `encoder_forward_secs` | Time spent in the encoder model forward pass |
-    | `num_encoder_calls` | Number of encoder invocations per request |
-
-    The benchmark also reports end-to-end latency (TTFT + decode time) per
+    | `num_encoder_calls` | Number of encoder invocations per Union[request, The] benchmark also reports end-to-end latency (TTFT + decode time) per
     request. Use `--metric-percentiles` to select which percentiles to report
     (default: p99) and `--output-json` to save results.
 

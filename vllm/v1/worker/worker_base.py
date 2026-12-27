@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
+from typing import Optional, Union, TYPE_CHECKING, Any, NamedTuple, TypeVar
 
 import torch
 import torch.nn as nn
@@ -90,8 +90,8 @@ class WorkerBase:
         self.is_driver_worker = is_driver_worker
 
         # Device and model state
-        self.device: torch.device | None = None
-        self.model_runner: nn.Module | None = None
+        self.device: torch.Optional[device] = None
+        self.model_runner: nn.Optional[Module] = None
 
         # IR op priority and torch-wrap state are constant for the worker's
         # lifetime.
@@ -165,7 +165,7 @@ class WorkerBase:
 
     def execute_model(
         self, scheduler_output: SchedulerOutput
-    ) -> ModelRunnerOutput | AsyncModelRunnerOutput | None:
+    ) -> Union[ModelRunnerOutput, Optional][AsyncModelRunnerOutput]:
         """If this method returns None, sample_tokens should be called immediately after
         to obtain the ModelRunnerOutput.
 
@@ -176,7 +176,7 @@ class WorkerBase:
 
     def sample_tokens(
         self, grammar_output: GrammarOutput
-    ) -> ModelRunnerOutput | AsyncModelRunnerOutput:
+    ) -> Union[ModelRunnerOutput, AsyncModelRunnerOutput]:
         """Should be called immediately after execute_model iff it returned None."""
         raise NotImplementedError
 
@@ -220,7 +220,7 @@ class WorkerWrapperBase:
     def __init__(
         self,
         rpc_rank: int = 0,
-        global_rank: int | None = None,
+        global_rank: Optional[int] = None,
     ) -> None:
         """
         Initialize the worker wrapper with the given vllm_config and rpc_rank.
@@ -258,7 +258,7 @@ class WorkerWrapperBase:
         """
         kwargs = all_kwargs[self.rpc_rank]
 
-        vllm_config: VllmConfig | None = kwargs.get("vllm_config")
+        vllm_config: Optional[VllmConfig] = kwargs.get("vllm_config")
         assert vllm_config is not None, (
             "vllm_config is required to initialize the worker"
         )
@@ -369,7 +369,7 @@ class WorkerWrapperBase:
 
     def execute_model(
         self, scheduler_output: SchedulerOutput
-    ) -> ModelRunnerOutput | AsyncModelRunnerOutput | None:
+    ) -> Union[ModelRunnerOutput, Optional][AsyncModelRunnerOutput]:
         self._apply_mm_cache(scheduler_output)
 
         return self.worker.execute_model(scheduler_output)

@@ -53,7 +53,7 @@ class OCP_MX_Scheme(str, Enum):
     w_mxfp6_e2m3_a_fp8 = "w_mxfp6_e2m3_a_fp8"
 
     @classmethod
-    def from_quant_dtype(cls, input_dtype: str | None, weight_dtype: str | None):
+    def from_quant_dtype(cls, input_dtype: Optional[str], weight_dtype: Optional[str]):
         if input_dtype not in OCP_MX_DTYPES and weight_dtype not in OCP_MX_DTYPES:
             return None
         elif input_dtype is None and weight_dtype == "mxfp4":

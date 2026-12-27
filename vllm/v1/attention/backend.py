@@ -4,7 +4,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from enum import Enum
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, TypeVar
+from typing import Optional, Union, TYPE_CHECKING, Any, ClassVar, Generic, Protocol, TypeVar
 
 import numpy as np
 import torch
@@ -70,7 +70,7 @@ class AttentionBackend(ABC):
     forward_includes_kv_cache_update: bool = True
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(1)]
 
     @staticmethod
@@ -106,7 +106,7 @@ class AttentionBackend(ABC):
         return dtype in cls.supported_dtypes
 
     @classmethod
-    def supports_kv_cache_dtype(cls, kv_cache_dtype: "CacheDType | None") -> bool:
+    def supports_kv_cache_dtype(cls, kv_cache_dtype: "Optional[CacheDType]") -> bool:
         if kv_cache_dtype is None:
             return True
         return (not cls.supported_kv_cache_dtypes) or (
@@ -114,7 +114,7 @@ class AttentionBackend(ABC):
         )
 
     @classmethod
-    def supports_block_size(cls, block_size: int | None) -> bool:
+    def supports_block_size(cls, block_size: Optional[int]) -> bool:
         if block_size is None:
             return True
 
@@ -256,14 +256,14 @@ class AttentionBackend(ABC):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: "CacheDType | None",
-        block_size: int | None,
+        kv_cache_dtype: "Optional[CacheDType]",
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
         use_mm_prefix: bool,
         device_capability: "DeviceCapability",
-    ) -> str | None:
+    ) -> Optional[str]:
         return None
 
     @classmethod
@@ -271,8 +271,8 @@ class AttentionBackend(ABC):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: "CacheDType | None",
-        block_size: int | None,
+        kv_cache_dtype: "Optional[CacheDType]",
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
@@ -403,32 +403,32 @@ class CommonAttentionMetadata:
     block_table_tensor: torch.Tensor
     slot_mapping: torch.Tensor
 
-    causal: bool | torch.Tensor = True
+    causal: Union[bool, torch].Tensor = True
 
     # Needed by FastPrefillAttentionBuilder
-    logits_indices_padded: torch.Tensor | None = None
-    num_logits_indices: int | None = None
-    max_logits_per_req: int | None = None
+    logits_indices_padded: torch.Optional[Tensor] = None
+    num_logits_indices: Optional[int] = None
+    max_logits_per_req: Optional[int] = None
 
     # Needed by CrossAttentionBuilder
-    encoder_seq_lens: torch.Tensor | None = None
-    encoder_seq_lens_cpu: np.ndarray | None = None
+    encoder_seq_lens: torch.Optional[Tensor] = None
+    encoder_seq_lens_cpu: np.Optional[ndarray] = None
 
-    dcp_local_seq_lens: torch.Tensor | None = None
-    dcp_local_seq_lens_cpu: torch.Tensor | None = None
+    dcp_local_seq_lens: torch.Optional[Tensor] = None
+    dcp_local_seq_lens_cpu: torch.Optional[Tensor] = None
     """Sequence lengths of the local rank in decode context parallelism world"""
 
-    positions: torch.Tensor | None = None
+    positions: torch.Optional[Tensor] = None
     """(num_actual_tokens,) token positions.  Optional; set when the caller
     has positions available so that builders can pre-compute position-dependent
     sparse metadata for DeepSeek V4 C128A layers."""
 
-    is_prefilling: torch.Tensor | None = None
+    is_prefilling: torch.Optional[Tensor] = None
     """(batch_size,) bool tensor: True if request is still in prefill phase
     (num_computed_tokens < num_prompt_tokens). Used by some backends to
     distinguish actual decodes from short extends."""
 
-    seq_lens_cpu_upper_bound: torch.Tensor | None = None
+    seq_lens_cpu_upper_bound: torch.Optional[Tensor] = None
     """(batch_size,) CPU upper bound on seq_lens. Precise for prefill rows
     and for all rows outside async spec decode; optimistic for async-spec
     decode rows (assumes every draft was accepted). Not safe for kernels
@@ -440,24 +440,24 @@ class CommonAttentionMetadata:
     where bidirectional attention should apply. None for text-only
     batches or non-PrefixLM models. A request's ranges must not overlap."""
 
-    rswa_prefix_lens: torch.Tensor | None = None
+    rswa_prefix_lens: torch.Optional[Tensor] = None
     """(batch_size,) per-request prefix length (prompt/image token count) for
     Reference Sliding Window Attention (R-SWA). Tokens with logical index below
     this stay globally visible; later (generated) tokens additionally see a
     fixed sliding window. None disables R-SWA. The attention backend copies this
     into its own persistent buffer and reads ``rswa_window`` from model config."""
 
-    replayssm_decode_base_cpu: torch.Tensor | None = None
+    replayssm_decode_base_cpu: torch.Optional[Tensor] = None
     """(batch_size,) CPU ring origin for Mamba2 ReplaySSM decode: num_computed
     at the current decode run's last full-state write. write_pos counts from
     here, so a preemption-resumed request re-anchors past the prompt boundary."""
 
     # WARNING: Deprecated fields. Will be removed in a future release (v0.15.0)
-    _seq_lens_cpu: torch.Tensor | None = None
-    _num_computed_tokens_cpu: torch.Tensor | None = None
+    _seq_lens_cpu: torch.Optional[Tensor] = None
+    _num_computed_tokens_cpu: torch.Optional[Tensor] = None
 
-    _num_computed_tokens_cache: torch.Tensor | None = None
-    _token_to_req_indices_cache: torch.Tensor | None = None
+    _num_computed_tokens_cache: torch.Optional[Tensor] = None
+    _token_to_req_indices_cache: torch.Optional[Tensor] = None
 
     def batch_size(self) -> int:
         return self.seq_lens.shape[0]
@@ -597,7 +597,7 @@ class AttentionMetadataBuilder(ABC, Generic[M]):
     # Does this backend/builder reorder the batch?
     # If not, set this to None. Otherwise set it to the query
     # length that will be pulled into the front of the batch.
-    reorder_batch_threshold: int | None = None
+    reorder_batch_threshold: Optional[int] = None
     # Does this backend/builder support updating the block table in existing
     # metadata
     supports_update_block_table: bool = False
@@ -619,7 +619,7 @@ class AttentionMetadataBuilder(ABC, Generic[M]):
         self.layer_names = layer_names
         self.vllm_config = vllm_config
         self.device = device
-        self.kernel_block_size: int | None = None
+        self.kernel_block_size: Optional[int] = None
 
     def set_kernel_block_size(self, kernel_block_size: int) -> None:
         self.kernel_block_size = kernel_block_size
@@ -635,7 +635,7 @@ class AttentionMetadataBuilder(ABC, Generic[M]):
 
     def _init_reorder_batch_threshold(
         self,
-        reorder_batch_threshold: int | None = 1,
+        reorder_batch_threshold: Optional[int] = 1,
         supports_spec_as_decode: bool = False,
         supports_dcp_with_varlen: bool = False,
     ) -> None:
@@ -895,13 +895,13 @@ class AttentionImpl(AttentionImplBase[T], Generic[T]):
         num_heads: int,
         head_size: int,
         scale: float,
-        num_kv_heads: int | None = None,
+        num_kv_heads: Optional[int] = None,
         alibi_slopes: list[float] | None = None,
-        sliding_window: int | None = None,
+        sliding_window: Optional[int] = None,
         kv_cache_dtype: str = "auto",
-        logits_soft_cap: float | None = None,
+        logits_soft_cap: Optional[float] = None,
         attn_type: str = AttentionType.DECODER,
-        kv_sharing_target_layer_name: str | None = None,
+        kv_sharing_target_layer_name: Optional[str] = None,
     ) -> None:
         raise NotImplementedError
 
@@ -915,8 +915,8 @@ class AttentionImpl(AttentionImplBase[T], Generic[T]):
         kv_cache: torch.Tensor,
         attn_metadata: T,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         raise NotImplementedError
 
@@ -1006,21 +1006,21 @@ class MLAAttentionImpl(AttentionImplBase[T], Generic[T]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA Specific Arguments
-        q_lora_rank: int | None,
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
         qk_head_dim: int,
         v_head_dim: int,
         kv_b_proj: "ColumnParallelLinear",
-        indexer: object | None = None,
-        q_pad_num_heads: int | None = None,
+        indexer: Optional[object] = None,
+        q_pad_num_heads: Optional[int] = None,
     ) -> None:
         raise NotImplementedError
 
@@ -1033,7 +1033,7 @@ class MLAAttentionImpl(AttentionImplBase[T], Generic[T]):
         attn_metadata: T,
         k_scale: torch.Tensor,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
     ) -> None:
         """MHA-style prefill forward pass."""
         raise NotImplementedError
@@ -1041,11 +1041,11 @@ class MLAAttentionImpl(AttentionImplBase[T], Generic[T]):
     @abstractmethod
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: T,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """MQA-style decode forward pass."""
         raise NotImplementedError
 

@@ -12,7 +12,7 @@ import time
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 from typing_extensions import override
 
@@ -62,7 +62,7 @@ _SHUTDOWN_DRAIN_TIMEOUT_S = 3.0
 _DRAIN_SLEEP_S = 0.001
 
 
-def _remote_prefiller_params(kv_params: dict | None) -> dict | None:
+def _remote_prefiller_params(kv_params: Optional[dict]) -> Optional[dict]:
     """Return the ``remote_prefiller`` sub-dict, or None if absent.
 
     Set on decoder requests to name the remote prefiller they pull from;
@@ -73,7 +73,7 @@ def _remote_prefiller_params(kv_params: dict | None) -> dict | None:
     return kv_params.get("remote_prefiller")
 
 
-def _remote_decoder_params(kv_params: dict | None) -> dict | None:
+def _remote_decoder_params(kv_params: Optional[dict]) -> Optional[dict]:
     """Return the ``remote_decoder`` sub-dict, or None if absent.
 
     Set on prefiller requests to name the remote decoder they serve;
@@ -84,7 +84,7 @@ def _remote_decoder_params(kv_params: dict | None) -> dict | None:
     return kv_params.get("remote_decoder")
 
 
-def _remote_kv_source_params(kv_params: dict | None) -> dict | None:
+def _remote_kv_source_params(kv_params: Optional[dict]) -> Optional[dict]:
     """Return the ``remote_kv_source`` sub-dict, or None if absent.
 
     Set on symmetric-P2P consumer requests to name the remote source they
@@ -95,7 +95,7 @@ def _remote_kv_source_params(kv_params: dict | None) -> dict | None:
     return kv_params.get("remote_kv_source")
 
 
-def _peer_id_from_params(role_params: dict) -> str | None:
+def _peer_id_from_params(role_params: dict) -> Optional[str]:
     """Build ``host:port`` peer_id from a role-scoped sub-dict, or None."""
     host = role_params.get("remote_host")
     port = role_params.get("remote_port")
@@ -122,10 +122,10 @@ class P2PDestInfo:
     remote-decode, so submit_store must fail rather than store locally.
     """
 
-    kv_request_id: str | None
+    kv_request_id: Optional[str]
 
 
-def _parse_source(kv_params: dict | None) -> P2PSourceInfo | None:
+def _parse_source(kv_params: Optional[dict]) -> Optional[P2PSourceInfo]:
     """Parse the consumer sub-dict (PD ``remote_prefiller`` or symmetric
     ``remote_kv_source``) into a ``P2PSourceInfo``, or None if absent/incomplete."""
     role = _remote_prefiller_params(kv_params)
@@ -146,7 +146,7 @@ def _parse_source(kv_params: dict | None) -> P2PSourceInfo | None:
     )
 
 
-def _parse_dest(kv_params: dict | None) -> P2PDestInfo | None:
+def _parse_dest(kv_params: Optional[dict]) -> Optional[P2PDestInfo]:
     """Parse the producer ``remote_decoder`` sub-dict into a ``P2PDestInfo``,
     or None if the block is absent (not a remote-decode request)."""
     role = _remote_decoder_params(kv_params)
@@ -204,8 +204,8 @@ class P2PSecondaryTierManager(SecondaryTierManager):
         offloading_spec: OffloadingSpec,
         primary_kv_view: memoryview,
         tier_type: str = "p2p",
-        host: str | None = None,
-        port: int | None = None,
+        host: Optional[str] = None,
+        port: Optional[int] = None,
         backends: list[str] | None = None,
         num_threads: int = 4,
         **kwargs: Any,
@@ -256,7 +256,7 @@ class P2PSecondaryTierManager(SecondaryTierManager):
         # silently. Resolved lazily in _get_hash_seed: this tier is built
         # before init_none_hash runs, and a non-cryptographic hash algorithm
         # seeds NONE_HASH randomly, so the value is only known afterwards.
-        self._hash_seed: str | None = None
+        self._hash_seed: Optional[str] = None
         if host is None:
             host = envs.VLLM_P2P_SIDE_CHANNEL_HOST
         if port is None:

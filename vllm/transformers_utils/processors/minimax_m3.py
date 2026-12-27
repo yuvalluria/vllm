@@ -47,15 +47,15 @@ IMAGE_MAX_TOTAL_PIXELS = 12_845_056  # 3584 ** 2 (width * height)
 VIDEO_MAX_TOTAL_PIXELS = 301_056_000  # width * height * frames
 
 
-def round_by_factor(number: int | float, factor: int) -> int:
+def round_by_factor(number: Union[int, float], factor: int) -> int:
     return round(number / factor) * factor
 
 
-def ceil_by_factor(number: int | float, factor: int) -> int:
+def ceil_by_factor(number: Union[int, float], factor: int) -> int:
     return math.ceil(number / factor) * factor
 
 
-def floor_by_factor(number: int | float, factor: int) -> int:
+def floor_by_factor(number: Union[int, float], factor: int) -> int:
     return math.floor(number / factor) * factor
 
 
@@ -65,7 +65,7 @@ def _smart_resize_by_long_side(
     factor: int,
     max_long_side_pixel: int,
     min_short_side_pixel: int,
-    max_total_pixels: int | None,
+    max_total_pixels: Optional[int],
 ) -> tuple[int, int]:
     """Long-side based resize (MiniMax-M3 size spec).
 
@@ -111,9 +111,9 @@ def smart_resize(
     factor: int = 28,
     min_pixels: int = 4 * 28 * 28,
     max_pixels: int = 451584,
-    max_long_side_pixel: int | None = None,
+    max_long_side_pixel: Optional[int] = None,
     min_short_side_pixel: int = MIN_SHORT_SIDE_PIXEL,
-    max_total_pixels: int | None = None,
+    max_total_pixels: Optional[int] = None,
 ) -> tuple[int, int]:
     """Rescale (height, width) so each side is a multiple of ``factor``.
 
@@ -193,19 +193,19 @@ class MiniMaxM3VLImageProcessor(BaseImageProcessorFast):
         images: list[torch.Tensor],
         do_resize: bool,
         size: SizeDict,
-        resample: "PILImageResampling | InterpolationMode | int | None",
+        resample: "Union[PILImageResampling, InterpolationMode] | Optional[int]",
         do_rescale: bool,
         rescale_factor: float,
         do_normalize: bool,
-        image_mean: "float | list[float] | None",
-        image_std: "float | list[float] | None",
+        image_mean: "Union[float, list][float] | None",
+        image_std: "Union[float, list][float] | None",
         patch_size: int,
         temporal_patch_size: int,
         merge_size: int,
         max_pixels: int,
-        max_long_side_pixel: "int | None",
-        disable_grouping: "bool | None",
-        return_tensors: "str | TensorType | None",
+        max_long_side_pixel: "Optional[int]",
+        disable_grouping: "Optional[bool]",
+        return_tensors: "Union[str, Optional][TensorType]",
         **kwargs,
     ) -> BatchFeature:
         grouped_images, grouped_images_index = group_images_by_shape(
@@ -336,7 +336,7 @@ class MiniMaxM3VLVideoProcessorKwargs(VideosKwargs, total=False):  # type: ignor
     total_pixels: int
     min_frames: int
     max_frames: int
-    fps: "float | int"
+    fps: "Union[float, int]"
 
 
 class MiniMaxM3VLVideoProcessor(BaseVideoProcessor):
@@ -378,19 +378,19 @@ class MiniMaxM3VLVideoProcessor(BaseVideoProcessor):
         do_convert_rgb: bool,
         do_resize: bool,
         size: SizeDict,
-        resample: "PILImageResampling | InterpolationMode | int | None",
+        resample: "Union[PILImageResampling, InterpolationMode] | Optional[int]",
         do_rescale: bool,
         rescale_factor: float,
         do_normalize: bool,
-        image_mean: "float | list[float] | None",
-        image_std: "float | list[float] | None",
+        image_mean: "Union[float, list][float] | None",
+        image_std: "Union[float, list][float] | None",
         patch_size: int,
         temporal_patch_size: int,
         merge_size: int,
         min_pixels: int,
         max_pixels: int,
-        max_long_side_pixel: "int | None" = None,
-        return_tensors: "str | TensorType | None" = None,
+        max_long_side_pixel: "Optional[int]" = None,
+        return_tensors: "Union[str, Optional][TensorType]" = None,
         **kwargs,
     ) -> BatchFeature:
         grouped_videos, grouped_videos_index = group_videos_by_shape(videos)

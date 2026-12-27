@@ -5,7 +5,7 @@ import os
 import tempfile
 import threading
 from contextlib import contextmanager, suppress
-from typing import ClassVar, NamedTuple
+from typing import Optional, ClassVar, NamedTuple
 
 import numpy as np
 import numpy.typing as npt
@@ -98,7 +98,7 @@ class PyNvVideoCodecDecoderSlot:
     def __init__(self, stream) -> None:
         self.stream = stream
         self.decoder = None
-        self.source_path: str | None = None
+        self.source_path: Optional[str] = None
 
     def invalidate(self) -> None:
         self.decoder = None
@@ -144,7 +144,7 @@ class _PyNvDecoderPool:
         self.slots: list[PyNvVideoCodecDecoderSlot] = []
         self.active: int = 0
         self.cond: threading.Condition = threading.Condition()
-        self.max_slots: int | None = None
+        self.max_slots: Optional[int] = None
 
     def configure(self, hw_decoders: int) -> None:
         with self.cond:

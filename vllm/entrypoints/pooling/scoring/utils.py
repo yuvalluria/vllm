@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Iterable
-from typing import cast
+from typing import Optional, Union, cast
 
 import torch
 
@@ -110,8 +110,8 @@ def _validate_score_input_lens(
 
 
 def validate_score_input(
-    data_1: ScoreInput | list[ScoreInput],
-    data_2: ScoreInput | list[ScoreInput],
+    data_1: Union[ScoreInput, list][ScoreInput],
+    data_2: Union[ScoreInput, list][ScoreInput],
     is_multimodal_model: bool,
     architecture: str,
 ) -> ScoringData:
@@ -206,7 +206,7 @@ def parse_score_data_single(
     data: ScoreData,
     role: str,
     model_config: ModelConfig,
-) -> tuple[str, MultiModalDataDict | None, MultiModalUUIDDict | None]:
+) -> tuple[str, Optional[MultiModalDataDict], Optional[MultiModalUUIDDict]]:
     """Parse **one** ScoreData into a text prompt and its own multi-modal
     data.
 
@@ -227,7 +227,7 @@ def parse_score_data(
     data_1: ScoreData,
     data_2: ScoreData,
     model_config: ModelConfig,
-) -> tuple[str, str, MultiModalDataDict | None, MultiModalUUIDDict | None]:
+) -> tuple[str, str, Optional[MultiModalDataDict], Optional[MultiModalUUIDDict]]:
     """Parse a query-document pair into text prompts and shared multi-modal
     data.
 

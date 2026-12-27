@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Optional, Union, Any
 
 from transformers.configuration_utils import PretrainedConfig
 
@@ -78,8 +78,8 @@ class BailingMoeV3TextConfig(PretrainedConfig):
         rope_theta: float = 600000.0,
         rope_parameters: dict[str, Any] | None = None,
         rope_scaling: dict[str, Any] | None = None,
-        partial_rotary_factor: float | None = None,
-        mrope_section: list[int] | tuple[int, ...] | None = None,
+        partial_rotary_factor: Optional[float] = None,
+        mrope_section: Union[list[int], tuple[int, ...]] | None = None,
         use_cache: bool = True,
         max_window_layers: int = 20,
         pad_token_id: int = 156892,
@@ -92,7 +92,7 @@ class BailingMoeV3TextConfig(PretrainedConfig):
         moe_intermediate_size: int = 512,
         moe_shared_expert_intermediate_size: int = 512,
         first_k_dense_replace: int = 1,
-        head_dim: int | None = 128,
+        head_dim: Optional[int] = 128,
         output_router_logits: bool = False,
         use_qk_norm: bool = True,
         num_nextn_predict_layers: int = 0,
@@ -103,7 +103,7 @@ class BailingMoeV3TextConfig(PretrainedConfig):
         layer_types: list[str] | None = None,
         layers_block_type: list[str] | None = None,
         kv_lora_rank: int = 512,
-        q_lora_rank: int | None = None,
+        q_lora_rank: Optional[int] = None,
         qk_rope_head_dim: int = 64,
         v_head_dim: int = 128,
         qk_nope_head_dim: int = 128,
@@ -113,10 +113,10 @@ class BailingMoeV3TextConfig(PretrainedConfig):
         seq_aux: bool = True,
         topk_method: str = "noaux_tc",
         router_dtype: str = "fp32",
-        gated_attention_proj_granularity_type: str | None = None,
+        gated_attention_proj_granularity_type: Optional[str] = None,
         no_kda_lora: bool = False,
         kda_safe_gate: bool = False,
-        kda_lower_bound: float | None = None,
+        kda_lower_bound: Optional[float] = None,
         short_conv_kernel_size: int = 4,
         architectures: list[str] | None = None,
         **kwargs: Any,
@@ -284,14 +284,14 @@ class BailingMoeV3VLConfig(PretrainedConfig):
     def __init__(
         self,
         *,
-        text_config: BailingMoeV3TextConfig | dict[str, Any] | None = None,
-        vision_config: BailingMoeV3VisionConfig | dict[str, Any] | None = None,
+        text_config: Union[BailingMoeV3TextConfig, dict][str, Any] | None = None,
+        vision_config: Union[BailingMoeV3VisionConfig, dict][str, Any] | None = None,
         image_token_id: int = 151655,
         video_token_id: int = 151656,
         vision_start_token_id: int = 151652,
         vision_end_token_id: int = 151653,
         tie_word_embeddings: bool = False,
-        mrope_section: list[int] | tuple[int, ...] | None = None,
+        mrope_section: Union[list[int], tuple[int, ...]] | None = None,
         architectures: list[str] | None = None,
         **kwargs: Any,
     ) -> None:

@@ -72,7 +72,7 @@ class EXAONE4_5_VisionAttention(nn.Module):
         num_heads: int,
         num_kv_heads: int,
         projection_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         use_data_parallel: bool = False,
     ) -> None:
@@ -156,9 +156,8 @@ class EXAONE4_5_VisionAttention(nn.Module):
         cu_seqlens: torch.Tensor,
         rotary_pos_emb_cos: torch.Tensor,
         rotary_pos_emb_sin: torch.Tensor,
-        max_seqlen: int | None = None,
-        sequence_lengths: torch.Tensor
-        | None = None,  # Only used for FlashInfer CuDNN backend
+        max_seqlen: Optional[int] = None,
+        sequence_lengths: torch.Optional[Tensor] = None,  # Only used for FlashInfer CuDNN backend
     ) -> torch.Tensor:
         # [s, b, c] --> [s, b, head * 3 * head_dim]
         x, _ = self.qkv(x)
@@ -214,7 +213,7 @@ class Exaone4_5_VisionBlock(nn.Module):
         mlp_hidden_dim: int,
         hidden_act: str = "silu",
         norm_layer: Callable[[int], nn.Module] | None = None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         use_data_parallel: bool = False,
     ) -> None:
@@ -248,10 +247,10 @@ class Exaone4_5_VisionBlock(nn.Module):
         cu_seqlens: torch.Tensor,
         rotary_pos_emb_cos: torch.Tensor,
         rotary_pos_emb_sin: torch.Tensor,
-        max_seqlen: int | None = None,  # Only used for Flash Attention
+        max_seqlen: Optional[int] = None,  # Only used for Flash Attention
         seqlens: list[int] | None = None,  # Only used for xFormers
         # Only used for FlashInfer CuDNN backend
-        sequence_lengths: torch.Tensor | None = None,
+        sequence_lengths: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         x_attn = self.attn(
             self.norm1(x),
@@ -271,7 +270,7 @@ class EXAONE4_5_VisionTransformer(Qwen2_5_VisionTransformer):
         self,
         vision_config: Exaone4_5_VisionConfig,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         use_data_parallel: bool = False,
     ) -> None:
@@ -367,7 +366,7 @@ class Exaone4_5_ForConditionalGeneration(Qwen2_5_VLForConditionalGeneration):
         return loader.load_weights(weights, mapper=self.hf_to_vllm_mapper)
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<vision><|image_pad|></vision>"
         if modality.startswith("video"):

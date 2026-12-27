@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -155,7 +155,7 @@ def get_compressed_slot_mapping(
     block_table: torch.Tensor,
     block_size: int,
     compress_ratio: int,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     if out is not None:
         # Guard: for padded / invalid sequences.

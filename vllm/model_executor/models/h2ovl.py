@@ -75,7 +75,7 @@ class H2OVLProcessingInfo(BaseInternVLProcessingInfo):
         image_width: int,
         image_height: int,
         processor: H2OVLProcessor,
-        use_msac: bool | None = None,
+        use_msac: Optional[bool] = None,
     ) -> int:
         return processor.get_num_image_tokens(
             image_width=image_width,
@@ -159,7 +159,7 @@ class H2OVLChatModel(InternVLChatModel):
     def _init_vision_model(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         *,
         prefix: str,
     ):

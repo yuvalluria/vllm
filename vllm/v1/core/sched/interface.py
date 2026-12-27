@@ -3,7 +3,7 @@
 import enum
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from vllm.multimodal import MULTIMODAL_REGISTRY, MultiModalRegistry
 
@@ -85,7 +85,7 @@ class SchedulerInterface(ABC):
     @abstractmethod
     def get_grammar_bitmask(
         self, scheduler_output: "SchedulerOutput"
-    ) -> "GrammarOutput | None":
+    ) -> "Optional[GrammarOutput]":
         raise NotImplementedError
 
     @abstractmethod
@@ -144,7 +144,7 @@ class SchedulerInterface(ABC):
     @abstractmethod
     def finish_requests(
         self,
-        request_ids: str | Iterable[str] | None,
+        request_ids: Union[str, Iterable][str] | None,
         finished_status: "RequestStatus",
     ) -> "list[Request]":
         """Finish the requests in the scheduler's internal queue. If the request
@@ -240,7 +240,7 @@ class SchedulerInterface(ABC):
         return 0.0
 
     @abstractmethod
-    def make_stats(self) -> "SchedulerStats | None":
+    def make_stats(self) -> "Optional[SchedulerStats]":
         """Make a SchedulerStats object for logging.
 
         The SchedulerStats object is created for every scheduling step.
@@ -252,11 +252,11 @@ class SchedulerInterface(ABC):
         """Shutdown the scheduler."""
         raise NotImplementedError
 
-    def get_kv_connector(self) -> "KVConnectorBase_V1 | None":
+    def get_kv_connector(self) -> "Optional[KVConnectorBase_V1]":
         return None
 
-    def get_ec_connector(self) -> "ECConnectorBase | None":
+    def get_ec_connector(self) -> "Optional[ECConnectorBase]":
         return None
 
-    def get_kv_event_publisher_config(self) -> "KVEventsConfig | None":
+    def get_kv_event_publisher_config(self) -> "Optional[KVEventsConfig]":
         return None

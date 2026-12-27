@@ -118,8 +118,8 @@ class Parser:
         **kwargs,
     ):
         self.model_tokenizer = tokenizer
-        self._reasoning_parser: ReasoningParser | None = None
-        self._tool_parser: ToolParser | None = None
+        self._reasoning_parser: Optional[ReasoningParser] = None
+        self._tool_parser: Optional[ToolParser] = None
         if self.__class__.reasoning_parser_cls is not None:
             self._reasoning_parser = self.__class__.reasoning_parser_cls(
                 tokenizer, *args, model_config=model_config, **kwargs
@@ -157,26 +157,26 @@ class Parser:
         return self.model_tokenizer.get_vocab()
 
     @property
-    def reasoning_parser(self) -> ReasoningParser | None:
+    def reasoning_parser(self) -> Optional[ReasoningParser]:
         """The underlying reasoning parser, if any."""
         return self._reasoning_parser
 
     @reasoning_parser.setter
-    def reasoning_parser(self, parser: ReasoningParser | None) -> None:
+    def reasoning_parser(self, parser: Optional[ReasoningParser]) -> None:
         self._reasoning_parser = parser
 
     @property
-    def tool_parser(self) -> ToolParser | None:
+    def tool_parser(self) -> Optional[ToolParser]:
         """The underlying tool parser, if any."""
         return self._tool_parser
 
     @tool_parser.setter
-    def tool_parser(self, parser: ToolParser | None) -> None:
+    def tool_parser(self, parser: Optional[ToolParser]) -> None:
         self._tool_parser = parser
 
     def _initialize_history_tool_call_cnt(
         self,
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
     ) -> None:
         state = self._stream_state
         if state.history_tool_call_cnt_initialized:
@@ -219,7 +219,7 @@ class Parser:
         """
         return self.is_reasoning_end(input_ids)
 
-    def find_reasoning_end_offset(self, token_ids: Sequence[int]) -> int | None:
+    def find_reasoning_end_offset(self, token_ids: Sequence[int]) -> Optional[int]:
         """
         Locate the token that ends reasoning within one window of tokens.
 
@@ -253,8 +253,8 @@ class Parser:
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         """
         Extract reasoning content from a complete model-generated string.
 
@@ -278,7 +278,7 @@ class Parser:
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """
         Extract reasoning content from a streaming delta message.
 
@@ -297,8 +297,8 @@ class Parser:
     # ========== Tool Parser Methods ==========
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         """
         Adjust the request parameters for tool calling.
 
@@ -317,7 +317,7 @@ class Parser:
     def extract_tool_calls(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
     ) -> ExtractedToolCallInformation:
         """
         Extract tool calls from a complete model-generated string.
@@ -341,8 +341,8 @@ class Parser:
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> DeltaMessage | None:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Optional[DeltaMessage]:
         """
         Extract tool calls from a streaming delta message.
 
@@ -363,10 +363,10 @@ class Parser:
     def parse(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         enable_auto_tools: bool = False,
         model_output_token_ids: Sequence[int] = (),
-    ) -> tuple[str | None, str | None, list[FunctionCall] | None]:
+    ) -> tuple[Optional[str], Optional[str], list[FunctionCall] | None]:
         """Parse a complete model output, extracting reasoning and tool calls.
 
         Args:
@@ -384,11 +384,11 @@ class Parser:
         self,
         delta_text: str,
         delta_token_ids: list[int],
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         prompt_token_ids: list[int] | None = None,
         *,
         finished: bool,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """Parse a single streaming delta, orchestrating reasoning then
         tool call extraction via internal stream state.
         """
@@ -415,14 +415,14 @@ class DelegatingParser(Parser):
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         if self._reasoning_parser is None:
             return None, model_output
         return self._reasoning_parser.extract_reasoning(model_output, request)
 
     def _get_function_name(
-        self, request: ChatCompletionRequest | ResponsesRequest
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
     ) -> str:
         if request.tool_choice and isinstance(request.tool_choice, ToolChoiceFunction):
             return request.tool_choice.name
@@ -432,7 +432,7 @@ class DelegatingParser(Parser):
             return request.tool_choice.function.name
         raise ValueError("Invalid tool_choice for function name extraction.")
 
-    def _make_tool_call_id(self, function_name: str) -> str | None:
+    def _make_tool_call_id(self, function_name: str) -> Optional[str]:
         state = self._stream_state
         if state.tool_call_id_type != "kimi_k2":
             return None
@@ -446,10 +446,10 @@ class DelegatingParser(Parser):
 
     def _extract_tool_calls(
         self,
-        content: str | None,
-        request: ChatCompletionRequest | ResponsesRequest,
+        content: Optional[str],
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         enable_auto_tools: bool = False,
-    ) -> tuple[list[FunctionCall] | None, str | None]:
+    ) -> tuple[list[FunctionCall] | None, Optional[str]]:
         tool_parser = self._tool_parser
         if tool_parser is None:
             return [], content
@@ -547,8 +547,8 @@ class DelegatingParser(Parser):
         return tool_calls, content
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         if self._reasoning_parser is not None:
             request = self._reasoning_parser.adjust_request(request)
         if self._tool_parser is not None:
@@ -558,8 +558,8 @@ class DelegatingParser(Parser):
         return request
 
     def _apply_structural_tag(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         if (
             self._tool_parser is None
             or self._tool_parser.structural_tag_model is None
@@ -603,7 +603,7 @@ class DelegatingParser(Parser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         if self._reasoning_parser is None:
             return DeltaMessage(content=delta_text)
         return self._reasoning_parser.extract_reasoning_streaming(
@@ -618,14 +618,14 @@ class DelegatingParser(Parser):
     def extract_tool_calls(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
     ) -> ExtractedToolCallInformation:
         if self._tool_parser is None:
             return ExtractedToolCallInformation(
                 tools_called=False, tool_calls=[], content=model_output
             )
         result = None
-        is_tool_called: bool | Exception = False
+        is_tool_called: Union[bool, Exception] = False
         try:
             result = self._tool_parser.extract_tool_calls(
                 model_output,
@@ -651,12 +651,12 @@ class DelegatingParser(Parser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> DeltaMessage | None:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Optional[DeltaMessage]:
         if self._tool_parser is None:
             return None
         result = None
-        is_tool_called: bool | Exception = False
+        is_tool_called: Union[bool, Exception] = False
         try:
             result = self._tool_parser.extract_tool_calls_streaming(
                 previous_text,
@@ -687,13 +687,13 @@ class DelegatingParser(Parser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         # The following parameters are used for "required" tool choice parsing and are
         # tracked in StreamState for streaming parsing.
-        tool_call_idx: int | None = None,
+        tool_call_idx: Optional[int] = None,
         tool_call_id_type: str = "random",
         function_name_returned: bool = False,
-    ) -> tuple[DeltaMessage | None, bool]:
+    ) -> tuple[Optional[DeltaMessage], bool]:
         assert self._tool_parser is not None
         supports_required_and_named = self._tool_parser.supports_required_and_named
 
@@ -785,7 +785,7 @@ class DelegatingParser(Parser):
 
     def _append_unstreamed_tool_args(
         self,
-        delta_message: DeltaMessage | None,
+        delta_message: Optional[DeltaMessage],
     ) -> None:
         """Append parsed-but-unstreamed tool-call arguments to *delta_message*."""
         if (
@@ -800,10 +800,10 @@ class DelegatingParser(Parser):
 
     def finalize_generation(
         self,
-        delta_message: DeltaMessage | None,
-        request: ChatCompletionRequest | ResponsesRequest,
+        delta_message: Optional[DeltaMessage],
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         state: StreamState,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         """Finalize generation for cases where generation was incomplete.
         For example, if streaming terminated before reasoning ended
         """
@@ -823,10 +823,10 @@ class DelegatingParser(Parser):
     def parse(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         enable_auto_tools: bool = False,
         model_output_token_ids: Sequence[int] = (),
-    ) -> tuple[str | None, str | None, list[FunctionCall] | None]:
+    ) -> tuple[Optional[str], Optional[str], list[FunctionCall] | None]:
         self._initialize_history_tool_call_cnt(request)
         reasoning, content = self.extract_reasoning(model_output, request)
         tool_calls, content = self._extract_tool_calls(
@@ -840,11 +840,11 @@ class DelegatingParser(Parser):
         self,
         delta_text: str,
         delta_token_ids: list[int],
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         prompt_token_ids: list[int] | None = None,
         *,
         finished: bool,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         self._initialize_history_tool_call_cnt(request)
         state = self._stream_state
 
@@ -863,7 +863,7 @@ class DelegatingParser(Parser):
                 )
 
         current_text, current_token_ids = state.advance(delta_text, delta_token_ids)
-        delta_message: DeltaMessage | None = None
+        delta_message: Optional[DeltaMessage] = None
         reasoning_transitioned = False
 
         # Reasoning extraction
@@ -984,8 +984,8 @@ class DelegatingParser(Parser):
         return self._reasoning_parser.count_reasoning_tokens(token_ids)
 
     def _flush_engine_parsers(
-        self, delta_message: DeltaMessage | None
-    ) -> DeltaMessage | None:
+        self, delta_message: Optional[DeltaMessage]
+    ) -> Optional[DeltaMessage]:
         """Flush buffered state from engine-based parsers at stream end."""
         reasoning_ended = self._stream_state.reasoning_ended
         for parser in (self._reasoning_parser, self._tool_parser):

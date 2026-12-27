@@ -23,16 +23,16 @@ class BeamSearchSequence:
     about to be returned to the user.
     """
 
-    orig_prompt: TokensInput | MultiModalInput | EncoderDecoderInput
+    orig_prompt: Union[TokensInput, MultiModalInput] | EncoderDecoderInput
 
     # NOTE: Tokens represents decoder tokens in the encoder / decoder case
     tokens: list[int]
     logprobs: list[dict[int, Logprob]]
-    lora_request: LoRARequest | None = None
+    lora_request: Optional[LoRARequest] = None
     cum_logprob: float = 0.0
-    text: str | None = None
-    finish_reason: str | None = None
-    stop_reason: int | str | None = None
+    text: Optional[str] = None
+    finish_reason: Optional[str] = None
+    stop_reason: Union[int, Optional][str] = None
 
     def get_prompt(self):
         prompt = self.orig_prompt
@@ -112,8 +112,8 @@ class BeamSearchOutput:
 class BeamSearchInstance:
     def __init__(
         self,
-        prompt: TokensInput | MultiModalInput | EncoderDecoderInput,
-        lora_request: LoRARequest | None = None,
+        prompt: Union[TokensInput, MultiModalInput] | EncoderDecoderInput,
+        lora_request: Optional[LoRARequest] = None,
         logprobs: list[dict[int, Logprob]] | None = None,
         **kwargs,
     ):

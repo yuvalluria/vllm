@@ -7,7 +7,7 @@ import inspect
 import textwrap
 from dataclasses import dataclass
 from functools import cache
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, TYPE_CHECKING, ClassVar
 
 import torch
 from torch import fx, nn
@@ -23,7 +23,7 @@ VLLM_ATTN_IMPL = "vllm"
 VLLM_MLA_ATTN_IMPL = "vllm_mla"
 
 
-def _is_interface_lookup(node: ast.expr | None) -> bool:
+def _is_interface_lookup(node: ast.Optional[expr]) -> bool:
     """Whether `node` reads an entry out of `ALL_ATTENTION_FUNCTIONS`."""
     # ALL_ATTENTION_FUNCTIONS.get_interface(...) or ALL_ATTENTION_FUNCTIONS[...]
     if isinstance(node, ast.Call):
@@ -36,7 +36,7 @@ def _is_interface_lookup(node: ast.expr | None) -> bool:
 
 
 @cache
-def interface_call(cls: type[nn.Module]) -> ast.Call | None:
+def interface_call(cls: type[nn.Module]) -> ast.Optional[Call]:
     """The attention interface call in `cls.forward`, if it makes exactly one."""
     try:
         source = inspect.getsource(inspect.unwrap(cls.forward))
@@ -85,9 +85,9 @@ class AttentionFuser(BaseFuser):
 
     source_cls: str
     """Class of the HF module that dispatches (for logging)."""
-    scale_expr: ast.expr | None = None
+    scale_expr: ast.Optional[expr] = None
     """Source of the `scaling=` the module hands the interface, if it hands one."""
-    s_aux_expr: ast.expr | None = None
+    s_aux_expr: ast.Optional[expr] = None
     """Source of the `s_aux=` the module hands the interface, if it hands one."""
 
     def info(self, name: str) -> str:
@@ -95,8 +95,8 @@ class AttentionFuser(BaseFuser):
 
     @classmethod
     def match(
-        cls, graph: fx.Graph | None, module: nn.Module
-    ) -> "AttentionFuser | None":
+        cls, graph: fx.Optional[Graph], module: nn.Module
+    ) -> "Optional[AttentionFuser]":
         if (call := interface_call(type(module))) is None:
             return None
         scaling = [kw.value for kw in call.keywords if kw.arg == "scaling"]
@@ -128,12 +128,12 @@ class AttentionFuser(BaseFuser):
             setattr(module, self.s_aux_expr.attr, sinks_param)
         return module
 
-    def layer_index(self, module: nn.Module) -> int | None:
+    def layer_index(self, module: nn.Module) -> Optional[int]:
         """The layer `module` computes attention for, if it declares one."""
         layer_idx = getattr(module, "layer_idx", None)
         return layer_idx if isinstance(layer_idx, int) else None
 
-    def scale(self, module: nn.Module) -> float | None:
+    def scale(self, module: nn.Module) -> Optional[float]:
         """The softmax scale `module` passes to the interface, or `None`."""
         if self.scale_expr is None:
             return None
@@ -146,7 +146,7 @@ class AttentionFuser(BaseFuser):
             )
         return float(scale)
 
-    def sinks(self, module: nn.Module) -> nn.Parameter | None:
+    def sinks(self, module: nn.Module) -> nn.Optional[Parameter]:
         """The per-head sink tensor `module` passes to the interface, or `None`."""
         if self.s_aux_expr is None:
             return None

@@ -5,7 +5,7 @@ import time
 from collections.abc import Awaitable, Mapping
 from dataclasses import dataclass, field
 from http import HTTPStatus
-from typing import ClassVar, Generic, TypeVar
+from typing import Optional, Union, ClassVar, Generic, TypeVar
 
 from fastapi import Request
 from pydantic import ConfigDict
@@ -48,7 +48,7 @@ PRIORITY_HEADER = "X-Vllm-Priority"
 
 
 def build_per_request_timing_metrics(
-    metrics: RequestStateStats | None,
+    metrics: Optional[RequestStateStats],
     num_generation_tokens: int,
 ) -> PerRequestMetrics:
     """Build per-request timing metrics from ``RequestStateStats``.
@@ -69,11 +69,11 @@ def build_per_request_timing_metrics(
     first_token_ts = metrics.first_token_ts
     last_token_ts = metrics.last_token_ts
 
-    time_to_first_token_ms: float | None = None
-    generation_time_ms: float | None = None
-    queue_time_ms: float | None = None
-    mean_itl_ms: float | None = None
-    tokens_per_second: float | None = None
+    time_to_first_token_ms: Optional[float] = None
+    generation_time_ms: Optional[float] = None
+    queue_time_ms: Optional[float] = None
+    mean_itl_ms: Optional[float] = None
+    tokens_per_second: Optional[float] = None
 
     if scheduled_ts > 0 and first_token_ts > 0:
         time_to_first_token_ms = (first_token_ts - scheduled_ts) * 1000
@@ -103,8 +103,8 @@ def build_per_request_timing_metrics(
 
 
 def build_spec_decoding_metrics(
-    final_res: "RequestOutput | None",
-) -> SpeculativeDecodingMetrics | None:
+    final_res: "Optional[RequestOutput]",
+) -> Optional[SpeculativeDecodingMetrics]:
     """Build per-request spec-decode acceptance metrics from the single output
     sequence, or ``None`` when unavailable (metrics disabled, or no sequence
     yet).
@@ -122,11 +122,11 @@ def build_spec_decoding_metrics(
 @dataclass(kw_only=True)
 class ServeContext(Generic[RequestT]):
     request: RequestT
-    raw_request: Request | None = None
+    raw_request: Optional[Request] = None
     model_name: str
     request_id: str
     created_time: int = field(default_factory=lambda: int(time.time()))
-    lora_request: LoRARequest | None = None
+    lora_request: Optional[LoRARequest] = None
     engine_inputs: list[EngineInput] | None = None
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -141,7 +141,7 @@ class GenerateBaseServing(BaseServing, BeamSearchOnlineMixin):
         engine_client: EngineClient,
         models: OpenAIServingModels,
         *,
-        request_logger: RequestLogger | None,
+        request_logger: Optional[RequestLogger],
         return_tokens_as_token_ids: bool = False,
     ):
         super().__init__(
@@ -164,7 +164,7 @@ class GenerateBaseServing(BaseServing, BeamSearchOnlineMixin):
         from vllm.entrypoints.serve.utils.fingerprint import get_system_fingerprint
 
         try:
-            self.system_fingerprint: str | None = get_system_fingerprint(
+            self.system_fingerprint: Optional[str] = get_system_fingerprint(
                 engine_client.vllm_config
             )
         except Exception:
@@ -186,10 +186,10 @@ class GenerateBaseServing(BaseServing, BeamSearchOnlineMixin):
 
     def create_streaming_error_response(
         self,
-        message: str | Exception,
+        message: Union[str, Exception],
         err_type: str = "BadRequestError",
         status_code: HTTPStatus = HTTPStatus.BAD_REQUEST,
-        param: str | None = None,
+        param: Optional[str] = None,
     ) -> str:
         json_str = json.dumps(
             self.create_error_response(
@@ -201,7 +201,7 @@ class GenerateBaseServing(BaseServing, BeamSearchOnlineMixin):
         )
         return json_str
 
-    def _raise_if_error(self, finish_reason: str | None, request_id: str) -> None:
+    def _raise_if_error(self, finish_reason: Optional[str], request_id: str) -> None:
         """Raise GenerationError if finish_reason indicates an error."""
         if finish_reason == "error":
             logger.error(
@@ -235,7 +235,7 @@ class GenerateBaseServing(BaseServing, BeamSearchOnlineMixin):
         return None
 
     @staticmethod
-    def _get_data_parallel_rank(raw_request: Request | None) -> int | None:
+    def _get_data_parallel_rank(raw_request: Optional[Request]) -> Optional[int]:
         """Pulls the data parallel rank from a header, if provided"""
         if raw_request is None:
             return None
@@ -250,7 +250,7 @@ class GenerateBaseServing(BaseServing, BeamSearchOnlineMixin):
             return None
 
     @staticmethod
-    def _get_session_id_from_headers(raw_request: Request | None) -> str | None:
+    def _get_session_id_from_headers(raw_request: Optional[Request]) -> Optional[str]:
         if raw_request is None:
             return None
         if value := raw_request.headers.get(SESSION_ID_HEADER):
@@ -259,9 +259,9 @@ class GenerateBaseServing(BaseServing, BeamSearchOnlineMixin):
 
     @staticmethod
     def _get_session_id(
-        request: ChatCompletionRequest | CompletionRequest | ResponsesRequest,
-        raw_request: Request | None,
-    ) -> str | None:
+        request: Union[ChatCompletionRequest, CompletionRequest] | ResponsesRequest,
+        raw_request: Optional[Request],
+    ) -> Optional[str]:
         if request.session_id:
             return request.session_id
         if value := GenerateBaseServing._get_session_id_from_headers(raw_request):
@@ -274,8 +274,8 @@ class GenerateBaseServing(BaseServing, BeamSearchOnlineMixin):
 
     @staticmethod
     def _get_priority(
-        request: ChatCompletionRequest | CompletionRequest | ResponsesRequest,
-        raw_request: Request | None,
+        request: Union[ChatCompletionRequest, CompletionRequest] | ResponsesRequest,
+        raw_request: Optional[Request],
     ) -> int:
         if raw_request is not None:
             priority = raw_request.headers.get(PRIORITY_HEADER)
@@ -289,8 +289,8 @@ class GenerateBaseServing(BaseServing, BeamSearchOnlineMixin):
     async def _with_kv_transfer_rejection_cleanup(
         self,
         awaitable: Awaitable[_T],
-        request: ChatCompletionRequest | CompletionRequest | ResponsesRequest,
-        raw_request: Request | None,
+        request: Union[ChatCompletionRequest, CompletionRequest] | ResponsesRequest,
+        raw_request: Optional[Request],
     ) -> _T:
         """Wrap a `create_*` coroutine so that, if it raises or returns an
         ErrorResponse (i.e. the request never reached the engine), the KV
@@ -324,7 +324,7 @@ class GenerateBaseServing(BaseServing, BeamSearchOnlineMixin):
     def _get_decoded_token(
         logprob: Logprob,
         token_id: int,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         return_as_token_id: bool = False,
     ) -> str:
         if return_as_token_id:
@@ -374,8 +374,8 @@ def resolve_token_id_placeholder(
 
 
 def clamp_prompt_logprobs(
-    prompt_logprobs: PromptLogprobs | None,
-) -> PromptLogprobs | None:
+    prompt_logprobs: Optional[PromptLogprobs],
+) -> Optional[PromptLogprobs]:
     if prompt_logprobs is None:
         return prompt_logprobs
 

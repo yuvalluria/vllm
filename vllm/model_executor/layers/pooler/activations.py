@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import TypeVar
+from typing import Optional, TypeVar
 
 import torch
 import torch.nn as nn
@@ -23,7 +23,7 @@ def get_act_fn(
     # get classification act_fn
     # Implement alignment with transformers ForSequenceClassificationLoss
     # https://github.com/huggingface/transformers/blob/57bb6db6ee4cfaccc45b8d474dfad5a17811ca60/src/transformers/loss/loss_utils.py#L92
-    num_labels: int | None = None
+    num_labels: Optional[int] = None
     if static_num_labels:
         num_labels = getattr(config, "num_labels", 0)
 
@@ -36,7 +36,7 @@ def get_act_fn(
         return PoolerMultiLabelClassify()
 
     # get cross_encoder act_fn
-    function_name: str | None = None
+    function_name: Optional[str] = None
     if (
         hasattr(config, "sentence_transformers")
         and "activation_fn" in config.sentence_transformers
@@ -63,7 +63,7 @@ def get_act_fn(
 def resolve_classifier_act_fn(
     model_config: ModelConfig,
     static_num_labels: bool = True,
-    act_fn: "PoolerActivation | None" = None,
+    act_fn: "Optional[PoolerActivation]" = None,
 ) -> "PoolerActivation":
     if act_fn is None:
         return get_act_fn(model_config.hf_config, static_num_labels)
@@ -116,7 +116,7 @@ class PoolerMultiLabelClassify(PoolerActivation):
 
 
 class PoolerClassify(PoolerActivation):
-    def __init__(self, *, num_labels: int | None = None) -> None:
+    def __init__(self, *, num_labels: Optional[int] = None) -> None:
         super().__init__()
 
         if num_labels == 0:

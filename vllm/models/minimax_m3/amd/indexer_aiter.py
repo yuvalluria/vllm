@@ -26,7 +26,7 @@ hold, and the model falls back to the platform-neutral ``MiniMaxM3Indexer``.
 import math
 from dataclasses import dataclass
 from functools import cache
-from typing import ClassVar
+from typing import Optional, ClassVar
 
 import torch
 from torch import nn
@@ -104,7 +104,7 @@ def aiter_indexer_max_decode_query_len(vllm_config: VllmConfig) -> int:
 
 
 @cache
-def aiter_msa_kernels_unavailable_reason() -> str | None:
+def aiter_msa_kernels_unavailable_reason() -> Optional[str]:
     """Return why the AITER MSA score/top-k ops cannot be imported, or None.
 
     They are a recent addition, so an AITER that predates them imports fine
@@ -134,7 +134,7 @@ def aiter_indexer_unsupported_reason(
     max_model_len: int,
     max_decode_query_len: int = 1,
     score_type: str = "max",
-) -> str | None:
+) -> Optional[str]:
     """Return why this config cannot use the AITER indexer, or None if it can.
 
     Checks platform (ROCm/gfx950), the AITER sparse PA attend, index-cache
@@ -219,11 +219,11 @@ class MiniMaxM3IndexerAiterMetadata(MiniMaxM3IndexerMetadata):
     """
 
     # [num_prefill_tokens] int32, cdiv(position + 1, sparse_block_size) per prefill row.
-    prefill_num_valid_pages: torch.Tensor | None = None
+    prefill_num_valid_pages: torch.Optional[Tensor] = None
     # [num_prefill_tokens] int32, the request each prefill row belongs to.
-    prefill_row_req_id: torch.Tensor | None = None
+    prefill_row_req_id: torch.Optional[Tensor] = None
     # [num_prefill_tokens] int32, causal token count (position + 1) per row.
-    prefill_kv_lens: torch.Tensor | None = None
+    prefill_kv_lens: torch.Optional[Tensor] = None
 
 
 class MiniMaxM3IndexerAiterMetadataBuilder(MiniMaxM3IndexerMetadataBuilder):
@@ -278,10 +278,10 @@ class MiniMaxM3IndexerAiterMetadataBuilder(MiniMaxM3IndexerMetadataBuilder):
             common_attn_metadata.compute_num_computed_tokens(), non_blocking=True
         )
 
-        prefill_metadata: MiniMaxM3IndexerPrefillMetadata | None = None
-        prefill_num_valid_pages: torch.Tensor | None = None
-        prefill_row_req_id: torch.Tensor | None = None
-        prefill_kv_lens: torch.Tensor | None = None
+        prefill_metadata: Optional[MiniMaxM3IndexerPrefillMetadata] = None
+        prefill_num_valid_pages: torch.Optional[Tensor] = None
+        prefill_row_req_id: torch.Optional[Tensor] = None
+        prefill_kv_lens: torch.Optional[Tensor] = None
         if num_prefills > 0:
             cu_seqlens_q = (query_start_loc[num_decodes:] - num_decode_tokens).to(
                 torch.int32
@@ -323,7 +323,7 @@ class MiniMaxM3IndexerAiterMetadataBuilder(MiniMaxM3IndexerMetadataBuilder):
                 non_blocking=True,
             )
 
-        decode_metadata: MiniMaxM3IndexerDecodeMetadata | None = None
+        decode_metadata: Optional[MiniMaxM3IndexerDecodeMetadata] = None
         if num_decodes > 0:
             qsl_cpu = common_attn_metadata.query_start_loc_cpu
             query_lens_cpu = qsl_cpu[1 : num_decodes + 1] - qsl_cpu[:num_decodes]
@@ -377,8 +377,8 @@ class MiniMaxM3IndexerAiterImpl(MiniMaxM3IndexerImpl):
         # emits for the attend. Owned by the model so one allocation serves
         # every layer; left None when it reserved none, in which case the
         # attend rebuilds the table itself.
-        self.sparse_bt_buffer: torch.Tensor | None = None
-        self.sparse_ctx_buffer: torch.Tensor | None = None
+        self.sparse_bt_buffer: torch.Optional[Tensor] = None
+        self.sparse_ctx_buffer: torch.Optional[Tensor] = None
 
     @property
     def pages_per_block(self) -> int:
@@ -434,9 +434,9 @@ class MiniMaxM3IndexerAiterImpl(MiniMaxM3IndexerImpl):
         self,
         index_query: torch.Tensor,
         *,
-        decode_page16_block_table: torch.Tensor | None = None,
-        prefill_page16_block_table: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+        decode_page16_block_table: torch.Optional[Tensor] = None,
+        prefill_page16_block_table: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor]]:
         from aiter.ops.msa_attention import (
             pa_sparse_block_score_decode,
             pa_sparse_block_score_prefill,
@@ -473,8 +473,8 @@ class MiniMaxM3IndexerAiterImpl(MiniMaxM3IndexerImpl):
                 device=iq.device,
             )
 
-        decode_topk: torch.Tensor | None = None
-        prefill_topk: torch.Tensor | None = None
+        decode_topk: torch.Optional[Tensor] = None
+        prefill_topk: torch.Optional[Tensor] = None
 
         if md.num_decodes > 0:
             d = md.decode
@@ -613,8 +613,8 @@ class MiniMaxM3AiterIndexer(nn.Module):
         self,
         *,
         impl_cls: type[MiniMaxM3IndexerAiterImpl],
-        sparse_bt_buffer: torch.Tensor | None = None,
-        sparse_ctx_buffer: torch.Tensor | None = None,
+        sparse_bt_buffer: torch.Optional[Tensor] = None,
+        sparse_ctx_buffer: torch.Optional[Tensor] = None,
         **impl_kwargs,
     ) -> None:
         super().__init__()
@@ -636,9 +636,9 @@ class MiniMaxM3AiterIndexer(nn.Module):
         self,
         index_query: torch.Tensor,
         *,
-        decode_page16_block_table: torch.Tensor | None = None,
-        prefill_page16_block_table: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+        decode_page16_block_table: torch.Optional[Tensor] = None,
+        prefill_page16_block_table: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor]]:
         return self.impl(
             index_query,
             decode_page16_block_table=decode_page16_block_table,

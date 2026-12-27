@@ -50,7 +50,7 @@ def _get_hasher_factory(
 
 class MultiModalHasher:
     @classmethod
-    def serialize_item(cls, obj: object) -> Iterable[bytes | memoryview]:
+    def serialize_item(cls, obj: object) -> Iterable[Union[bytes, memoryview]]:
         # Simple cases
         if isinstance(obj, (bytes, memoryview)):
             return (obj,)
@@ -147,7 +147,7 @@ class MultiModalHasher:
         cls,
         key: str,
         obj: object,
-    ) -> Iterable[bytes | memoryview]:
+    ) -> Iterable[Union[bytes, memoryview]]:
         if obj is None:
             yield key.encode("utf-8")
             return

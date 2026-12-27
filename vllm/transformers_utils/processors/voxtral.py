@@ -37,7 +37,7 @@ class MistralCommonFeatureExtractor(SequenceFeatureExtractor):
     def __call__(
         self,
         audios: AudioInput,
-        return_tensors: str | TensorType | None = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs,
     ) -> BatchFeature:
         audios_lst = [audios] if not isinstance(audios, list) else audios

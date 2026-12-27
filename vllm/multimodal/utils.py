@@ -7,7 +7,7 @@ from collections import defaultdict
 from collections.abc import Generator, Sequence
 from dataclasses import replace
 from itertools import groupby
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import numpy as np
 import numpy.typing as npt
@@ -64,7 +64,7 @@ def encode_audio_url(
 def encode_image_base64(
     image: Image.Image,
     *,
-    image_mode: str | None = "RGB",
+    image_mode: Optional[str] = "RGB",
     format: str = "PNG",
 ) -> str:
     """
@@ -80,7 +80,7 @@ def encode_image_base64(
 def encode_image_url(
     image: Image.Image,
     *,
-    image_mode: str | None = "RGB",
+    image_mode: Optional[str] = "RGB",
     format: str = "PNG",
 ) -> str:
     """
@@ -332,7 +332,7 @@ def group_and_batch_mm_kwargs(
 def fetch_audio(
     audio_url: str,
     audio_io_kwargs: dict[str, Any] | None = None,
-) -> tuple[np.ndarray, int | float]:
+) -> tuple[np.ndarray, Union[int, float]]:
     """
     Args:
         audio_url: URL of the audio file to fetch.

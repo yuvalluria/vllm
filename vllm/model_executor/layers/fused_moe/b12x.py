@@ -3,7 +3,7 @@
 """b12x modular tensor-parallel fused MoE backend."""
 
 from collections.abc import Iterable
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -35,7 +35,7 @@ from vllm.utils.b12x import (
 logger = init_logger(__name__)
 
 _B12X_MOE_MODES: dict[
-    tuple[torch.dtype | str | None, torch.dtype | str | None],
+    tuple[torch.Union[dtype, Optional][str], torch.Union[dtype, Optional][str]],
     tuple[str, str, str],
 ] = {
     ("mxfp4", "mxfp8"): ("w4a8_mx", "fp4_e8m0_k32", "w31"),
@@ -77,9 +77,9 @@ def _b12x_moe_execution_plan(
     prepared: Any,
     quant_mode: str,
     apply_router_weight_on_input: bool,
-    swiglu_limit: float | None,
-    swiglu_alpha: float | None,
-    swiglu_beta: float | None,
+    swiglu_limit: Optional[float],
+    swiglu_alpha: Optional[float],
+    swiglu_beta: Optional[float],
 ) -> Any:
     fused_moe = _require_b12x_fused_moe()
 
@@ -149,7 +149,7 @@ def _normalize_topk_weights(topk_weights: torch.Tensor) -> torch.Tensor:
 
 
 def _workspace_as_b12x_scratch(
-    workspace: torch.Tensor | None,
+    workspace: torch.Optional[Tensor],
     plan: Any,
 ) -> torch.Tensor:
     if workspace is None:
@@ -169,7 +169,7 @@ def _workspace_as_b12x_scratch(
 def _replace_parameter_with_empty(
     layer: torch.nn.Module,
     name: str,
-) -> torch.Tensor | None:
+) -> torch.Optional[Tensor]:
     parameter = getattr(layer, name, None)
     if not isinstance(parameter, torch.Tensor):
         return None
@@ -223,7 +223,7 @@ class B12xExperts(mk.FusedMoEExpertsModular):
             raise ValueError(
                 f"unsupported b12x MoE quantization scheme {scheme}"
             ) from exc
-        self._prepared_experts: Any | None = None
+        self._prepared_experts: Optional[Any] = None
         self._source_parameters_released = False
         self._unit_scales: dict[torch.device, torch.Tensor] = {}
         self._plans: dict[tuple[int, int, MoEActivation, bool], Any] = {}
@@ -240,7 +240,7 @@ class B12xExperts(mk.FusedMoEExpertsModular):
         self,
         device: torch.device,
         num_experts: int,
-        scale: torch.Tensor | None,
+        scale: torch.Optional[Tensor],
         name: str,
     ) -> torch.Tensor:
         if self._source_format != "modelopt_nvfp4":
@@ -258,7 +258,7 @@ class B12xExperts(mk.FusedMoEExpertsModular):
     def _swiglu_params(
         self,
         activation: MoEActivation,
-    ) -> tuple[float | None, float | None, float | None]:
+    ) -> tuple[Optional[float], Optional[float], Optional[float]]:
         if activation in (
             MoEActivation.SITU,
             MoEActivation.RELU2,
@@ -401,10 +401,10 @@ class B12xExperts(mk.FusedMoEExpertsModular):
     def is_supported_config(
         cls: type[mk.FusedMoEExperts],
         moe_config: mk.FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         if moe_config.has_bias:
             return False, "kernel does not support expert biases"
         if moe_config.in_dtype not in (torch.float16, torch.bfloat16):
@@ -471,8 +471,8 @@ class B12xExperts(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         return (weight_key, activation_key) in (
             (kMxfp4Static, kMxfp8Dynamic),
@@ -702,7 +702,7 @@ class B12xExperts(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         del N, global_num_experts, local_num_experts, expert_tokens_meta
@@ -728,13 +728,13 @@ class B12xExperts(mk.FusedMoEExpertsModular):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
-        workspace13: torch.Tensor | None,
-        workspace2: torch.Tensor | None,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
-        apply_router_weight_on_input: bool | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
+        workspace13: torch.Optional[Tensor],
+        workspace2: torch.Optional[Tensor],
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
+        apply_router_weight_on_input: Optional[bool],
     ) -> None:
         del w1, w2, global_num_experts
         del a1q_scale, a2_scale, workspace13, expert_tokens_meta

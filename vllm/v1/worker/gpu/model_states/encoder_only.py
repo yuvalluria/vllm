@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import torch.nn as nn
@@ -41,7 +41,7 @@ class EncoderOnlyModelState(DefaultModelState):
         self,
         vllm_config: VllmConfig,
         model: nn.Module,
-        encoder_cache: EncoderCache | None,
+        encoder_cache: Optional[EncoderCache],
         device: torch.device,
     ):
         super().__init__(vllm_config, model, encoder_cache, device)
@@ -118,7 +118,7 @@ class EncoderOnlyModelState(DefaultModelState):
 
     def prepare_inputs(
         self, input_batch: InputBatch, req_states: RequestState
-    ) -> dict[str, torch.Tensor | None]:
+    ) -> dict[str, torch.Optional[Tensor]]:
         model_inputs = super().prepare_inputs(input_batch, req_states)
         if not self.token_type_ids:
             return model_inputs
@@ -143,11 +143,11 @@ class EncoderOnlyModelState(DefaultModelState):
         )
         return model_inputs
 
-    def get_additional_cg_support(self) -> tuple[AttentionCGSupport, str | None]:
+    def get_additional_cg_support(self) -> tuple[AttentionCGSupport, Optional[str]]:
         # Encoder groups are built here rather than in init_attn_backend, so
         # their cudagraph support must be surfaced to the runner separately.
         support = AttentionCGSupport.ALWAYS
-        backend: str | None = None
+        backend: Optional[str] = None
         for group in self.encoder_attn_groups:
             builder = group.get_metadata_builder(0)
             cg_support = builder.get_cudagraph_support(

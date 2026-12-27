@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 
-from typing import Literal
+from typing import Optional, Literal
 
 from vllm.config.utils import config
 
@@ -24,7 +24,7 @@ class KVEventsConfig:
     """The zmq endpoint to use for publishing kv events.
     """
 
-    replay_endpoint: str | None = None
+    replay_endpoint: Optional[str] = None
     """The zmq endpoint to use for replaying kv events.
     """
 

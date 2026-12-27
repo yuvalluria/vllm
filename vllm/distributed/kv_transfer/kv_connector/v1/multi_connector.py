@@ -3,7 +3,7 @@
 import copy
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import Optional, TYPE_CHECKING, Any, cast
 
 import torch
 
@@ -50,7 +50,7 @@ class MultiKVConnectorMetadata(KVConnectorMetadata):
 
 @dataclass
 class MultiKVConnectorWorkerMetadata(KVConnectorWorkerMetadata):
-    metadata: tuple[KVConnectorWorkerMetadata | None, ...]
+    metadata: tuple[Optional[KVConnectorWorkerMetadata], ...]
 
     def aggregate(self, other: KVConnectorWorkerMetadata) -> KVConnectorWorkerMetadata:
         assert isinstance(other, MultiKVConnectorWorkerMetadata)
@@ -273,7 +273,7 @@ class MultiConnector(KVConnectorBase_V1, SupportsHMA):
         super().clear_connector_metadata()
 
     def shutdown(self):
-        exception: Exception | None = None
+        exception: Optional[Exception] = None
         for c in self._connectors:
             try:
                 c.shutdown()
@@ -354,7 +354,7 @@ class MultiConnector(KVConnectorBase_V1, SupportsHMA):
         for c, cm in zip(self._connectors, kv_connector_metadata.metadata):
             c.handle_preemptions(cm)
 
-    def get_finished_count(self) -> int | None:
+    def get_finished_count(self) -> Optional[int]:
         child_counts = [
             connector.get_finished_count() for connector in self._connectors
         ]
@@ -368,8 +368,8 @@ class MultiConnector(KVConnectorBase_V1, SupportsHMA):
             )
         return next(iter(counts), None)
 
-    def build_connector_worker_meta(self) -> KVConnectorWorkerMetadata | None:
-        metadata_list: list[KVConnectorWorkerMetadata | None] | None = None
+    def build_connector_worker_meta(self) -> Optional[KVConnectorWorkerMetadata]:
+        metadata_list: list[Optional[KVConnectorWorkerMetadata]] | None = None
         for i, c in enumerate(self._connectors):
             kv_connector_worker_meta = c.build_connector_worker_meta()
             if metadata_list is None and kv_connector_worker_meta is not None:
@@ -393,7 +393,7 @@ class MultiConnector(KVConnectorBase_V1, SupportsHMA):
         self,
         request: "Request",
         num_computed_tokens: int,
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         to_return = (0, False)
         for i, c in enumerate(self._connectors):
             toks, load_async = c.get_num_new_matched_tokens(
@@ -440,7 +440,7 @@ class MultiConnector(KVConnectorBase_V1, SupportsHMA):
         return metadata
 
     def update_connector_output(self, connector_output: KVConnectorOutput):
-        multi_connector_worker_meta: MultiKVConnectorWorkerMetadata | None = None
+        multi_connector_worker_meta: Optional[MultiKVConnectorWorkerMetadata] = None
         if connector_output.kv_connector_worker_meta is not None:
             assert isinstance(
                 connector_output.kv_connector_worker_meta,
@@ -460,7 +460,7 @@ class MultiConnector(KVConnectorBase_V1, SupportsHMA):
             # restore kv_connector_worker_meta
             connector_output.kv_connector_worker_meta = multi_connector_worker_meta
 
-    def get_handshake_metadata(self) -> KVConnectorHandshakeMetadata | None:
+    def get_handshake_metadata(self) -> Optional[KVConnectorHandshakeMetadata]:
         """
         Get the KVConnector handshake metadata from sub-connectors.
         Returns the first non-None metadata from sub-connectors.
@@ -567,7 +567,7 @@ class MultiConnector(KVConnectorBase_V1, SupportsHMA):
         return any(c.has_pending_push_work() for c in self._connectors)
 
     @classmethod
-    def get_required_kvcache_layout(cls, vllm_config: "VllmConfig") -> str | None:
+    def get_required_kvcache_layout(cls, vllm_config: "VllmConfig") -> Optional[str]:
         """
         Get the required KV cache layout for this connector.
         Args:
@@ -600,7 +600,7 @@ class MultiConnector(KVConnectorBase_V1, SupportsHMA):
     @classmethod
     def build_kv_connector_stats(
         cls, data: dict[str, Any] | None = None
-    ) -> KVConnectorStats | None:
+    ) -> Optional[KVConnectorStats]:
         if data is None:
             return MultiKVConnectorStats()
 
@@ -630,9 +630,9 @@ class MultiConnector(KVConnectorBase_V1, SupportsHMA):
 
         return MultiKVConnectorStats(data=reconstructed_data)
 
-    def get_kv_connector_stats(self) -> MultiKVConnectorStats | None:
+    def get_kv_connector_stats(self) -> Optional[MultiKVConnectorStats]:
         # Group connector stats by connector type.
-        stats_by_connector: MultiKVConnectorStats | None = None
+        stats_by_connector: Optional[MultiKVConnectorStats] = None
         for c in self._connectors:
             stats = c.get_kv_connector_stats()
             if stats is None:

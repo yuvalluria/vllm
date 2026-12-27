@@ -38,9 +38,9 @@ def fused_recurrent_kda_fwd(
     scale: float,
     initial_state: torch.Tensor,
     inplace_final_state: bool = True,
-    cu_seqlens: torch.Tensor | None = None,
-    ssm_state_indices: torch.Tensor | None = None,
-    num_accepted_tokens: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    ssm_state_indices: torch.Optional[Tensor] = None,
+    num_accepted_tokens: torch.Optional[Tensor] = None,
     use_qk_l2norm_in_kernel: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     B, T, H, K, V = *k.shape, v.shape[-1]
@@ -116,8 +116,8 @@ def fused_recurrent_kda(
     initial_state: torch.Tensor = None,
     inplace_final_state: bool = True,
     use_qk_l2norm_in_kernel: bool = True,
-    cu_seqlens: torch.Tensor | None = None,
-    ssm_state_indices: torch.LongTensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    ssm_state_indices: torch.Optional[LongTensor] = None,
     **kwargs,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     if cu_seqlens is not None and q.shape[0] != 1:
@@ -328,7 +328,7 @@ def layer_norm_gated_fwd(
     residual_dtype: torch.dtype = None,
     is_rms_norm: bool = False,
     H: int = 1,
-    g_stride_n: int | None = None,
+    g_stride_n: Optional[int] = None,
 ):
     if residual is not None:
         residual_dtype = residual.dtype
@@ -412,7 +412,7 @@ def rms_norm_gated(
     weight: torch.Tensor,
     bias: torch.Tensor,
     activation: str = "swish",
-    residual: torch.Tensor | None = None,
+    residual: torch.Optional[Tensor] = None,
     prenorm: bool = False,
     residual_in_fp32: bool = False,
     eps: float = 1e-6,
@@ -463,8 +463,8 @@ class FusedRMSNormGated(CustomOp):
         elementwise_affine: bool = True,
         eps: float = 1e-5,
         activation: str = "swish",
-        device: torch.device | None = None,
-        dtype: torch.dtype | None = None,
+        device: torch.Optional[device] = None,
+        dtype: torch.Optional[dtype] = None,
     ) -> None:
         factory_kwargs = {"device": device, "dtype": dtype}
         super().__init__()
@@ -487,7 +487,7 @@ class FusedRMSNormGated(CustomOp):
         self,
         x: torch.Tensor,
         g: torch.Tensor,
-        residual: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor] = None,
         prenorm: bool = False,
         residual_in_fp32: bool = False,
     ) -> torch.Tensor:
@@ -513,7 +513,7 @@ class FusedRMSNormGated(CustomOp):
         self,
         x: torch.Tensor,
         g: torch.Tensor,
-        residual: torch.Tensor | None = None,
+        residual: torch.Optional[Tensor] = None,
         prenorm: bool = False,
         residual_in_fp32: bool = False,
     ) -> torch.Tensor:
@@ -740,11 +740,11 @@ def chunk_kda_scaled_dot_kkt_fwd_kernel_intra_sub_intra(
 def chunk_kda_scaled_dot_kkt_fwd(
     q: torch.Tensor,
     k: torch.Tensor,
-    gk: torch.Tensor | None = None,
-    beta: torch.Tensor | None = None,
-    scale: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
+    gk: torch.Optional[Tensor] = None,
+    beta: torch.Optional[Tensor] = None,
+    scale: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
     chunk_size: int = FLA_CHUNK_SIZE,
     output_dtype: torch.dtype = torch.float32,
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -985,10 +985,10 @@ def recompute_w_u_fwd(
     v: torch.Tensor,
     beta: torch.Tensor,
     A: torch.Tensor,
-    q: torch.Tensor | None = None,
-    gk: torch.Tensor | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
+    q: torch.Optional[Tensor] = None,
+    gk: torch.Optional[Tensor] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     B, T, H, K, V = *k.shape, v.shape[-1]
     BT = A.shape[-1]
@@ -1154,8 +1154,8 @@ def chunk_gla_fwd_o_gk(
     h: torch.Tensor,
     o: torch.Tensor,
     scale: float,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
     chunk_size: int = FLA_CHUNK_SIZE,
 ):
     B, T, H, K, V = *q.shape, v.shape[-1]
@@ -1285,14 +1285,14 @@ def kda_gate_cumsum_fwd_kernel(
 def fused_kda_gate_chunk_cumsum(
     raw_g: torch.Tensor,
     A_log: torch.Tensor,
-    g_bias: torch.Tensor | None = None,
+    g_bias: torch.Optional[Tensor] = None,
     beta: float = 1.0,
     threshold: float = 20.0,
-    lower_bound: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
+    lower_bound: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
     chunk_size: int = FLA_CHUNK_SIZE,
-    output_dtype: torch.dtype | None = torch.float,
+    output_dtype: torch.Optional[dtype] = torch.float,
 ) -> torch.Tensor:
     if cu_seqlens is not None:
         assert raw_g.shape[0] == 1, (
@@ -1342,8 +1342,8 @@ def _chunk_kda_fwd_with_cumulative_g(
     scale: float,
     initial_state: torch.Tensor,
     output_final_state: bool,
-    cu_seqlens: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
     chunk_size: int = FLA_CHUNK_SIZE,
 ):
     # `g` must already be chunk-local cumulatively-summed AND scaled by
@@ -1411,7 +1411,7 @@ def chunk_kda_fwd(
     scale: float,
     initial_state: torch.Tensor,
     output_final_state: bool,
-    cu_seqlens: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
 ):
     chunk_size = FLA_CHUNK_SIZE
     chunk_indices = (
@@ -1450,12 +1450,12 @@ def chunk_kda_with_fused_gate_fwd(
     raw_g: torch.Tensor,
     beta: torch.Tensor,
     A_log: torch.Tensor,
-    g_bias: torch.Tensor | None,
+    g_bias: torch.Optional[Tensor],
     scale: float,
     initial_state: torch.Tensor,
     output_final_state: bool,
-    lower_bound: float | None = None,
-    cu_seqlens: torch.Tensor | None = None,
+    lower_bound: Optional[float] = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
 ):
     chunk_size = FLA_CHUNK_SIZE
     chunk_indices = (
@@ -1497,7 +1497,7 @@ def chunk_kda(
     initial_state: torch.Tensor = None,
     output_final_state: bool = False,
     use_qk_l2norm_in_kernel: bool = False,
-    cu_seqlens: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
     **kwargs,
 ):
     if scale is None:
@@ -1528,13 +1528,13 @@ def chunk_kda_with_fused_gate(
     raw_g: torch.Tensor,
     beta: torch.Tensor,
     A_log: torch.Tensor,
-    g_bias: torch.Tensor | None,
-    scale: float | None = None,
-    initial_state: torch.Tensor | None = None,
+    g_bias: torch.Optional[Tensor],
+    scale: Optional[float] = None,
+    initial_state: torch.Optional[Tensor] = None,
     output_final_state: bool = False,
-    lower_bound: float | None = None,
+    lower_bound: Optional[float] = None,
     use_qk_l2norm_in_kernel: bool = False,
-    cu_seqlens: torch.Tensor | None = None,
+    cu_seqlens: torch.Optional[Tensor] = None,
     **kwargs,
 ):
     """Run chunk KDA from raw gate projection using fused gate+cumsum."""
@@ -1639,10 +1639,10 @@ def fused_kda_gate(
     g: torch.Tensor,
     A: torch.Tensor,
     head_k_dim: int,
-    g_bias: torch.Tensor | None = None,
+    g_bias: torch.Optional[Tensor] = None,
     beta: float = 1.0,
     threshold: float = 20.0,
-    lower_bound: float | None = None,
+    lower_bound: Optional[float] = None,
 ) -> torch.Tensor:
     """
     Forward pass for KDA gate:

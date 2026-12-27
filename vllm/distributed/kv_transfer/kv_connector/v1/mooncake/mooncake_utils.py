@@ -44,8 +44,8 @@ class MooncakeBootstrapServer:
         self.port = port
         self.app = FastAPI()
         self._register_routes()
-        self.server_thread: threading.Thread | None = None
-        self.server: uvicorn.Server | None = None
+        self.server_thread: threading.Optional[Thread] = None
+        self.server: uvicorn.Optional[Server] = None
 
     def __del__(self):
         self.shutdown()

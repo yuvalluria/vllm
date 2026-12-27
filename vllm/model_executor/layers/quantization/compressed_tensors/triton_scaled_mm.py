@@ -180,12 +180,12 @@ def triton_scaled_mm(
     scale_a: torch.Tensor,
     scale_b: torch.Tensor,
     out_dtype: type[torch.dtype],
-    bias: torch.Tensor | None = None,
+    bias: torch.Optional[Tensor] = None,
     block_size_m: int = 32,
     block_size_n: int = 32,
     block_size_k: int = 32,
     use_heuristic=True,
-    use_td: bool | None = None,
+    use_td: Optional[bool] = None,
 ) -> torch.Tensor:
     M, K = input.shape
     N = weight.shape[1]

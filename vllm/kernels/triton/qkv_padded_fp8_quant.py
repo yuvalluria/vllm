@@ -88,9 +88,9 @@ def quantize_fp8_pad_head_dim_triton(
     tensor: torch.Tensor,
     scale: torch.Tensor,
     skip_scale: bool = False,
-    block_m: int | None = None,
-    block_n: int | None = None,
-    num_warps: int | None = None,
+    block_m: Optional[int] = None,
+    block_n: Optional[int] = None,
+    num_warps: Optional[int] = None,
 ) -> torch.Tensor:
     """Quantize a 3D/4D tensor to FP8, padding head_dim to a multiple of 16.
 

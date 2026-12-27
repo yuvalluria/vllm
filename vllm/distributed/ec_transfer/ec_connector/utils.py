@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """EC connector helper utilities."""
 
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -94,8 +94,8 @@ class ECOutputAggregator:
     """
 
     def aggregate(
-        self, outputs: list[ModelRunnerOutput | None], output_rank: int = 0
-    ) -> ModelRunnerOutput | None:
+        self, outputs: list[Optional[ModelRunnerOutput]], output_rank: int = 0
+    ) -> Optional[ModelRunnerOutput]:
         output = outputs[output_rank]
         if not output:
             return None

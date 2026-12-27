@@ -20,9 +20,9 @@ class SSLCertRefresher:
     def __init__(
         self,
         ssl_context: SSLContext,
-        key_path: str | None = None,
-        cert_path: str | None = None,
-        ca_path: str | None = None,
+        key_path: Optional[str] = None,
+        cert_path: Optional[str] = None,
+        ca_path: Optional[str] = None,
     ) -> None:
         self.ssl = ssl_context
         self.key_path = key_path

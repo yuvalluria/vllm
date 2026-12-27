@@ -33,7 +33,7 @@ class AiterSharedRoutedFusedMoERouter(BaseRouter):
         top_k: int,
         global_num_experts: int,
         num_fused_shared_experts: int,
-        eplb_state: EplbLayerState | None = None,
+        eplb_state: Optional[EplbLayerState] = None,
         scoring_func: str = "softmax",
         renormalize: bool = True,
     ):
@@ -60,9 +60,9 @@ class AiterSharedRoutedFusedMoERouter(BaseRouter):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        indices_type: torch.dtype | None,
+        indices_type: torch.Optional[dtype],
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         assert hidden_states.size(0) == router_logits.size(0), (
             "Number of tokens mismatch"

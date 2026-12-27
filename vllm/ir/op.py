@@ -5,7 +5,7 @@ import inspect
 import traceback
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, ClassVar, Literal, overload
+from typing import Optional, Union, Any, ClassVar, Literal, overload
 
 import regex as re
 import torch
@@ -87,7 +87,7 @@ def register_op(f: Callable[..., Any]) -> "IrOp": ...
 @overload
 def register_op(
     *,
-    name: str | None = None,
+    name: Optional[str] = None,
     activations: list[str] | None = None,
     allow_inplace: Literal[False] = False,
 ) -> Callable[[Callable[..., Any]], "IrOp"]: ...
@@ -97,19 +97,19 @@ def register_op(
 @overload
 def register_op(
     *,
-    name: str | None = None,
+    name: Optional[str] = None,
     activations: list[str] | None = None,
     allow_inplace: Literal[True],
 ) -> Callable[[Callable[..., Any]], "IrOpInplace"]: ...
 
 
 def register_op(
-    f: Callable | None = None,
+    f: Optional[Callable] = None,
     *,
-    name: str | None = None,
+    name: Optional[str] = None,
     activations: list[str] | None = None,
     allow_inplace: bool = False,
-) -> "IrOp | Callable[[Callable], IrOp]":
+) -> "Union[IrOp, Callable][[Callable], IrOp]":
     """
     Register a new vLLM IR op.
 
@@ -196,7 +196,7 @@ class IrOp:
         ]
         self._priority_impls: list[IrOpImpl] = []
         self._schema_str = infer_schema(native_impl, mutates_args=[])
-        self._input_generator: InputGenerator | None = None
+        self._input_generator: Optional[InputGenerator] = None
         self._tolerance_overrides: ToleranceSpec = {}
 
         # native implementation

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from argparse import Namespace
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from fastapi import FastAPI
 
@@ -22,7 +22,7 @@ logger = init_logger(__name__)
 
 def init_render_state(
     state: "State",
-    request_logger: RequestLogger | None,
+    request_logger: Optional[RequestLogger],
 ):
     from .derender.serving import ServingDerender
     from .render.serving import ServingRender
@@ -45,7 +45,7 @@ def init_scale_out_state(
     state: "State",
     args: "Namespace",
     engine_client: "EngineClient",
-    request_logger: RequestLogger | None,
+    request_logger: Optional[RequestLogger],
 ):
     init_render_state(state, request_logger)
 

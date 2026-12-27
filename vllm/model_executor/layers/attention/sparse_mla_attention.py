@@ -4,7 +4,7 @@
 
 import math
 from shutil import which
-from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar, cast
+from typing import Optional, Union, TYPE_CHECKING, ClassVar, Generic, TypeVar, cast
 
 import numpy as np
 import torch
@@ -162,7 +162,7 @@ class SparseMLACommonMetadataBuilder(AttentionMetadataBuilder[T]):
             dtype=self.model_config.dtype,
             device=device,
         )
-        self.topk_mask_workspace: torch.Tensor | None = None
+        self.topk_mask_workspace: torch.Optional[Tensor] = None
         if _is_masked_mha_available(
             self.model_config.model_arch_config.total_num_attention_heads,
             self.mla_dims.kv_lora_rank,
@@ -180,7 +180,7 @@ class SparseMLACommonMetadataBuilder(AttentionMetadataBuilder[T]):
             layer_names[0]
         ]
         layer_prefill_backend = attention_layer.prefill_backend
-        self.dcp_manager: MLADCPManager | None = None
+        self.dcp_manager: Optional[MLADCPManager] = None
         if self.dcp_world_size > 1:
             self.dcp_manager = getattr(attention_layer, "dcp_manager", None)
             assert isinstance(self.dcp_manager, MLADCPManager)
@@ -234,8 +234,8 @@ class SparseMLACommonMetadataBuilder(AttentionMetadataBuilder[T]):
         common_attn_metadata: "CommonAttentionMetadata",
         num_decodes: int,
         num_prefills: int,
-        prefill_query_lens_cpu: torch.Tensor | None,
-    ) -> "MLACommonPrefillMetadata.ChunkedContextMetadata | None":
+        prefill_query_lens_cpu: torch.Optional[Tensor],
+    ) -> "MLACommonPrefillMetadata.Optional[ChunkedContextMetadata]":
         if num_prefills == 0 or prefill_query_lens_cpu is None:
             return None
 
@@ -283,7 +283,7 @@ class SparseMLACommonMetadataBuilder(AttentionMetadataBuilder[T]):
         ) = self._build_prefill_fields(common_attn_metadata, num_decodes, num_prefills)
 
         prefill_max_seq_len = 0
-        prefill: MLACommonPrefillMetadata | None = None
+        prefill: Optional[MLACommonPrefillMetadata] = None
         if num_prefills > 0 and self._prefill_backend is not None:
             seq_lens_cpu = common_attn_metadata.seq_lens_cpu_upper_bound
             assert seq_lens_cpu is not None
@@ -338,9 +338,9 @@ class SparseMLACommonMetadataBuilder(AttentionMetadataBuilder[T]):
         num_decodes: int,
         num_prefills: int,
     ) -> tuple[
-        torch.Tensor | None,  # prefill_query_start_loc
+        torch.Optional[Tensor],  # prefill_query_start_loc
         int,  # prefill_max_query_len
-        torch.Tensor | None,  # prefill_query_lens_cpu
+        torch.Optional[Tensor],  # prefill_query_lens_cpu
     ]:
         if num_prefills == 0:
             return None, 0, None
@@ -505,21 +505,21 @@ class SparseMLACommonImpl(MLACommonBaseImpl[T], Generic[T]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
-        q_lora_rank: int | None,
+        kv_sharing_target_layer_name: Optional[str],
+        q_lora_rank: Optional[int],
         kv_lora_rank: int,
         qk_nope_head_dim: int,
         qk_rope_head_dim: int,
         qk_head_dim: int,
         v_head_dim: int,
         kv_b_proj: "ColumnParallelLinear",
-        indexer: object | None = None,
-        topk_indices_buffer: torch.Tensor | None = None,
-        q_pad_num_heads: int | None = None,
+        indexer: Optional[object] = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
+        q_pad_num_heads: Optional[int] = None,
     ) -> None:
         super().__init__(
             num_heads,
@@ -538,7 +538,7 @@ class SparseMLACommonImpl(MLACommonBaseImpl[T], Generic[T]):
         # The indexer carries the shared buffer for normal layers and tests;
         # the explicitly-passed buffer covers backbone skip layers, whose
         # indexer is not constructed (see deepseek_v2.py).
-        self.topk_indices_buffer: torch.Tensor | None = (
+        self.topk_indices_buffer: torch.Optional[Tensor] = (
             indexer.topk_indices_buffer  # type: ignore[attr-defined]
             if indexer is not None
             else topk_indices_buffer
@@ -626,7 +626,7 @@ class SparseMLACommonImpl(MLACommonBaseImpl[T], Generic[T]):
         max_query_len: int,
         max_seq_len: int,
         topk_mask_workspace: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """Build a full-sequence top-k mask if it fits within the budget.
 
         When the mask fits, it is reused across the suffix and all context
@@ -669,10 +669,10 @@ class SparseMLACommonImpl(MLACommonBaseImpl[T], Generic[T]):
         q_lens: list[int],
         causal: bool,
         return_softmax_lse: bool = False,
-        dense_mask: torch.Tensor | None = None,
-        key_starts: torch.Tensor | None = None,
-        topk_mask_workspace: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        dense_mask: torch.Optional[Tensor] = None,
+        key_starts: torch.Optional[Tensor] = None,
+        topk_mask_workspace: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         from vllm.model_executor.layers.attention.sparse_mla_mask import (
             dense_mask_mod,
             offset_dense_mask_mod,
@@ -730,7 +730,7 @@ class SparseMLACommonImpl(MLACommonBaseImpl[T], Generic[T]):
         k_scale: torch.Tensor,
         q_lens: list[int],
         topk_per_req: list[torch.Tensor],
-        dense_mask: torch.Tensor | None = None,
+        dense_mask: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if self.dcp_world_size > 1:
             raise NotImplementedError(
@@ -740,8 +740,8 @@ class SparseMLACommonImpl(MLACommonBaseImpl[T], Generic[T]):
 
         chunked_context = prefill_metadata.chunked_context
         assert chunked_context is not None
-        output: torch.Tensor | None = None
-        output_lse: torch.Tensor | None = None
+        output: torch.Optional[Tensor] = None
+        output_lse: torch.Optional[Tensor] = None
         workspace = chunked_context.workspace
 
         for chunk in chunked_context.chunks:
@@ -763,9 +763,9 @@ class SparseMLACommonImpl(MLACommonBaseImpl[T], Generic[T]):
             chunk_k_pe = workspace[:toks, self.kv_lora_rank :].unsqueeze(1)
             k, v = self._project_kv(chunk_kv_c, chunk_k_pe)
             if dense_mask is not None:
-                chunk_mask: torch.Tensor | None = dense_mask[requests]
+                chunk_mask: torch.Optional[Tensor] = dense_mask[requests]
                 chunk_topk = topk_per_req[requests]
-                key_starts: torch.Tensor | None = chunk.starts
+                key_starts: torch.Optional[Tensor] = chunk.starts
             else:
                 chunk_mask = None
                 chunk_topk = self._remap_topk_to_ranges(
@@ -817,7 +817,7 @@ class SparseMLACommonImpl(MLACommonBaseImpl[T], Generic[T]):
         attn_metadata: T,
         k_scale: torch.Tensor,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
     ) -> None:
         prefill_max_seq_len = attn_metadata.prefill_max_seq_len  # type: ignore[attr-defined]
         topk_tokens = attn_metadata.topk_tokens  # type: ignore[attr-defined]

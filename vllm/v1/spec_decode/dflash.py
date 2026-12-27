@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import replace
-from typing import Any
+from typing import Optional, Any
 
 import torch
 from typing_extensions import override
@@ -108,9 +108,9 @@ class DFlashProposer(SpecDecodeBaseProposer):
         next_token_ids: torch.Tensor,
         target_positions: torch.Tensor,
         target_hidden_states: torch.Tensor,
-        token_indices_to_sample: torch.Tensor | None,
+        token_indices_to_sample: torch.Optional[Tensor],
         cad: CommonAttentionMetadata,
-        num_rejected_tokens_gpu: torch.Tensor | None,
+        num_rejected_tokens_gpu: torch.Optional[Tensor],
     ) -> tuple[int, torch.Tensor, CommonAttentionMetadata]:
         # DFlash cross-attention: context K/V from target hidden states,
         # Q from query embeddings (bonus + mask tokens).

@@ -94,8 +94,8 @@ class OAIAttention(nn.Module):
     def __init__(
         self,
         config: GptOssConfig,
-        quant_config: QuantizationConfig | None = None,
-        cache_config: CacheConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        cache_config: Optional[CacheConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -164,8 +164,8 @@ class OAIAttention(nn.Module):
     def _build_attention(
         self,
         config: GptOssConfig,
-        cache_config: CacheConfig | None,
-        quant_config: QuantizationConfig | None,
+        cache_config: Optional[CacheConfig],
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
     ) -> Attention:
         # Override to swap in an encoder-only attention or alter the
@@ -310,7 +310,7 @@ class GptOssRoutedExperts(RoutedExperts):
         shard_id: str,
         expert_id: int,
         return_success: bool = False,
-    ) -> bool | None:
+    ) -> Optional[bool]:
         if shard_id not in ("gpt_oss_w13", "gpt_oss_w2"):
             if return_success:
                 return super().weight_loader(
@@ -451,7 +451,7 @@ class TransformerBlock(torch.nn.Module):
         self,
         hidden_states: torch.Tensor,
         positions: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> torch.Tensor:
         # Self Attention
         if residual is None:
@@ -505,10 +505,10 @@ class GptOssModel(nn.Module, EagleModelMixin):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
@@ -773,7 +773,7 @@ class GptOssModel(nn.Module, EagleModelMixin):
                 pcp_rank=get_pcp_group().rank_in_group,
             )
 
-        def _is_mxfp4(weight_dtype: str | None) -> bool:
+        def _is_mxfp4(weight_dtype: Optional[str]) -> bool:
             """Return True for any MXFP4 weight-dtype variant.
 
             Covers "gpt_oss_mxfp4" (GptOssMxfp4MoEMethod) and "mxfp4"
@@ -781,7 +781,7 @@ class GptOssModel(nn.Module, EagleModelMixin):
             """
             return weight_dtype is not None and "mxfp4" in weight_dtype
 
-        def _get_moe_weight_dtype(layer_id: int = 0) -> str | None:
+        def _get_moe_weight_dtype(layer_id: int = 0) -> Optional[str]:
             """Helper function to get MoE quantization weight dtype.
 
             Args:
@@ -1468,10 +1468,10 @@ class GptOssForCausalLM(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model(input_ids, positions, intermediate_tensors, inputs_embeds)
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from functools import cached_property
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import regex as re
 
@@ -60,7 +60,7 @@ class ToolCallSlot:
         self.id: str = ""
         self.name: str = ""
         self._args_parts: list[str] = []
-        self._args_joined: str | None = ""
+        self._args_joined: Optional[str] = ""
         self.name_sent: bool = False
         self.string_keys: set[str] | None = None
         self.streamed_json: str = ""
@@ -138,8 +138,8 @@ class ParserEngine(Parser):
         )
 
         vocab = self.vocab
-        self._reasoning_start_token_id: int | None = None
-        self._reasoning_end_token_id: int | None = None
+        self._reasoning_start_token_id: Optional[int] = None
+        self._reasoning_end_token_id: Optional[int] = None
 
         start_text = parser_engine_config.token_id_terminals.get("THINK_START")
         end_text = parser_engine_config.token_id_terminals.get("THINK_END")
@@ -157,11 +157,11 @@ class ParserEngine(Parser):
         )
 
     @property
-    def reasoning_start_str(self) -> str | None:
+    def reasoning_start_str(self) -> Optional[str]:
         return self.parser_engine_config.terminal_literal("THINK_START")
 
     @property
-    def reasoning_end_str(self) -> str | None:
+    def reasoning_end_str(self) -> Optional[str]:
         return self.parser_engine_config.terminal_literal("THINK_END")
 
     @cached_property
@@ -192,7 +192,7 @@ class ParserEngine(Parser):
 
     def initialize_streaming(
         self,
-        initial_state: ParserState | None = None,
+        initial_state: Optional[ParserState] = None,
     ) -> None:
         if not self._streaming_initialized:
             self._streaming_initialized = True
@@ -202,13 +202,13 @@ class ParserEngine(Parser):
         """See :meth:`ReasoningParser.adjust_initial_state_from_prompt`."""
         return
 
-    def finish_streaming(self) -> DeltaMessage | None:
+    def finish_streaming(self) -> Optional[DeltaMessage]:
         events = self._engine.finish()
         if events or self._deferred_content:
             return self._events_to_delta(events, finished=True)
         return None
 
-    def _reset(self, initial_state: ParserState | None = None) -> None:
+    def _reset(self, initial_state: Optional[ParserState] = None) -> None:
         self._engine.reset(initial_state=initial_state)
         self._reasoning_ended = not self._has_reasoning
         self._tool_slots.clear()
@@ -218,8 +218,8 @@ class ParserEngine(Parser):
         self._prompt_streaming_prepared = False
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         request.skip_special_tokens = False
         return request
 
@@ -308,8 +308,8 @@ class ParserEngine(Parser):
         the closing tag arrives.
         """
         last_colon = -1
-        last_key: str | None = None
-        pending_key: str | None = None
+        last_key: Optional[str] = None
+        pending_key: Optional[str] = None
         in_string = False
         escape = False
         string_start = -1
@@ -419,7 +419,7 @@ class ParserEngine(Parser):
 
     def _check_skip_tool_parsing(
         self,
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
     ) -> None:
         tools = getattr(request, "tools", None)
         if tools:
@@ -433,7 +433,7 @@ class ParserEngine(Parser):
         self,
         content: str,
         tools_called: bool,
-    ) -> str | None:
+    ) -> Optional[str]:
         if tools_called:
             if self._strip_content_ws_with_tools:
                 content = content.strip()
@@ -447,11 +447,11 @@ class ParserEngine(Parser):
         self,
         delta_text: str,
         delta_token_ids: list[int],
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         prompt_token_ids: list[int] | None = None,
         *,
         finished: bool,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         self._initialize_history_tool_call_cnt(request)
         if not self._prompt_streaming_prepared and prompt_token_ids is not None:
             # NOTE: call the hook BEFORE setting the flag, because the hook
@@ -476,8 +476,8 @@ class ParserEngine(Parser):
 
     def _strip_trailing_reasoning(
         self,
-        delta: DeltaMessage | None,
-    ) -> DeltaMessage | None:
+        delta: Optional[DeltaMessage],
+    ) -> Optional[DeltaMessage]:
         """Strip trailing whitespace from reasoning, deferring it until we
         know whether more reasoning follows or reasoning has ended.
 
@@ -509,8 +509,8 @@ class ParserEngine(Parser):
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         self._reset()
         events = self._feed(model_output, [])
         events.extend(self._engine.finish())
@@ -543,7 +543,7 @@ class ParserEngine(Parser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         self.initialize_streaming()
         events = self._feed(delta_text, delta_token_ids)
         return self._strip_trailing_reasoning(self._events_to_delta(events))
@@ -553,7 +553,7 @@ class ParserEngine(Parser):
     def extract_tool_calls(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
     ) -> ExtractedToolCallInformation:
         self._reset()
         self._streaming_initialized = True
@@ -602,8 +602,8 @@ class ParserEngine(Parser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> DeltaMessage | None:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Optional[DeltaMessage]:
         self.initialize_streaming()
         self._check_skip_tool_parsing(request)
         events = self._feed(delta_text, delta_token_ids)
@@ -638,7 +638,7 @@ class ParserEngine(Parser):
     def reasoning_end_token_ids(self) -> frozenset[int]:
         return self._reasoning_end_token_ids
 
-    def find_reasoning_end_offset(self, token_ids: Sequence[int]) -> int | None:
+    def find_reasoning_end_offset(self, token_ids: Sequence[int]) -> Optional[int]:
         end_ids = self._reasoning_end_token_ids
         if not end_ids:
             return None
@@ -678,8 +678,8 @@ class ParserEngine(Parser):
     def get_streaming_fallback_content(
         self,
         text: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> str | None:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> Optional[str]:
         return None
 
     def count_reasoning_tokens(self, token_ids: Sequence[int]) -> int:
@@ -692,8 +692,8 @@ class ParserEngine(Parser):
         self,
         text: str,
         token_ids: Sequence[int],
-        initial_state: ParserState | None = None,
-    ) -> tuple[str | None, str | None, ExtractedToolCallInformation]:
+        initial_state: Optional[ParserState] = None,
+    ) -> tuple[Optional[str], Optional[str], ExtractedToolCallInformation]:
         """Reset, feed, finish, and extract results in one pass.
 
         Must be called as a unit — ``_events_to_delta`` populates tool
@@ -723,10 +723,10 @@ class ParserEngine(Parser):
     def parse(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         enable_auto_tools: bool = False,
         model_output_token_ids: Sequence[int] = (),
-    ) -> tuple[str | None, str | None, list[FunctionCall] | None]:
+    ) -> tuple[Optional[str], Optional[str], list[FunctionCall] | None]:
         self._initialize_history_tool_call_cnt(request)
         self._check_skip_tool_parsing(request)
         reasoning, content, tool_call_info = self._single_pass_parse(
@@ -753,7 +753,7 @@ class ParserEngine(Parser):
         self,
         events: list[SemanticEvent],
         finished: bool = False,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         if not events and not self._deferred_content:
             return None
 
@@ -859,7 +859,7 @@ class ParserEngine(Parser):
         self,
         idx: int,
         deltas: list[DeltaToolCall],
-        name: str | None,
+        name: Optional[str],
     ) -> None:
         if name is None or not self._accept_tool_name(name):
             return
@@ -983,7 +983,7 @@ class ParserEngine(Parser):
 
     # ── Arg conversion helpers ─────────────────────────────────────────
 
-    def _compute_arg_delta(self, idx: int, raw_delta: str) -> str | None:
+    def _compute_arg_delta(self, idx: int, raw_delta: str) -> Optional[str]:
         converter = self._arg_converter
         if converter is None:
             return raw_delta
@@ -1026,7 +1026,7 @@ class ParserEngine(Parser):
             return diff
         return None
 
-    def _flush_arg_converter(self, idx: int) -> str | None:
+    def _flush_arg_converter(self, idx: int) -> Optional[str]:
         converter = self._arg_converter
         if converter is None:
             return None
@@ -1052,7 +1052,7 @@ class ParserEngine(Parser):
 
     _NAME_RE = re.compile(r'"name"\s*:\s*"([^"]*)"')
 
-    def _try_extract_name(self, idx: int) -> str | None:
+    def _try_extract_name(self, idx: int) -> Optional[str]:
         m = self._NAME_RE.search(self._tool_slots[idx].args)
         if m:
             name = m.group(1)
@@ -1064,7 +1064,7 @@ class ParserEngine(Parser):
 
     def _build_extracted_result(
         self,
-        *deltas: DeltaMessage | None,
+        *deltas: Optional[DeltaMessage],
     ) -> ExtractedToolCallInformation:
         content_parts: list[str] = []
         for delta in deltas:
@@ -1116,7 +1116,7 @@ class ParserEngine(Parser):
         )
 
     @staticmethod
-    def _extract_args_value(parsed: dict) -> str | None:
+    def _extract_args_value(parsed: dict) -> Optional[str]:
         for key in ("arguments", "parameters"):
             if key in parsed:
                 val = parsed[key]

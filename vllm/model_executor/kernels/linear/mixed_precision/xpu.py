@@ -23,7 +23,7 @@ class XPUwNa16LinearKernel(MPLinearKernel):
         return -1
 
     @classmethod
-    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, Optional[str]]:
         if not current_platform.is_xpu():
             return False, "XPUwNa16 only supported on XPU"
 
@@ -93,7 +93,7 @@ class XPUwNa16LinearKernel(MPLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         reshaped_x = x.reshape(-1, x.shape[-1])
         w_q, w_s, w_zp = self._get_weight_params(layer)
@@ -121,7 +121,7 @@ class XPUW4A8IntLinearKernel(MPLinearKernel):
         return -1
 
     @classmethod
-    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, c: MPLinearLayerConfig) -> tuple[bool, Optional[str]]:
         if not current_platform.is_xpu():
             return False, "XPUW4A8Int only supported on XPU"
         if c.act_type not in (torch.bfloat16, torch.float16):
@@ -192,7 +192,7 @@ class XPUW4A8IntLinearKernel(MPLinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         reshaped_x = x.reshape(-1, x.shape[-1])  # [M, K]
         from vllm._xpu_ops import xpu_ops as ops

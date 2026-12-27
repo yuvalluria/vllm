@@ -10,7 +10,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Optional, Union, Any, TypeVar
 from urllib.request import url2pathname
 
 import aiohttp
@@ -57,7 +57,7 @@ MODALITY_IO_MAP: dict[str, type[MediaIO]] = {
 
 def _wrap_media_fetch_error(
     url: str, exc: Exception
-) -> VLLMUnprocessableEntityError | Exception:
+) -> Union[VLLMUnprocessableEntityError, Exception]:
     """Convert media fetch exceptions to VLLMUnprocessableEntityError.
 
     This handles HTTP errors that indicate the media resource is invalid
@@ -202,7 +202,7 @@ class MediaConnector:
         self.allowed_media_domains = allowed_media_domains
 
         # Media download cache (opt-in via VLLM_MEDIA_CACHE)
-        self._media_cache_dir: str | None = None
+        self._media_cache_dir: Optional[str] = None
         self._media_cache_max_bytes: int = 0
         self._media_cache_ttl_secs: float = 0
         media_cache = envs.VLLM_MEDIA_CACHE
@@ -229,7 +229,7 @@ class MediaConnector:
                     media_cache,
                 )
 
-    def _get_cached_bytes(self, url: str) -> bytes | None:
+    def _get_cached_bytes(self, url: str) -> Optional[bytes]:
         """Return cached bytes for a URL, or None if not cached/expired."""
         if not self._media_cache_dir:
             return None
@@ -271,7 +271,7 @@ class MediaConnector:
             return
         self._maybe_evict(exclude=cache_path)
 
-    def _maybe_evict(self, exclude: Path | None = None) -> None:
+    def _maybe_evict(self, exclude: Optional[Path] = None) -> None:
         """Evict expired entries first, then LRU until under size limit."""
         cache_dir = Path(self._media_cache_dir)  # type: ignore[arg-type]
         entries = []
@@ -368,7 +368,7 @@ class MediaConnector:
         url: str,
         media_io: MediaIO[_M],
         *,
-        fetch_timeout: int | None = None,
+        fetch_timeout: Optional[int] = None,
     ) -> _M:  # type: ignore[type-var]
         if url[:5].lower() == "data:":
             return self._load_data_url(url, media_io)
@@ -411,7 +411,7 @@ class MediaConnector:
         url: str,
         media_io: MediaIO[_M],
         *,
-        fetch_timeout: int | None = None,
+        fetch_timeout: Optional[int] = None,
     ) -> _M:
         loop = asyncio.get_running_loop()
 
@@ -467,7 +467,7 @@ class MediaConnector:
     def fetch_audio(
         self,
         audio_url: str,
-    ) -> tuple[np.ndarray, int | float]:
+    ) -> tuple[np.ndarray, Union[int, float]]:
         """
         Load audio from a URL.
         """
@@ -482,7 +482,7 @@ class MediaConnector:
     async def fetch_audio_async(
         self,
         audio_url: str,
-    ) -> tuple[np.ndarray, int | float]:
+    ) -> tuple[np.ndarray, Union[int, float]]:
         """
         Asynchronously fetch audio from a URL.
         """
@@ -498,7 +498,7 @@ class MediaConnector:
         self,
         image_url: str,
         *,
-        image_mode: str | None = "RGB",
+        image_mode: Optional[str] = "RGB",
     ) -> Image.Image:
         """
         Load a PIL image from an HTTP or base64 data URL.
@@ -525,7 +525,7 @@ class MediaConnector:
         self,
         image_url: str,
         *,
-        image_mode: str | None = "RGB",
+        image_mode: Optional[str] = "RGB",
     ) -> Image.Image:
         """
         Asynchronously load a PIL image from an HTTP or base64 data URL.
@@ -552,8 +552,8 @@ class MediaConnector:
         self,
         video_url: str,
         *,
-        image_mode: str | None = "RGB",
-        video_processor: str | None = None,
+        image_mode: Optional[str] = "RGB",
+        video_processor: Optional[str] = None,
     ) -> MediaWithBytes[tuple[npt.NDArray, dict[str, Any]]]:
         """
         Load video from an HTTP or base64 data URL.
@@ -578,8 +578,8 @@ class MediaConnector:
         self,
         video_url: str,
         *,
-        image_mode: str | None = "RGB",
-        video_processor: str | None = None,
+        image_mode: Optional[str] = "RGB",
+        video_processor: Optional[str] = None,
     ) -> MediaWithBytes[tuple[npt.NDArray, dict[str, Any]]]:
         """
         Asynchronously load video from an HTTP or base64 data URL.

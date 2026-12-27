@@ -14,13 +14,13 @@ class MoEPermuteScratch:
     num_experts: int
     num_local_experts: int
     device: torch.device
-    hidden_size: int | None = None
-    hidden_dtype: torch.dtype | None = None
+    hidden_size: Optional[int] = None
+    hidden_dtype: torch.Optional[dtype] = None
     token_expert_indices: torch.Tensor = field(init=False)
     expert_first_token_offset: torch.Tensor = field(init=False)
     permuted_idx: torch.Tensor = field(init=False)
     inv_permuted_idx: torch.Tensor = field(init=False)
-    permuted_hidden_states: torch.Tensor | None = field(init=False, default=None)
+    permuted_hidden_states: torch.Optional[Tensor] = field(init=False, default=None)
     sort_workspace: torch.Tensor = field(init=False)
     permuted_experts_id: torch.Tensor = field(init=False)
     sorted_row_idx: torch.Tensor = field(init=False)
@@ -104,14 +104,14 @@ class MoEPermuteScratch:
 
 def moe_permute(
     hidden_states: torch.Tensor,
-    a1q_scale: torch.Tensor | None,
+    a1q_scale: torch.Optional[Tensor],
     topk_ids: torch.Tensor,
     n_expert: int,
     n_local_expert: int = -1,
-    expert_map: torch.Tensor | None = None,
-    permuted_hidden_states: torch.Tensor | None = None,
-    scratch: MoEPermuteScratch | None = None,
-) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor, torch.Tensor, torch.Tensor]:
+    expert_map: torch.Optional[Tensor] = None,
+    permuted_hidden_states: torch.Optional[Tensor] = None,
+    scratch: Optional[MoEPermuteScratch] = None,
+) -> tuple[torch.Tensor, torch.Optional[Tensor], torch.Tensor, torch.Tensor, torch.Tensor]:
     """
     This function expands and permutes activation to gather uncontinuous tokens
       for each expert.
@@ -247,7 +247,7 @@ def moe_unpermute(
     permuted_hidden_states: torch.Tensor,
     topk_weights: torch.Tensor,
     inv_permuted_idx: torch.Tensor,
-    expert_first_token_offset: torch.Tensor | None = None,
+    expert_first_token_offset: torch.Optional[Tensor] = None,
 ) -> None:
     """
     This function expands and permutes activation to gathering uncontinuous

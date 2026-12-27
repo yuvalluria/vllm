@@ -29,10 +29,8 @@ class BagelProcessor(ProcessorMixin):
 
     def __call__(
         self,
-        text: TextInput
-        | PreTokenizedInput
-        | list[TextInput]
-        | list[PreTokenizedInput] = None,
+        text: Union[TextInput, PreTokenizedInput]
+        | Union[list[TextInput], list[PreTokenizedInput]] = None,
         images: ImageInput = None,
         **kwargs: Unpack[BagelProcessorKwargs],
     ):

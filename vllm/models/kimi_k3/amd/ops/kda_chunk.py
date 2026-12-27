@@ -64,11 +64,11 @@ def fused_kda_prologue(
     scale: float,
     lower_bound: float,
     cu_seqlens: torch.Tensor,
-    conv_weight: torch.Tensor | None = None,
-    conv_state: torch.Tensor | None = None,
-    conv_state_indices: torch.Tensor | None = None,
-    conv_has_initial_state: torch.Tensor | None = None,
-    chunk_indices: torch.Tensor | None = None,
+    conv_weight: torch.Optional[Tensor] = None,
+    conv_state: torch.Optional[Tensor] = None,
+    conv_state_indices: torch.Optional[Tensor] = None,
+    conv_has_initial_state: torch.Optional[Tensor] = None,
+    chunk_indices: torch.Optional[Tensor] = None,
 ) -> dict[str, torch.Tensor]:
     """Run the whole chunk-path prologue in one launch.
 
@@ -173,7 +173,7 @@ def _chunk_groups(chunks_per_seq: int, num_seqs: int, num_heads: int) -> int:
 
 def _kda_group_workspace(
     groups: int, nh: int, device: torch.device
-) -> torch.Tensor | None:
+) -> torch.Optional[Tensor]:
     """One fp32 buffer the kernel carves into bg / sin_ / ag / mgT.
 
     Kept caller-owned so the memory stays inside the caching allocator and
@@ -199,16 +199,16 @@ def fused_kda_chunk(
     out: torch.Tensor,
     scale: float,
     cu_seqlens: torch.Tensor,
-    initial_state: torch.Tensor | None,
+    initial_state: torch.Optional[Tensor],
     output_final_state: bool,
-    chunk_offsets: torch.Tensor | None = None,
-    checkpoint_state: torch.Tensor | None = None,
-    checkpoint_offsets: torch.Tensor | None = None,
-    checkpoint_state_indices: torch.Tensor | None = None,
-    state_cache: torch.Tensor | None = None,
-    state_indices: torch.Tensor | None = None,
-    has_initial_state: torch.Tensor | None = None,
-) -> tuple[torch.Tensor, torch.Tensor | None]:
+    chunk_offsets: torch.Optional[Tensor] = None,
+    checkpoint_state: torch.Optional[Tensor] = None,
+    checkpoint_offsets: torch.Optional[Tensor] = None,
+    checkpoint_state_indices: torch.Optional[Tensor] = None,
+    state_cache: torch.Optional[Tensor] = None,
+    state_indices: torch.Optional[Tensor] = None,
+    has_initial_state: torch.Optional[Tensor] = None,
+) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
     """Run the chunk recurrence and the output projection in one launch.
 
     Args:

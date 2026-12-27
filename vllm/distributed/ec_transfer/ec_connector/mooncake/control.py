@@ -14,7 +14,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from concurrent.futures import Executor, Future
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import zmq
@@ -134,12 +134,12 @@ class EventInbox:
     Scheduler nothing, not one control timeout per drain.
     """
 
-    def __init__(self, client: ControlClient, executor: Executor | None = None) -> None:
+    def __init__(self, client: ControlClient, executor: Optional[Executor] = None) -> None:
         self._client = client
         self._executor = executor
         self._discovery: Future[list[str] | None] | None = None
-        self._context: zmq.Context | None = None
-        self._socket: zmq.Socket | None = None
+        self._context: zmq.Optional[Context] = None
+        self._socket: zmq.Optional[Socket] = None
         self._closed = False
         self.shard_count = 1
 
@@ -255,14 +255,14 @@ class ConsumerControlServer:
         cancel: Callable[[str, str, bool, bool], bool],
         reap: Callable[[], int],
         peer_ports: list[int] | None = None,
-        device: torch.device | None = None,
+        device: torch.Optional[device] = None,
         drain_ready: Callable[[], list[str]] = lambda: [],
     ) -> None:
         self.host = host
         self.port = port
         self.peer_ports = peer_ports or [port]
         self._device = device
-        self.event_port: int | None = None
+        self.event_port: Optional[int] = None
         self._reserve = reserve
         self._status = status
         self._complete = complete
@@ -271,8 +271,8 @@ class ConsumerControlServer:
         self._drain_ready = drain_ready
         self._stop = threading.Event()
         self._started = threading.Event()
-        self._thread: threading.Thread | None = None
-        self._startup_error: Exception | None = None
+        self._thread: threading.Optional[Thread] = None
+        self._startup_error: Optional[Exception] = None
 
     def start(self) -> None:
         def loop() -> None:

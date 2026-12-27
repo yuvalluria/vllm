@@ -21,7 +21,7 @@ Stage 2 is reused unchanged from triton_decode_attention.py.
 """
 
 import math
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -497,11 +497,11 @@ def triton_turboquant_decode_attention_v2(
     max_seq_len: int = 0,  # unused; kept for backward compatibility
     key_fp8: bool = False,
     norm_correction: bool = False,
-    PiT: torch.Tensor | None = None,
+    PiT: torch.Optional[Tensor] = None,
     # Pre-allocated buffers (optional, required for CUDA-graph stability).
-    mid_o_buf: torch.Tensor | None = None,
-    output_buf: torch.Tensor | None = None,
-    lse_buf: torch.Tensor | None = None,
+    mid_o_buf: torch.Optional[Tensor] = None,
+    output_buf: torch.Optional[Tensor] = None,
+    lse_buf: torch.Optional[Tensor] = None,
     buf_holder: Any = None,
     # Fixed split count — MUST be a compile-time constant across iterations
     # for CUDA-graph capture/replay to work. Mirrors the v1 launcher contract.

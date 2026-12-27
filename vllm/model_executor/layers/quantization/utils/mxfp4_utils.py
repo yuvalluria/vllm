@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -369,8 +369,8 @@ def _downcast_to_mxfp(
 def downcast_to_mxfp(
     src_tensor: torch.Tensor,
     axis: int,
-    out_quant_tensor: torch.Tensor | None = None,
-    out_scale: torch.Tensor | None = None,
+    out_quant_tensor: torch.Optional[Tensor] = None,
+    out_scale: torch.Optional[Tensor] = None,
     BLOCK_OUT_DIM: int = 128,
     BLOCK_QUANT_DIM: int = 32,
 ):

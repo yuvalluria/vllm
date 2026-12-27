@@ -73,13 +73,13 @@ if _SDK_AVAILABLE:
     router = APIRouter()
     render_router = APIRouter()
 
-    def _serving(request: Request) -> CohereServingChatV2 | None:
+    def _serving(request: Request) -> Optional[CohereServingChatV2]:
         return getattr(request.app.state, "cohere_serving_chat_v2", None)
 
-    def _serving_render(request: Request) -> ServingRender | None:
+    def _serving_render(request: Request) -> Optional[ServingRender]:
         return getattr(request.app.state, "serving_render", None)
 
-    def _request_id(raw_request: Request | None) -> str | None:
+    def _request_id(raw_request: Optional[Request]) -> Optional[str]:
         """Best-effort lookup of the active request id.
 
         Prefers the id the underlying chat handler stamped onto
@@ -97,7 +97,7 @@ if _SDK_AVAILABLE:
 
     def _error_response(
         error: ErrorResponse,
-        raw_request: Request | None,
+        raw_request: Optional[Request],
         *,
         fallback_status: int = HTTPStatus.BAD_REQUEST,
     ) -> JSONResponse:
@@ -250,7 +250,7 @@ if _SDK_AVAILABLE:
                 media_type=content_type,
             )
 
-    def _translate_vllm_error_body(raw: bytes, request: Request) -> JSONResponse | None:
+    def _translate_vllm_error_body(raw: bytes, request: Request) -> Optional[JSONResponse]:
         """Translate a vLLM ``ErrorResponse`` body to a ``CohereError`` body.
 
         Returns ``None`` if ``raw`` does not match the vLLM error envelope

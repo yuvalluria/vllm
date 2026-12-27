@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import functools
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -60,7 +60,7 @@ def _symm_mem_spans_group(group: GroupCoordinator) -> bool:
 def direct_cp_enabled(
     group: GroupCoordinator,
     dtype: torch.dtype,
-    use_direct: bool | None,
+    use_direct: Optional[bool],
     supported_dtypes: tuple[torch.dtype, ...] | None = None,
 ) -> bool:
     if use_direct is not None:
@@ -79,7 +79,7 @@ def direct_cp_enabled(
 def direct_cp_multicast_enabled(
     group: GroupCoordinator,
     dtype: torch.dtype,
-    use_direct: bool | None,
+    use_direct: Optional[bool],
     supported_dtypes: tuple[torch.dtype, ...] | None = None,
 ) -> bool:
     return direct_cp_enabled(

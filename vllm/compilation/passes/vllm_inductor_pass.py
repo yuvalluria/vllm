@@ -7,7 +7,7 @@ from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, ClassVar, Generic, ParamSpec, TypeVar
+from typing import Optional, Any, ClassVar, Generic, ParamSpec, TypeVar
 
 import regex as re
 import torch
@@ -40,7 +40,7 @@ class VllmInductorPass(InductorPass):
     It provides timing, logging, and dumping utilities.
     """
 
-    dump_prefix: ClassVar[int | None] = None
+    dump_prefix: ClassVar[Optional[int]] = None
     """Keep track of pass index for debug dump ordering."""
 
     def __init__(self, config: VllmConfig):
@@ -52,7 +52,7 @@ class VllmInductorPass(InductorPass):
         )
         self.pass_config = config.compilation_config.pass_config
         self.model_dtype = config.model_config.dtype if config.model_config else None
-        self.device: str | None = (
+        self.device: Optional[str] = (
             config.device_config.device if config.device_config else None
         )
         self.pass_name = self.__class__.__name__

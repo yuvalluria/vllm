@@ -27,8 +27,8 @@ class DeepGemmMxfp8BmmLinearKernel(Mxfp8LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         if not current_platform.is_cuda() or not is_deep_gemm_supported():
             return False, "DeepGEMM BMM requires a supported CUDA device."
         if not current_platform.is_device_capability_family(100):
@@ -36,7 +36,7 @@ class DeepGemmMxfp8BmmLinearKernel(Mxfp8LinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, config: Mxfp8LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: Mxfp8LinearLayerConfig) -> tuple[bool, Optional[str]]:
         if config.bmm_batch_size is None or config.bmm_batch_size <= 0:
             return False, "DeepGEMM BMM requires a positive batch size."
         return True, None
@@ -64,8 +64,8 @@ class DeepGemmMxfp8BmmLinearKernel(Mxfp8LinearKernel):
     def apply_weights(
         self,
         layer: torch.nn.Module,
-        x: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
-        bias: torch.Tensor | None = None,
+        x: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Project [tokens, groups, K] input to [tokens, groups, N]."""
         if isinstance(x, tuple):

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Union, TYPE_CHECKING
 
 import regex as re
 
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class INCLayerConfig:
     bits: int
-    group_size: int | tuple[int, int]
+    group_size: Union[int, tuple][int, int]
     sym: bool
     packing_format: str
     backend: str
@@ -75,13 +75,13 @@ class INCConfigParser:
 
     def get_layer_config(
         self, layer: "torch.nn.Module", layer_name: str
-    ) -> tuple[int, int | tuple[int, int], bool]:
+    ) -> tuple[int, Union[int, tuple][int, int], bool]:
         layer_config = self.resolve(layer, layer_name)
         return layer_config.bits, layer_config.group_size, layer_config.sym
 
     def _resolve_raw(
         self, layer: "torch.nn.Module", layer_name: str
-    ) -> tuple[int, int | tuple[int, int], bool]:
+    ) -> tuple[int, Union[int, tuple][int, int], bool]:
         REGEX_SPECIAL_CHARS = set(r"*+?^$()[]{}|\\")
 
         def is_explicitly_configured(name: str) -> bool:
@@ -105,7 +105,7 @@ class INCConfigParser:
 
         def get_config(
             name: str, quantized: bool = True
-        ) -> tuple[int, int | tuple[int, int], bool]:
+        ) -> tuple[int, Union[int, tuple][int, int], bool]:
             if not self._config.extra_config:
                 return (
                     self._config.weight_bits if quantized else 16,
@@ -215,8 +215,8 @@ class INCConfigParser:
 
     @staticmethod
     def _normalize_group_size(
-        group_size: int | list[int] | tuple[int, int],
-    ) -> int | tuple[int, int]:
+        group_size: Union[int, Union][list[int], tuple[int, int]],
+    ) -> Union[int, tuple][int, int]:
         """Normalize INC group_size into either an int or a 2-D int tuple."""
         if isinstance(group_size, (list, tuple)):
             if len(group_size) != 2 or not all(

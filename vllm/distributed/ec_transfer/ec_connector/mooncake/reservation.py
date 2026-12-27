@@ -82,7 +82,7 @@ class ConsumerReservation:
     state: ConsumerReservationState
     shape: tuple[int, ...] = ()
     dtype: str = ""
-    allocation: MemoryAllocation | None = None
+    allocation: Optional[MemoryAllocation] = None
     lease: ResidentLease[MemoryAllocation] | None = None
     expires_at: float = 0
     writer_id: str = ""
@@ -122,7 +122,7 @@ class ConsumerReservationManager:
         shape: tuple[int, ...],
         dtype_name: str,
         dtype: torch.dtype,
-    ) -> tuple[ConsumerReservation | None, bool]:
+    ) -> tuple[Optional[ConsumerReservation], bool]:
         with self._condition:
             if self._shutting_down:
                 raise RuntimeError("Consumer reservation manager is shutting down")
@@ -218,7 +218,7 @@ class ConsumerReservationManager:
             self._writers[mm_hash] = record
             return record, True
 
-    def status(self, transfer_id: str) -> ConsumerReservation | None:
+    def status(self, transfer_id: str) -> Optional[ConsumerReservation]:
         with self._memory.lock:
             record = self._records.get(transfer_id)
             if record is None or record.state not in _ACTIVE_STATES:

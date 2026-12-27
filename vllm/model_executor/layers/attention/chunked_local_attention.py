@@ -84,11 +84,11 @@ class ChunkedLocalAttention(Attention):
         head_size: int,
         scale: float,
         attention_chunk_size: int,
-        num_kv_heads: int | None = None,
+        num_kv_heads: Optional[int] = None,
         alibi_slopes: list[float] | None = None,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        kv_sharing_target_layer_name: str | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        kv_sharing_target_layer_name: Optional[str] = None,
         prefix: str = "",
     ):
         self.attention_chunk_size = attention_chunk_size

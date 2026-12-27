@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, TypeVar
+from typing import Optional, TYPE_CHECKING, TypeVar
 
 import numpy as np
 import torch
@@ -51,7 +51,7 @@ class MinPLogitsProcessor(LogitsProcessor):
     def get_min_p_by_index(self, index: int) -> float:
         return float(self.min_p_cpu[index])
 
-    def update_state(self, batch_update: BatchUpdate | None):
+    def update_state(self, batch_update: Optional[BatchUpdate]):
         if not batch_update:
             return
 
@@ -132,7 +132,7 @@ class LogitBiasLogitsProcessor(LogitsProcessor):
         outcome of argmax in greedy sampling."""
         return False
 
-    def update_state(self, batch_update: BatchUpdate | None):
+    def update_state(self, batch_update: Optional[BatchUpdate]):
         needs_update = process_dict_updates(
             self.biases, batch_update, lambda params, _, __: params.logit_bias or None
         )
@@ -205,7 +205,7 @@ class MinTokensLogitsProcessor(LogitsProcessor):
             params.structured_outputs is not None,
         )
 
-    def update_state(self, batch_update: BatchUpdate | None):
+    def update_state(self, batch_update: Optional[BatchUpdate]):
         needs_update = process_dict_updates(
             self.min_toks, batch_update, self.add_request
         )
@@ -373,8 +373,8 @@ class MinTokensLogitsProcessor(LogitsProcessor):
 
 def process_dict_updates(
     req_entries: dict[int, T],
-    batch_update: BatchUpdate | None,
-    new_state: Callable[[SamplingParams, list[int] | None, list[int]], T | None],
+    batch_update: Optional[BatchUpdate],
+    new_state: Callable[[SamplingParams, list[int] | None, list[int]], Optional[T]],
 ) -> bool:
     """Utility function to update dict state for sparse LogitsProcessors."""
 

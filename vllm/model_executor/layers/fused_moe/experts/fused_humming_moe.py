@@ -4,7 +4,7 @@
 
 import json
 import math
-from typing import TYPE_CHECKING, Any, cast
+from typing import Optional, TYPE_CHECKING, Any, cast
 
 import torch
 
@@ -77,7 +77,7 @@ if TYPE_CHECKING:
 logger = init_logger(__name__)
 
 
-def _is_supported_wna16_weight_key(weight_key: QuantKey | None) -> bool:
+def _is_supported_wna16_weight_key(weight_key: Optional[QuantKey]) -> bool:
     if weight_key is None or weight_key.scale2 is not None:
         return False
 
@@ -100,8 +100,8 @@ def _is_supported_wna16_weight_key(weight_key: QuantKey | None) -> bool:
     )
 
 
-def get_humming_moe_gemm_type(moe_config: FusedMoEConfig | None = None) -> str:
-    env_gemm_type: str | None = envs.VLLM_HUMMING_MOE_GEMM_TYPE
+def get_humming_moe_gemm_type(moe_config: Optional[FusedMoEConfig] = None) -> str:
+    env_gemm_type: Optional[str] = envs.VLLM_HUMMING_MOE_GEMM_TYPE
     if env_gemm_type is not None and env_gemm_type.lower() != "auto":
         env_gemm_type = env_gemm_type.lower()
         if env_gemm_type == "grouped":
@@ -153,8 +153,8 @@ class HummingExpertsBase(mk.FusedMoEExpertsModular):
         self,
         moe_config: FusedMoEConfig,
         quant_config: FusedMoEQuantConfig,
-        max_num_tokens: int | None = None,
-        num_dispatchers: int | None = None,
+        max_num_tokens: Optional[int] = None,
+        num_dispatchers: Optional[int] = None,
     ):
         humming_quant_config = cast("HummingMoEQuantConfig", quant_config)
         self.humming_configs: dict[str, HummingLayerConfig] = {
@@ -210,9 +210,9 @@ class HummingExpertsBase(mk.FusedMoEExpertsModular):
         self,
         sublayer_name: str,
         inputs: torch.Tensor,
-        quanted_input: torch.Tensor | None,
-        input_scale: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        quanted_input: torch.Optional[Tensor],
+        input_scale: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         from vllm.utils.humming import may_quant_input
 
         # input_scale is set for block-FP8 (group-128) activations that were
@@ -230,7 +230,7 @@ class HummingExpertsBase(mk.FusedMoEExpertsModular):
         sublayer_name: str,
         inputs: torch.Tensor,
         weight: torch.Tensor,
-        input_scale: torch.Tensor | None,
+        input_scale: torch.Optional[Tensor],
         outputs: torch.Tensor,
         **kwargs: Any,
     ) -> torch.Tensor:
@@ -255,7 +255,7 @@ class HummingExpertsBase(mk.FusedMoEExpertsModular):
             **kwargs,
         )
 
-    def _get_permute_scratch(self, topk: int) -> MoEPermuteScratch | None:
+    def _get_permute_scratch(self, topk: int) -> Optional[MoEPermuteScratch]:
         if not moe_permute_unpermute_supported():
             return None
 
@@ -303,8 +303,8 @@ class HummingExpertsBase(mk.FusedMoEExpertsModular):
 
     @staticmethod
     def _supports_quant_scheme(
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
     ) -> bool:
         SUPPORTED_W_A = [
             (kMxfp4Static, None),
@@ -597,7 +597,7 @@ class HummingExpertsBase(mk.FusedMoEExpertsModular):
         topk: int,
         global_num_experts: int,
         local_num_experts: int,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         activation: MoEActivation,
     ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
         return self._workspace_shapes(M, topk, activation)
@@ -638,10 +638,10 @@ class HummingExpertsBase(mk.FusedMoEExpertsModular):
     def is_supported_config(
         cls: type[mk.FusedMoEExperts],
         moe_config: FusedMoEConfig,
-        weight_key: QuantKey | None,
-        activation_key: QuantKey | None,
+        weight_key: Optional[QuantKey],
+        activation_key: Optional[QuantKey],
         activation_format: mk.FusedMoEActivationFormat,
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         supported, reason = mk.FusedMoEExpertsModular.is_supported_config(
             cls,
             moe_config,
@@ -668,7 +668,7 @@ class HummingExpertsBase(mk.FusedMoEExpertsModular):
         activation: MoEActivation,
         output: torch.Tensor,
         input: torch.Tensor,
-        valid_token_counts: torch.Tensor | None = None,
+        valid_token_counts: torch.Optional[Tensor] = None,
     ) -> None:
         activation_kwargs: dict[str, Any] = dict(
             activation=activation,
@@ -694,7 +694,7 @@ class HummingExpertsBase(mk.FusedMoEExpertsModular):
         w2cfg = self.humming_configs["w2"]
         # Report the specific blocker once so a silent fallback to the unfused
         # situ_and_mul + quant pair is never a mystery in a trace.
-        reason: str | None = None
+        reason: Optional[str] = None
         if not (w2cfg.a_dtype.num_bits == 8 and str(w2cfg.a_dtype) == "float8e4m3"):
             reason = f"w2 a_dtype is {w2cfg.a_dtype} (need float8e4m3)"
         elif w2cfg.input_scale_group_size != 128:
@@ -717,7 +717,7 @@ class HummingExpertsBase(mk.FusedMoEExpertsModular):
         self,
         gate_up_output: torch.Tensor,
         quanted_down_input: torch.Tensor,
-        num_valid_tokens: torch.Tensor | None,
+        num_valid_tokens: torch.Optional[Tensor],
         topk: int = 1,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Run the fused SITU activation + FP8 quant for the w2 input.
@@ -772,8 +772,8 @@ class HummingIndexedExperts(HummingExpertsBase):
     def prepare_humming_moe_kwargs(
         self,
         topk_ids: torch.Tensor,
-        expert_map: torch.Tensor | None,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_map: torch.Optional[Tensor],
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         valid_shape_m = self.estimate_local_valid_shape_m(topk_ids)
 
@@ -824,12 +824,12 @@ class HummingIndexedExperts(HummingExpertsBase):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ) -> None:
         """
@@ -959,12 +959,12 @@ class HummingGroupedExperts(HummingExpertsBase):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ) -> None:
         """
@@ -1082,12 +1082,12 @@ class BatchedHummingGroupedExperts(HummingExpertsBase):
         topk_ids: torch.Tensor,
         activation: MoEActivation,
         global_num_experts: int,
-        expert_map: torch.Tensor | None,
-        a1q_scale: torch.Tensor | None,
-        a2_scale: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
+        a1q_scale: torch.Optional[Tensor],
+        a2_scale: torch.Optional[Tensor],
         workspace13: torch.Tensor,
         workspace2: torch.Tensor,
-        expert_tokens_meta: mk.ExpertTokensMetadata | None,
+        expert_tokens_meta: mk.Optional[ExpertTokensMetadata],
         apply_router_weight_on_input: bool,
     ) -> None:
         """

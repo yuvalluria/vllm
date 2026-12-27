@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from copy import copy
-from typing import cast
+from typing import Optional, cast
 
 from vllm.outputs import CompletionOutput
 from vllm.sampling_params import RequestOutputKind, SamplingParams
@@ -31,7 +31,7 @@ class ParentRequest:
     max_num_generation_tokens: int
 
     # To efficiently obtain child sampling params
-    cached_child_sampling_params: SamplingParams | None
+    cached_child_sampling_params: Optional[SamplingParams]
 
     def __init__(self, request: EngineCoreRequest) -> None:
         assert request.external_req_id is not None
@@ -133,7 +133,7 @@ class ParentRequest:
 
     @staticmethod
     def observe_finished_request(
-        parent_req: "ParentRequest | None",
+        parent_req: "Optional[ParentRequest]",
         iteration_stats: IterationStats,
         num_generation_tokens: int,
     ):

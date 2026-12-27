@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 from vllm_xpu_kernels.flash_attn_interface import flash_attn_varlen_func
@@ -34,7 +34,7 @@ if hasattr(torch.ops._xpu_C, "fp8_gemm"):
         out_dtype: torch.dtype,
         input_scales: torch.Tensor,
         weight_scale: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         input_2d = q_input.view(-1, q_input.shape[-1])
         M = input_2d.size(0)
@@ -49,7 +49,7 @@ if hasattr(torch.ops._xpu_C, "fp8_gemm_w8a16"):
         input: torch.Tensor,
         q_weight: torch.Tensor,
         weight_scale: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         input_2d = input.view(-1, input.shape[-1])
         M = input_2d.size(0)
@@ -65,8 +65,8 @@ if hasattr(torch.ops._xpu_C, "fp4_gemm"):
         weight: torch.Tensor,
         scale_act: torch.Tensor,
         scale_wei: torch.Tensor,
-        out_dtype: torch.dtype | None = None,
-        bias: torch.Tensor | None = None,
+        out_dtype: torch.Optional[dtype] = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         input_2d = input.view(-1, input.shape[-1])
         M = input_2d.size(0)
@@ -86,8 +86,8 @@ if hasattr(torch.ops._xpu_C, "int4_gemm_w4a8"):
         weight_scale: torch.Tensor,
         weight_zp: torch.Tensor,
         group_size: int,
-        g_idx: torch.Tensor | None = None,
-        bias: torch.Tensor | None = None,
+        g_idx: torch.Optional[Tensor] = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         input_2d = input.view(-1, input.shape[-1])
         M = input_2d.size(0)
@@ -101,11 +101,11 @@ if hasattr(torch.ops._xpu_C, "int4_gemm_w4a16"):
     def _int4_gemm_w4a16_fake(
         input: torch.Tensor,
         q_weight: torch.Tensor,
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
         weight_scale: torch.Tensor,
         qzeros: torch.Tensor,
         group_size: int,
-        group_idx: torch.Tensor | None = None,
+        group_idx: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         input_2d = input.view(-1, input.shape[-1])
         M = input_2d.size(0)
@@ -225,9 +225,9 @@ def _gdn_attention_core_xpu_impl(
 def _xpu_ops_deepseek_scaling_rope_impl(
     positions: torch.Tensor,
     query: torch.Tensor,
-    key: torch.Tensor | None,
-    offsets: torch.Tensor | None,
-    cos_sin_cache: torch.Tensor | None,
+    key: torch.Optional[Tensor],
+    offsets: torch.Optional[Tensor],
+    cos_sin_cache: torch.Optional[Tensor],
     rotary_dim: int,
     is_neox_style: bool,
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -240,9 +240,9 @@ def _xpu_ops_deepseek_scaling_rope_impl(
 def _xpu_ops_deepseek_scaling_rope_fake(
     positions: torch.Tensor,
     query: torch.Tensor,
-    key: torch.Tensor | None,
-    offsets: torch.Tensor | None,
-    cos_sin_cache: torch.Tensor | None,
+    key: torch.Optional[Tensor],
+    offsets: torch.Optional[Tensor],
+    cos_sin_cache: torch.Optional[Tensor],
     rotary_dim: int,
     is_neox_style: bool,
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -255,7 +255,7 @@ def _xpu_fp8_bmm_impl(
     out_dtype: torch.dtype,
     a_scale: torch.Tensor,
     b_scale: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
 ) -> torch.Tensor:
     """XPU FP8 batched GEMM implementation for ``torch.ops.vllm.xpu_fp8_bmm``.
 
@@ -296,7 +296,7 @@ def _xpu_fp8_bmm_fake(
     out_dtype: torch.dtype,
     a_scale: torch.Tensor,
     b_scale: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
 ) -> torch.Tensor:
     # [G, M, K] @ [G, K, N] => [G, M, N]
     return torch.empty(
@@ -378,12 +378,12 @@ def _xpu_fp8_paged_mqa_logits_fake(
 
 def _topk_topp_sample_impl(
     random_sampled: torch.Tensor,
-    logits_to_return: torch.Tensor | None,
+    logits_to_return: torch.Optional[Tensor],
     logits: torch.Tensor,
-    k: torch.Tensor | None,
-    p: torch.Tensor | None,
+    k: torch.Optional[Tensor],
+    p: torch.Optional[Tensor],
     logprobs_mode: str,
-    seeds: torch.Tensor | None,
+    seeds: torch.Optional[Tensor],
     lambda_: float = 1.0,
 ) -> None:
     torch.ops._xpu_C.topk_topp_sampler(
@@ -394,12 +394,12 @@ def _topk_topp_sample_impl(
 
 def _topk_topp_sample_fake(
     random_sampled: torch.Tensor,
-    logits_to_return: torch.Tensor | None,
+    logits_to_return: torch.Optional[Tensor],
     logits: torch.Tensor,
-    k: torch.Tensor | None,
-    p: torch.Tensor | None,
+    k: torch.Optional[Tensor],
+    p: torch.Optional[Tensor],
     logprobs_mode: str,
-    seeds: torch.Tensor | None,
+    seeds: torch.Optional[Tensor],
     lambda_: float = 1.0,
 ) -> None:
     return
@@ -488,7 +488,7 @@ def _xpu_deepseek_fused_indexer_q_rope_mxfp4_impl(
 
 
 def _xpu_mxfp8_quantize_impl(
-    x: torch.Tensor, dtype: torch.dtype | None = None
+    x: torch.Tensor, dtype: torch.Optional[dtype] = None
 ) -> tuple[torch.Tensor, torch.Tensor]:
     MXFP8_BLOCK_SIZE = 32
     assert x.shape[-1] % MXFP8_BLOCK_SIZE == 0
@@ -525,7 +525,7 @@ def _xpu_mxfp8_quantize_impl(
 
 
 def _xpu_mxfp8_quantize_fake(
-    x: torch.Tensor, dtype: torch.dtype | None = None
+    x: torch.Tensor, dtype: torch.Optional[dtype] = None
 ) -> tuple[torch.Tensor, torch.Tensor]:
     if dtype is None:
         dtype = current_platform.fp8_dtype()
@@ -580,8 +580,8 @@ def _xpu_mxfp4_quantize_fake(
 
 def _xpu_fused_input_norm_impl(
     x: torch.Tensor,
-    weight: torch.Tensor | None,
-    bias: torch.Tensor | None,
+    weight: torch.Optional[Tensor],
+    bias: torch.Optional[Tensor],
     visual_dtype: torch.dtype,
 ) -> torch.Tensor:
     patches, size = x.shape
@@ -596,8 +596,8 @@ def _xpu_fused_input_norm_impl(
 
 def _xpu_fused_input_norm_fake(
     x: torch.Tensor,
-    weight: torch.Tensor | None,
-    bias: torch.Tensor | None,
+    weight: torch.Optional[Tensor],
+    bias: torch.Optional[Tensor],
     visual_dtype: torch.dtype,
 ) -> torch.Tensor:
     patches, size = x.shape
@@ -962,15 +962,15 @@ class xpu_ops:
         cu_seqlens_q: torch.Tensor,
         max_seqlen_q: int,
         max_seqlen_k: int,
-        softmax_scale: float | None = None,
+        softmax_scale: Optional[float] = None,
         causal: bool = False,
-        out: torch.Tensor | None = None,
-        block_table: torch.Tensor | None = None,
-        alibi_slopes: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
+        block_table: torch.Optional[Tensor] = None,
+        alibi_slopes: torch.Optional[Tensor] = None,
         window_size: list[int] | None = None,
-        softcap: float | None = 0.0,
-        seqused_k: torch.Tensor | None = None,
-        cu_seqlens_k: torch.Tensor | None = None,
+        softcap: Optional[float] = 0.0,
+        seqused_k: torch.Optional[Tensor] = None,
+        cu_seqlens_k: torch.Optional[Tensor] = None,
         # passed in qwen vl
         dropout_p: float = 0.0,
         # The following parameters are not used in xpu kernel currently,
@@ -981,12 +981,12 @@ class xpu_ops:
         k_descale=None,
         v_descale=None,
         num_splits=0,
-        return_softmax_lse: bool | None = False,
-        s_aux: torch.Tensor | None = None,
-        return_attn_probs: bool | None = False,
-        dynamic_causal: torch.Tensor | None = None,
-        mask_mod: Callable | None = None,
-        aux_tensors: list | None = None,
+        return_softmax_lse: Optional[bool] = False,
+        s_aux: torch.Optional[Tensor] = None,
+        return_attn_probs: Optional[bool] = False,
+        dynamic_causal: torch.Optional[Tensor] = None,
+        mask_mod: Optional[Callable] = None,
+        aux_tensors: Optional[list] = None,
         **kwargs,
     ):
         assert cu_seqlens_k is not None or seqused_k is not None, (
@@ -1044,10 +1044,10 @@ class xpu_ops:
         cache_seqlens: torch.Tensor,
         qkv_dtype=torch.bfloat16,
         headdim_v=None,
-        cu_seqlens_q: torch.Tensor | None = None,
-        cu_seqlens_k_new: torch.Tensor | None = None,
-        cache_leftpad: torch.Tensor | None = None,
-        page_size: int | None = None,
+        cu_seqlens_q: torch.Optional[Tensor] = None,
+        cu_seqlens_k_new: torch.Optional[Tensor] = None,
+        cache_leftpad: torch.Optional[Tensor] = None,
+        page_size: Optional[int] = None,
         max_seqlen_k_new=0,
         causal=False,
         window_size=(-1, -1),  # -1 means infinite context window
@@ -1068,21 +1068,21 @@ class xpu_ops:
         A: torch.Tensor,
         B: torch.Tensor,
         C: torch.Tensor,
-        D_: torch.Tensor | None,
-        z_: torch.Tensor | None,
-        delta_bias_: torch.Tensor | None,
+        D_: torch.Optional[Tensor],
+        z_: torch.Optional[Tensor],
+        delta_bias_: torch.Optional[Tensor],
         delta_softplus: bool,
-        query_start_loc: torch.Tensor | None,
-        cache_indices: torch.Tensor | None,
-        has_initial_state: torch.Tensor | None,
+        query_start_loc: torch.Optional[Tensor],
+        cache_indices: torch.Optional[Tensor],
+        has_initial_state: torch.Optional[Tensor],
         ssm_states: torch.Tensor,
         null_block_id: int,
         block_size: int = 1024,
-        block_idx_first_scheduled_token: torch.Tensor | None = None,
-        block_idx_last_scheduled_token: torch.Tensor | None = None,
-        initial_state_idx: torch.Tensor | None = None,
-        cu_chunk_seqlen: torch.Tensor | None = None,
-        last_chunk_indices: torch.Tensor | None = None,
+        block_idx_first_scheduled_token: torch.Optional[Tensor] = None,
+        block_idx_last_scheduled_token: torch.Optional[Tensor] = None,
+        initial_state_idx: torch.Optional[Tensor] = None,
+        cu_chunk_seqlen: torch.Optional[Tensor] = None,
+        last_chunk_indices: torch.Optional[Tensor] = None,
     ) -> None:
         varlen = query_start_loc is not None
         batch_size = (

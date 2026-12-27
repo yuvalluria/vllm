@@ -13,7 +13,7 @@ import os
 import sys
 from functools import cache
 from types import ModuleType
-from typing import Any
+from typing import Optional, Union, Any
 
 import regex as re
 from typing_extensions import Never
@@ -82,7 +82,7 @@ def import_triton_kernels():
         )
 
 
-def import_plugin(plugin_path: str) -> ModuleType | None:
+def import_plugin(plugin_path: str) -> Optional[ModuleType]:
     """
     Import a user-defined plugin.
 
@@ -103,7 +103,7 @@ def import_plugin(plugin_path: str) -> ModuleType | None:
             return None
 
 
-def import_from_path(module_name: str, file_path: str | os.PathLike) -> ModuleType:
+def import_from_path(module_name: str, file_path: Union[str, os].PathLike) -> ModuleType:
     """
     Import a Python file according to its file path.
 
@@ -378,7 +378,7 @@ class LazyLoader(ModuleType):
     ):
         self._local_name = local_name
         self._parent_module_globals = parent_module_globals
-        self._module: ModuleType | None = None
+        self._module: Optional[ModuleType] = None
 
         super().__init__(str(name))
 
@@ -456,7 +456,7 @@ def has_deep_ep() -> bool:
 DEEPEP_V2_MIN_NCCL_VERSION_RAW = 23004  # 2.30.4
 
 
-def _get_runtime_nccl_version() -> int | None:
+def _get_runtime_nccl_version() -> Optional[int]:
     """Get the runtime NCCL version by loading the actual library.
 
     Returns the raw version int (e.g. 23004 for 2.30.4), or None on failure.

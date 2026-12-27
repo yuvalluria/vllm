@@ -4,7 +4,7 @@
 # Adapted from
 # https://github.com/lm-sys/FastChat/blob/168ccc29d3f7edc50823016105c024fe2282732a/fastchat/protocol/openai_api_protocol.py
 import time
-from typing import ClassVar
+from typing import Optional, ClassVar
 
 from pydantic import (
     BaseModel,
@@ -79,7 +79,7 @@ class OpenAIBaseModel(BaseModel):
 class ErrorInfo(OpenAIBaseModel):
     message: str
     type: str
-    param: str | None = None
+    param: Optional[str] = None
     code: int
 
 
@@ -98,7 +98,7 @@ class ModelPermission(OpenAIBaseModel):
     allow_view: bool = True
     allow_fine_tuning: bool = False
     organization: str = "*"
-    group: str | None = None
+    group: Optional[str] = None
     is_blocking: bool = False
 
 
@@ -107,9 +107,9 @@ class ModelCard(OpenAIBaseModel):
     object: str = "model"
     created: int = Field(default_factory=lambda: int(time.time()))
     owned_by: str = "vllm"
-    root: str | None = None
-    parent: str | None = None
-    max_model_len: int | None = None
+    root: Optional[str] = None
+    parent: Optional[str] = None
+    max_model_len: Optional[int] = None
     permission: list[ModelPermission] = Field(default_factory=list)
 
 
@@ -119,8 +119,8 @@ class ModelList(OpenAIBaseModel):
 
 
 class PromptTokenUsageInfo(OpenAIBaseModel):
-    cached_tokens: int | None = None
-    created_cache_tokens: int | None = None
+    cached_tokens: Optional[int] = None
+    created_cache_tokens: Optional[int] = None
     multimodal_tokens: dict[str, int] | None = None
     """Prompt tokens contributed by each input modality, keyed by modality name
     (e.g. `image`, `audio`, `video`). A breakdown of the multimodal
@@ -135,6 +135,6 @@ class CompletionTokenUsageInfo(OpenAIBaseModel):
 class UsageInfo(OpenAIBaseModel):
     prompt_tokens: int = 0
     total_tokens: int = 0
-    completion_tokens: int | None = 0
-    prompt_tokens_details: PromptTokenUsageInfo | None = None
-    completion_tokens_details: CompletionTokenUsageInfo | None = None
+    completion_tokens: Optional[int] = 0
+    prompt_tokens_details: Optional[PromptTokenUsageInfo] = None
+    completion_tokens_details: Optional[CompletionTokenUsageInfo] = None

@@ -47,10 +47,10 @@ class NemotronHMTPAttentionDecoderLayer(NemotronHAttentionDecoderLayer):
         self,
         config: NemotronHConfig,
         layer_idx: int,
-        model_config: ModelConfig | None = None,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        parallel_config: ParallelConfig | None = None,
+        model_config: Optional[ModelConfig] = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        parallel_config: Optional[ParallelConfig] = None,
         prefix: str = "",
         has_start_projections: bool = False,
         has_end_norm: bool = False,
@@ -95,8 +95,8 @@ class NemotronHMTPAttentionDecoderLayer(NemotronHAttentionDecoderLayer):
         inputs_embeds: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         # Start projections (Fusion)
         if self.has_start_projections:
             # Normalize both inputs before fusion
@@ -134,10 +134,10 @@ class NemotronHMTPMoEDecoderLayer(NemotronHMoEDecoderLayer):
         self,
         config: NemotronHConfig,
         layer_idx: int,
-        model_config: ModelConfig | None = None,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        parallel_config: ParallelConfig | None = None,
+        model_config: Optional[ModelConfig] = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        parallel_config: Optional[ParallelConfig] = None,
         prefix: str = "",
         has_start_projections: bool = False,
         has_end_norm: bool = False,
@@ -182,8 +182,8 @@ class NemotronHMTPMoEDecoderLayer(NemotronHMoEDecoderLayer):
         inputs_embeds: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         # Start projections (Fusion)
         if self.has_start_projections:
             # Normalize both inputs before fusion
@@ -222,7 +222,7 @@ class NemotronHMultiTokenPredictor(nn.Module):
         self,
         *,
         vllm_config: VllmConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -308,9 +308,9 @@ class NemotronHMultiTokenPredictor(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if inputs_embeds is None:
             inputs_embeds = self.get_input_embeddings(input_ids)
 
@@ -384,7 +384,7 @@ class NemotronHMTP(nn.Module, SupportsPP, SupportsQuant):
         )
 
     @staticmethod
-    def _find_quant_config(*args, **kwargs) -> QuantizationConfig | None:
+    def _find_quant_config(*args, **kwargs) -> Optional[QuantizationConfig]:
         vllm_config = kwargs.get("vllm_config")
         return get_draft_quant_config(vllm_config)
 
@@ -396,8 +396,8 @@ class NemotronHMTP(nn.Module, SupportsPP, SupportsQuant):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> torch.Tensor:
         """Forward - applies attention-based MTP."""
@@ -413,7 +413,7 @@ class NemotronHMTP(nn.Module, SupportsPP, SupportsQuant):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """Compute logits for DRAFT token generation."""
         assert self.lm_head is not None, (
             "lm_head not initialized - must be shared from target model"

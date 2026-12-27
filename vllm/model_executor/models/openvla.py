@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Literal
+from typing import Optional, Union, Annotated, Literal
 
 import torch
 import torch.nn as nn
@@ -89,7 +89,7 @@ class PrismaticVisionBackbone(nn.Module):
         *,
         image_sizes: Sequence[int],
         timm_model_ids: Sequence[str],
-        timm_override_act_layers: Sequence[str | None],
+        timm_override_act_layers: Sequence[Optional[str]],
         use_fused_vision_backbone: bool,
     ) -> None:
         super().__init__()
@@ -187,7 +187,7 @@ class PrismaticProjector(nn.Module):
         vision_dim: int,
         text_dim: int,
         use_fused_vision_backbone: bool,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -263,7 +263,7 @@ class OpenVLAProcessingInfo(BaseProcessingInfo):
     def get_hf_processor(self, **kwargs: object) -> OpenVLAProcessor:
         return self.hf_processor
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": 1}
 
     def get_num_image_tokens(
@@ -378,7 +378,7 @@ class OpenVLAForActionPrediction(nn.Module, SupportsMultiModal, SupportsPP):
     """OpenVLA wrapper with vLLM language-model execution wired in."""
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return None
         raise ValueError("Only image modality is supported")
@@ -425,7 +425,7 @@ class OpenVLAForActionPrediction(nn.Module, SupportsMultiModal, SupportsPP):
     def _parse_and_validate_image_input(
         self,
         **kwargs: object,
-    ) -> OpenVLAImagePixelInputs | None:
+    ) -> Optional[OpenVLAImagePixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         if pixel_values is None:
             return None
@@ -461,12 +461,12 @@ class OpenVLAForActionPrediction(nn.Module, SupportsMultiModal, SupportsPP):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -477,7 +477,7 @@ class OpenVLAForActionPrediction(nn.Module, SupportsMultiModal, SupportsPP):
             inputs_embeds=inputs_embeds,
         )
 
-    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Tensor | None:
+    def compute_logits(self, hidden_states: torch.Tensor) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def get_mm_mapping(self) -> MultiModelKeys:

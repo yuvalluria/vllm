@@ -7,7 +7,7 @@
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import cast
+from typing import Optional, cast
 
 import numpy as np
 import torch
@@ -143,10 +143,10 @@ class PoolKey:
     def build_prefix(
         key_metadata: KeyMetadata,
         *,
-        tp_rank: int | None = None,
-        pcp_rank: int | None = None,
-        dcp_rank: int | None = None,
-        pp_rank: int | None = None,
+        tp_rank: Optional[int] = None,
+        pcp_rank: Optional[int] = None,
+        dcp_rank: Optional[int] = None,
+        pp_rank: Optional[int] = None,
     ) -> str:
         """Return the stable prefix for a Mooncake pool key."""
         prefix = f"{key_metadata.cache_prefix}@" if key_metadata.cache_prefix else ""
@@ -561,8 +561,8 @@ class ChunkedTokenDatabase:
         self,
         metadata: KeyMetadata,
         block_size: int,
-        hash_block_size: int | None = None,
-        store_layout: StoreLayout | None = None,
+        hash_block_size: Optional[int] = None,
+        store_layout: Optional[StoreLayout] = None,
     ):
         self.metadata = metadata
         self.block_size = block_size
@@ -745,18 +745,18 @@ class ReqMeta:
     block_ids: tuple[list[int], ...]
     block_hashes: list[BlockHash]
 
-    can_save: bool | None = None
-    load_spec: LoadSpec | None = None
-    current_event: torch.cuda.Event | None = None
+    can_save: Optional[bool] = None
+    load_spec: Optional[LoadSpec] = None
+    current_event: torch.cuda.Optional[Event] = None
 
     token_ids: list[int] | None = None
     # Absolute request offset represented by token_ids[0].
     token_ids_start: int = 0
-    num_prompt_tokens: int | None = None
+    num_prompt_tokens: Optional[int] = None
     # Identifies this store job for the engine's lifetime. A request id cannot
     # serve that purpose: it is reused once a preempted request resumes, so it
     # would release the wrong job's blocks.
-    store_job_id: int | None = None
+    store_job_id: Optional[int] = None
     # Core-provided (group_id, block_id, boundary_tokens) mamba "align"
     # boundary states. A block-aligned entry is a committed boundary snapshot;
     # a non-aligned entry is the sub-block CoW tail. The store-job reference
@@ -767,10 +767,10 @@ class ReqMeta:
     def from_request_tracker(
         tracker: RequestTracker,
         block_size: int,
-        load_spec: LoadSpec | None = None,
-        skip_save: bool | None = False,
+        load_spec: Optional[LoadSpec] = None,
+        skip_save: Optional[bool] = False,
         block_hashes: list[BlockHash] | None = None,
-    ) -> "ReqMeta | None":
+    ) -> "Optional[ReqMeta]":
         """Create ReqMeta from a RequestTracker."""
         if block_hashes is None:
             block_hashes = []

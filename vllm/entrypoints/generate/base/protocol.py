@@ -4,7 +4,7 @@
 # Adapted from
 # https://github.com/lm-sys/FastChat/blob/168ccc29d3f7edc50823016105c024fe2282732a/fastchat/protocol/openai_api_protocol.py
 import json
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import regex as re
 from pydantic import (
@@ -26,7 +26,7 @@ from vllm.utils.import_utils import resolve_obj_by_qualname
 logger = init_logger(__name__)
 
 StopParam: TypeAlias = (
-    str | Annotated[list[str], Field(max_length=envs.VLLM_MAX_STOP_STRINGS)] | None
+    Union[str, Annotated][list[str], Field(max_length=envs.VLLM_MAX_STOP_STRINGS)] | None
 )
 
 _CACHE_SALT_FORBIDDEN_CHARS = frozenset("@/\\\x00")
@@ -75,27 +75,27 @@ class SpeculativeDecodingMetrics(OpenAIBaseModel):
 
 
 class PerRequestMetrics(OpenAIBaseModel):
-    time_to_first_token_ms: float | None = None
-    generation_time_ms: float | None = None
-    queue_time_ms: float | None = None
-    mean_itl_ms: float | None = None
-    tokens_per_second: float | None = None
+    time_to_first_token_ms: Optional[float] = None
+    generation_time_ms: Optional[float] = None
+    queue_time_ms: Optional[float] = None
+    mean_itl_ms: Optional[float] = None
+    tokens_per_second: Optional[float] = None
     # Experimental, subject to change.
-    speculative_decoding: SpeculativeDecodingMetrics | None = None
+    speculative_decoding: Optional[SpeculativeDecodingMetrics] = None
 
 
 class RequestResponseMetadata(BaseModel):
     request_id: str
-    final_usage_info: UsageInfo | None = None
+    final_usage_info: Optional[UsageInfo] = None
 
 
 class JsonSchemaResponseFormat(OpenAIBaseModel):
     name: str
-    description: str | None = None
+    description: Optional[str] = None
     # schema is the field in openai but that causes conflicts with pydantic so
     # instead use json_schema with an alias
     json_schema: dict[str, Any] | None = Field(default=None, alias="schema")
-    strict: bool | None = None
+    strict: Optional[bool] = None
 
 
 class LegacyStructuralTag(OpenAIBaseModel):
@@ -118,25 +118,25 @@ class StructuralTagResponseFormat(OpenAIBaseModel):
 
 
 AnyStructuralTagResponseFormat: TypeAlias = (
-    LegacyStructuralTagResponseFormat | StructuralTagResponseFormat
+    Union[LegacyStructuralTagResponseFormat, StructuralTagResponseFormat]
 )
 
 
 class ResponseFormat(OpenAIBaseModel):
     # type must be "json_schema", "json_object", or "text"
     type: Literal["text", "json_object", "json_schema"]
-    json_schema: JsonSchemaResponseFormat | None = None
+    json_schema: Optional[JsonSchemaResponseFormat] = None
 
 
 AnyResponseFormat: TypeAlias = (
-    ResponseFormat | StructuralTagResponseFormat | LegacyStructuralTagResponseFormat
+    Union[ResponseFormat, StructuralTagResponseFormat] | LegacyStructuralTagResponseFormat
 )
 
 
 def structured_outputs_from_response_format(
-    structured_outputs: StructuredOutputsParams | None,
-    response_format: AnyResponseFormat | None,
-) -> StructuredOutputsParams | None:
+    structured_outputs: Optional[StructuredOutputsParams],
+    response_format: Optional[AnyResponseFormat],
+) -> Optional[StructuredOutputsParams]:
     """Apply ``response_format`` overrides to ``structured_outputs``."""
     if response_format is None or response_format.type == "text":
         return structured_outputs
@@ -167,7 +167,7 @@ def structured_outputs_from_response_format(
 
 
 def validate_structural_tag_response_format(
-    response_format: AnyStructuralTagResponseFormat | dict[str, Any],
+    response_format: Union[AnyStructuralTagResponseFormat, dict][str, Any],
 ) -> None:
     """Validate structural tags before they are sent to the engine.
 
@@ -239,16 +239,16 @@ def validate_structured_outputs_structural_tag(
 
 
 class StreamOptions(OpenAIBaseModel):
-    include_usage: bool | None = False
-    continuous_usage_stats: bool | None = False
+    include_usage: Optional[bool] = False
+    continuous_usage_stats: Optional[bool] = False
 
 
 class FunctionDefinition(OpenAIBaseModel):
     name: str
-    description: str | None = None
+    description: Optional[str] = None
     parameters: dict[str, Any] | None = None
-    strict: bool | None = None
-    defer_loading: bool | None = None
+    strict: Optional[bool] = None
+    defer_loading: Optional[bool] = None
 
     @model_serializer(mode="wrap")
     def _serialize(self, handler):
@@ -271,11 +271,11 @@ class LogitsProcessorConstructor(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-LogitsProcessors = list[str | LogitsProcessorConstructor]
+LogitsProcessors = list[Union[str, LogitsProcessorConstructor]]
 
 
 def get_logits_processors(
-    processors: LogitsProcessors | None, pattern: str | None
+    processors: Optional[LogitsProcessors], pattern: Optional[str]
 ) -> list[Any] | None:
     if processors and pattern:
         logits_processors = []
@@ -312,7 +312,7 @@ class FunctionCall(OpenAIBaseModel):
     # Internal field to preserve native tool call ID from tool parser.
     # Excluded from serialization to maintain OpenAI API compatibility
     # (function object should only contain 'name' and 'arguments').
-    id: str | None = Field(default=None, exclude=True)
+    id: Optional[str] = Field(default=None, exclude=True)
     name: str
     arguments: str
 
@@ -324,16 +324,16 @@ class ToolCall(OpenAIBaseModel):
 
 
 class DeltaFunctionCall(BaseModel):
-    name: str | None = None
-    arguments: str | None = None
+    name: Optional[str] = None
+    arguments: Optional[str] = None
 
 
 # a tool call delta where everything is optional
 class DeltaToolCall(OpenAIBaseModel):
-    id: str | None = None
+    id: Optional[str] = None
     type: Literal["function"] | None = None
     index: int
-    function: DeltaFunctionCall | None = None
+    function: Optional[DeltaFunctionCall] = None
 
 
 class ExtractedToolCallInformation(BaseModel):
@@ -345,13 +345,13 @@ class ExtractedToolCallInformation(BaseModel):
 
     # content - per OpenAI spec, content AND tool calls can be returned rarely
     # But some models will do this intentionally
-    content: str | None = None
+    content: Optional[str] = None
 
 
 class DeltaMessage(OpenAIBaseModel):
-    role: str | None = None
-    content: str | None = None
-    reasoning: str | None = None
+    role: Optional[str] = None
+    content: Optional[str] = None
+    reasoning: Optional[str] = None
     tool_calls: list[DeltaToolCall] = Field(default_factory=list)
 
     @model_serializer(mode="wrap")

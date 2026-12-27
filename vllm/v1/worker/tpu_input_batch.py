@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 # Datastructures defining a TPU input batch
 
-from typing import cast
+from typing import Optional, cast
 
 import numpy as np
 import torch
@@ -38,7 +38,7 @@ class InputBatch:
         self.pin_memory = pin_memory
         self.vocab_size = vocab_size
 
-        self._req_ids: list[str | None] = []
+        self._req_ids: list[Optional[str]] = []
         self.req_id_to_index: dict[str, int] = {}
 
         # TODO(woosuk): This buffer could be too large if max_model_len is big.
@@ -157,8 +157,8 @@ class InputBatch:
         self.has_allowed_token_ids: set[str] = set()
         # NOTE(lufang): In the mask tensor, if the corresponding token allowed,
         # the value is False. Since we use masked_fill_ to set -inf.
-        self.allowed_token_ids_mask: torch.Tensor | None = None
-        self.allowed_token_ids_mask_cpu_tensor: torch.Tensor | None = None
+        self.allowed_token_ids_mask: torch.Optional[Tensor] = None
+        self.allowed_token_ids_mask_cpu_tensor: torch.Optional[Tensor] = None
 
         # req_index -> bad_words_token_ids
         self.bad_words_token_ids: dict[int, list[list[int]]] = {}
@@ -174,7 +174,7 @@ class InputBatch:
     def add_request(
         self,
         request: "CachedRequestState",
-        req_index: int | None = None,
+        req_index: Optional[int] = None,
     ) -> None:
         if req_index is None:
             req_index = self.num_reqs
@@ -289,7 +289,7 @@ class InputBatch:
             # No LoRA
             self.request_lora_mapping[req_index] = 0
 
-    def remove_request(self, req_id: str) -> int | None:
+    def remove_request(self, req_id: str) -> Optional[int]:
         """This method must always be followed by a call to condense()."""
 
         req_index = self.req_id_to_index.pop(req_id, None)
@@ -551,7 +551,7 @@ class InputBatch:
         )
 
     @property
-    def max_num_logprobs(self) -> int | None:
+    def max_num_logprobs(self) -> Optional[int]:
         return max(self.num_logprobs.values()) if self.num_logprobs else None
 
     @property

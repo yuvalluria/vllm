@@ -4,7 +4,7 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 import torch.nn.functional as F
@@ -165,11 +165,11 @@ def apply_moe_activation_masked_supported(activation: MoEActivation) -> bool:
 class ApplyMoEActivationConfig:
     """Configuration forwarded to ``apply_moe_activation``."""
 
-    clamp_limit: float | None = None
+    clamp_limit: Optional[float] = None
     alpha: float = 1.0
     beta: float = 0.0
-    activation_situ_beta: float | None = None
-    activation_situ_linear_beta: float | None = None
+    activation_situ_beta: Optional[float] = None
+    activation_situ_linear_beta: Optional[float] = None
 
     @classmethod
     def from_configs(
@@ -293,8 +293,8 @@ def silu_and_mul_with_clamp(
     output: torch.Tensor,
     input: torch.Tensor,
     clamp_limit: float,
-    topk_ids: torch.Tensor | None = None,
-    expert_map: torch.Tensor | None = None,
+    topk_ids: torch.Optional[Tensor] = None,
+    expert_map: torch.Optional[Tensor] = None,
 ) -> None:
     if current_platform.is_xpu():
         d = input.shape[-1] // 2
@@ -315,10 +315,10 @@ def apply_moe_activation(
     output: torch.Tensor,
     input: torch.Tensor,
     *,
-    activation_config: ApplyMoEActivationConfig | None = None,
-    topk_ids: torch.Tensor | None = None,
-    expert_map: torch.Tensor | None = None,
-    valid_token_counts: torch.Tensor | None = None,
+    activation_config: Optional[ApplyMoEActivationConfig] = None,
+    topk_ids: torch.Optional[Tensor] = None,
+    expert_map: torch.Optional[Tensor] = None,
+    valid_token_counts: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Apply MoE activation function.
 
@@ -413,9 +413,9 @@ def situ_and_mul_quant(
     input: torch.Tensor,
     *,
     beta: float,
-    linear_beta: float | None,
+    linear_beta: Optional[float],
     group_size: int = 0,
-    num_valid_tokens: torch.Tensor | None = None,
+    num_valid_tokens: torch.Optional[Tensor] = None,
     topk: int = 1,
 ) -> None:
     """Fused Kimi SITU activation + dynamic FP8 quantization.

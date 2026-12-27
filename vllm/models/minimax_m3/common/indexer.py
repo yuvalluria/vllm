@@ -15,7 +15,7 @@ main attention.
 """
 
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 from torch import nn
@@ -90,7 +90,7 @@ class MiniMaxM3IndexerBackend(AttentionBackend):
         return [128]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [128]
 
     @classmethod
@@ -109,7 +109,7 @@ class MiniMaxM3IndexerCache(nn.Module, AttentionLayerBase):
         self,
         head_dim: int,
         prefix: str,
-        cache_config: CacheConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
         indexer_kv_dtype: IndexerKVDType = "bf16",
         backend_cls: type[AttentionBackend] = MiniMaxM3IndexerBackend,
     ) -> None:
@@ -196,8 +196,8 @@ class MiniMaxM3IndexerMetadata(AttentionMetadata):
     num_prefills: int
     num_prefill_tokens: int
 
-    prefill: MiniMaxM3IndexerPrefillMetadata | None = None
-    decode: MiniMaxM3IndexerDecodeMetadata | None = None
+    prefill: Optional[MiniMaxM3IndexerPrefillMetadata] = None
+    decode: Optional[MiniMaxM3IndexerDecodeMetadata] = None
 
 
 class MiniMaxM3IndexerMetadataBuilder(
@@ -281,7 +281,7 @@ class MiniMaxM3IndexerTritonMetadataBuilder(MiniMaxM3IndexerMetadataBuilder):
             common_attn_metadata.compute_num_computed_tokens(), non_blocking=True
         )
 
-        prefill_metadata: MiniMaxM3IndexerPrefillMetadata | None = None
+        prefill_metadata: Optional[MiniMaxM3IndexerPrefillMetadata] = None
         if num_prefills > 0:
             prefill_metadata = MiniMaxM3IndexerPrefillMetadata(
                 cu_seqlens_q=(query_start_loc[num_decodes:] - num_decode_tokens).to(
@@ -294,7 +294,7 @@ class MiniMaxM3IndexerTritonMetadataBuilder(MiniMaxM3IndexerMetadataBuilder):
                 max_seq_len=common_attn_metadata.max_seq_len,
             )
 
-        decode_metadata: MiniMaxM3IndexerDecodeMetadata | None = None
+        decode_metadata: Optional[MiniMaxM3IndexerDecodeMetadata] = None
         if num_decodes > 0:
             qsl_cpu = common_attn_metadata.query_start_loc_cpu
             query_lens_cpu = qsl_cpu[1 : num_decodes + 1] - qsl_cpu[:num_decodes]
@@ -351,9 +351,9 @@ class MiniMaxM3IndexerImpl(nn.Module):
         init_blocks: int = 0,
         local_blocks: int = 0,
         score_type: str = "max",
-        cache_config: CacheConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
         indexer_kv_dtype: IndexerKVDType = "bf16",
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
     ) -> None:
         super().__init__()
         self.num_kv_heads = num_kv_heads
@@ -393,7 +393,7 @@ class MiniMaxM3IndexerImpl(nn.Module):
     def forward(
         self,
         index_query: torch.Tensor,
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor]]:
         """Return ``(decode_topk, prefill_topk)``; implemented per kernel impl."""
         raise NotImplementedError
 
@@ -405,11 +405,11 @@ class MiniMaxM3IndexerTritonImpl(MiniMaxM3IndexerImpl):
         self,
         index_query: torch.Tensor,
         *,
-        attention_block_table: torch.Tensor | None = None,
-        sparse_block_table_out: torch.Tensor | None = None,
-        sparse_context_lens_out: torch.Tensor | None = None,
-        block_page_stride: int | None = None,
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+        attention_block_table: torch.Optional[Tensor] = None,
+        sparse_block_table_out: torch.Optional[Tensor] = None,
+        sparse_context_lens_out: torch.Optional[Tensor] = None,
+        block_page_stride: Optional[int] = None,
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor]]:
         attn_metadata = get_forward_context().attn_metadata
         if not isinstance(attn_metadata, dict):
             return None, None  # profiling run; caches unbound
@@ -429,8 +429,8 @@ class MiniMaxM3IndexerTritonImpl(MiniMaxM3IndexerImpl):
         buf_htk = (
             buf if buf is None or current_platform.is_rocm() else buf.transpose(0, 1)
         )
-        decode_topk: torch.Tensor | None = None
-        prefill_topk: torch.Tensor | None = None
+        decode_topk: torch.Optional[Tensor] = None
+        prefill_topk: torch.Optional[Tensor] = None
         if index_md.num_decodes > 0:
             d = index_md.decode
             assert d is not None
@@ -563,9 +563,9 @@ class MiniMaxM3Indexer(nn.Module):
         init_blocks: int = 0,
         local_blocks: int = 0,
         score_type: str = "max",
-        cache_config: CacheConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
         indexer_kv_dtype: IndexerKVDType = "bf16",
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
     ) -> None:
         super().__init__()
         impl_cls = select_indexer_impl_cls(
@@ -600,11 +600,11 @@ class MiniMaxM3Indexer(nn.Module):
         self,
         index_query: torch.Tensor,
         *,
-        attention_block_table: torch.Tensor | None = None,
-        sparse_block_table_out: torch.Tensor | None = None,
-        sparse_context_lens_out: torch.Tensor | None = None,
-        block_page_stride: int | None = None,
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+        attention_block_table: torch.Optional[Tensor] = None,
+        sparse_block_table_out: torch.Optional[Tensor] = None,
+        sparse_context_lens_out: torch.Optional[Tensor] = None,
+        block_page_stride: Optional[int] = None,
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor]]:
         if attention_block_table is None and all(
             arg is None
             for arg in (

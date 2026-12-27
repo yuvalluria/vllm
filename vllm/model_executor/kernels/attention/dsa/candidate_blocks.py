@@ -139,7 +139,7 @@ def _mask_candidates_kernel(
 
 def select_candidate_blocks(
     logits: torch.Tensor,
-    row_ks: torch.Tensor | None,
+    row_ks: torch.Optional[Tensor],
     row_ke: torch.Tensor,
     topk_blocks: int,
     block_size: int,
@@ -190,7 +190,7 @@ def select_candidate_blocks(
 
 def apply_candidate_mask(
     logits: torch.Tensor,
-    row_ks: torch.Tensor | None,
+    row_ks: torch.Optional[Tensor],
     row_ke: torch.Tensor,
     candidate_blocks: torch.Tensor,
     block_size: int,

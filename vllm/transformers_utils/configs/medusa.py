@@ -19,7 +19,7 @@ class MedusaConfig(PretrainedConfig):
         num_hidden_layers: int = 1,
         max_paths: int = 64,
         topk: int = 10,
-        truncated_vocab_size: int | None = None,
+        truncated_vocab_size: Optional[int] = None,
         **kwargs,
     ):
         self.hidden_size = hidden_size
@@ -40,7 +40,7 @@ class MedusaConfig(PretrainedConfig):
     @classmethod
     def from_pretrained(
         cls,
-        pretrained_model_name_or_path: str | os.PathLike,
+        pretrained_model_name_or_path: Union[str, os].PathLike,
         **kwargs,
     ) -> "MedusaConfig":
         config_dict, kwargs = cls.get_config_dict(

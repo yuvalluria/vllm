@@ -3,7 +3,7 @@
 import functools
 from collections.abc import Iterable
 from math import prod
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 import torch.nn.functional as F
@@ -53,7 +53,7 @@ logger = init_logger(__name__)
 
 
 def resolve_layer_fused_shared_expert(
-    quant_config: "QuantizationConfig | None",
+    quant_config: "Optional[QuantizationConfig]",
     prefix: str,
     shared_expert_name: str = "shared_experts",
 ) -> bool:
@@ -93,13 +93,13 @@ def resolve_layer_fused_shared_expert(
 
 
 def is_model_fused_shared_expert_compatible(
-    layers: nn.ModuleList | Iterable[nn.Module],
+    layers: nn.Union[ModuleList, Iterable][nn.Module],
     moe_cls: type[nn.Module],
     moe_name: str,
 ) -> bool:
     """Resolve one fused-shared-expert state for a model's MoE layers."""
 
-    def get_moe_layer(layer: nn.Module) -> nn.Module | None:
+    def get_moe_layer(layer: nn.Module) -> nn.Optional[Module]:
         for name in moe_name.split("."):
             layer = getattr(layer, name, None)
             if layer is None:
@@ -162,7 +162,7 @@ def _count_expert_num_tokens(
 
 
 def count_expert_num_tokens(
-    topk_ids: torch.Tensor, num_local_experts: int, expert_map: torch.Tensor | None
+    topk_ids: torch.Tensor, num_local_experts: int, expert_map: torch.Optional[Tensor]
 ) -> torch.Tensor:
     """
     Count the number to tokens assigned to each expert.
@@ -214,7 +214,7 @@ def _resize_cache(x: torch.Tensor, v: tuple[int, ...]) -> torch.Tensor:
 
 def _nvfp4_quantize(
     A: torch.Tensor,
-    A_scale: torch.Tensor | None,
+    A_scale: torch.Optional[Tensor],
     is_sf_swizzled_layout: bool,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     return ops.scaled_fp4_quant(A, A_scale, is_sf_swizzled_layout=is_sf_swizzled_layout)
@@ -222,7 +222,7 @@ def _nvfp4_quantize(
 
 def _fp8_quantize(
     A: torch.Tensor,
-    A_scale: torch.Tensor | None,
+    A_scale: torch.Optional[Tensor],
     per_act_token: bool,
     block_shape: list[int] | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -248,7 +248,7 @@ def _fp8_quantize(
 
 def _int8_quantize(
     A: torch.Tensor,
-    A_scale: torch.Tensor | None,
+    A_scale: torch.Optional[Tensor],
     per_act_token: bool,
     block_shape: list[int] | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -282,7 +282,7 @@ def _int8_quantize(
 
 def _mxfp4_quantize(
     A: torch.Tensor,
-    A_scale: torch.Tensor | None,
+    A_scale: torch.Optional[Tensor],
     per_act_token_quant: bool,
     block_shape: list[int] | None = None,
 ) -> tuple[torch.Tensor, None]:
@@ -310,7 +310,7 @@ def _fp8_quantize_dequantize(
 
 def _mxfp8_e4m3_quantize(
     A: torch.Tensor,
-    A_scale: torch.Tensor | None,
+    A_scale: torch.Optional[Tensor],
     per_act_token_quant: bool,
     block_shape: list[int] | None = None,
     is_sf_swizzled_layout: bool = False,
@@ -326,7 +326,7 @@ def _mxfp8_e4m3_quantize(
 
 def _mxfp6_e3m2_quantize(
     A: torch.Tensor,
-    A_scale: torch.Tensor | None,
+    A_scale: torch.Optional[Tensor],
     per_act_token_quant: bool,
     block_shape: list[int] | None = None,
 ) -> tuple[torch.Tensor, None]:
@@ -343,7 +343,7 @@ def _mxfp6_e3m2_quantize(
 
 def _mxfp6_e2m3_quantize(
     A: torch.Tensor,
-    A_scale: torch.Tensor | None,
+    A_scale: torch.Optional[Tensor],
     per_act_token_quant: bool,
     block_shape: list[int] | None = None,
 ) -> tuple[torch.Tensor, None]:
@@ -360,14 +360,14 @@ def _mxfp6_e2m3_quantize(
 
 def moe_kernel_quantize_input(
     A: torch.Tensor,
-    A_scale: torch.Tensor | None,
-    quant_dtype: None | torch.dtype | str,
+    A_scale: torch.Optional[Tensor],
+    quant_dtype: Union[None, torch].Union[dtype, str],
     per_act_token_quant: bool,
     block_shape: list[int] | None = None,
     is_scale_swizzled: bool = True,
     quantization_emulation: bool = False,
     mx_alignment: int = 0,
-) -> tuple[torch.Tensor, torch.Tensor | None]:
+) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
     if quant_dtype == current_platform.fp8_dtype():
         if quantization_emulation:
             return _fp8_quantize_dequantize(A, A_scale)
@@ -432,7 +432,7 @@ def moe_kernel_quantize_input(
         return A, A_scale
 
 
-def normalize_scales_shape(scales: torch.Tensor | None) -> torch.Tensor | None:
+def normalize_scales_shape(scales: torch.Optional[Tensor]) -> torch.Optional[Tensor]:
     if scales is not None:
         if scales.numel() == 1:
             scales = scales.view(1, 1)
@@ -442,9 +442,9 @@ def normalize_scales_shape(scales: torch.Tensor | None) -> torch.Tensor | None:
 
 
 def normalize_batched_scales_shape(
-    scales: torch.Tensor | None,
+    scales: torch.Optional[Tensor],
     num_experts: int,
-) -> torch.Tensor | None:
+) -> torch.Optional[Tensor]:
     if scales is not None and scales.ndim < 3:
         if scales.numel() == 1:
             scales = scales.view(1)
@@ -482,7 +482,7 @@ def _pack_topk_ids_weights_kernel(
 
     weight_int32 = weight_int16.to(tl.int32) & 0xFFFF
 
-    packed = expert_id_shifted | weight_int32
+    packed = Union[expert_id_shifted, weight_int32]
     tl.store(output_ptr + offsets, packed, mask=mask)
 
 
@@ -581,7 +581,7 @@ def _swiglu_limit_pad_aware(
     input: torch.Tensor,
     topk_ids: torch.Tensor,
     swiglu_limit: float,
-    expert_map: torch.Tensor | None = None,
+    expert_map: torch.Optional[Tensor] = None,
 ) -> None:
     num_tokens, gate_up_size = input.shape
     hidden_size = gate_up_size // 2
@@ -610,8 +610,8 @@ def swiglu_limit_func(
     output: torch.Tensor,
     input: torch.Tensor,  # first half is gate, second half is up
     swiglu_limit: float = 0.0,
-    topk_ids: torch.Tensor | None = None,
-    expert_map: torch.Tensor | None = None,
+    topk_ids: torch.Optional[Tensor] = None,
+    expert_map: torch.Optional[Tensor] = None,
 ) -> None:
     # The pad-aware Triton kernel skips unrouted token slots (topk_ids == -1)
     # and, when expert_map is given, slots routed to non-local experts, so it

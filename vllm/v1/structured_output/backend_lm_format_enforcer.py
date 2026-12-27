@@ -4,7 +4,7 @@ import ast
 import json
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import TYPE_CHECKING
+from typing import Union, TYPE_CHECKING
 
 import torch
 from transformers import PreTrainedTokenizerBase

@@ -13,12 +13,12 @@ class EAGLEConfig(PretrainedConfig):
 
     def __init__(
         self,
-        model: PretrainedConfig | dict | None = None,
-        truncated_vocab_size: int | None = None,
-        method: str | None = "eagle",
+        model: Union[PretrainedConfig, Optional][dict] = None,
+        truncated_vocab_size: Optional[int] = None,
+        method: Optional[str] = "eagle",
         **kwargs,
     ):
-        model_config: PretrainedConfig | DeepseekV2Config | None
+        model_config: Union[PretrainedConfig, Optional][DeepseekV2Config]
         if isinstance(model, dict):
             model_config = AutoConfig.for_model(**model)
         else:
@@ -88,7 +88,7 @@ class EAGLEConfig(PretrainedConfig):
     @classmethod
     def from_pretrained(
         cls,
-        pretrained_model_name_or_path: str | os.PathLike,
+        pretrained_model_name_or_path: Union[str, os].PathLike,
         **kwargs,
     ) -> "EAGLEConfig":
         config_dict, kwargs = cls.get_config_dict(

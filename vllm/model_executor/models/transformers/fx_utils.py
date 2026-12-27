@@ -39,7 +39,7 @@ def is_leaf_call(node: object) -> bool:
     return isinstance(node, fx.Node) and node.meta.get("leaf_call", False)
 
 
-def _reference_weight(module: nn.Module) -> torch.Tensor | None:
+def _reference_weight(module: nn.Module) -> torch.Optional[Tensor]:
     """A weight whose trailing dim is the module's hidden size.
 
     Linears and 2-D gate weights are `[out, hidden]`; norm weights are
@@ -102,7 +102,7 @@ class _AllLeafTracer(fx.Tracer):
     the trace early and the partial graph is matched.
     """
 
-    varkw: str | None = None
+    varkw: Optional[str] = None
     """Name of the traced forward's `**kwargs` parameter, if any."""
 
     def is_leaf_module(self, m: nn.Module, module_qualified_name: str) -> bool:
@@ -191,7 +191,7 @@ class _AllLeafTracer(fx.Tracer):
         return iter([obj[i] for i in range(len(meta))])
 
 
-def _as_leaf_call(fn: Callable, length: int | None = None) -> Callable:
+def _as_leaf_call(fn: Callable, length: Optional[int] = None) -> Callable:
     """Wrap any callable so tracing records it as one opaque `call_function` node.
 
     Lets the trace continue past untraceable bodies. Only the proxy arguments carry into
@@ -229,7 +229,7 @@ def _leaf_attention_interfaces():
     return mock.patch.object(AttentionInterface, "get_interface", get_interface)
 
 
-def trace(module: nn.Module) -> fx.Graph | None:
+def trace(module: nn.Module) -> fx.Optional[Graph]:
     """Trace `module.forward`, returning the partial graph on failure."""
     parameters = forward_parameters(type(module))
     # vLLM never passes `past_key_values` so it is always the default value of `None`.
@@ -457,7 +457,7 @@ def block_chain(
     return []
 
 
-def _base_name(node: ast.expr) -> str | None:
+def _base_name(node: ast.expr) -> Optional[str]:
     """The root `Name` of an attribute/subscript chain (`a.b[c]` -> `a`)."""
     while isinstance(node, (ast.Attribute, ast.Subscript)):
         node = node.value
@@ -476,7 +476,7 @@ def _rebound_names(region: list[ast.stmt]) -> set[str]:
     }
 
 
-def _inplace_target(node: ast.AST) -> str | None:
+def _inplace_target(node: ast.AST) -> Optional[str]:
     """Base name `node` mutates in place, if any.
 
     A write through the name (`x[i] = ...`, `x.attr = ...`) or an in-place method
@@ -683,12 +683,12 @@ def replace_expr(module: ast.AST, old: ast.expr, new: ast.expr) -> None:
     _Replacer().visit(module)
 
 
-def find_node(graph: fx.Graph, predicate: Callable[[fx.Node], bool]) -> fx.Node | None:
+def find_node(graph: fx.Graph, predicate: Callable[[fx.Node], bool]) -> fx.Optional[Node]:
     """The first node in `graph` matching `predicate`, or `None`."""
     return next((n for n in graph.nodes if predicate(n)), None)
 
 
-def output_value(graph: fx.Graph) -> object | None:
+def output_value(graph: fx.Graph) -> Optional[object]:
     """The value the graph's `output` node returns, if the trace reached one."""
     output = find_node(graph, lambda n: n.op == "output")
     if output is None or not output.args:
@@ -696,7 +696,7 @@ def output_value(graph: fx.Graph) -> object | None:
     return output.args[0]
 
 
-def upstream_linear(node: object, module: nn.Module) -> fx.Node | None:
+def upstream_linear(node: object, module: nn.Module) -> fx.Optional[Node]:
     """Nearest linear producing `node`, walking back through splits/reshapes.
 
     Non-linear submodules are transparent too (e.g. the dropout GPT-style
@@ -721,7 +721,7 @@ def upstream_linear(node: object, module: nn.Module) -> fx.Node | None:
     return None
 
 
-def downstream_linear(node: fx.Node, module: nn.Module) -> fx.Node | None:
+def downstream_linear(node: fx.Node, module: nn.Module) -> fx.Optional[Node]:
     """Nearest linear consuming `node`'s output, walking through casts/scalings.
 
     Never walks through a leaf call (e.g. an attention interface): what crosses
@@ -740,7 +740,7 @@ def downstream_linear(node: fx.Node, module: nn.Module) -> fx.Node | None:
     return None
 
 
-def returned_linear(graph: fx.Graph, module: nn.Module) -> str | None:
+def returned_linear(graph: fx.Graph, module: nn.Module) -> Optional[str]:
     """Name of the Linear producing the graph's (first) output value."""
     value = output_value(graph)
     if isinstance(value, (tuple, list)) and value:

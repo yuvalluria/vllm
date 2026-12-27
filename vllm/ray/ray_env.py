@@ -56,7 +56,7 @@ def _parse_csv(value: str) -> set[str]:
 def get_env_vars_to_copy(
     exclude_vars: set[str] | None = None,
     additional_vars: set[str] | None = None,
-    destination: str | None = None,
+    destination: Optional[str] = None,
 ) -> set[str]:
     """Return the env var names to copy from the driver to Ray actors.
 
@@ -80,7 +80,7 @@ def get_env_vars_to_copy(
     exclude = (exclude_vars or set()) | RAY_NON_CARRY_OVER_ENV_VARS
 
     # -- prefixes (built-in + user-supplied, additive) ----------------------
-    prefixes = DEFAULT_ENV_VAR_PREFIXES | _parse_csv(
+    prefixes = Union[DEFAULT_ENV_VAR_PREFIXES, _parse_csv](
         envs.VLLM_RAY_EXTRA_ENV_VAR_PREFIXES_TO_COPY
     )
 
@@ -90,7 +90,7 @@ def get_env_vars_to_copy(
     # 2. Prefix-matched vars present in the current environment
     result |= {name for name in os.environ if any(name.startswith(p) for p in prefixes)}
     # 3. Individual extra vars (built-in + user-supplied, additive)
-    result |= DEFAULT_EXTRA_ENV_VARS | _parse_csv(envs.VLLM_RAY_EXTRA_ENV_VARS_TO_COPY)
+    result |= Union[DEFAULT_EXTRA_ENV_VARS, _parse_csv](envs.VLLM_RAY_EXTRA_ENV_VARS_TO_COPY)
     # 4. Caller-supplied extra vars (e.g. platform-specific)
     result |= additional_vars or set()
     # 5. Exclude worker-specific and user-blacklisted vars

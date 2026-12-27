@@ -3,7 +3,7 @@
 
 from collections.abc import Callable
 from functools import wraps
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import torch.nn as nn
@@ -41,7 +41,7 @@ class EPLBController:
     def __init__(self, parallel_config: Any, device: torch.device):
         self.parallel_config = parallel_config
         self.device = device
-        self.state: EplbState | None = None
+        self.state: Optional[EplbState] = None
         self.suppressed = False
         self._has_registered_models = False
 
@@ -53,8 +53,8 @@ class EPLBController:
 
     def maybe_register_speculator(
         self,
-        speculator: Any | None,
-        speculative_config: Any | None,
+        speculator: Optional[Any],
+        speculative_config: Optional[Any],
         load_dummy_weights: bool,
     ) -> bool:
         # if speculator is a moe model, add it to eplb
@@ -133,7 +133,7 @@ class EPLBController:
         self,
         model_config: ModelConfig,
         num_unpadded_tokens: int,
-        ubatch_slices: list | None = None,
+        ubatch_slices: Optional[list] = None,
     ) -> None:
         if self.state is None or not self.parallel_config.enable_eplb:
             return

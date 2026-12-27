@@ -28,7 +28,7 @@
 
 from collections.abc import Callable
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 import torch.nn as nn
@@ -93,7 +93,7 @@ class GlmOcrVisionAttention(nn.Module):
         embed_dim: int,
         num_heads: int,
         projection_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -168,7 +168,7 @@ class GlmOcrVisionAttention(nn.Module):
         cu_seqlens: torch.Tensor,
         rotary_pos_emb_cos: torch.Tensor,
         rotary_pos_emb_sin: torch.Tensor,
-        max_seqlen: torch.Tensor | None = None,  # Only used for Flash Attention
+        max_seqlen: torch.Optional[Tensor] = None,  # Only used for Flash Attention
     ) -> torch.Tensor:
         # [s, b, c] --> [s, b, head * 3 * head_dim]
         x, _ = self.qkv(x)
@@ -212,7 +212,7 @@ class GlmOcrVisionBlock(Glm4vVisionBlock):
         num_heads: int,
         mlp_hidden_dim: int,
         norm_layer: Callable[[int], nn.Module] | None = None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__(
@@ -253,7 +253,7 @@ class GlmOcrVisionTransformer(Glm4vVisionTransformer):
         text_config: "GlmOcrTextConfig",
         vision_config: "GlmOcrVisionConfig",
         norm_eps: float = 1e-5,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__(text_config, vision_config, norm_eps, quant_config, prefix)
@@ -326,7 +326,7 @@ class GlmOcrVisionTransformer(Glm4vVisionTransformer):
     def forward(
         self,
         x: torch.Tensor,
-        grid_thw: torch.Tensor | list[list[int]],
+        grid_thw: torch.Union[Tensor, list][list[int]],
         encoder_metadata: dict[str, torch.Tensor] | None = None,
     ) -> torch.Tensor:
         del encoder_metadata

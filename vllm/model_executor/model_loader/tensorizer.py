@@ -12,7 +12,7 @@ import threading
 import time
 from collections.abc import Generator, MutableMapping
 from dataclasses import asdict, dataclass, field, fields
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Optional, Union, TYPE_CHECKING, Any, ClassVar
 
 import regex as re
 import torch
@@ -69,7 +69,7 @@ logger = init_logger(__name__)
 _TENSORIZER_ENGINE_CLEANUP_GRACE_S = 10.0
 
 
-def is_valid_deserialization_uri(uri: str | None) -> bool:
+def is_valid_deserialization_uri(uri: Optional[str]) -> bool:
     if uri:
         scheme = uri.lower().split("://")[0]
         return scheme in {"s3", "http", "https"} or os.path.exists(uri)
@@ -158,23 +158,23 @@ class _NoInitOrTensorImpl:
 
 @dataclass
 class TensorizerConfig(MutableMapping):
-    tensorizer_uri: str | None = None
-    tensorizer_dir: str | None = None
-    vllm_tensorized: bool | None = None
-    verify_hash: bool | None = None
-    num_readers: int | None = None
-    encryption_keyfile: str | None = None
-    s3_access_key_id: str | None = None
-    s3_secret_access_key: str | None = None
-    s3_endpoint: str | None = None
-    lora_dir: str | None = None
+    tensorizer_uri: Optional[str] = None
+    tensorizer_dir: Optional[str] = None
+    vllm_tensorized: Optional[bool] = None
+    verify_hash: Optional[bool] = None
+    num_readers: Optional[int] = None
+    encryption_keyfile: Optional[str] = None
+    s3_access_key_id: Optional[str] = None
+    s3_secret_access_key: Optional[str] = None
+    s3_endpoint: Optional[str] = None
+    lora_dir: Optional[str] = None
     stream_kwargs: dict[str, Any] | None = None
     serialization_kwargs: dict[str, Any] | None = None
     deserialization_kwargs: dict[str, Any] | None = None
     _extra_serialization_attrs: dict[str, Any] | None = field(init=False, default=None)
     model_class: type[torch.nn.Module] | None = field(init=False, default=None)
-    hf_config: PretrainedConfig | None = field(init=False, default=None)
-    dtype: str | torch.dtype | None = field(init=False, default=None)
+    hf_config: Optional[PretrainedConfig] = field(init=False, default=None)
+    dtype: Union[str, torch].Optional[dtype] = field(init=False, default=None)
     _is_sharded: bool = field(init=False, default=False)
     _fields: ClassVar[tuple[str, ...]]
     _keys: ClassVar[frozenset[str]]
@@ -324,7 +324,7 @@ class TensorizerConfig(MutableMapping):
                 " is unstable and may lead to errors."
             )
 
-    def open_stream(self, tensorizer_args: "TensorizerArgs | None" = None):
+    def open_stream(self, tensorizer_args: "Optional[TensorizerArgs]" = None):
         if tensorizer_args is None:
             tensorizer_args = self._construct_tensorizer_args()
 
@@ -362,9 +362,9 @@ TensorizerConfig._keys = frozenset(TensorizerConfig._fields)
 
 @dataclass
 class TensorizerArgs:
-    tensorizer_uri: str | None = None
-    tensorizer_dir: str | None = None
-    encryption_keyfile: str | None = None
+    tensorizer_uri: Optional[str] = None
+    tensorizer_dir: Optional[str] = None
+    encryption_keyfile: Optional[str] = None
 
     def __init__(self, tensorizer_config: TensorizerConfig):
         for k, v in tensorizer_config.items():
@@ -622,8 +622,8 @@ def is_vllm_tensorized(tensorizer_config: "TensorizerConfig") -> bool:
 
 def serialize_extra_artifacts(
     tensorizer_args: TensorizerArgs,
-    served_model_name: str | list[str] | None,
-    revision: str | None = None,
+    served_model_name: Union[str, list][str] | None,
+    revision: Optional[str] = None,
 ) -> None:
     if not isinstance(served_model_name, str):
         raise ValueError(
@@ -738,7 +738,7 @@ def tensorize_vllm_model(
     from vllm.v1.engine.llm_engine import LLMEngine
 
     engine = LLMEngine.from_vllm_config(engine_config)
-    error: BaseException | None = None
+    error: Optional[BaseException] = None
     try:
         engine.collective_rpc(
             "save_tensorized_model",

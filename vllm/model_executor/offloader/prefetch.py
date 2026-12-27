@@ -12,7 +12,7 @@ graph captures, ensuring H2D copies are properly captured.
 from abc import ABC, abstractmethod
 from collections.abc import Generator
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import torch.nn as nn
@@ -172,7 +172,7 @@ class PrefetchOffloader(BaseOffloader):
 
         # Module offloaders and buffer pool (populated in wrap_modules/post_init)
         self.module_offloaders: list[_ModuleOffloader] = []
-        self.buffer_pool: StaticBufferPool | None = None
+        self.buffer_pool: Optional[StaticBufferPool] = None
         self.total_offloaded_bytes = 0
 
     def wrap_modules(
@@ -349,7 +349,7 @@ class PrefetchOffloader(BaseOffloader):
 
         # Collect parameter info (now using synced CPU storage)
         param_infos: list[ParamInfo] = []
-        device: torch.device | None = None
+        device: torch.Optional[device] = None
 
         for offloader in self.module_offloaders:
             param_infos.extend(offloader.get_param_infos())
@@ -431,7 +431,7 @@ class _ModuleOffloader:
         )
 
         # Buffer pool and slot (assigned in assign_buffer_slot)
-        self._buffer_pool: StaticBufferPool | None = None
+        self._buffer_pool: Optional[StaticBufferPool] = None
         self._buffer_slot_idx: int = 0
 
         param_dict = dict(self.module.named_parameters())
@@ -572,9 +572,9 @@ class _BaseParamOffloader(ABC):
     """Base class for parameter offloading strategies."""
 
     # CPU storage for offloaded parameters (set by subclasses)
-    _cpu_storage: torch.Tensor | None
+    _cpu_storage: torch.Optional[Tensor]
     # GPU buffer reference (set by subclasses when using static buffers)
-    _gpu_buffer: torch.Tensor | None
+    _gpu_buffer: torch.Optional[Tensor]
 
     @staticmethod
     def create(mode: str, **kwargs) -> "_BaseParamOffloader":
@@ -635,8 +635,8 @@ class _CpuParamOffloader(_BaseParamOffloader):
 
     def __init__(self, module: nn.Module, param_name: str):
         super().__init__(module, param_name)
-        self._cpu_storage: torch.Tensor | None = None
-        self._gpu_buffer: torch.Tensor | None = None  # Store reference to GPU buffer
+        self._cpu_storage: torch.Optional[Tensor] = None
+        self._gpu_buffer: torch.Optional[Tensor] = None  # Store reference to GPU buffer
         # Set to True if the underlying nn.Parameter was deleted by
         # process_weights_after_loading (e.g. transient KV-cache scale params
         # such as k_scale/v_scale created by BaseKVCacheMethod.create_weights

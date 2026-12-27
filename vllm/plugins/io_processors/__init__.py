@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 def has_io_processor(
     vllm_config: VllmConfig,
-    plugin_from_init: str | None = None,
+    plugin_from_init: Optional[str] = None,
 ):
     if plugin_from_init:
         model_plugin = plugin_from_init
@@ -32,8 +32,8 @@ def has_io_processor(
 def get_io_processor(
     vllm_config: VllmConfig,
     renderer: BaseRenderer,
-    plugin_from_init: str | None = None,
-) -> IOProcessor | None:
+    plugin_from_init: Optional[str] = None,
+) -> Optional[IOProcessor]:
     # Input.Output processors are loaded as plugins under the
     # 'vllm.io_processor_plugins' group. Similar to platform
     # plugins, these plugins register a function that returns the class

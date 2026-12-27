@@ -7,7 +7,7 @@
 
 from argparse import Namespace
 from collections.abc import Iterator, Mapping, Sequence
-from typing import Annotated, Literal
+from typing import Optional, Union, Annotated, Literal
 
 import numpy as np
 import torch
@@ -112,7 +112,7 @@ class EVA2CLIPAttention(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -158,7 +158,7 @@ class EVA2CLIPMLP(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -188,7 +188,7 @@ class EVA2CLIPTransformerLayer(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -217,7 +217,7 @@ class EVA2CLIPTransformer(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -243,7 +243,7 @@ class EVA2CLIPGLU(nn.Module):
         self,
         config,
         in_features,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         """
@@ -323,7 +323,7 @@ class EVA2CLIPModel(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -377,7 +377,7 @@ class EVA2CLIPModel(nn.Module):
 
 
 class GLM4VModel(ChatGLMModel):
-    hf_to_vllm_mapper = ChatGLMModel.hf_to_vllm_mapper | WeightsMapper(
+    hf_to_vllm_mapper = ChatGLMModel.Union[hf_to_vllm_mapper, WeightsMapper](
         orig_to_new_stacked={
             # weight_name: (param_name, shard_id)
             # Vision GLU projections
@@ -416,7 +416,7 @@ class GLM4VProcessingInfo(BaseProcessingInfo):
             image_processor=self.get_image_processor(**kwargs),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": 1}
 
     def get_num_image_tokens(self) -> int:
@@ -528,7 +528,7 @@ class GLM4VForCausalLM(
         )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|begin_of_image|><|endoftext|><|end_of_image|>"
 
@@ -556,7 +556,7 @@ class GLM4VForCausalLM(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> GLMVImagePixelInputs | None:
+    ) -> Optional[GLMVImagePixelInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
 
         if pixel_values is not None:
@@ -634,8 +634,8 @@ class GLM4VForCausalLM(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
-        is_multimodal: torch.Tensor | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return SupportsMultiModal.embed_input_ids(
             self,
@@ -654,12 +654,12 @@ class GLM4VForCausalLM(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 

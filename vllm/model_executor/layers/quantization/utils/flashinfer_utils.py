@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -448,9 +448,9 @@ def prepare_fp8_moe_layer_for_fi(
     w13: torch.Tensor,
     w2: torch.Tensor,
     w13_scale: torch.Tensor,
-    w13_input_scale: torch.Tensor | None,
+    w13_input_scale: torch.Optional[Tensor],
     w2_scale: torch.Tensor,
-    w2_input_scale: torch.Tensor | None,
+    w2_input_scale: torch.Optional[Tensor],
     is_trtllm: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """

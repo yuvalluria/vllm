@@ -17,7 +17,7 @@ class CustomRoutingRouter(BaseRouter):
         top_k: int,
         global_num_experts: int,
         custom_routing_function: Callable,
-        eplb_state: EplbLayerState | None = None,
+        eplb_state: Optional[EplbLayerState] = None,
         renormalize: bool = True,
     ):
         super().__init__(
@@ -47,9 +47,9 @@ class CustomRoutingRouter(BaseRouter):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        indices_type: torch.dtype | None,
+        indices_type: torch.Optional[dtype],
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute routing using the custom routing function."""
         topk_weights, topk_ids = self.custom_routing_function(

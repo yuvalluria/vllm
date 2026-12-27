@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, fields
-from typing import Any, Generic, TypeVar, cast
+from typing import Optional, Union, Any, Generic, TypeVar, cast
 
 __all__ = [
     "JitWarmupRegistry",
@@ -329,7 +329,7 @@ class _DispatchExprEvaluator(ast.NodeVisitor):
         return self.visit(node.value)[self.visit(node.slice)]
 
 
-def get_ast_full_name(node: ast.AST) -> str | None:
+def get_ast_full_name(node: ast.AST) -> Optional[str]:
     if isinstance(node, ast.Name):
         return node.id
     if isinstance(node, ast.Attribute):
@@ -339,7 +339,7 @@ def get_ast_full_name(node: ast.AST) -> str | None:
     return None
 
 
-def get_function_source_node(fn: Callable[..., Any]) -> ast.FunctionDef | ast.Lambda:
+def get_function_source_node(fn: Callable[..., Any]) -> ast.Union[FunctionDef, ast].Lambda:
     source_fn = getattr(fn, "fn", fn)
     source = textwrap.dedent(inspect.getsource(source_fn))
     tree = ast.parse(source)
@@ -386,7 +386,7 @@ def _collect_input_names(
 
 def _collect_expression_body(
     fn: Callable[..., Any],
-    function_def: ast.FunctionDef | ast.Lambda,
+    function_def: ast.Union[FunctionDef, ast].Lambda,
 ) -> tuple[list[tuple[str, ast.AST]], ast.AST]:
     if isinstance(function_def, ast.Lambda):
         return [], function_def.body
@@ -585,7 +585,7 @@ class VllmJitKernel(Generic[CompileKeyT], ABC):
 
         def traced(
             *input_groups: _WarmupInputRows,
-            _when: WarmupPredicateFn | None = None,
+            _when: Optional[WarmupPredicateFn] = None,
             **kwargs: WarmupValues,
         ) -> list[CompileKeyT]:
             for group in input_groups:
@@ -613,7 +613,7 @@ class VllmJitKernel(Generic[CompileKeyT], ABC):
             )
             input_names = compile_key_dispatch_trace.input_names_for(available_names)
             if predicate_trace is not None:
-                input_names = input_names | predicate_trace.input_names
+                input_names = Union[input_names, predicate_trace].input_names
             expanded_input_groups = tuple(
                 _expand_warmup_input_rows(group.rows, input_names)
                 for group in input_groups
@@ -716,7 +716,7 @@ def _same_registration(
 class JitWarmupRegistry:
     """Collect and compile JIT kernels selected during runner setup."""
 
-    _active: ContextVar[JitWarmupRegistry | None] = ContextVar(
+    _active: ContextVar[Optional[JitWarmupRegistry]] = ContextVar(
         "active_jit_warmup_registry",
         default=None,
     )

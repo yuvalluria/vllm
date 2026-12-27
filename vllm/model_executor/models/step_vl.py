@@ -86,7 +86,7 @@ class PerceptionEncoderRope2D(nn.Module):
         cache = self._compute_2d_freqs()
         self.register_buffer("freqs_cache", cache, persistent=False)
 
-    def _compute_inv_freq(self, base: int | float, dim: int) -> torch.Tensor:
+    def _compute_inv_freq(self, base: Union[int, float], dim: int) -> torch.Tensor:
         freqs = 1.0 / (base ** (torch.arange(0, dim, 2)[: (dim // 2)].float() / dim))
         return freqs
 
@@ -150,7 +150,7 @@ class PerceptionEncoderMLP(nn.Module):
         input_dim: int,
         hidden_dim: int,
         act_layer: Callable[[torch.Tensor], torch.Tensor],
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -188,7 +188,7 @@ class PerceptionEncoderVisionAttention(nn.Module):
         max_grid_height: int,
         max_grid_width: int,
         use_cls_token: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -258,11 +258,11 @@ class PerceptionEncoderVisionBlock(nn.Module):
         max_grid_height: int,
         max_grid_width: int,
         mlp_ratio: float = 4.0,
-        ls_init_value: float | None = None,
+        ls_init_value: Optional[float] = None,
         act_layer: Callable = nn.GELU,
         norm_layer: Callable = nn.LayerNorm,
         use_cls_token: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -311,11 +311,11 @@ class PerceptionEncoderVisionTransformer(nn.Module):
         max_grid_height: int,
         max_grid_width: int,
         mlp_ratio: float = 4.0,
-        ls_init_value: float | None = None,
+        ls_init_value: Optional[float] = None,
         act_layer: Callable = nn.GELU,
         norm_layer: Callable = nn.LayerNorm,
         use_cls_token: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -352,7 +352,7 @@ class PerceptionEncoder(nn.Module):
         config,
         act_layer: Callable,
         norm_layer: Callable = _DEFAULT_NORM_LAYER,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -536,8 +536,8 @@ class StepVLForConditionalGeneration(Step3VLForConditionalGeneration):
         )
 
     def _get_vision_model_output(
-        self, input_tensor: torch.Tensor | None
-    ) -> torch.Tensor | None:
+        self, input_tensor: torch.Optional[Tensor]
+    ) -> torch.Optional[Tensor]:
         if input_tensor is None:
             return None
         if self.use_data_parallel:

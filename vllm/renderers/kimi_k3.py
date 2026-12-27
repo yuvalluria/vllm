@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any, cast
+from typing import Optional, Any, cast
 
 from vllm.config import VllmConfig
 from vllm.entrypoints.chat_utils import (
@@ -148,7 +148,7 @@ class KimiK3Renderer(BaseRenderer[HfTokenizer]):
     their special-token ids while user- and tool-supplied text stays ordinary.
     """
 
-    def __init__(self, config: VllmConfig, tokenizer: HfTokenizer | None) -> None:
+    def __init__(self, config: VllmConfig, tokenizer: Optional[HfTokenizer]) -> None:
         super().__init__(config, tokenizer)
 
         self._apply_chat_template_async = make_async(

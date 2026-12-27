@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, TYPE_CHECKING, ClassVar
 
 import torch
 from typing_extensions import Self
@@ -133,7 +133,7 @@ class SparseNCCLWeightTransferEngine(
         model: torch.nn.Module,
     ) -> None:
         super().__init__(config, vllm_config, device, model)
-        self.model_update_group: PyNcclCommunicator | None = None
+        self.model_update_group: Optional[PyNcclCommunicator] = None
 
     def init_transfer_engine(self, init_info: NCCLWeightTransferInitInfo) -> None:
         """Initialize the NCCL process group with the trainer."""
@@ -216,7 +216,7 @@ class SparseNCCLTrainerWeightTransferEngine(
         self,
         *,
         client: VLLMWeightSyncClient,
-        source: WeightSource | None = None,
+        source: Optional[WeightSource] = None,
         is_sender: bool = True,
     ) -> None:
         # Sparse is a delta backend: it takes per-round patches via
@@ -228,7 +228,7 @@ class SparseNCCLTrainerWeightTransferEngine(
                 "round's patches to send_weights(patches) instead."
             )
         super().__init__(client=client, source=source, is_sender=is_sender)
-        self.model_update_group: PyNcclCommunicator | None = None
+        self.model_update_group: Optional[PyNcclCommunicator] = None
 
     @classmethod
     def trainer_init(
@@ -236,7 +236,7 @@ class SparseNCCLTrainerWeightTransferEngine(
         init_info: SparseNCCLTrainerInitInfo,
         *,
         client: VLLMWeightSyncClient,
-        source: WeightSource | None = None,
+        source: Optional[WeightSource] = None,
     ) -> Self:
         engine = cls(client=client, source=source, is_sender=init_info.is_sender)
         if not engine.is_sender:

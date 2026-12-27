@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 import torch.nn.functional as F
@@ -53,7 +53,7 @@ def prepare_rotary_pos_emb_vision(
 
 def apply_rotary_pos_emb_vision(
     tensor: torch.Tensor,
-    rotary_pos_emb: torch.Tensor | VisionRotaryPositionEmbedding,
+    rotary_pos_emb: torch.Union[Tensor, VisionRotaryPositionEmbedding],
 ) -> torch.Tensor:
     orig_dtype = tensor.dtype
     tensor = tensor.float()
@@ -77,7 +77,7 @@ class VisionRotaryEmbedding(nn.Module):
         self,
         dim: int,
         theta: float = 10000.0,
-        cache_seq_len: int | None = None,
+        cache_seq_len: Optional[int] = None,
     ) -> None:
         super().__init__()
         inv_freq = 1.0 / (theta ** (torch.arange(0, dim, 2, dtype=torch.float32) / dim))
@@ -168,7 +168,7 @@ class _VisionAttentionBase(nn.Module):
     def _qkv_with_rope(
         self,
         hidden_states: torch.Tensor,
-        rotary_pos_emb: torch.Tensor | VisionRotaryPositionEmbedding | None,
+        rotary_pos_emb: torch.Union[Tensor, Optional][VisionRotaryPositionEmbedding],
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         seq_length = hidden_states.shape[0]
         q, k, v = (
@@ -195,7 +195,7 @@ class VisionAttention(_VisionAttentionBase):
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: int,
-        rotary_pos_emb: torch.Tensor | VisionRotaryPositionEmbedding | None = None,
+        rotary_pos_emb: torch.Union[Tensor, Optional][VisionRotaryPositionEmbedding] = None,
         seqlens: list[int] | None = None,
     ) -> torch.Tensor:
         seq_length = hidden_states.shape[0]
@@ -233,7 +233,7 @@ class VisionAttentionV2(_VisionAttentionBase):
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: int,
-        rotary_pos_emb: torch.Tensor | VisionRotaryPositionEmbedding | None = None,
+        rotary_pos_emb: torch.Union[Tensor, Optional][VisionRotaryPositionEmbedding] = None,
         seqlens: list[int] | None = None,
     ) -> torch.Tensor:
         seq_length = hidden_states.shape[0]
@@ -270,7 +270,7 @@ class VisionFlashAttention2(_VisionAttentionBase):
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: int,
-        rotary_pos_emb: torch.Tensor | VisionRotaryPositionEmbedding | None = None,
+        rotary_pos_emb: torch.Union[Tensor, Optional][VisionRotaryPositionEmbedding] = None,
         seqlens: list[int] | None = None,
     ) -> torch.Tensor:
         seq_length = hidden_states.shape[0]
@@ -295,7 +295,7 @@ class VisionFlashAttention3(_VisionAttentionBase):
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: int,
-        rotary_pos_emb: torch.Tensor | VisionRotaryPositionEmbedding | None = None,
+        rotary_pos_emb: torch.Union[Tensor, Optional][VisionRotaryPositionEmbedding] = None,
         seqlens: list[int] | None = None,
     ) -> torch.Tensor:
         seq_length = hidden_states.shape[0]
@@ -334,7 +334,7 @@ class VisionSdpaAttention(_VisionAttentionBase):
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: int,
-        rotary_pos_emb: torch.Tensor | VisionRotaryPositionEmbedding | None = None,
+        rotary_pos_emb: torch.Union[Tensor, Optional][VisionRotaryPositionEmbedding] = None,
         seqlens: list[int] | None = None,
     ) -> torch.Tensor:
         seq_length = hidden_states.shape[0]
@@ -408,9 +408,9 @@ def build_vision_attention(
     attn_implementation: str,
     config: Any,
     *,
-    dim: int | None = None,
-    num_heads: int | None = None,
-    bias: bool | None = None,
+    dim: Optional[int] = None,
+    num_heads: Optional[int] = None,
+    bias: Optional[bool] = None,
     eager_fallback: str = "eager",
 ) -> nn.Module:
     """Instantiate a vision attention module from ``attn_implementation`` and config."""
@@ -463,7 +463,7 @@ def apply_vision_attention_residual(
     hidden_states: torch.Tensor,
     cu_seqlens: torch.Tensor,
     max_seqlen: int,
-    rotary_pos_emb: torch.Tensor | VisionRotaryPositionEmbedding,
+    rotary_pos_emb: torch.Union[Tensor, VisionRotaryPositionEmbedding],
     *,
     seqlens: list[int] | None = None,
     uses_seqlens: bool = False,

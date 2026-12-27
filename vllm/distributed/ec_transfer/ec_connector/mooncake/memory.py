@@ -14,7 +14,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Generic, TypeVar
+from typing import Optional, Generic, TypeVar
 
 import torch
 
@@ -66,7 +66,7 @@ class ContiguousAllocator:
         self.alignment = alignment
         self._capacity = capacity
         self._free = [(0, capacity)]
-        self.tensor: torch.Tensor | None = None
+        self.tensor: torch.Optional[Tensor] = None
         self._disabled = False
 
     def prepare(self, device: torch.device, transfer: MooncakeTransfer) -> None:
@@ -139,7 +139,7 @@ class ResidentPool(Generic[_T]):
     def referenced(self) -> list[str]:
         return [key for key, entry in self._entries.items() if entry.pinned]
 
-    def get(self, key: str) -> _T | None:
+    def get(self, key: str) -> Optional[_T]:
         entry = self._entries.get(key)
         return entry.value if entry is not None else None
 
@@ -147,7 +147,7 @@ class ResidentPool(Generic[_T]):
         self,
         key: str,
         value: _T,
-    ) -> _T | None:
+    ) -> Optional[_T]:
         """Pin an entry and return a displaced value that has no owners."""
         previous = self._entries.get(key)
         entry = _ResidentEntry(value)
@@ -157,7 +157,7 @@ class ResidentPool(Generic[_T]):
             return previous.value
         return None
 
-    def pin(self, key: str) -> _T | None:
+    def pin(self, key: str) -> Optional[_T]:
         entry = self._entries.get(key)
         if entry is None:
             return None
@@ -173,7 +173,7 @@ class ResidentPool(Generic[_T]):
         self._evictable.pop(key, None)
         return ResidentLease(key, entry)
 
-    def release(self, lease: ResidentLease[_T]) -> _T | None:
+    def release(self, lease: ResidentLease[_T]) -> Optional[_T]:
         if not lease._active:
             return None
         lease._active = False
@@ -188,7 +188,7 @@ class ResidentPool(Generic[_T]):
             self._evictable[lease.key] = None
         return None
 
-    def consume(self, lease: ResidentLease[_T]) -> tuple[_T, _T | None]:
+    def consume(self, lease: ResidentLease[_T]) -> tuple[_T, Optional[_T]]:
         current = self._entries[lease.key]
         current.pinned = True
         self._evictable.pop(lease.key, None)
@@ -203,7 +203,7 @@ class ResidentPool(Generic[_T]):
         if entry.leases == 0:
             self._evictable[key] = None
 
-    def evict_lru(self, evict: Callable[[str, _T], bool]) -> str | None:
+    def evict_lru(self, evict: Callable[[str, _T], bool]) -> Optional[str]:
         for key in list(self._evictable):
             entry = self._entries[key]
             if not evict(key, entry.value):
@@ -236,14 +236,14 @@ class ProducerMemoryPool:
         self._local = threading.local()
 
     @property
-    def tensor(self) -> torch.Tensor | None:
+    def tensor(self) -> torch.Optional[Tensor]:
         return self._allocator.tensor
 
     def _free_regions(self, regions: list[tuple[int, int]]) -> None:
         for offset, size in regions:
             self._allocator.free(offset, size)
 
-    def stage(self, tensors: list[torch.Tensor]) -> StagedSources | None:
+    def stage(self, tensors: list[torch.Tensor]) -> Optional[StagedSources]:
         """Copy tensors into one registered slab, or return None for fallback."""
         if not tensors:
             return StagedSources([], [])
@@ -308,7 +308,7 @@ class ConsumerMemoryPool:
         self.lock = threading.RLock()
 
     @property
-    def tensor(self) -> torch.Tensor | None:
+    def tensor(self) -> torch.Optional[Tensor]:
         return self._allocator.tensor
 
     def prepare(
@@ -326,7 +326,7 @@ class ConsumerMemoryPool:
             self._free(allocation)
 
     def _defer_or_free(
-        self, allocation: MemoryAllocation, event: torch.Event | None
+        self, allocation: MemoryAllocation, event: torch.Optional[Event]
     ) -> None:
         if event is None or event.query():
             self._free(allocation)
@@ -372,7 +372,7 @@ class ConsumerMemoryPool:
 
     def try_allocate(
         self, nbytes: int, shape: tuple[int, ...], dtype: torch.dtype
-    ) -> MemoryAllocation | None:
+    ) -> Optional[MemoryAllocation]:
         with self.lock:
             allocator = self._allocator
             assert allocator.tensor is not None
@@ -384,7 +384,7 @@ class ConsumerMemoryPool:
 
     def reclaim_and_allocate(
         self, nbytes: int, shape: tuple[int, ...], dtype: torch.dtype
-    ) -> MemoryAllocation | None:
+    ) -> Optional[MemoryAllocation]:
         with self.lock:
             region = self._reclaim_locked(nbytes)
             if region is None:
@@ -407,7 +407,7 @@ class ConsumerMemoryPool:
 
     def take_resident(
         self, mm_hash: str, shape: tuple[int, ...], dtype_name: str
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         with self.lock:
             allocation = self._residents.get(mm_hash)
             if allocation is None:
@@ -422,7 +422,7 @@ class ConsumerMemoryPool:
             self._retire_events.pop(mm_hash, None)
             return tensor
 
-    def _record_release_event(self) -> torch.Event | None:
+    def _record_release_event(self) -> torch.Optional[Event]:
         pool = self.tensor
         if pool is None or pool.device.type != "cuda":
             return None

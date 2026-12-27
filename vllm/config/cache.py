@@ -4,7 +4,7 @@
 from collections.abc import Callable
 from dataclasses import field
 from functools import cache
-from typing import Any, ClassVar, Literal
+from typing import Optional, Any, ClassVar, Literal
 
 from pydantic import Field, field_validator, model_validator
 
@@ -58,7 +58,7 @@ CacheDType = Literal[
 ]
 
 
-def _get_prefix_cache_retention_interval() -> int | None:
+def _get_prefix_cache_retention_interval() -> Optional[int]:
     env_value = get_from_deprecated_env_if_set(
         "VLLM_PREFIX_CACHE_RETENTION_INTERVAL",
         "v0.29",
@@ -86,7 +86,7 @@ class CacheConfig:
     """Whether block_size was explicitly provided. Derived automatically."""
     user_specified_mamba_block_size: bool = field(default=False, init=False)
     """Whether mamba_block_size was explicitly provided. Derived automatically."""
-    kv_cache_layout: str | None = field(default=None, init=False)
+    kv_cache_layout: Optional[str] = field(default=None, init=False)
     """Resolved physical KV cache layout name (a ``KVCacheLayout`` member).
 
     ``None`` means the layout has not been resolved yet. The engine core
@@ -97,7 +97,7 @@ class CacheConfig:
     set the value is final and read with ``get_resolved_kv_cache_layout``,
     which raises on ``None``. Tests and standalone tools may pre-set a value,
     which resolution then honors as-is."""
-    prefix_match_unit: int | None = Field(default=None, gt=0)
+    prefix_match_unit: Optional[int] = Field(default=None, gt=0)
     """The finest token boundary (in tokens) a prefix-cache hit can land on.
 
     Prefix-cache keys are computed every `prefix_match_unit` tokens. It can
@@ -130,10 +130,10 @@ class CacheConfig:
     is_attention_free: bool = False
     """Whether the model is attention-free. This is primarily set in
     `ModelConfig` and that value should be manually duplicated here."""
-    num_gpu_blocks_override: int | None = None
+    num_gpu_blocks_override: Optional[int] = None
     """Number of GPU blocks to use. This overrides the profiled `num_gpu_blocks`
     if specified. Does nothing if `None`. Used for testing preemption."""
-    sliding_window: int | None = None
+    sliding_window: Optional[int] = None
     """Sliding window size for the KV cache. This is primarily set in
     `ModelConfig` and that value should be manually duplicated here."""
     enable_prefix_caching: bool = True
@@ -154,7 +154,7 @@ class CacheConfig:
       security risk tolerance against the performance benefits before turning this on.
     - "xxhash_cbor" combines canonical CBOR serialization with xxHash for
       reproducible hashing. Requires the optional ``xxhash`` package."""
-    prefix_cache_retention_interval: int | None = Field(
+    prefix_cache_retention_interval: Optional[int] = Field(
         default_factory=_get_prefix_cache_retention_interval, ge=0
     )
     """Token interval between retained sliding-window and Mamba prefix-cache
@@ -166,15 +166,15 @@ class CacheConfig:
     kv_cache_dtype_skip_layers: list[str] = field(default_factory=list)
     """Layer patterns to skip KV cache quantization. Accepts layer indices
     (e.g., '0', '2', '4') or attention type names (e.g., 'sliding_window')."""
-    mamba_page_size_padded: int | None = None
+    mamba_page_size_padded: Optional[int] = None
     """ Optional override for mamba page size; used by hybrid mamba/attention
     models to ensure exact alignment with attention page size."""
-    skip_page_size_padded: int | None = None
+    skip_page_size_padded: Optional[int] = None
     """Optional override for the page size of layers skipped from KV cache
     quantization (``--kv-cache-dtype-skip-layers``); set during block-size
     alignment so unquantized skip layers pad up to the quantized primary's
     page."""
-    mamba_block_size: int | None = Field(default=None, gt=0)
+    mamba_block_size: Optional[int] = Field(default=None, gt=0)
     """Size of a contiguous cache block in number of tokens for mamba cache.
     Can be set only when prefix caching is enabled.
     Value must be a multiple of 8 to align with causal_conv1d kernel."""
@@ -216,17 +216,17 @@ class CacheConfig:
     """Whether Kimi-K3 KDA uses RecoverSSM speculative decode."""
 
     # Will be set after profiling.
-    num_gpu_blocks: int | None = field(default=None, init=False)
+    num_gpu_blocks: Optional[int] = field(default=None, init=False)
     """The number of blocks to allocate for GPU memory."""
-    num_cpu_blocks: int | None = field(default=None, init=False)
+    num_cpu_blocks: Optional[int] = field(default=None, init=False)
     """The number of blocks to allocate for CPU memory."""
 
     # Set after KV cache initialization.
-    kv_cache_size_tokens: int | None = field(default=None, init=False)
+    kv_cache_size_tokens: Optional[int] = field(default=None, init=False)
     """Per-DP-engine KV cache capacity in tokens (group-aware). Uses
     group-aware capacity since num_gpu_blocks * block_size can be wrong
     for hybrid models where requests occupy multiple KV cache groups."""
-    kv_cache_max_concurrency: float | None = field(default=None, init=False)
+    kv_cache_max_concurrency: Optional[float] = field(default=None, init=False)
     """Per-DP-engine maximum concurrency at max_model_len tokens."""
 
     kv_sharing_fast_prefill: bool = False
@@ -237,7 +237,7 @@ class CacheConfig:
     NOTE: KV cache sharing is not supported for MRv2 (v2 model runner).
     """
 
-    kv_cache_memory_bytes: int | None = None
+    kv_cache_memory_bytes: Optional[int] = None
     """Size of KV Cache per GPU in bytes. By default, this is set to None
     and vllm can automatically infer the kv cache size based on
     gpu_memory_utilization. However, users may want to manually specify
@@ -246,7 +246,7 @@ class CacheConfig:
     gpu_memory_utilization. Note that kv_cache_memory_bytes
     (when not-None) ignores gpu_memory_utilization"""
 
-    kv_offloading_size: float | None = None
+    kv_offloading_size: Optional[float] = None
     """Size of the KV cache offloading buffer in GiB. When TP > 1, this is
     the total buffer size summed across all TP ranks. By default, this is set
     to None, which means no KV offloading is enabled. When set, vLLM will

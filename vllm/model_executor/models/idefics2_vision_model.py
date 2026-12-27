@@ -78,7 +78,7 @@ class Idefics2VisionEmbeddings(nn.Module):
     def get_position_ids(
         self,
         patch_attention_mask: torch.BoolTensor,
-        tgt_sizes: torch.IntTensor | None = None,
+        tgt_sizes: torch.Optional[IntTensor] = None,
     ) -> torch.Tensor:
         batch_size = patch_attention_mask.shape[0]
         device = patch_attention_mask.device
@@ -140,8 +140,8 @@ class Idefics2VisionEmbeddings(nn.Module):
         self,
         pixel_values: torch.FloatTensor,
         patch_attention_mask: torch.BoolTensor,
-        tgt_sizes: torch.IntTensor | None = None,
-        position_ids: torch.Tensor | None = None,
+        tgt_sizes: torch.Optional[IntTensor] = None,
+        position_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         target_dtype = self.patch_embedding.weight.dtype
         patch_embeds = self.patch_embedding(pixel_values.to(target_dtype))
@@ -158,7 +158,7 @@ class Idefics2VisionAttention(nn.Module):
     def __init__(
         self,
         config: Idefics2VisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -206,7 +206,7 @@ class Idefics2VisionAttention(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        attention_mask: torch.Tensor | None = None,
+        attention_mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         qkv, _ = self.qkv_proj(
             hidden_states
@@ -249,7 +249,7 @@ class Idefics2VisionMLP(nn.Module):
     def __init__(
         self,
         config: Idefics2VisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -285,7 +285,7 @@ class Idefics2EncoderLayer(nn.Module):
     def __init__(
         self,
         config: Idefics2Config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -306,7 +306,7 @@ class Idefics2EncoderLayer(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        attention_mask: torch.Tensor | None = None,
+        attention_mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """
         Args:
@@ -338,9 +338,9 @@ class Idefics2Encoder(nn.Module):
     def __init__(
         self,
         config: Idefics2Config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
-        num_hidden_layers_override: int | None = None,
+        num_hidden_layers_override: Optional[int] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -366,7 +366,7 @@ class Idefics2Encoder(nn.Module):
     def forward(
         self,
         inputs_embeds: torch.Tensor,
-        attention_mask: torch.Tensor | None = None,
+        attention_mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         r"""
         Args:
@@ -396,9 +396,9 @@ class Idefics2VisionTransformer(nn.Module):
     def __init__(
         self,
         config: Idefics2VisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
-        num_hidden_layers_override: int | None = None,
+        num_hidden_layers_override: Optional[int] = None,
         require_post_norm: bool = True,
         apply_encoder_attention_mask: bool = False,
         prefix: str = "",
@@ -434,10 +434,10 @@ class Idefics2VisionTransformer(nn.Module):
             else nn.Identity()
         )
         # head is a pooling header absent from this model.
-        orig_to_new_prefix: dict[str, str | None] = {"head.": None}
+        orig_to_new_prefix: dict[str, Optional[str]] = {"head.": None}
         if not require_post_norm:
             orig_to_new_prefix["post_layernorm."] = None
-        self.hf_to_vllm_mapper = self.hf_to_vllm_mapper | WeightsMapper(
+        self.hf_to_vllm_mapper = self.Union[hf_to_vllm_mapper, WeightsMapper](
             orig_to_new_prefix=orig_to_new_prefix
         )
 
@@ -447,9 +447,9 @@ class Idefics2VisionTransformer(nn.Module):
     def forward(
         self,
         pixel_values,
-        patch_attention_mask: torch.BoolTensor | None = None,
-        tgt_sizes: torch.IntTensor | None = None,
-        position_ids: torch.Tensor | None = None,
+        patch_attention_mask: torch.Optional[BoolTensor] = None,
+        tgt_sizes: torch.Optional[IntTensor] = None,
+        position_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         batch_size = pixel_values.size(0)
 

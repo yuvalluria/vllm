@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """DeepSeek V4 FlashInfer sparse MLA backend."""
 
-from typing import TYPE_CHECKING, ClassVar, cast
+from typing import Optional, Union, TYPE_CHECKING, ClassVar, cast
 
 import torch
 
@@ -109,7 +109,7 @@ class DeepseekV4FlashInferMLASparseBackend(DeepseekV4SparseMLABackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [128]
 
     @staticmethod
@@ -137,14 +137,14 @@ class DeepseekV4FlashInferMLASparseBackend(DeepseekV4SparseMLABackend):
         cls,
         head_size: int,
         dtype: torch.dtype,
-        kv_cache_dtype: CacheDType | None,
-        block_size: int | None,
+        kv_cache_dtype: Optional[CacheDType],
+        block_size: Optional[int],
         use_mla: bool,
         has_sink: bool,
         use_sparse: bool,
         use_mm_prefix: bool,
         device_capability: DeviceCapability,
-    ) -> str | None:
+    ) -> Optional[str]:
         if device_capability.major == 10:
             if kv_cache_dtype == "fp8_ds_mla":
                 return (
@@ -285,13 +285,13 @@ class DeepseekV4FlashInferMLAAttention(DeepseekV4Attention):
         # Compressed-cache metadata lives on the kv-source layer's prefix;
         # consumers share that cache and its block table.
         flashmla_metadata = cast(
-            DeepseekV4FlashMLAMetadata | None,
+            Optional[DeepseekV4FlashMLAMetadata],
             attn_metadata.get(self.compressed_cache_prefix)
             if self.compressed_cache_prefix is not None
             else None,
         )
         swa_metadata = cast(
-            "DeepseekSparseSWAMetadata | None",
+            "Optional[DeepseekSparseSWAMetadata]",
             attn_metadata.get(self.swa_cache_layer.prefix),
         )
         assert swa_metadata is not None
@@ -314,10 +314,10 @@ class DeepseekV4FlashInferMLAAttention(DeepseekV4Attention):
 
     def _build_sparse_index_metadata(
         self,
-        kv_cache: torch.Tensor | None,
+        kv_cache: torch.Optional[Tensor],
         swa_k_cache: torch.Tensor,
         swa_metadata: "DeepseekSparseSWAMetadata",
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_only: bool,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Build the combined sparse-index tensors for the mixed batch.
@@ -433,10 +433,10 @@ class DeepseekV4FlashInferMLAAttention(DeepseekV4Attention):
     def _forward(
         self,
         q: torch.Tensor,
-        kv_cache: torch.Tensor | None,
+        kv_cache: torch.Optional[Tensor],
         swa_k_cache: torch.Tensor,
         swa_metadata: "DeepseekSparseSWAMetadata",
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_only: bool,
         output: torch.Tensor,
     ) -> None:
@@ -467,8 +467,8 @@ class DeepseekV4FlashInferMLAAttention(DeepseekV4Attention):
         # restrict to the real tokens (the launcher validates sparse indices).
         query = q[:num_tokens]
         output = output[:num_tokens]
-        bmm1_scale: float | torch.Tensor = self.scale
-        bmm2_scale: float | torch.Tensor = 1.0
+        bmm1_scale: Union[float, torch].Tensor = self.scale
+        bmm2_scale: Union[float, torch].Tensor = 1.0
         if self.kv_cache_torch_dtype == torch.float8_e4m3fn:
             assert query.dtype == torch.float8_e4m3fn
             bmm1_scale = self._flashinfer_fp8_bmm1_scale
@@ -627,9 +627,9 @@ class DeepseekV4FlashInferSM120Attention(DeepseekV4Attention):
         self,
         q: torch.Tensor,
         output: torch.Tensor,
-        flashmla_metadata: DeepseekV4FlashMLAMetadata | None,
+        flashmla_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_metadata: "DeepseekSparseSWAMetadata",
-        self_kv_cache: torch.Tensor | None,
+        self_kv_cache: torch.Optional[Tensor],
         swa_kv_cache: torch.Tensor,
         swa_only: bool,
     ) -> None:
@@ -687,13 +687,13 @@ class DeepseekV4FlashInferSM120Attention(DeepseekV4Attention):
         # Compressed-cache metadata lives on the kv-source layer's prefix;
         # consumers share that cache and its block table.
         flashmla_metadata = cast(
-            DeepseekV4FlashMLAMetadata | None,
+            Optional[DeepseekV4FlashMLAMetadata],
             attn_metadata.get(self.compressed_cache_prefix)
             if self.compressed_cache_prefix is not None
             else None,
         )
         swa_metadata = cast(
-            "DeepseekSparseSWAMetadata | None",
+            "Optional[DeepseekSparseSWAMetadata]",
             attn_metadata.get(self.swa_cache_layer.prefix),
         )
         assert swa_metadata is not None
@@ -730,9 +730,9 @@ class DeepseekV4FlashInferSM120Attention(DeepseekV4Attention):
     def _forward_decode(
         self,
         q: torch.Tensor,
-        kv_cache: torch.Tensor | None,
+        kv_cache: torch.Optional[Tensor],
         swa_metadata: "DeepseekSparseSWAMetadata",
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_only: bool,
         output: torch.Tensor,
     ) -> None:
@@ -795,10 +795,10 @@ class DeepseekV4FlashInferSM120Attention(DeepseekV4Attention):
     def _forward_prefill(
         self,
         q: torch.Tensor,
-        compressed_k_cache: torch.Tensor | None,
+        compressed_k_cache: torch.Optional[Tensor],
         swa_k_cache: torch.Tensor,
         output: torch.Tensor,
-        attn_metadata: DeepseekV4FlashMLAMetadata | None,
+        attn_metadata: Optional[DeepseekV4FlashMLAMetadata],
         swa_metadata: "DeepseekSparseSWAMetadata",
     ) -> None:
         swa_only = self.compress_ratio == 0
@@ -812,8 +812,8 @@ class DeepseekV4FlashInferSM120Attention(DeepseekV4Attention):
         assert query_start_loc_cpu is not None
         prefill_token_base = query_start_loc_cpu[num_decodes]
 
-        extra_sparse_indices: torch.Tensor | None = None
-        extra_sparse_lengths: torch.Tensor | None = None
+        extra_sparse_indices: torch.Optional[Tensor] = None
+        extra_sparse_lengths: torch.Optional[Tensor] = None
         if not swa_only:
             if self.topk_indices_buffer is None:
                 raise RuntimeError(

@@ -204,7 +204,7 @@ class EngramLayout:
         self.offsets = torch.tensor(np.array(offsets))  # [n_layers, n_hash_cols]
 
     @classmethod
-    def from_config(cls, config) -> "EngramLayout | None":
+    def from_config(cls, config) -> "Optional[EngramLayout]":
         if not getattr(config, "engram_layer_ids", None):
             return None
         return cls(config)
@@ -400,7 +400,7 @@ class NgramHashState(nn.Module):
         self.block_size: int = swa_cache_module.block_size
         self.lookback_depth: int = layout.max_ngram_size - 1
         self.use_slot_cache: bool = not vllm_config.use_v2_model_runner
-        self._cache: torch.Tensor | None = None
+        self._cache: torch.Optional[Tensor] = None
         self._kv_cache_ref: weakref.ReferenceType[torch.Tensor] | None = None
 
         model_config = vllm_config.model_config
@@ -470,8 +470,8 @@ class NgramHashState(nn.Module):
         dead_mask: torch.Tensor,
         lookback_token_ids: torch.Tensor,
         lookback_dead_mask: torch.Tensor,
-        slot_mapping: torch.Tensor | None,
-        block_table: torch.Tensor | None,
+        slot_mapping: torch.Optional[Tensor],
+        block_table: torch.Optional[Tensor],
     ) -> torch.Tensor:
         """Compute [tokens, layers, hash columns] int32 n-gram hashes.
 
@@ -889,7 +889,7 @@ class Engram(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         layout: EngramLayout,
         layer_hash_index: int,
         use_sequence_parallel: bool,
@@ -973,7 +973,7 @@ class Engram(nn.Module):
         self,
         hidden_states: torch.Tensor,
         hash_ids: torch.Tensor,
-        token_mask: torch.Tensor | None = None,
+        token_mask: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """hidden_states: [T, hc_mult, dim]; hash_ids: [T, n_hash_cols] (all
         tokens, pre sequence-parallel shard); token_mask: [T], False shuts

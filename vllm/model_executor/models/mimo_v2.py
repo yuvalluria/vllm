@@ -78,7 +78,7 @@ class MiMoV2MLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         prefix: str = "",
     ) -> None:
@@ -218,16 +218,16 @@ class MiMoV2Attention(nn.Module):
         num_heads: int,
         num_kv_heads: int,
         head_dim: int,
-        v_head_dim: int | None = None,
-        v_scale: float | None = None,
+        v_head_dim: Optional[int] = None,
+        v_scale: Optional[float] = None,
         sliding_window_size: int = -1,
         attention_bias: bool = False,
         add_swa_attention_sink_bias: bool = False,
         layer_id: int = 0,
         rope_theta: float = 1000000,
         max_position_embeddings: int = 32768,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         partial_rotary_factor: float = 1.0,
         prefix: str = "",
     ) -> None:
@@ -296,7 +296,7 @@ class MiMoV2Attention(nn.Module):
         # Use DiffKV backend when V has a different head dim than K.
         # Auto-pick FA-DiffKV when FA3/4 is usable on this device, else fall
         # back to TRITON_ATTN_DIFFKV.  Users can force a choice via
-        # `--attention-backend <FLASH_ATTN_DIFFKV|TRITON_ATTN_DIFFKV>`.
+        # `--attention-backend <Union[FLASH_ATTN_DIFFKV, TRITON_ATTN_DIFFKV]>`.
         if self.v_head_dim != self.head_dim:
             requested = get_current_vllm_config().attention_config.backend
             if requested is not None and requested.name.endswith("_DIFFKV"):
@@ -431,7 +431,7 @@ class MiMoV2FlashDecoderLayer(nn.Module):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        residual: torch.Tensor | None,
+        residual: torch.Optional[Tensor],
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if residual is None:
             residual = hidden_states
@@ -474,9 +474,9 @@ def _shard_fp8_qkv_proj(
     """Shard the fp8 qkv_proj weights for ``tp_rank``.
 
     The checkpoint stores the fused QKV as ``num_kv_heads`` contiguous groups
-    (one per KV head; ``n`` below), each ordered ``[Q | K | V]``:
+    (one per KV head; ``n`` below), each ordered ``[Union[Q, K] | V]``:
 
-        [Q_1 | K_1 | V_1 | Q_2 | K_2 | V_2 | ... | Q_n | K_n | V_n]
+        [Union[Q_1, K_1] | Union[V_1, Q_2] | Union[K_2, V_2] | ... | Union[Q_n, K_n] | V_n]
 
     Per group, Q has ``(num_heads / num_kv_heads) * head_dim`` rows, K has
     ``head_dim`` rows, and V has ``v_head_dim`` rows.
@@ -484,9 +484,9 @@ def _shard_fp8_qkv_proj(
     Each TP rank owns ``g = num_kv_heads / tp_size`` of these groups, and the
     forward expects them de-interleaved into a single Q, K, and V block:
 
-        [Q_1 | Q_2 | ... | Q_g | K_1 | K_2 | ... | K_g | V_1 | V_2 | ... | V_g]
+        [Union[Q_1, Q_2] | ... | Union[Q_g, K_1] | K_2 | ... | Union[K_g, V_1] | V_2 | ... | V_g]
 
-    When ``g == 1`` the rank's slice is already ``[Q | K | V]``, so a plain
+    When ``g == 1`` the rank's slice is already ``[Union[Q, K] | V]``, so a plain
     chunk suffices. When ``g > 1`` we cannot reach the de-interleaved layout by
     re-permuting the fp8 block scales: each scale covers a 128-row block, and
     since K is 192 rows (1.5 blocks) a block straddles the K/V boundary, so no
@@ -587,11 +587,11 @@ class MiMoV2Model(nn.Module, EagleModelMixin):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -638,7 +638,7 @@ class MiMoV2Model(nn.Module, EagleModelMixin):
         )
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
-        stacked_params_mapping: list[tuple[str, str, str | int]] = [
+        stacked_params_mapping: list[tuple[str, str, Union[str, int]]] = [
             # (param_name, shard_name, shard_id)
             ("qkv_proj", "q_proj", "q"),
             ("qkv_proj", "k_proj", "k"),
@@ -870,11 +870,11 @@ class MiMoV2FlashForCausalLM(nn.Module, SupportsPP, MixtureOfExperts, SupportsEa
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
@@ -883,7 +883,7 @@ class MiMoV2FlashForCausalLM(nn.Module, SupportsPP, MixtureOfExperts, SupportsEa
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 

@@ -22,7 +22,7 @@ class MistralCommonImageProcessor(ImageProcessingMixin):
     def __call__(
         self,
         images: ImageInput,
-        return_tensors: str | TensorType | None = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs,
     ) -> BatchFeature:
         images_lst = [images] if not isinstance(images, list) else images

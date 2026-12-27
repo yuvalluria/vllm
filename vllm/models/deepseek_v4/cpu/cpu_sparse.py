@@ -7,7 +7,7 @@ ids and calls the fused ``flash_mla_with_kvcache_cpu`` kernel. ``_o_proj``
 stays eager -- not on the attention hot path.
 """
 
-from typing import Any, cast
+from typing import Optional, Union, Any, cast
 
 import torch
 import torch.nn as nn
@@ -44,10 +44,10 @@ def _deepseek_v4_cpu_prepare_and_attn(
     hidden_states: torch.Tensor,
     qr: torch.Tensor,
     kv: torch.Tensor,
-    qr_scale: torch.Tensor | None,
-    kv_score: torch.Tensor | None,
-    indexer_kv_score: torch.Tensor | None,
-    indexer_weights: torch.Tensor | None,
+    qr_scale: torch.Optional[Tensor],
+    kv_score: torch.Optional[Tensor],
+    indexer_kv_score: torch.Optional[Tensor],
+    indexer_weights: torch.Optional[Tensor],
     positions: torch.Tensor,
     o_padded: torch.Tensor,
     layer_name: LayerNameType,
@@ -84,10 +84,10 @@ def _deepseek_v4_cpu_prepare_and_attn_fake(
     hidden_states: torch.Tensor,
     qr: torch.Tensor,
     kv: torch.Tensor,
-    qr_scale: torch.Tensor | None,
-    kv_score: torch.Tensor | None,
-    indexer_kv_score: torch.Tensor | None,
-    indexer_weights: torch.Tensor | None,
+    qr_scale: torch.Optional[Tensor],
+    kv_score: torch.Optional[Tensor],
+    indexer_kv_score: torch.Optional[Tensor],
+    indexer_weights: torch.Optional[Tensor],
     positions: torch.Tensor,
     o_padded: torch.Tensor,
     layer_name: LayerNameType,
@@ -202,8 +202,8 @@ class DeepseekV4CPUIndexer(DeepseekV4Indexer):
         indexer_weights: torch.Tensor,
         positions: torch.Tensor,
         rotary_emb: nn.Module,
-        qr_scale: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None, torch.Tensor | None]:
+        qr_scale: torch.Optional[Tensor] = None,
+    ) -> tuple[torch.Optional[Tensor], torch.Optional[Tensor], torch.Optional[Tensor]]:
         """CPU override: no aux streams, so wq_b_and_q_quant and the
         compressor run straight-line instead of through
         ``maybe_execute_in_parallel``; the short-context check drops the
@@ -283,7 +283,7 @@ class DeepseekV4CPUAttention(DeepseekV4Attention):
             self.indexer.k_cache.__class__ = DeepseekV4CPUIndexerCache
             self.indexer.compressor.__class__ = DeepseekV4CPUCompressor
 
-        self._wo_a_packed: torch.Tensor | None = None
+        self._wo_a_packed: torch.Optional[Tensor] = None
         self._wrap_wo_a_process_weights_after_loading()
 
     def process_weights_after_loading(self, act_dtype: torch.dtype) -> None:
@@ -344,7 +344,7 @@ class DeepseekV4CPUAttention(DeepseekV4Attention):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        llama_4_scaling: torch.Tensor | None = None,
+        llama_4_scaling: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """CPU override: wraps attention-prep + MLA + output projection in the
         CPU-only opaque custom op (see ``_deepseek_v4_cpu_prepare_and_attn``).
@@ -358,15 +358,15 @@ class DeepseekV4CPUAttention(DeepseekV4Attention):
 
         qr_kv = self._fused_wqa_wkv_gemm(hidden_states)
 
-        kv_score: torch.Tensor | None = None
+        kv_score: torch.Optional[Tensor] = None
         if self.compressor is not None:
             # Must go through the module's own forward (not a raw matmul on
             # its weight): the packed-GEMM kernel frees the raw weight after
             # packing, same as wo_a's.
             kv_score = self.compressor.fused_wkv_wgate(hidden_states).to(torch.float32)
 
-        indexer_weights: torch.Tensor | None = None
-        indexer_kv_score: torch.Tensor | None = None
+        indexer_weights: torch.Optional[Tensor] = None
+        indexer_kv_score: torch.Optional[Tensor] = None
         if self.indexer is not None:
             indexer_weights, _ = self.indexer.weights_proj(hidden_states)
             indexer_kv_score = self.indexer.compressor.fused_wkv_wgate(
@@ -394,7 +394,7 @@ class DeepseekV4CPUAttention(DeepseekV4Attention):
         kv: torch.Tensor,
         positions: torch.Tensor,
         attn_metadata: (
-            dict[str, AttentionMetadata] | list[dict[str, AttentionMetadata]] | None
+            Union[dict[str, AttentionMetadata], list[dict[str, AttentionMetadata]]] | None
         ),
     ) -> torch.Tensor:
         """CPU override: only the fp8_ds_mla (uint8) SWA cache layout is
@@ -412,7 +412,7 @@ class DeepseekV4CPUAttention(DeepseekV4Attention):
             return q
 
         swa_metadata = cast(
-            "DeepseekSparseSWAMetadata | None",
+            "Optional[DeepseekSparseSWAMetadata]",
             attn_metadata.get(self.swa_cache_layer.prefix),
         )
         assert swa_metadata is not None
@@ -441,7 +441,7 @@ class DeepseekV4CPUAttention(DeepseekV4Attention):
 
     def _split_qkv_and_norm(
         self, qr_kv: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor], torch.Tensor]:
         """CPU override: two ``RMSNorm`` calls instead of the shared
         ``fused_q_kv_rmsnorm``, whose raw ``@triton.jit`` kernel fails to
         link under triton-cpu (``undefined symbol: __truncdfbf2``)."""
@@ -453,7 +453,7 @@ class DeepseekV4CPUAttention(DeepseekV4Attention):
         hidden_states: torch.Tensor,
         qr: torch.Tensor,
         kv: torch.Tensor,
-        qr_scale: torch.Tensor | None,
+        qr_scale: torch.Optional[Tensor],
         kv_score: torch.Tensor,
         indexer_kv_score: torch.Tensor,
         indexer_weights: torch.Tensor,
@@ -470,9 +470,9 @@ class DeepseekV4CPUAttention(DeepseekV4Attention):
         q = self._wq_b_proj(qr, qr_scale).view(-1, self.n_local_heads, self.head_dim)
         q = self._fused_qnorm_rope_kv_insert(q, kv, positions, attn_metadata)
 
-        index_q: torch.Tensor | None = None
-        index_q_scale: torch.Tensor | None = None
-        index_weights_out: torch.Tensor | None = None
+        index_q: torch.Optional[Tensor] = None
+        index_q_scale: torch.Optional[Tensor] = None
+        index_weights_out: torch.Optional[Tensor] = None
         if indexer is not None:
             assert compressor is not None
             index_q, index_q_scale, index_weights_out = indexer(
@@ -502,9 +502,9 @@ class DeepseekV4CPUAttention(DeepseekV4Attention):
     def _sparse_indexer_and_attn(
         self,
         hidden_states: torch.Tensor,
-        index_q: torch.Tensor | None,
-        index_q_scale: torch.Tensor | None,
-        index_weights: torch.Tensor | None,
+        index_q: torch.Optional[Tensor],
+        index_q_scale: torch.Optional[Tensor],
+        index_weights: torch.Optional[Tensor],
         q: torch.Tensor,
         kv: torch.Tensor,
         positions: torch.Tensor,
@@ -582,7 +582,7 @@ class DeepseekV4CPUAttention(DeepseekV4Attention):
 
         swa_only = self.compress_ratio <= 1
         flashmla_metadata = cast(
-            DeepseekV4FlashMLAMetadata | None, attn_metadata.get(self.prefix)
+            Optional[DeepseekV4FlashMLAMetadata], attn_metadata.get(self.prefix)
         )
 
         num_tokens = q.shape[0]

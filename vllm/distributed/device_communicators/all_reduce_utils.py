@@ -10,7 +10,7 @@ import sys
 import tempfile
 from collections.abc import Sequence
 from itertools import product
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 import torch.distributed as dist
@@ -172,7 +172,7 @@ def producer(
     producer_queue,
     consumer_queue,
     result_queue,
-    cuda_visible_devices: str | None = None,
+    cuda_visible_devices: Optional[str] = None,
 ):
     if cuda_visible_devices is not None:
         update_environment_variables({"CUDA_VISIBLE_DEVICES": cuda_visible_devices})
@@ -206,7 +206,7 @@ def consumer(
     producer_queue,
     consumer_queue,
     result_queue,
-    cuda_visible_devices: str | None = None,
+    cuda_visible_devices: Optional[str] = None,
 ):
     if cuda_visible_devices is not None:
         update_environment_variables({"CUDA_VISIBLE_DEVICES": cuda_visible_devices})
@@ -261,8 +261,7 @@ def can_actually_p2p(
     GPU src --> cuda context src --> tensor src --> process src
 
     We need to combine p2p and cuda IPC, so that:
-    GPU src --> cuda context src --> tensor src --> process src
-                                      |shared|
+    GPU src --> cuda context src --> tensor src --> process Union[src, shared]|
     GPU tgt --> cuda context tgt --> tensor tgt --> process tgt
     That is to say, process src creates a tensor in GPU src, passes IPC handle to
     process tgt, and process tgt accesses the tensor in GPU tgt. Any operation on the

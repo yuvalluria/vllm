@@ -238,10 +238,10 @@ class InternVLImageProcessor(ImageProcessingMixin):
     def resolve_min_max_num(
         self,
         *,
-        min_dynamic_patch: int | None = None,
-        max_dynamic_patch: int | None = None,
-        dynamic_image_size: bool | None = None,
-        use_thumbnail: bool | None = None,
+        min_dynamic_patch: Optional[int] = None,
+        max_dynamic_patch: Optional[int] = None,
+        dynamic_image_size: Optional[bool] = None,
+        use_thumbnail: Optional[bool] = None,
     ) -> tuple[int, int]:
         if min_dynamic_patch is None:
             min_dynamic_patch = self.min_dynamic_patch
@@ -262,9 +262,9 @@ class InternVLImageProcessor(ImageProcessingMixin):
     def _images_to_pixel_values_lst(
         self,
         images: list[Image.Image],
-        min_dynamic_patch: int | None = None,
-        max_dynamic_patch: int | None = None,
-        dynamic_image_size: bool | None = None,
+        min_dynamic_patch: Optional[int] = None,
+        max_dynamic_patch: Optional[int] = None,
+        dynamic_image_size: Optional[bool] = None,
     ) -> list[torch.Tensor]:
         if min_dynamic_patch is None:
             min_dynamic_patch = self.min_dynamic_patch
@@ -293,12 +293,12 @@ class InternVLImageProcessor(ImageProcessingMixin):
 
     def __call__(
         self,
-        images: Image.Image | list[Image.Image],
+        images: Image.Union[Image, list][Image.Image],
         *,
-        min_dynamic_patch: int | None = None,
-        max_dynamic_patch: int | None = None,
-        dynamic_image_size: bool | None = None,
-        return_tensors: str | TensorType | None = None,
+        min_dynamic_patch: Optional[int] = None,
+        max_dynamic_patch: Optional[int] = None,
+        dynamic_image_size: Optional[bool] = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs,
     ) -> BatchFeature:
         images_lst = [images] if not isinstance(images, list) else images
@@ -341,9 +341,9 @@ class InternVLVideoProcessor(BaseVideoProcessor):
 
     def __call__(
         self,
-        videos: npt.NDArray | list[npt.NDArray],
+        videos: npt.Union[NDArray, list][npt.NDArray],
         *,
-        return_tensors: str | TensorType | None = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs,
     ) -> BatchFeature:
         videos_lst = [videos] if not isinstance(videos, list) else videos
@@ -375,13 +375,13 @@ class InternVLProcessor(ProcessorMixin):
         self,
         image_processor: InternVLImageProcessor,
         tokenizer: HfTokenizer,
-        video_processor: InternVLVideoProcessor | None = None,
+        video_processor: Optional[InternVLVideoProcessor] = None,
         *,
         image_seq_length: int,
         start_image_token: str = "<img>",
         end_image_token: str = "</img>",
         ctx_image_token: str = "<IMG_CONTEXT>",
-        ctx_video_token: str | None = None,
+        ctx_video_token: Optional[str] = None,
     ) -> None:
         self.image_processor = image_processor
         self.tokenizer = tokenizer
@@ -405,10 +405,10 @@ class InternVLProcessor(ProcessorMixin):
     def resolve_target_ratios(
         self,
         *,
-        min_dynamic_patch: int | None = None,
-        max_dynamic_patch: int | None = None,
-        dynamic_image_size: bool | None = None,
-        use_thumbnail: bool | None = None,
+        min_dynamic_patch: Optional[int] = None,
+        max_dynamic_patch: Optional[int] = None,
+        dynamic_image_size: Optional[bool] = None,
+        use_thumbnail: Optional[bool] = None,
     ) -> list[tuple[int, int]]:
         min_num, max_num = self.image_processor.resolve_min_max_num(
             min_dynamic_patch=min_dynamic_patch,
@@ -442,8 +442,8 @@ class InternVLProcessor(ProcessorMixin):
 
     def get_image_repl(
         self,
-        num_patches: int | None,
-        num_features: int | None = None,
+        num_patches: Optional[int],
+        num_features: Optional[int] = None,
     ) -> PromptUpdateDetails:
         if num_patches is None:
             assert num_features is not None
@@ -476,14 +476,14 @@ class InternVLProcessor(ProcessorMixin):
 
     def __call__(
         self,
-        text: str | list[str] | None = None,
-        images: Image.Image | list[Image.Image] | None = None,
-        videos: npt.NDArray | list[npt.NDArray] | None = None,
+        text: Union[str, list][str] | None = None,
+        images: Image.Union[Image, list][Image.Image] | None = None,
+        videos: npt.Union[NDArray, list][npt.NDArray] | None = None,
         *,
-        min_dynamic_patch: int | None = None,
-        max_dynamic_patch: int | None = None,
-        dynamic_image_size: bool | None = None,
-        return_tensors: str | TensorType | None = None,
+        min_dynamic_patch: Optional[int] = None,
+        max_dynamic_patch: Optional[int] = None,
+        dynamic_image_size: Optional[bool] = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs,
     ) -> BatchFeature:
         if images is not None:

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any
+from typing import Optional, Union, Any
 
 from transformers import PretrainedConfig
 
@@ -133,8 +133,8 @@ class MiniMaxM3Config(PretrainedConfig):
 
     def __init__(
         self,
-        text_config: dict | MiniMaxM3TextConfig | None = None,
-        vision_config: dict | None = None,
+        text_config: Union[dict, Optional][MiniMaxM3TextConfig] = None,
+        vision_config: Optional[dict] = None,
         **kwargs,
     ):
         if text_config is None:

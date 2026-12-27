@@ -19,7 +19,7 @@
 import math
 from collections.abc import Hashable, Iterable, Mapping
 from itertools import tee
-from typing import Annotated, Any, Literal
+from typing import Optional, Union, Annotated, Any, Literal
 
 import torch
 from torch import nn
@@ -129,7 +129,7 @@ class Llama4VisionMLP(nn.Module):
         output_size: int,
         bias: bool,
         output_activation: bool,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -166,7 +166,7 @@ class Llama4MultiModalProjector(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -213,7 +213,7 @@ class Llama4VisionPixelShuffleMLP(nn.Module):
     def __init__(
         self,
         config,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -241,7 +241,7 @@ class Llama4VisionAttention(nn.Module):
     def __init__(
         self,
         config: Llama4VisionConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str = "",
     ):
         super().__init__()
@@ -342,7 +342,7 @@ class Llama4VisionEncoderLayer(nn.Module):
     def __init__(
         self,
         config: Llama4VisionConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str = "",
     ):
         super().__init__()
@@ -392,7 +392,7 @@ class Llama4VisionEncoder(nn.Module):
     def __init__(
         self,
         config: Llama4VisionConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str = "",
     ):
         super().__init__()
@@ -433,7 +433,7 @@ class Llama4UnfoldConvolution(nn.Module):
     def __init__(
         self,
         config: Llama4VisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -468,7 +468,7 @@ class Llama4VisionModel(nn.Module):
     def __init__(
         self,
         config: Llama4VisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -560,7 +560,7 @@ class Mllama4ProcessingInfo(BaseProcessingInfo):
             Llama4Processor, use_fast=kwargs.pop("use_fast", True), **kwargs
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         # Although vLLM can support more images from an infra capability
         # perspective, we do not recommend using >10 images in practice.
         return {"image": None}
@@ -751,7 +751,7 @@ class Llama4ForConditionalGeneration(
     supports_tower_connector_lora = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|image|>"
 
@@ -985,7 +985,7 @@ class Llama4ForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> Llama4ImagePatchInputs | None:
+    ) -> Optional[Llama4ImagePatchInputs]:
         # total_num_chunks, channel, image_size, image_size
         pixel_values = kwargs.pop("pixel_values", None)
         if pixel_values is None:
@@ -1027,12 +1027,12 @@ class Llama4ForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -1043,7 +1043,7 @@ class Llama4ForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def separate_weights(

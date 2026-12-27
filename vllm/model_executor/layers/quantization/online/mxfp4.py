@@ -3,7 +3,7 @@
 
 """Online MXFP4 (microscaling FP4, block-32) quantization methods."""
 
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 from torch.nn import Module
@@ -133,7 +133,7 @@ class Mxfp4OnlineLinearMethod(OnlineLinearBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.kernel.apply_weights(layer, x, bias)
 
@@ -207,8 +207,8 @@ class Mxfp4OnlineMoEMethod(OnlineMoEMethodBase):
         w2: torch.Tensor,
         w13_scale: torch.Tensor,
         w2_scale: torch.Tensor,
-        w13_bias: torch.Tensor | None,
-        w2_bias: torch.Tensor | None,
+        w13_bias: torch.Optional[Tensor],
+        w2_bias: torch.Optional[Tensor],
     ) -> None:
         w13, w2, w13_scale, w2_scale, w13_bias, w2_bias = (
             convert_weight_to_mxfp4_moe_kernel_format(
@@ -260,7 +260,7 @@ class Mxfp4OnlineMoEMethod(OnlineMoEMethodBase):
 
     def get_fused_moe_quant_config(
         self, layer: torch.nn.Module
-    ) -> "FusedMoEQuantConfig | None":
+    ) -> "Optional[FusedMoEQuantConfig]":
         # NOTE: unlike `QuarkOCP_MX_MoEMethod.get_fused_moe_quant_config`, this
         # does not branch on `self.mxfp4_backend in TRITON_BACKENDS or
         # AITER_MXFP4_FP8` to read `self.w13_precision_config`/

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import NamedTuple
+from typing import Optional, NamedTuple
 
 import torch
 
@@ -262,7 +262,7 @@ _TUNED_MATMUL_CONFIGS_FOR_DEVICE: dict[tuple[int, int], _MatmulShapeConfig] | No
 _TUNED_MATMUL_CONFIGS_RESOLVED = False
 
 
-def _get_tuned_matmul_arch_family(capability: DeviceCapability | None) -> str | None:
+def _get_tuned_matmul_arch_family(capability: Optional[DeviceCapability]) -> Optional[str]:
     if capability is None:
         return None
     if capability.major == 10:

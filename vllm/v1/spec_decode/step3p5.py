@@ -58,7 +58,7 @@ class Step3p5MTPProposer(EagleProposer):
     def _get_slot_mapping(
         self,
         num_tokens: int,
-        slot_mapping: torch.Tensor | None = None,
+        slot_mapping: torch.Optional[Tensor] = None,
     ) -> dict[str, torch.Tensor]:
         """Per-layer slot_mapping with one buffer per KV cache group."""
         per_layer: dict[str, torch.Tensor] = {}
@@ -261,7 +261,7 @@ class Step3p5MTPProposer(EagleProposer):
         hidden_states: torch.Tensor,
         sampling_metadata: SamplingMetadata,
         spec_step_idx: int,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if not self._enable_probabilistic_draft_probs or sampling_metadata.all_greedy:
             if self.use_local_argmax_reduction:
                 return self.model.get_top_tokens(hidden_states), None
@@ -280,13 +280,12 @@ class Step3p5MTPProposer(EagleProposer):
         target_positions: torch.Tensor,
         target_hidden_states: torch.Tensor,
         next_token_ids: torch.Tensor,
-        token_indices_to_sample: torch.Tensor | None,
+        token_indices_to_sample: torch.Optional[Tensor],
         common_attn_metadata: CommonAttentionMetadata,
         sampling_metadata: SamplingMetadata,
         mm_embed_inputs: tuple[list[torch.Tensor], torch.Tensor] | None = None,
-        num_rejected_tokens_gpu: torch.Tensor | None = None,
-        slot_mappings: dict[str, torch.Tensor]
-        | list[dict[str, torch.Tensor]]
+        num_rejected_tokens_gpu: torch.Optional[Tensor] = None,
+        slot_mappings: Union[dict[str, torch.Tensor], list[dict[str, torch.Tensor]]]
         | None = None,
     ) -> torch.Tensor:
         self.num_speculative_tokens = num_speculative_tokens

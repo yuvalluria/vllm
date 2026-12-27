@@ -13,7 +13,7 @@ RecoverSSM path implemented here instead of the Mamba2 ReplaySSM kernel.
 
 from dataclasses import dataclass, field
 from functools import cache
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 
@@ -258,8 +258,8 @@ class KDARecoverSSMAlignMetadata:
 class KDARecoverSSMCommitMetadata:
     state_indices: torch.Tensor
     query_start_loc: torch.Tensor
-    request_indices: torch.Tensor | None
-    align: KDARecoverSSMAlignMetadata | None
+    request_indices: torch.Optional[Tensor]
+    align: Optional[KDARecoverSSMAlignMetadata]
 
 
 @dataclass
@@ -270,19 +270,19 @@ class KDACheckpointMetadata:
 
 @dataclass
 class KimiK3KDAMetadata(GDNAttentionMetadata, RecoverSSMMetadata):
-    spec_token_start: int | None = None
-    non_spec_token_start: int | None = None
-    flashinfer_prefill_query_start_loc: torch.Tensor | None = None
-    flashinfer_prefill_seq_order: torch.Tensor | None = None
-    recoverssm_commit: KDARecoverSSMCommitMetadata | None = None
-    recoverssm_context: "KDARecoverSSMCommitContext | None" = field(
+    spec_token_start: Optional[int] = None
+    non_spec_token_start: Optional[int] = None
+    flashinfer_prefill_query_start_loc: torch.Optional[Tensor] = None
+    flashinfer_prefill_seq_order: torch.Optional[Tensor] = None
+    recoverssm_commit: Optional[KDARecoverSSMCommitMetadata] = None
+    recoverssm_context: "Optional[KDARecoverSSMCommitContext]" = field(
         default=None, repr=False, compare=False
     )
-    checkpoint: KDACheckpointMetadata | None = None
+    checkpoint: Optional[KDACheckpointMetadata] = None
 
     def commit_recoverssm_state(
         self, num_accepted_tokens: torch.Tensor
-    ) -> RecoverSSMPostprocessMetadata | None:
+    ) -> Optional[RecoverSSMPostprocessMetadata]:
         commit = self.recoverssm_commit
         if commit is None:
             return None
@@ -312,7 +312,7 @@ class KimiK3KDAMetadata(GDNAttentionMetadata, RecoverSSMMetadata):
 
 
 class KimiK3KDAMetadataBuilder(GDNAttentionMetadataBuilder):
-    mamba_aligned_state_indices: torch.Tensor | None = None
+    mamba_aligned_state_indices: torch.Optional[Tensor] = None
 
     def __init__(
         self,
@@ -329,8 +329,8 @@ class KimiK3KDAMetadataBuilder(GDNAttentionMetadataBuilder):
         )
         self.use_recoverssm = vllm_config.cache_config.use_kda_recoverssm
         self.spec_state_slots = 1 if self.use_recoverssm else self.num_spec + 1
-        self.recoverssm_num_accepted_tokens: torch.Tensor | None = None
-        self.recoverssm_context: KDARecoverSSMCommitContext | None = None
+        self.recoverssm_num_accepted_tokens: torch.Optional[Tensor] = None
+        self.recoverssm_context: Optional[KDARecoverSSMCommitContext] = None
         if self.use_recoverssm:
             max_num_reqs = vllm_config.scheduler_config.max_num_seqs
             self.spec_state_indices_tensor = torch.empty(
@@ -367,8 +367,8 @@ class KimiK3KDAMetadataBuilder(GDNAttentionMetadataBuilder):
         self,
         common_prefix_len: int,
         common_attn_metadata: CommonAttentionMetadata,
-        num_accepted_tokens: torch.Tensor | None = None,
-        num_decode_draft_tokens_cpu: torch.Tensor | None = None,
+        num_accepted_tokens: torch.Optional[Tensor] = None,
+        num_decode_draft_tokens_cpu: torch.Optional[Tensor] = None,
         fast_build: bool = False,
     ) -> KimiK3KDAMetadata:
         m = common_attn_metadata

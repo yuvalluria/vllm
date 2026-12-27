@@ -3,7 +3,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Optional, ClassVar
 
 import torch
 from typing_extensions import Self
@@ -23,8 +23,8 @@ from .ScaledMMLinearKernel import FP8ScaledMMLinearLayerConfig
 
 @dataclass
 class FP8BlockParams(FP8Params):
-    weight_scale_inv: torch.Tensor | None
-    weight_scale: torch.Tensor | None
+    weight_scale_inv: torch.Optional[Tensor]
+    weight_scale: torch.Optional[Tensor]
 
     WEIGHT_SCALE_INV: ClassVar[str] = "weight_scale_inv"
 
@@ -98,7 +98,7 @@ class Fp8BlockScaledMMLinearKernel(
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
         out_dtype = self.config.out_dtype
@@ -172,8 +172,8 @@ class Fp8BlockScaledDynamicMMLinearKernel(Fp8BlockScaledMMLinearKernel, ABC):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         is_base_supported, reason_1 = cls.base_type.is_supported(compute_capability)
         is_fallback_supported, reason_2 = cls.fallback_type.is_supported(
             compute_capability
@@ -193,7 +193,7 @@ class Fp8BlockScaledDynamicMMLinearKernel(Fp8BlockScaledMMLinearKernel, ABC):
     @classmethod
     def can_implement(
         cls, config: "FP8ScaledMMLinearLayerConfig"
-    ) -> tuple[bool, str | None]:
+    ) -> tuple[bool, Optional[str]]:
         can_implement_base, reason_1 = cls.base_type.can_implement(config)
         can_implement_fallback, reason_2 = cls.fallback_type.can_implement(config)
         if can_implement_base and can_implement_fallback:

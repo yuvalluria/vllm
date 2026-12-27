@@ -145,8 +145,8 @@ class KimiK3ToolParser(ToolParser):
             )
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         named = isinstance(
             request.tool_choice,
             (ChatCompletionNamedToolChoiceParam, ToolChoiceFunction),
@@ -206,7 +206,7 @@ class KimiK3ToolParser(ToolParser):
             for m in self._attr_re.finditer(s)
         }
 
-    def _decode_call(self, attrs: str, body: str) -> ToolCall | None:
+    def _decode_call(self, attrs: str, body: str) -> Optional[ToolCall]:
         """Decode one ``call`` block into a :class:`ToolCall`.
 
         ``attrs`` is the text between ``<|open|>call `` and ``<|sep|>`` (carries
@@ -241,7 +241,7 @@ class KimiK3ToolParser(ToolParser):
             ),
         )
 
-    def _strip_response_content(self, text: str) -> str | None:
+    def _strip_response_content(self, text: str) -> Optional[str]:
         """Strip XTML response/message markers from generated response text.
 
         In chat serving, ``<|open|>response<|sep|>`` is often part of the prompt
@@ -261,14 +261,14 @@ class KimiK3ToolParser(ToolParser):
         text = self._message_close_re.sub("", text)
         return text or None
 
-    def _content(self, model_output: str, before: str) -> str | None:
+    def _content(self, model_output: str, before: str) -> Optional[str]:
         # prefer the unwrapped response channel; else the text before the tools
         m = self._response_re.search(model_output)
         if m is not None:
             return m["c"] or None
         return self._strip_response_content(before)
 
-    def _extract_response_content(self, current_text: str) -> str | None:
+    def _extract_response_content(self, current_text: str) -> Optional[str]:
         # Streaming response text is computed from the accumulated text. This is
         # what keeps split markers from leaking:
         #   <|open|> / response / <|sep|>Hi     -> emit only "Hi" after open closes
@@ -360,7 +360,7 @@ class KimiK3ToolParser(ToolParser):
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
         request: ChatCompletionRequest,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         # Conservative streaming: stream unwrapped response-channel text, then
         # buffer tool calls and emit each call once its block closes.
         content = self._extract_response_content(current_text)

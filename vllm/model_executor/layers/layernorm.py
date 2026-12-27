@@ -47,9 +47,9 @@ class RMSNorm(CustomOp):
         self,
         hidden_size: int,
         eps: float = 1e-6,
-        var_hidden_size: int | None = None,
+        var_hidden_size: Optional[int] = None,
         has_weight: bool = True,
-        dtype: torch.dtype | None = None,
+        dtype: torch.Optional[dtype] = None,
     ) -> None:
         super().__init__()
 
@@ -74,8 +74,8 @@ class RMSNorm(CustomOp):
     def forward_native(
         self,
         x: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         """PyTorch-native implementation equivalent to forward()."""
         if residual is None:
             return ir.ops.rms_norm(
@@ -96,8 +96,8 @@ class RMSNorm(CustomOp):
     def forward_cuda(
         self,
         x: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         if envs.VLLM_BATCH_INVARIANT:
             assert self.variance_size_override is None, (
                 "Batch invariance is not supported for variance_size_override"
@@ -117,8 +117,8 @@ class RMSNorm(CustomOp):
     def forward_xpu(
         self,
         x: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         return self.forward_cuda(x, residual)
 
     def extra_repr(self) -> str:
@@ -151,8 +151,8 @@ class GemmaRMSNorm(CustomOp):
     def forward_native(
         self,
         x: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         """PyTorch-native implementation equivalent to forward()."""
         weight = self.weight.float() + 1.0
         if residual is None:
@@ -162,15 +162,15 @@ class GemmaRMSNorm(CustomOp):
     def forward_cuda(
         self,
         x: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         return self.forward_native(x, residual)
 
     def forward_xpu(
         self,
         x: torch.Tensor,
-        residual: torch.Tensor | None = None,
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        residual: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
         import vllm._xpu_ops  # noqa: F401 registers torch.ops.vllm.xpu_gemma_rms_norm
 
         # Fall back to the native path if the fused gemma kernels are not
@@ -211,10 +211,10 @@ class RMSNormGated(CustomOp):
         self,
         hidden_size: int,
         eps: float = 1e-5,
-        group_size: int | None = None,
+        group_size: Optional[int] = None,
         norm_before_gate: bool = False,
-        device: torch.device | None = None,
-        dtype: torch.dtype | None = None,
+        device: torch.Optional[device] = None,
+        dtype: torch.Optional[dtype] = None,
         activation: str = "swish",
     ):
         """Initialize RMSNormGated.
@@ -248,11 +248,11 @@ class RMSNormGated(CustomOp):
     @staticmethod
     def forward_static(
         x: torch.Tensor,
-        z: torch.Tensor | None,
+        z: torch.Optional[Tensor],
         weight: torch.Tensor,
         epsilon: float,
         orig_dtype: torch.dtype,
-        group_size: int | None = None,
+        group_size: Optional[int] = None,
         norm_before_gate: bool = True,
         activation: str = "swish",
     ) -> torch.Tensor:
@@ -296,7 +296,7 @@ class RMSNormGated(CustomOp):
         return out.to(orig_dtype)
 
     def forward_native(
-        self, x: torch.Tensor, z: torch.Tensor | None = None
+        self, x: torch.Tensor, z: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         """PyTorch-native implementation equivalent to forward()."""
         return self.forward_static(
@@ -311,7 +311,7 @@ class RMSNormGated(CustomOp):
         )
 
     def forward_cuda(
-        self, x: torch.Tensor, z: torch.Tensor | None = None
+        self, x: torch.Tensor, z: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         from vllm.third_party.flash_linear_attention.ops.layernorm_guard import (
             rmsnorm_fn,
@@ -329,7 +329,7 @@ class RMSNormGated(CustomOp):
         )
 
     def forward_xpu(
-        self, x: torch.Tensor, z: torch.Tensor | None = None
+        self, x: torch.Tensor, z: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         return self.forward_cuda(x, z)
 

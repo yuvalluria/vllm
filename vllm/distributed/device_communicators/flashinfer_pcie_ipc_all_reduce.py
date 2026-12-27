@@ -11,7 +11,7 @@ lives behind a separate wrapper and an opt-in environment variable.
 from collections.abc import Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import torch
 import torch.distributed as dist
@@ -45,7 +45,7 @@ class FlashInferPcieIpcAllReduce:
         self,
         group: ProcessGroup,
         tune_group: ProcessGroup,
-        device: int | str | torch.device,
+        device: Union[int, str] | torch.device,
     ) -> None:
         self.disabled = True
         self.group = group
@@ -53,9 +53,9 @@ class FlashInferPcieIpcAllReduce:
         self.device = torch.device(device)
         self.world_size = dist.get_world_size(group)
         self.rank = dist.get_rank(group)
-        self.workspace: Any | None = None
+        self.workspace: Optional[Any] = None
         self.hidden_dim = 0
-        self.dtype: torch.dtype | None = None
+        self.dtype: torch.Optional[dtype] = None
 
         if not _pcie_ipc_available:
             logger.warning_once(

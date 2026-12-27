@@ -52,7 +52,7 @@ def flashinfer_sampler_supported() -> bool:
 
     capability = current_platform.get_device_capability()
     assert capability is not None
-    unsupported_reason: str | None = None
+    unsupported_reason: Optional[str] = None
     if not FlashInferBackend.supports_compute_capability(capability):
         unsupported_reason = (
             f"unsupported compute capability {capability.as_version_str()}"
@@ -132,9 +132,9 @@ class TopKTopPSampler(nn.Module):
         self,
         logits: torch.Tensor,
         generators: dict[int, torch.Generator],
-        k: torch.Tensor | None,
-        p: torch.Tensor | None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        k: torch.Optional[Tensor],
+        p: torch.Optional[Tensor],
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """
         PyTorch-native implementation of top-k and top-p sampling.
 
@@ -156,9 +156,9 @@ class TopKTopPSampler(nn.Module):
         self,
         logits: torch.Tensor,
         generators: dict[int, torch.Generator],
-        k: torch.Tensor | None,
-        p: torch.Tensor | None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        k: torch.Optional[Tensor],
+        p: torch.Optional[Tensor],
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """More optimized implementation for top-k and top-p sampling."""
         # Fall back to the PyTorch-native path when FlashInfer has nothing
         # to do (no top-k / top-p filter) or when per-request generators
@@ -185,9 +185,9 @@ class TopKTopPSampler(nn.Module):
         self,
         logits: torch.Tensor,
         generators: dict[int, torch.Generator],
-        k: torch.Tensor | None,
-        p: torch.Tensor | None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        k: torch.Optional[Tensor],
+        p: torch.Optional[Tensor],
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """
         PyTorch-native implementation of top-k and top-p sampling for CPU.
 
@@ -231,9 +231,9 @@ class TopKTopPSampler(nn.Module):
         self,
         logits: torch.Tensor,
         generators: dict[int, torch.Generator],
-        k: torch.Tensor | None,
-        p: torch.Tensor | None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        k: torch.Optional[Tensor],
+        p: torch.Optional[Tensor],
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """Optimized ROCm/aiter path (same structure as forward_cuda)."""
         if (k is None and p is None) or generators:
             if generators:
@@ -254,8 +254,8 @@ class TopKTopPSampler(nn.Module):
     def aiter_sample(
         self,
         logits: torch.Tensor,
-        k: torch.Tensor | None,
-        p: torch.Tensor | None,
+        k: torch.Optional[Tensor],
+        p: torch.Optional[Tensor],
         generators: dict[int, torch.Generator],
     ) -> torch.Tensor:
         """Sample from logits using aiter ops."""
@@ -293,9 +293,9 @@ class TopKTopPSampler(nn.Module):
         self,
         logits: torch.Tensor,
         generators: dict[int, torch.Generator],
-        k: torch.Tensor | None,
-        p: torch.Tensor | None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        k: torch.Optional[Tensor],
+        p: torch.Optional[Tensor],
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         if generators:
             logger.warning_once(
                 "xpu kernel topk_topp_sampler does not support "
@@ -347,7 +347,7 @@ def compiled_random_sample(logits: torch.Tensor) -> torch.Tensor:
 
 
 def apply_top_k_top_p(
-    logits: torch.Tensor, k: torch.Tensor | None, p: torch.Tensor | None
+    logits: torch.Tensor, k: torch.Optional[Tensor], p: torch.Optional[Tensor]
 ) -> torch.Tensor:
     if p is None and k is None:
         return logits
@@ -361,8 +361,8 @@ def apply_top_k_top_p(
 
 def apply_top_k_top_p_pytorch(
     logits: torch.Tensor,
-    k: torch.Tensor | None,
-    p: torch.Tensor | None,
+    k: torch.Optional[Tensor],
+    p: torch.Optional[Tensor],
     allow_cpu_sync: bool = False,
 ) -> torch.Tensor:
     """Apply top-k and top-p masks to the logits.
@@ -469,8 +469,8 @@ def random_sample(
 
 def flashinfer_sample(
     logits: torch.Tensor,
-    k: torch.Tensor | None,
-    p: torch.Tensor | None,
+    k: torch.Optional[Tensor],
+    p: torch.Optional[Tensor],
     generators: dict[int, torch.Generator] = {},  # noqa
 ) -> torch.Tensor:
     """Sample from the logits using FlashInfer.

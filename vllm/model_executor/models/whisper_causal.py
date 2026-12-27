@@ -116,7 +116,7 @@ class WhisperCausalConv1d(nn.Conv1d):
 def create_whisper_attention_backend_with_block_pooling(
     underlying_attn_backend: AttentionBackend,
     block_pool_size: int,
-    sliding_window: int | None = None,
+    sliding_window: Optional[int] = None,
 ) -> type[AttentionBackend]:
     prefix = "WhisperCausalAttentionWithBlockPooling_"
     underlying_builder = underlying_attn_backend.get_builder_cls()
@@ -196,8 +196,8 @@ def create_whisper_attention_backend_with_block_pooling(
             kv_cache: torch.Tensor,
             attn_metadata: AttentionMetadata,
             output: torch.Tensor,
-            output_scale: torch.Tensor | None = None,
-            output_block_scale: torch.Tensor | None = None,
+            output_scale: torch.Optional[Tensor] = None,
+            output_block_scale: torch.Optional[Tensor] = None,
         ) -> torch.Tensor:
             if (
                 not underlying_attn_backend.forward_includes_kv_cache_update
@@ -276,15 +276,15 @@ class WhisperCausalAttentionWithBlockPooling(Attention):
         num_heads: int,
         head_size: int,
         scale: float,
-        num_kv_heads: int | None = None,
+        num_kv_heads: Optional[int] = None,
         alibi_slopes: list[float] | None = None,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        logits_soft_cap: float | None = None,
-        per_layer_sliding_window: int | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        logits_soft_cap: Optional[float] = None,
+        per_layer_sliding_window: Optional[int] = None,
         prefix: str = "",
         attn_type: str = AttentionType.DECODER,
-        kv_sharing_target_layer_name: str | None = None,
+        kv_sharing_target_layer_name: Optional[str] = None,
         block_pool_size: int = 1,
         attn_backend: type[AttentionBackend] | None = None,
         **extra_impl_args,
@@ -351,10 +351,10 @@ class WhisperCausalAttention(nn.Module):
         max_position_embeddings: int,
         bias: bool = True,
         attn_type: AttentionType = AttentionType.DECODER,
-        per_layer_sliding_window: int | None = None,
+        per_layer_sliding_window: Optional[int] = None,
         block_pool_size: int = 1,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -420,7 +420,7 @@ class WhisperCausalAttention(nn.Module):
         self,
         embed_dim: int,
         bias: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         self.qkv_proj = QKVParallelLinear(
@@ -436,7 +436,7 @@ class WhisperCausalAttention(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        positions: torch.Tensor | None = None,
+        positions: torch.Optional[Tensor] = None,
     ):
         qkv, _ = self.qkv_proj(hidden_states)
         q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
@@ -491,7 +491,7 @@ class WhisperCausalEncoderLayer(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        positions: torch.Tensor | None = None,
+        positions: torch.Optional[Tensor] = None,
     ):
         residual = hidden_states
         hidden_states = self.self_attn_layer_norm(hidden_states)
@@ -532,7 +532,7 @@ class WhisperCausalEncoder(nn.Module):
         self.layer_norm = CausalRMSNorm(config.d_model)
 
     def forward_conv(
-        self, input_features: torch.Tensor | list[torch.Tensor]
+        self, input_features: torch.Union[Tensor, list][torch.Tensor]
     ) -> torch.Tensor:
         hidden_states = []
         for features in input_features:

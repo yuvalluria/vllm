@@ -3,7 +3,7 @@
 import itertools
 from collections.abc import Iterable, Iterator, MutableSequence
 from dataclasses import dataclass, field
-from typing import overload
+from typing import Optional, Union, overload
 
 
 # We use dataclass for now because it is used for
@@ -20,15 +20,15 @@ class Logprob:
     """
 
     logprob: float
-    rank: int | None = None
-    decoded_token: str | None = None
+    rank: Optional[int] = None
+    decoded_token: Optional[str] = None
 
 
 LogprobsOnePosition = dict[int, Logprob]
 
 
 @dataclass
-class FlatLogprobs(MutableSequence[LogprobsOnePosition | None]):
+class FlatLogprobs(MutableSequence[Optional[LogprobsOnePosition]]):
     """
     Flat logprobs of a request into multiple primitive type lists.
 
@@ -57,10 +57,10 @@ class FlatLogprobs(MutableSequence[LogprobsOnePosition | None]):
     # from self.start_indices[i] to self.end_indices[i] (exclusive).
     token_ids: list[int] = field(default_factory=list)
     logprobs: list[float] = field(default_factory=list)
-    ranks: list[int | None] = field(default_factory=list)
-    decoded_tokens: list[str | None] = field(default_factory=list)
+    ranks: list[Optional[int]] = field(default_factory=list)
+    decoded_tokens: list[Optional[str]] = field(default_factory=list)
 
-    def append(self, logprobs_one_position: LogprobsOnePosition | None) -> None:
+    def append(self, logprobs_one_position: Optional[LogprobsOnePosition]) -> None:
         """Appends the container with logprobs for the next position"""
         self.start_indices.append(len(self.logprobs))
         if logprobs_one_position:
@@ -76,7 +76,7 @@ class FlatLogprobs(MutableSequence[LogprobsOnePosition | None]):
         token_ids: list[int],
         logprobs: list[float],
         ranks: itertools.chain[int],
-        decoded_tokens: Iterable[str | None],
+        decoded_tokens: Iterable[Optional[str]],
     ) -> None:
         """
         Appends logprobs for the next position without creating
@@ -107,7 +107,7 @@ class FlatLogprobs(MutableSequence[LogprobsOnePosition | None]):
     @overload
     def __getitem__(self, s: slice, /) -> "FlatLogprobs": ...
 
-    def __getitem__(self, index: int | slice):
+    def __getitem__(self, index: Union[int, slice]):
         """Extracts logprobs of a given position or slice"""
         if isinstance(index, int):
             return {
@@ -159,9 +159,9 @@ class FlatLogprobs(MutableSequence[LogprobsOnePosition | None]):
 
 # {token_id -> logprob} per each sequence group. None if the corresponding
 # sequence group doesn't require prompt logprob.
-PromptLogprobs = FlatLogprobs | list[LogprobsOnePosition | None]
+PromptLogprobs = Union[FlatLogprobs, list][Optional[LogprobsOnePosition]]
 # {token_id -> logprob} for each sequence group.
-SampleLogprobs = FlatLogprobs | list[LogprobsOnePosition]
+SampleLogprobs = Union[FlatLogprobs, list][LogprobsOnePosition]
 
 
 def create_prompt_logprobs(flat_logprobs: bool) -> PromptLogprobs:
@@ -178,10 +178,10 @@ def create_sample_logprobs(flat_logprobs: bool) -> SampleLogprobs:
 
 
 def append_logprobs_for_next_position(
-    request_logprobs: PromptLogprobs | SampleLogprobs,
+    request_logprobs: Union[PromptLogprobs, SampleLogprobs],
     token_ids: list[int],
     logprobs: list[float],
-    decoded_tokens: Iterable[str | None],
+    decoded_tokens: Iterable[Optional[str]],
     rank: int,
     num_logprobs: int,
 ) -> None:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -23,7 +23,7 @@ class RoutingStrategy(ABC):
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
         top_k: int,
-        indices_type: torch.dtype | None = None,
+        indices_type: torch.Optional[dtype] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """
         Route tokens to experts.
@@ -88,7 +88,7 @@ class DistributionBasedRouting(RoutingStrategy):
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
         top_k: int,
-        indices_type: torch.dtype | None = None,
+        indices_type: torch.Optional[dtype] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """
         Randomly select experts for each token using the specified distribution.
@@ -264,7 +264,7 @@ class RoutingSimulator:
         router_logits: torch.Tensor,
         strategy_name: str,
         top_k: int,
-        indices_type: torch.dtype | None = None,
+        indices_type: torch.Optional[dtype] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """
         Simulate token-to-expert routing using the specified strategy.
@@ -308,7 +308,7 @@ class RoutingSimulatorRouter(BaseRouter):
         self,
         top_k: int,
         global_num_experts: int,
-        eplb_state: EplbLayerState | None = None,
+        eplb_state: Optional[EplbLayerState] = None,
     ):
         super().__init__(
             top_k=top_k,
@@ -324,9 +324,9 @@ class RoutingSimulatorRouter(BaseRouter):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        indices_type: torch.dtype | None,
+        indices_type: torch.Optional[dtype],
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Use routing simulator to compute routing."""
         routing_strategy = envs.VLLM_MOE_ROUTING_SIMULATION_STRATEGY

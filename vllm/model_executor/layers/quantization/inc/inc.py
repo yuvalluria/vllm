@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from fractions import Fraction
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import torch
 
@@ -71,10 +71,10 @@ class INCConfig(QuantizationConfig):
     def __init__(
         self,
         weight_bits: int,
-        group_size: int | tuple[int, int],
+        group_size: Union[int, tuple][int, int],
         sym: bool = True,
         packing_format: str = DEFAULT_INT_PACKING_FORMAT,
-        block_name_to_quantize: str | list[str] | None = None,
+        block_name_to_quantize: Union[str, list][str] | None = None,
         extra_config: dict[str, Any] | None = None,
         data_type: str = "int",
         backend: str = "auto",
@@ -360,7 +360,7 @@ class INCConfig(QuantizationConfig):
     @classmethod
     def override_quantization_method(
         cls, hf_quant_cfg, user_quant, hf_config=None
-    ) -> "QuantizationMethods | None":
+    ) -> "Optional[QuantizationMethods]":
         """Override the `auto-round` method to `inc`."""
         is_auto_round_format = hf_quant_cfg.get("quant_method", None) == "auto-round"
         if is_auto_round_format:

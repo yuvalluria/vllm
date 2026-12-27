@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 
-from typing import Annotated, Any, TypeAlias
+from typing import Optional, Union, Annotated, Any, TypeAlias
 
 from pydantic import ConfigDict, Field, model_validator
 
@@ -18,7 +18,7 @@ from vllm.renderers import ChatParams, TokenizeParams, merge_kwargs
 
 
 class TokenizeCompletionRequest(OpenAIBaseModel):
-    model: str | None = None
+    model: Optional[str] = None
     prompt: str
 
     add_special_tokens: bool = Field(
@@ -28,7 +28,7 @@ class TokenizeCompletionRequest(OpenAIBaseModel):
             "the prompt."
         ),
     )
-    return_token_strs: bool | None = Field(
+    return_token_strs: Optional[bool] = Field(
         default=False,
         description=(
             "If true, also return the token strings corresponding to the token ids."
@@ -44,7 +44,7 @@ class TokenizeCompletionRequest(OpenAIBaseModel):
 
 
 class TokenizeChatRequest(OpenAIBaseModel):
-    model: str | None = None
+    model: Optional[str] = None
     messages: list[ChatCompletionMessageParam]
 
     add_generation_prompt: bool = Field(
@@ -55,7 +55,7 @@ class TokenizeChatRequest(OpenAIBaseModel):
             "model."
         ),
     )
-    return_token_strs: bool | None = Field(
+    return_token_strs: Optional[bool] = Field(
         default=False,
         description=(
             "If true, also return the token strings corresponding to the token ids."
@@ -81,7 +81,7 @@ class TokenizeChatRequest(OpenAIBaseModel):
             "default)."
         ),
     )
-    chat_template: str | None = Field(
+    chat_template: Optional[str] = Field(
         default=None,
         description=(
             "A Jinja template to use for this conversion. "
@@ -127,7 +127,7 @@ class TokenizeChatRequest(OpenAIBaseModel):
 
     def build_chat_params(
         self,
-        default_template: str | None,
+        default_template: Optional[str],
         default_template_content_format: ChatTemplateContentFormatOption,
     ) -> ChatParams:
         return ChatParams(
@@ -151,7 +151,7 @@ class TokenizeChatRequest(OpenAIBaseModel):
         )
 
 
-TokenizeRequest: TypeAlias = TokenizeCompletionRequest | TokenizeChatRequest
+TokenizeRequest: TypeAlias = Union[TokenizeCompletionRequest, TokenizeChatRequest]
 
 
 class TokenizeResponse(OpenAIBaseModel):
@@ -162,7 +162,7 @@ class TokenizeResponse(OpenAIBaseModel):
 
 
 class DetokenizeRequest(OpenAIBaseModel):
-    model: str | None = None
+    model: Optional[str] = None
     # TODO: Factor `torch.iinfo` out. `torch.iinfo` pulls torch into a
     # Pydantic protocol file that currently has no torch dependency.
     # See: https://github.com/vllm-project/vllm/pull/34468#discussion_r2801173630

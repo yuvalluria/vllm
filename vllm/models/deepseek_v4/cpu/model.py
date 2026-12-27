@@ -69,8 +69,8 @@ class DeepseekV4MLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        swiglu_limit: float | None = None,
-        quant_config: QuantizationConfig | None = None,
+        swiglu_limit: Optional[float] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         is_sequence_parallel: bool = False,
         prefix: str = "",
@@ -224,7 +224,7 @@ class DeepseekV4MoE(nn.Module):
             )
 
     def forward(
-        self, hidden_states: torch.Tensor, input_ids: torch.Tensor | None = None
+        self, hidden_states: torch.Tensor, input_ids: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         if self.gate.tid2eid is not None and input_ids is None:
             raise ValueError("DeepSeek V4 hash MoE routing requires input_ids.")
@@ -244,7 +244,7 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         vllm_config,
         prefix,
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
     ):
         super().__init__()
 
@@ -353,10 +353,10 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         x: torch.Tensor,
         positions: torch.Tensor,
-        input_ids: torch.Tensor | None,
-        post_mix: torch.Tensor | None = None,
-        res_mix: torch.Tensor | None = None,
-        residual: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor],
+        post_mix: torch.Optional[Tensor] = None,
+        res_mix: torch.Optional[Tensor] = None,
+        residual: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         if residual is None:
             # Run standalone hc_pre on first layer
@@ -405,12 +405,12 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         x: torch.Tensor,
         positions: torch.Tensor,
-        input_ids: torch.Tensor | None,
-        post_mix: torch.Tensor | None = None,
-        res_mix: torch.Tensor | None = None,
-        residual: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor],
+        post_mix: torch.Optional[Tensor] = None,
+        res_mix: torch.Optional[Tensor] = None,
+        residual: torch.Optional[Tensor] = None,
     ) -> tuple[
-        torch.Tensor, torch.Tensor | None, torch.Tensor | None, torch.Tensor | None
+        torch.Tensor, torch.Optional[Tensor], torch.Optional[Tensor], torch.Optional[Tensor]
     ]:
         residual = x
         x, post, comb = self.hc_pre(
@@ -433,12 +433,12 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         x: torch.Tensor,
         positions: torch.Tensor,
-        input_ids: torch.Tensor | None,
-        post_mix: torch.Tensor | None = None,
-        res_mix: torch.Tensor | None = None,
-        residual: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor],
+        post_mix: torch.Optional[Tensor] = None,
+        res_mix: torch.Optional[Tensor] = None,
+        residual: torch.Optional[Tensor] = None,
     ) -> tuple[
-        torch.Tensor, torch.Tensor | None, torch.Tensor | None, torch.Tensor | None
+        torch.Tensor, torch.Optional[Tensor], torch.Optional[Tensor], torch.Optional[Tensor]
     ]:
         if not self.use_fused_mhc:
             return self._forward_unfused_post_pre(
@@ -568,9 +568,9 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -588,7 +588,7 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
         aux_hidden_states: list[torch.Tensor] = []
         # Reused below to avoid computing hc_post twice if the last layer is
         # also an aux layer.
-        final_aux_recon: torch.Tensor | None = None
+        final_aux_recon: torch.Optional[Tensor] = None
         for idx, layer in enumerate(
             islice(self.layers, self.start_layer, self.end_layer),
             start=self.start_layer,
@@ -818,7 +818,7 @@ def _make_deepseek_v4_weights_mapper(
         }
     # Fused shared experts are redirected to routed expert slots elsewhere;
     # leave their names untouched here.
-    substr_map: dict[str, str | None] = (
+    substr_map: dict[str, Optional[str]] = (
         {}
         if fuse_shared_experts
         else {".shared_experts.w2": ".shared_experts.down_proj"}
@@ -888,7 +888,7 @@ class DeepseekV4ForCausalLM(nn.Module, SupportsPP, SupportsEagle3):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 
@@ -896,15 +896,15 @@ class DeepseekV4ForCausalLM(nn.Module, SupportsPP, SupportsEagle3):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
         return hidden_states
 
-    def get_mtp_target_hidden_states(self) -> torch.Tensor | None:
+    def get_mtp_target_hidden_states(self) -> torch.Optional[Tensor]:
         """Pre-hc_head residual stream buffer (max_num_batched_tokens,
         hc_mult * hidden_size) for the MTP draft model. Populated by
         forward(); valid after each target step."""

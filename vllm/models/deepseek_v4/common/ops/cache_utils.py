@@ -15,7 +15,7 @@ preparation.
 """
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -471,7 +471,7 @@ class DequantizeAndGatherKCacheKernel(
         out: torch.Tensor,
         k_cache: torch.Tensor,
         seq_lens: torch.Tensor,
-        gather_lens: torch.Tensor | None,
+        gather_lens: torch.Optional[Tensor],
         block_table: torch.Tensor,
         block_size: int,
         offset: int,
@@ -504,7 +504,7 @@ def dequantize_and_gather_k_cache(
     # [num_reqs]
     seq_lens: torch.Tensor,
     # [num_reqs]
-    gather_lens: torch.Tensor | None,
+    gather_lens: torch.Optional[Tensor],
     # [num_reqs, max_blocks_per_seq]
     block_table: torch.Tensor,
     block_size: int,
@@ -754,8 +754,8 @@ def combine_topk_swa_indices(
     M: int,
     N: int,
     out: tuple[torch.Tensor, torch.Tensor] | None = None,
-    left_visible: torch.Tensor | None = None,
-    right_visible: torch.Tensor | None = None,
+    left_visible: torch.Optional[Tensor] = None,
+    right_visible: torch.Optional[Tensor] = None,
     max_image_tokens: int = 0,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     num_tokens = topk_indices.shape[0]
@@ -1051,8 +1051,8 @@ class CombineTopkSwaIndicesKernel(
         TOP_K: int,
         COMPRESS_RATIO: int,
         WINDOW_SIZE: int,
-        left_visible: torch.Tensor | None = None,
-        right_visible: torch.Tensor | None = None,
+        left_visible: torch.Optional[Tensor] = None,
+        right_visible: torch.Optional[Tensor] = None,
         max_image_tokens: int = 0,
     ) -> LaunchSpec:
         num_reqs = seq_lens.shape[0]
@@ -1076,25 +1076,25 @@ _COMBINE_TOPK_SWA_INDICES_KERNEL = CombineTopkSwaIndicesKernel()
 
 def build_flashinfer_mixed_sparse_indices(
     decode_swa_indices: torch.Tensor,
-    decode_compressed_indices: torch.Tensor | None,
-    decode_compressed_topk_lens: torch.Tensor | None,
+    decode_compressed_indices: torch.Optional[Tensor],
+    decode_compressed_topk_lens: torch.Optional[Tensor],
     prefill_topk_indices: torch.Tensor,
     query_start_loc: torch.Tensor,
     seq_lens: torch.Tensor,
     token_to_req_indices: torch.Tensor,
     swa_block_table: torch.Tensor,
     swa_block_size: int,
-    compressed_block_table: torch.Tensor | None,
+    compressed_block_table: torch.Optional[Tensor],
     compressed_block_size: int,
     window_size: int,
     compress_ratio: int,
     topk: int,
     decode_compressed_indices_are_local: bool = False,
-    decode_is_valid_token: torch.Tensor | None = None,
-    swa_block_span: int | None = None,
-    compressed_block_span: int | None = None,
-    prefill_left_visible: torch.Tensor | None = None,
-    prefill_right_visible: torch.Tensor | None = None,
+    decode_is_valid_token: torch.Optional[Tensor] = None,
+    swa_block_span: Optional[int] = None,
+    compressed_block_span: Optional[int] = None,
+    prefill_left_visible: torch.Optional[Tensor] = None,
+    prefill_right_visible: torch.Optional[Tensor] = None,
     max_image_tokens: int = 0,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Build the FlashInfer DSV4 sparse-index matrix for decode-first batches.
@@ -1508,7 +1508,7 @@ class BuildFlashinferMixedSparseIndicesKernel(
                 get_dspark_swa_index_width,
             )
 
-            swa_index_width: int | tuple[int, int] = (
+            swa_index_width: Union[int, tuple][int, int] = (
                 window_size,
                 get_dspark_swa_index_width(
                     window_size,

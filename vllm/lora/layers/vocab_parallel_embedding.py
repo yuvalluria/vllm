@@ -26,7 +26,7 @@ class VocabParallelEmbeddingWithLoRA(BaseLayerWithLoRA):
         self,
         max_loras: int,
         lora_config: LoRAConfig,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> None:
         self.lora_a_stacked = torch.zeros(
             (
@@ -59,8 +59,8 @@ class VocabParallelEmbeddingWithLoRA(BaseLayerWithLoRA):
     def set_lora(
         self,
         index: int,
-        lora_a: torch.Tensor | list[torch.Tensor],
-        lora_b: torch.Tensor | list[torch.Tensor],
+        lora_a: torch.Union[Tensor, list][torch.Tensor],
+        lora_b: torch.Union[Tensor, list][torch.Tensor],
     ):
         assert isinstance(lora_a, torch.Tensor)
         assert isinstance(lora_b, torch.Tensor)
@@ -98,7 +98,7 @@ class VocabParallelEmbeddingWithLoRA(BaseLayerWithLoRA):
                 -1,
             )
 
-        lora_output: torch.Tensor | None = self.punica_wrapper.add_lora_embedding(
+        lora_output: torch.Optional[Tensor] = self.punica_wrapper.add_lora_embedding(
             full_output, full_lora_a_embeddings, self.lora_b_stacked, add_input=True
         )
 
@@ -113,7 +113,7 @@ class VocabParallelEmbeddingWithLoRA(BaseLayerWithLoRA):
         source_layer: nn.Module,
         lora_config: LoRAConfig,
         packed_modules_list: list,
-        model_config: PretrainedConfig | None = None,
+        model_config: Optional[PretrainedConfig] = None,
     ) -> bool:
         # Accept both the in-tree and any OOT class, because layers built on top of
         # `VocabParallelEmbedding` (e.g. by the Transformers modelling backend) use the

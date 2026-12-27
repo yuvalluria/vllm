@@ -10,7 +10,7 @@ from argparse import Namespace
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
 from io import BytesIO, StringIO
-from typing import Any, NoReturn, TypeAlias
+from typing import Optional, Union, Any, NoReturn, TypeAlias
 from urllib.parse import urlparse
 
 import aiohttp
@@ -103,7 +103,7 @@ class BatchTranscriptionRequest(TranscriptionRequest):
     )
 
     # Override file to be optional and unused for batch processing
-    file: UploadFile | None = Field(default=None, exclude=True)  # type: ignore[assignment]
+    file: Optional[UploadFile] = Field(default=None, exclude=True)  # type: ignore[assignment]
 
     @model_validator(mode="before")
     @classmethod
@@ -134,7 +134,7 @@ class BatchTranslationRequest(TranslationRequest):
     )
 
     # Override file to be optional and unused for batch processing
-    file: UploadFile | None = Field(default=None, exclude=True)  # type: ignore[assignment]
+    file: Optional[UploadFile] = Field(default=None, exclude=True)  # type: ignore[assignment]
 
     @model_validator(mode="before")
     @classmethod
@@ -150,12 +150,9 @@ class BatchTranslationRequest(TranslationRequest):
 
 
 BatchRequestInputBody: TypeAlias = (
-    ChatCompletionRequest
-    | EmbeddingRequest
-    | ScoreRequest
-    | RerankRequest
-    | BatchTranscriptionRequest
-    | BatchTranslationRequest
+    Union[ChatCompletionRequest, EmbeddingRequest]
+    | Union[ScoreRequest, RerankRequest]
+    | Union[BatchTranscriptionRequest, BatchTranslationRequest]
 )
 
 
@@ -202,14 +199,10 @@ class BatchRequestInput(OpenAIBaseModel):
 
 
 AllResponse: TypeAlias = (
-    ChatCompletionResponse
-    | EmbeddingResponse
-    | ScoreResponse
-    | RerankResponse
-    | TranscriptionResponse
-    | TranscriptionResponseVerbose
-    | TranslationResponse
-    | TranslationResponseVerbose
+    Union[ChatCompletionResponse, EmbeddingResponse]
+    | Union[ScoreResponse, RerankResponse]
+    | Union[TranscriptionResponse, TranscriptionResponseVerbose]
+    | Union[TranslationResponse, TranslationResponseVerbose]
 )
 
 
@@ -221,7 +214,7 @@ class BatchResponseData(OpenAIBaseModel):
     request_id: str
 
     # The body of the response.
-    body: AllResponse | None = None
+    body: Optional[AllResponse] = None
 
 
 class BatchRequestOutput(OpenAIBaseModel):
@@ -235,31 +228,31 @@ class BatchRequestOutput(OpenAIBaseModel):
     # inputs.
     custom_id: str
 
-    response: BatchResponseData | None
+    response: Optional[BatchResponseData]
 
     # For requests that failed with a non-HTTP error, this will contain more
     # information on the cause of the failure.
-    error: Any | None
+    error: Optional[Any]
 
 
 @config
 class BatchFrontendArgs(BaseFrontendArgs):
     """Arguments for the batch runner frontend."""
 
-    input_file: str | None = None
+    input_file: Optional[str] = None
     """The path or url to a single input file. Currently supports local file
     paths, or the http protocol (http or https). If a URL is specified,
     the file should be available via HTTP GET."""
-    output_file: str | None = None
+    output_file: Optional[str] = None
     """The path or url to a single output file. Currently supports
     local file paths, or web (http or https) urls. If a URL is specified,
     the file should be available via HTTP PUT."""
-    output_tmp_dir: str | None = None
+    output_tmp_dir: Optional[str] = None
     """The directory to store the output file before uploading it
     to the output URL."""
     enable_metrics: bool = False
     """Enable Prometheus metrics"""
-    host: str | None = None
+    host: Optional[str] = None
     """Host name for the Prometheus metrics server
     (only needed if enable-metrics is set)."""
     port: int = 8000
@@ -321,7 +314,7 @@ _BAR_FORMAT = "{desc}: {percentage:3.0f}% Completed | {n_fmt}/{total_fmt} [{elap
 class BatchProgressTracker:
     def __init__(self):
         self._total = 0
-        self._pbar: tqdm | None = None
+        self._pbar: Optional[tqdm] = None
 
     def submitted(self):
         self._total += 1
@@ -573,7 +566,7 @@ async def run_request(
 
     if isinstance(response, JSONResponse):
         with contextlib.suppress(pydantic.ValidationError):
-            response = TypeAdapter(AllResponse | ErrorResponse).validate_python(
+            response = TypeAdapter(Union[AllResponse, ErrorResponse]).validate_python(
                 json.loads(response.body)
             )
 
@@ -612,8 +605,8 @@ def handle_endpoint_request(
     request: BatchRequestInput,
     tracker: BatchProgressTracker,
     url_matcher: Callable[[str], bool],
-    handler_getter: Callable[[], Callable | None],
-    wrapper_fn: WrapperFn | None = None,
+    handler_getter: Callable[[], Optional[Callable]],
+    wrapper_fn: Optional[WrapperFn] = None,
 ) -> Awaitable[BatchRequestOutput] | None:
     """
     Generic handler for endpoint requests.
@@ -666,12 +659,10 @@ def make_transcription_wrapper(
 
     def wrapper(handler_fn: Callable):
         async def transcription_wrapper(
-            batch_request_body: (BatchTranscriptionRequest | BatchTranslationRequest),
+            batch_request_body: (Union[BatchTranscriptionRequest, BatchTranslationRequest]),
         ) -> (
-            TranscriptionResponse
-            | TranscriptionResponseVerbose
-            | TranslationResponse
-            | TranslationResponseVerbose
+            Union[TranscriptionResponse, TranscriptionResponseVerbose]
+            | Union[TranslationResponse, TranslationResponseVerbose]
             | ErrorResponse
         ):
             try:

@@ -68,8 +68,8 @@ class ECMooncakeWorkerMetadata(ECConnectorWorkerMetadata):
             # it; one rank falling short must fail the load rather than leave
             # the scheduler believing it is ready.
             loaded=self.loaded & other.loaded,
-            failed_loads=self.failed_loads | other.failed_loads,
-            reclaimed=self.reclaimed | other.reclaimed,
+            failed_loads=self.Union[failed_loads, other].failed_loads,
+            reclaimed=self.Union[reclaimed, other].reclaimed,
             pending_saves=self.pending_saves or other.pending_saves,
-            failed_saves=self.failed_saves | other.failed_saves,
+            failed_saves=self.Union[failed_saves, other].failed_saves,
         )

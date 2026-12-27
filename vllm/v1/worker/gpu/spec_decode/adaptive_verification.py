@@ -4,7 +4,7 @@
 
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import numpy as np
 import torch
@@ -448,8 +448,8 @@ def maybe_create_adaptive_verification_manager(
     max_total_logits: int,
     vllm_config: "VllmConfig",
     target_layer_names: set[str] | None = None,
-    additional_attn_cg_support: tuple[AttentionCGSupport, str | None] | None = None,
-) -> AdaptiveVerificationManager | None:
+    additional_attn_cg_support: tuple[AttentionCGSupport, Optional[str]] | None = None,
+) -> Optional[AdaptiveVerificationManager]:
     if not enable_adaptive_verification:
         return None
 

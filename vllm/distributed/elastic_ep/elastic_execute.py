@@ -5,7 +5,7 @@ import weakref
 from collections.abc import Iterable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 import torch.nn as nn
@@ -104,9 +104,9 @@ def batch_transfer_weights(
 
 
 def broadcast_expert_mapping(
-    physical_to_logical: torch.Tensor | None,
-    num_local_physical_experts: int | None,
-    num_logical_experts: int | None,
+    physical_to_logical: torch.Optional[Tensor],
+    num_local_physical_experts: Optional[int],
+    num_logical_experts: Optional[int],
     dp_group: StatelessGroupCoordinator,
     device: torch.device,
     src_rank: int = 0,
@@ -152,7 +152,7 @@ class ElasticEPScalingExecutor:
         self.worker_ref = weakref.ref(worker)
         self.reconfig_request = None
         self._staged_moe_quant_methods: dict[nn.Module, FusedMoEMethodBase] = {}
-        self._prepared_eplb_communicator: EplbCommunicator | None = None
+        self._prepared_eplb_communicator: Optional[EplbCommunicator] = None
         self._async_executor = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="ElasticEPAsync"
         )
@@ -213,7 +213,7 @@ class ElasticEPScalingExecutor:
         future.result()
 
     def _destroy_retired_groups(
-        self, groups: tuple[GroupCoordinator | None, ...]
+        self, groups: tuple[Optional[GroupCoordinator], ...]
     ) -> None:
         from vllm.platforms import current_platform
 
@@ -222,7 +222,7 @@ class ElasticEPScalingExecutor:
             if group is not None:
                 group.destroy()
 
-    def _start_group_cleanup(self, groups: tuple[GroupCoordinator | None, ...]) -> None:
+    def _start_group_cleanup(self, groups: tuple[Optional[GroupCoordinator], ...]) -> None:
         assert self._group_cleanup_future is None
         self._group_cleanup_future = self._async_executor.submit(
             self._destroy_retired_groups, groups
@@ -426,7 +426,7 @@ class ElasticEPScalingExecutor:
         # Finish collective cleanup before this worker is shut down.
         self._wait_for_group_cleanup()
 
-    def switch_and_prepare(self) -> tuple[GroupCoordinator | None, ...]:
+    def switch_and_prepare(self) -> tuple[Optional[GroupCoordinator], ...]:
         old_dp_size = get_dp_group().world_size
         old_ep_size = get_ep_group().world_size
 

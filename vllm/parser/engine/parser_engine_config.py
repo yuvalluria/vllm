@@ -55,7 +55,7 @@ class ParserEngineConfig:
     name: str
 
     # A terminal may carry several spellings; the first spelling is the canonical one.
-    terminals: Mapping[str, str | tuple[str, ...]] = field(default_factory=dict)
+    terminals: Mapping[str, Union[str, tuple][str, ...]] = field(default_factory=dict)
 
     token_id_terminals: dict[str, str] = field(default_factory=dict)
 
@@ -101,7 +101,7 @@ class ParserEngineConfig:
     # Reject tool calls whose names are absent from the request tools.
     validate_tool_names: bool = False
 
-    def terminal_literal(self, name: str) -> str | None:
+    def terminal_literal(self, name: str) -> Optional[str]:
         """Canonical spelling of terminal *name*, or ``None`` if undeclared."""
         value = self.terminals.get(name)
         if isinstance(value, tuple):

@@ -3,7 +3,7 @@
 """DeepSeek-V4 FlashMLA sparse backend, metadata, and metadata builder."""
 
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Optional, Union, Any, ClassVar
 
 import torch
 
@@ -57,7 +57,7 @@ class DeepseekV4SparseMLABackend(AttentionBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [256]
 
     @staticmethod
@@ -113,10 +113,10 @@ class DeepseekV4FlashMLAMetadata(AttentionMetadata):
 
     # Pre-computed C128A metadata (compress_ratio == 128 only).
     # Decode: global slot ids + valid-entry counts (fused from positions).
-    c128a_global_decode_topk_indices: torch.Tensor | None = None
-    c128a_decode_topk_lens: torch.Tensor | None = None
+    c128a_global_decode_topk_indices: torch.Optional[Tensor] = None
+    c128a_decode_topk_lens: torch.Optional[Tensor] = None
     # Prefill: local topk indices (used by combine_topk_swa_indices).
-    c128a_prefill_topk_indices: torch.Tensor | None = None
+    c128a_prefill_topk_indices: torch.Optional[Tensor] = None
 
 
 class DeepseekV4SparseMLAMetadataBuilder(
@@ -203,7 +203,7 @@ class DeepseekV4SparseMLAMetadataBuilder(
                 out=self.compressed_slot_mapping_buffer,
             )
 
-        c128a_fields: dict[str, torch.Tensor | None] = {}
+        c128a_fields: dict[str, torch.Optional[Tensor]] = {}
         if self.compress_ratio == 128:
             c128a_fields = self._build_c128a_metadata(cm, req_id_per_token)
 
@@ -229,7 +229,7 @@ class DeepseekV4SparseMLAMetadataBuilder(
         self,
         cm: CommonAttentionMetadata,
         req_id_per_token: torch.Tensor,
-    ) -> dict[str, torch.Tensor | None]:
+    ) -> dict[str, torch.Optional[Tensor]]:
         """Pre-compute C128A topk indices for DeepseekV4 (compress_ratio >= 128)."""
         # Must match SWA's decode split (no `require_uniform=True`) so
         # `c128a_global_decode_topk_indices.shape[0]` lines up with q in
@@ -273,7 +273,7 @@ class DeepseekV4SparseMLAMetadataBuilder(
             max_compressed_tokens=active_topk_width,
         )
 
-        result: dict[str, torch.Tensor | None] = {}
+        result: dict[str, torch.Optional[Tensor]] = {}
         if num_decode_tokens > 0:
             result["c128a_global_decode_topk_indices"] = global_decode.view(
                 num_decode_tokens, 1, -1

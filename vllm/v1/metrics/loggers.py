@@ -38,7 +38,7 @@ WAITING_REASON_DEFERRED = "deferred"
 
 PerEngineStatLoggerFactory = Callable[[VllmConfig, int], "StatLoggerBase"]
 AggregateStatLoggerFactory = type["AggregateStatLoggerBase"]
-StatLoggerFactory = AggregateStatLoggerFactory | PerEngineStatLoggerFactory
+StatLoggerFactory = Union[AggregateStatLoggerFactory, PerEngineStatLoggerFactory]
 
 
 class StatLoggerBase(ABC):
@@ -55,9 +55,9 @@ class StatLoggerBase(ABC):
     @abstractmethod
     def record(
         self,
-        scheduler_stats: SchedulerStats | None,
-        iteration_stats: IterationStats | None,
-        mm_cache_stats: MultiModalCacheStats | None = None,
+        scheduler_stats: Optional[SchedulerStats],
+        iteration_stats: Optional[IterationStats],
+        mm_cache_stats: Optional[MultiModalCacheStats] = None,
         engine_idx: int = 0,
     ): ...
 
@@ -198,9 +198,9 @@ class LoggingStatLogger(StatLoggerBase):
 
     def record(
         self,
-        scheduler_stats: SchedulerStats | None,
-        iteration_stats: IterationStats | None,
-        mm_cache_stats: MultiModalCacheStats | None = None,
+        scheduler_stats: Optional[SchedulerStats],
+        iteration_stats: Optional[IterationStats],
+        mm_cache_stats: Optional[MultiModalCacheStats] = None,
         engine_idx: int = 0,
     ):
         """Log Stats to standard output."""
@@ -269,7 +269,7 @@ class LoggingStatLogger(StatLoggerBase):
             self.last_scheduler_stats.num_waiting_reqs
             + self.last_scheduler_stats.num_skipped_waiting_reqs
         )
-        log_args: list[int | float | str] = [
+        log_args: list[Union[int, float] | str] = [
             self.last_prompt_throughput,
             self.last_generation_throughput,
             self.last_scheduler_stats.num_running_reqs,
@@ -352,9 +352,9 @@ class AggregatedLoggingStatLogger(LoggingStatLogger, AggregateStatLoggerBase):
 
     def record(
         self,
-        scheduler_stats: SchedulerStats | None,
-        iteration_stats: IterationStats | None,
-        mm_cache_stats: MultiModalCacheStats | None = None,
+        scheduler_stats: Optional[SchedulerStats],
+        iteration_stats: Optional[IterationStats],
+        mm_cache_stats: Optional[MultiModalCacheStats] = None,
         engine_idx: int = 0,
     ):
         if engine_idx not in self.engine_indexes:
@@ -416,9 +416,9 @@ class PerEngineStatLoggerAdapter(AggregateStatLoggerBase):
 
     def record(
         self,
-        scheduler_stats: SchedulerStats | None,
-        iteration_stats: IterationStats | None,
-        mm_cache_stats: MultiModalCacheStats | None = None,
+        scheduler_stats: Optional[SchedulerStats],
+        iteration_stats: Optional[IterationStats],
+        mm_cache_stats: Optional[MultiModalCacheStats] = None,
         engine_idx: int = 0,
     ):
         if engine_idx not in self.per_engine_stat_loggers:
@@ -1061,7 +1061,7 @@ class PrometheusStatLogger(AggregateStatLoggerBase):
 
         # TODO: This metric might be incorrect in case of using multiple
         # api_server counts which uses prometheus mp.
-        self.gauge_lora_info: Gauge | None = None
+        self.gauge_lora_info: Optional[Gauge] = None
         if vllm_config.lora_config is not None:
             if len(self.engine_indexes) > 1:
                 logger.warning(
@@ -1109,9 +1109,9 @@ class PrometheusStatLogger(AggregateStatLoggerBase):
 
     def record(
         self,
-        scheduler_stats: SchedulerStats | None,
-        iteration_stats: IterationStats | None,
-        mm_cache_stats: MultiModalCacheStats | None = None,
+        scheduler_stats: Optional[SchedulerStats],
+        iteration_stats: Optional[IterationStats],
+        mm_cache_stats: Optional[MultiModalCacheStats] = None,
         engine_idx: int = 0,
     ):
         """Log to prometheus."""
@@ -1387,10 +1387,10 @@ class StatLoggerManager:
 
     def record(
         self,
-        scheduler_stats: SchedulerStats | None,
-        iteration_stats: IterationStats | None,
-        mm_cache_stats: MultiModalCacheStats | None = None,
-        engine_idx: int | None = None,
+        scheduler_stats: Optional[SchedulerStats],
+        iteration_stats: Optional[IterationStats],
+        mm_cache_stats: Optional[MultiModalCacheStats] = None,
+        engine_idx: Optional[int] = None,
     ):
         if engine_idx is None:
             engine_idx = 0

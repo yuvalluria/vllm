@@ -18,7 +18,7 @@
 
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 import torch.nn as nn
@@ -51,7 +51,7 @@ logger = init_logger(__name__)
 
 @dataclass
 class TransformersMoEState:
-    topk_ids: torch.Tensor | None = None
+    topk_ids: torch.Optional[Tensor] = None
     is_sequence_parallel: bool = False
 
 

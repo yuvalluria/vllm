@@ -75,7 +75,7 @@ class HYV4HCPreLayer(nn.Module):
         # Optional single-kernel HPC replacement for the whole forward below.
         # ``norm_owner`` is left unset: the RMSNorm that follows the pre block
         # lives in the decoder layer and is not folded in yet.
-        self.hpc_op: HpcIHCPre | None = None
+        self.hpc_op: Optional[HpcIHCPre] = None
         if HpcIHCPre.support(hc_mult, hidden_dim):
             self.hpc_op = HpcIHCPre(
                 hc_mult=hc_mult,
@@ -169,7 +169,7 @@ class HYV4HCPostLayer(nn.Module):
         # Optional single-kernel HPC replacement for the whole forward below.
         # Only constructed under enable_ihc (see HYV4HCLayer), so hc_mult is
         # present; getattr keeps this robust if that ever changes.
-        self.hpc_op: HpcIHCPost | None = None
+        self.hpc_op: Optional[HpcIHCPost] = None
         hc_mult = getattr(config, "hc_mult", 0)
         if HpcIHCPost.support(hc_mult, config.hidden_size):
             self.hpc_op = HpcIHCPost(hc_mult=hc_mult, hidden_size=config.hidden_size)
@@ -237,7 +237,7 @@ class HYV4HCHeadLayer(nn.Module):
         self.reset_parameters(init_std, base_noise_std)
 
         # Optional single-kernel HPC replacement for the whole forward below.
-        self.hpc_op: HpcIHCHead | None = None
+        self.hpc_op: Optional[HpcIHCHead] = None
         if HpcIHCHead.support(hc_mult, hidden_size):
             self.hpc_op = HpcIHCHead(
                 hc_mult=hc_mult,
@@ -360,7 +360,7 @@ class HYV4HCLayer(nn.Module):
 
     def pre(
         self, hidden_states: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor], torch.Tensor]:
         """Reduce the iHC channels and produce the post gates.
 
         Returns:
@@ -377,7 +377,7 @@ class HYV4HCLayer(nn.Module):
         self,
         output_with_bias: torch.Tensor,
         residual: torch.Tensor,
-        post_gates: torch.Tensor | None,
+        post_gates: torch.Optional[Tensor],
     ) -> torch.Tensor:
         """Apply post-gating and add the residual."""
         if not self.enable_ihc:

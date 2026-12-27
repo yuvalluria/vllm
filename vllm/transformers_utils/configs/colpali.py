@@ -24,12 +24,12 @@ class ColPaliConfig(PaliGemmaConfig):
 
     def __init__(
         self,
-        embedding_dim: int | None = None,
-        embed_dim: int | None = None,
-        dim: int | None = None,
-        colbert_dim: int | None = None,
-        pooling: str | None = None,
-        vlm_config: dict | None = None,
+        embedding_dim: Optional[int] = None,
+        embed_dim: Optional[int] = None,
+        dim: Optional[int] = None,
+        colbert_dim: Optional[int] = None,
+        pooling: Optional[str] = None,
+        vlm_config: Optional[dict] = None,
         **kwargs,
     ):
         # Store embedding projection config fields

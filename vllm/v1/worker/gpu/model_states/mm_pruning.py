@@ -126,9 +126,9 @@ class MultiModalPruner:
 def maybe_create_mm_pruner(
     model_config: ModelConfig,
     model: nn.Module,
-    rope_state: RopeState | None,
-    encoder_cache: EncoderCache | None,
-) -> MultiModalPruner | None:
+    rope_state: Optional[RopeState],
+    encoder_cache: Optional[EncoderCache],
+) -> Optional[MultiModalPruner]:
     """Create a MultiModalPruner if the model prunes embeddings and uses M-RoPE."""
     if (
         rope_state is None

@@ -23,7 +23,7 @@ def _apply_b12x_mxfp4_linear(
     x: torch.Tensor,
     weight: torch.Tensor,
     weight_scale_storage: torch.Tensor,
-    bias: torch.Tensor | None,
+    bias: torch.Optional[Tensor],
 ) -> torch.Tensor:
     from vllm.utils.flashinfer import flashinfer_mxfp4_quantize
 
@@ -51,8 +51,8 @@ class B12xMxFp4LinearKernel(MxFp4LinearKernel):
 
     @classmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         del compute_capability
         if not current_platform.is_cuda():
             return False, "B12X MXFP4 kernels are only available on CUDA"
@@ -66,7 +66,7 @@ class B12xMxFp4LinearKernel(MxFp4LinearKernel):
         return True, None
 
     @classmethod
-    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, str | None]:
+    def can_implement(cls, config: MxFp4LinearLayerConfig) -> tuple[bool, Optional[str]]:
         if config.activation_quant_key != kMxfp4Dynamic:
             return False, "B12X MXFP4 GEMM requires dynamic MXFP4 activations"
         return True, None
@@ -117,7 +117,7 @@ class B12xMxFp4LinearKernel(MxFp4LinearKernel):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return _apply_b12x_mxfp4_linear(
             x,

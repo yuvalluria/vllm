@@ -4,7 +4,7 @@
 import functools
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal, TypeAlias
+from typing import Optional, Union, Literal, TypeAlias
 
 import torch
 
@@ -33,7 +33,7 @@ def get_conv_state_layout() -> ConvStateLayoutType:
     DS = (dim, state_len) — TP-sharded dim is on dim-1 (like HND for KV
          cache), consistent with SSM temporal state layout.
     """
-    layout: ConvStateLayoutType | None = envs.VLLM_SSM_CONV_STATE_LAYOUT
+    layout: Optional[ConvStateLayoutType] = envs.VLLM_SSM_CONV_STATE_LAYOUT
     if layout is not None:
         logger.info_once(
             "VLLM_SSM_CONV_STATE_LAYOUT env detected. "
@@ -54,7 +54,7 @@ class MambaStateDtypeCalculator:
     @classmethod
     def linear_attention_state_dtype(
         cls,
-        model_dtype: ModelDType | torch.dtype,
+        model_dtype: Union[ModelDType, torch].dtype,
         mamba_cache_dtype: MambaDType,
     ) -> tuple[torch.dtype, ...]:
         state_dtype = get_kv_cache_torch_dtype(mamba_cache_dtype, model_dtype)
@@ -63,7 +63,7 @@ class MambaStateDtypeCalculator:
     @classmethod
     def mamba1_state_dtype(
         cls,
-        model_dtype: ModelDType | torch.dtype,
+        model_dtype: Union[ModelDType, torch].dtype,
         mamba_cache_dtype: MambaDType,
         mamba_ssm_cache_dtype: MambaDType,
     ) -> tuple[torch.dtype, ...]:
@@ -74,7 +74,7 @@ class MambaStateDtypeCalculator:
     @classmethod
     def mamba2_state_dtype(
         cls,
-        model_dtype: ModelDType | torch.dtype,
+        model_dtype: Union[ModelDType, torch].dtype,
         mamba_cache_dtype: MambaDType,
         mamba_ssm_cache_dtype: MambaDType,
     ) -> tuple[torch.dtype, ...]:
@@ -86,7 +86,7 @@ class MambaStateDtypeCalculator:
     def append_replayssm_ring(
         cls,
         base_dtypes: tuple[torch.dtype, ...],
-        model_dtype: ModelDType | torch.dtype,
+        model_dtype: Union[ModelDType, torch].dtype,
     ) -> tuple[torch.dtype, ...]:
         """Append the ReplaySSM ring dtypes to a base ``(conv, ssm)`` tuple:
         ``(x_cache, dt_cache, B_cache)`` = ``(activation, fp32, activation)``.
@@ -97,7 +97,7 @@ class MambaStateDtypeCalculator:
     @classmethod
     def _mamba_state_dtype(
         cls,
-        model_dtype: ModelDType | torch.dtype,
+        model_dtype: Union[ModelDType, torch].dtype,
         mamba_cache_dtype: MambaDType,
         mamba_ssm_cache_dtype: MambaDType,
     ) -> tuple[torch.dtype, ...]:
@@ -112,7 +112,7 @@ class MambaStateDtypeCalculator:
     @classmethod
     def short_conv_state_dtype(
         cls,
-        model_dtype: ModelDType | torch.dtype,
+        model_dtype: Union[ModelDType, torch].dtype,
         mamba_cache_dtype: MambaDType,
     ) -> tuple[torch.dtype, ...]:
         conv_state_dtype = get_kv_cache_torch_dtype(mamba_cache_dtype, model_dtype)
@@ -121,7 +121,7 @@ class MambaStateDtypeCalculator:
     @classmethod
     def gated_delta_net_state_dtype(
         cls,
-        model_dtype: ModelDType | torch.dtype,
+        model_dtype: Union[ModelDType, torch].dtype,
         mamba_cache_dtype: MambaDType,
         mamba_ssm_cache_dtype: MambaDType = "auto",
     ) -> tuple[torch.dtype, torch.dtype]:
@@ -132,7 +132,7 @@ class MambaStateDtypeCalculator:
     @classmethod
     def kda_state_dtype(
         cls,
-        model_dtype: ModelDType | torch.dtype,
+        model_dtype: Union[ModelDType, torch].dtype,
         mamba_cache_dtype: MambaDType,
         mamba_ssm_cache_dtype: MambaDType = "auto",
     ) -> tuple[torch.dtype, torch.dtype]:
@@ -152,7 +152,7 @@ class MambaStateDtypeCalculator:
     def append_kda_recoverssm_record(
         cls,
         base_dtypes: tuple[torch.dtype, ...],
-        model_dtype: ModelDType | torch.dtype,
+        model_dtype: Union[ModelDType, torch].dtype,
     ) -> tuple[torch.dtype, ...]:
         activation_dtype = get_kv_cache_torch_dtype("auto", model_dtype)
         return (*base_dtypes, torch.float32, activation_dtype)
@@ -300,8 +300,8 @@ class MambaStateShapeCalculator:
         tp_world_size: int,
         num_heads: int,
         head_dim: int,
-        num_k_heads: int | None = None,
-        head_k_dim: int | None = None,
+        num_k_heads: Optional[int] = None,
+        head_k_dim: Optional[int] = None,
         conv_kernel_size: int = 4,
         num_spec: int = 0,
     ) -> tuple[tuple[int, int], tuple[int, int, int]]:

@@ -48,10 +48,10 @@ class PCPManager:
         pcp_world_size: int,
         pcp_rank: int,
         device: torch.device,
-        req_states: RequestState | None = None,
-        max_num_reqs: int | None = None,
-        max_num_tokens: int | None = None,
-        block_tables: BlockTables | None = None,
+        req_states: Optional[RequestState] = None,
+        max_num_reqs: Optional[int] = None,
+        max_num_tokens: Optional[int] = None,
+        block_tables: Optional[BlockTables] = None,
         dcp_world_size: int = 1,
         dcp_rank: int = 0,
         cp_interleave: int = 1,
@@ -63,12 +63,12 @@ class PCPManager:
         self.dcp_rank = dcp_rank
         self.cp_interleave = cp_interleave
 
-        self._global_batch: InputBatch | None = None
+        self._global_batch: Optional[InputBatch] = None
         self._req_states = req_states
         self._block_tables = block_tables
-        self._hidden_restore_idx: torch.Tensor | None = None
-        self._padded_gather_idx: torch.Tensor | None = None
-        self._gathered_kv_write_mask: torch.Tensor | None = None
+        self._hidden_restore_idx: torch.Optional[Tensor] = None
+        self._padded_gather_idx: torch.Optional[Tensor] = None
+        self._gathered_kv_write_mask: torch.Optional[Tensor] = None
         self._pad_slot_id = torch.tensor(PAD_SLOT_ID, dtype=torch.int64, device=device)
 
         max_num_local_reqs = 2 * max_num_reqs if max_num_reqs is not None else None
@@ -83,7 +83,7 @@ class PCPManager:
             else None
         )
         self._local_block_tables: tuple[torch.Tensor, ...] | None
-        self._local_block_table_ptrs: torch.Tensor | None
+        self._local_block_table_ptrs: torch.Optional[Tensor]
         if block_tables is not None and max_num_local_reqs is not None:
             self._local_block_tables = tuple(
                 table.new_zeros((max_num_local_reqs, table.shape[1]))
@@ -202,7 +202,7 @@ class PCPManager:
 
         PCP=4 partitions each prefill into eight chunks:
 
-            full:  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+            full:  | Union[0, 1] | Union[2, 3] | Union[4, 5] | Union[6, 7] |
             rank 0:  0                           7
             rank 1:      1                   6
             rank 2:          2           5
@@ -264,7 +264,7 @@ class PCPManager:
         num_computed_tokens: np.ndarray,
         is_prefilling: np.ndarray,
         query_start_loc_np: np.ndarray,
-        padded_num_tokens: int | None = None,
+        padded_num_tokens: Optional[int] = None,
     ) -> tuple[list[list[RankSegment]], list[int]]:
         segments_by_rank = []
         per_rank_num_tokens = []
@@ -283,7 +283,7 @@ class PCPManager:
         # PCP=2 example:
         #   global batch:       [A B C D E F G]
         #   rank 0 / rank 1:    [A B G] / [C D E F]
-        #   padded gathered:    [A B G _ | C D E F]
+        #   padded gathered:    [A B G Union[_, C] D E F]
         #   hidden_restore_idx: [0, 1, 4, 5, 6, 7, 2]
         #   padded_gather_idx:  [0, 1, 6, 0, 2, 3, 4, 5]
         # Therefore global = gathered[hidden_restore_idx] and
@@ -356,7 +356,7 @@ class PCPManager:
     def partition_batch(
         self,
         input_batch: InputBatch,
-        padded_num_tokens: int | None = None,
+        padded_num_tokens: Optional[int] = None,
     ) -> InputBatch:
         assert self._req_states is not None
         assert self._input_buffers is not None
@@ -649,9 +649,9 @@ class PCPManager:
 
 
 def maybe_partition_pcp_batch(
-    manager: PCPManager | None,
+    manager: Optional[PCPManager],
     input_batch: InputBatch,
-    padded_num_tokens: int | None = None,
+    padded_num_tokens: Optional[int] = None,
 ) -> InputBatch:
     if manager is None:
         return input_batch
@@ -662,7 +662,7 @@ def maybe_partition_pcp_batch(
 
 
 def maybe_get_pcp_dummy_slot_mappings(
-    manager: PCPManager | None,
+    manager: Optional[PCPManager],
     block_tables: BlockTables,
     num_tokens: int,
 ) -> torch.Tensor:
@@ -672,8 +672,8 @@ def maybe_get_pcp_dummy_slot_mappings(
 
 
 def maybe_restore_pcp_for_sampling(
-    manager: PCPManager | None,
-    hidden_states: torch.Tensor | None,
+    manager: Optional[PCPManager],
+    hidden_states: torch.Optional[Tensor],
     input_batch: InputBatch,
 ) -> tuple[torch.Tensor, InputBatch]:
     assert hidden_states is not None
@@ -689,7 +689,7 @@ def maybe_build_pcp_manager(
     req_states: RequestState,
     block_tables: BlockTables,
     cls: type[PCPManager] = PCPManager,
-) -> PCPManager | None:
+) -> Optional[PCPManager]:
     parallel_config = vllm_config.parallel_config
     pcp_size = parallel_config.prefill_context_parallel_size
     if pcp_size <= 1:

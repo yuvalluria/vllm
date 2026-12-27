@@ -4,7 +4,7 @@ import math
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from functools import partial
-from typing import Annotated, Any, Literal, TypeAlias, TypeVar
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias, TypeVar
 
 import numpy as np
 import torch
@@ -155,7 +155,7 @@ class KeyeImageEmbeddingInputs(TensorSchema):
     image_grid_thw: Annotated[torch.Tensor, TensorShape("ni", 3)]
 
 
-KeyeImageInputs: TypeAlias = KeyeImagePixelInputs | KeyeImageEmbeddingInputs
+KeyeImageInputs: TypeAlias = Union[KeyeImagePixelInputs, KeyeImageEmbeddingInputs]
 
 
 class KeyeVideoPixelInputs(TensorSchema):
@@ -190,7 +190,7 @@ class KeyeVideoEmbeddingInputs(TensorSchema):
     video_grid_thw: Annotated[torch.Tensor, TensorShape("nv", 3)]
 
 
-KeyeVideoInputs: TypeAlias = KeyeVideoPixelInputs | KeyeVideoEmbeddingInputs
+KeyeVideoInputs: TypeAlias = Union[KeyeVideoPixelInputs, KeyeVideoEmbeddingInputs]
 
 
 class KeyeVisionEmbeddings(nn.Module):
@@ -280,8 +280,8 @@ class KeyeVisionEmbeddings(nn.Module):
     def forward(
         self,
         pixel_values: torch.FloatTensor,
-        position_ids: torch.Tensor | None = None,
-        image_grid_thw: list[tuple[int, int, int] | list[tuple[int, int, int]]]
+        position_ids: torch.Optional[Tensor] = None,
+        image_grid_thw: Union[list[tuple[int, int, int], list[tuple[int, int, int]]]]
         | None = None,
         interpolate_pos_encoding=False,
     ) -> torch.Tensor:
@@ -353,7 +353,7 @@ class KeyeSiglipAttention(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -409,8 +409,8 @@ class KeyeSiglipAttention(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        attention_mask: torch.Tensor | None = None,
-        output_attentions: bool | None = False,
+        attention_mask: torch.Optional[Tensor] = None,
+        output_attentions: Optional[bool] = False,
         cu_seqlens: list[torch.Tensor] | None = None,
         rope_emb: tuple[torch.Tensor, torch.Tensor] | None = None,
     ) -> torch.Tensor:
@@ -491,7 +491,7 @@ class KeyeSiglipEncoderLayer(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -513,7 +513,7 @@ class KeyeSiglipEncoderLayer(nn.Module):
         self,
         hidden_states: torch.Tensor,
         attention_mask: torch.Tensor,
-        output_attentions: bool | None = False,
+        output_attentions: Optional[bool] = False,
         cu_seqlens: list[torch.Tensor] | None = None,
         rope_emb: tuple[torch.Tensor, torch.Tensor] | None = None,
     ) -> tuple[torch.FloatTensor]:
@@ -543,7 +543,7 @@ class KeyeSiglipEncoder(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -576,16 +576,16 @@ class KeyeSiglipEncoder(nn.Module):
     def forward(
         self,
         inputs_embeds,
-        attention_mask: torch.Tensor | None = None,
-        output_attentions: bool | None = None,
-        output_hidden_states: bool | None = None,
+        attention_mask: torch.Optional[Tensor] = None,
+        output_attentions: Optional[bool] = None,
+        output_hidden_states: Optional[bool] = None,
         cu_seqlens: list[torch.Tensor] | None = None,
-        image_grid_thw: list[tuple[int, int, int] | list[tuple[int, int, int]]]
+        image_grid_thw: Union[list[tuple[int, int, int], list[tuple[int, int, int]]]]
         | None = None,
-        height_position_ids: torch.Tensor | None = None,
-        width_position_ids: torch.Tensor | None = None,
-        use_rope: bool | None = False,
-        window_size: bool | None = -1,
+        height_position_ids: torch.Optional[Tensor] = None,
+        width_position_ids: torch.Optional[Tensor] = None,
+        use_rope: Optional[bool] = False,
+        window_size: Optional[bool] = -1,
         vision_or_text: str = "vision",
     ) -> BaseModelOutput:
         device = inputs_embeds.device
@@ -638,7 +638,7 @@ class KeyeSiglipVisionTransformer(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -656,23 +656,23 @@ class KeyeSiglipVisionTransformer(nn.Module):
     def forward(
         self,
         pixel_values,
-        output_attentions: bool | None = None,
-        output_hidden_states: bool | None = None,
-        interpolate_pos_encoding: bool | None = False,
-        attention_mask: torch.Tensor | None = None,
-        sample_indices: torch.Tensor | None = None,
-        image_indices: torch.Tensor | None = None,
-        position_ids: torch.Tensor | None = None,
-        height_position_ids: torch.Tensor | None = None,
-        width_position_ids: torch.Tensor | None = None,
+        output_attentions: Optional[bool] = None,
+        output_hidden_states: Optional[bool] = None,
+        interpolate_pos_encoding: Optional[bool] = False,
+        attention_mask: torch.Optional[Tensor] = None,
+        sample_indices: torch.Optional[Tensor] = None,
+        image_indices: torch.Optional[Tensor] = None,
+        position_ids: torch.Optional[Tensor] = None,
+        height_position_ids: torch.Optional[Tensor] = None,
+        width_position_ids: torch.Optional[Tensor] = None,
         cu_seqlens: list[torch.Tensor] | None = None,
-        padding_mask: torch.Tensor | None = None,
-        vision_return_embed_list: bool | None = False,
-        image_grid_thw: list[tuple[int, int, int] | list[tuple[int, int, int]]]
+        padding_mask: torch.Optional[Tensor] = None,
+        vision_return_embed_list: Optional[bool] = False,
+        image_grid_thw: Union[list[tuple[int, int, int], list[tuple[int, int, int]]]]
         | None = None,
-        return_pooler_output: bool | None = True,
-        use_rope: bool | None = False,
-        window_size: bool | None = -1,
+        return_pooler_output: Optional[bool] = True,
+        use_rope: Optional[bool] = False,
+        window_size: Optional[bool] = -1,
     ) -> BaseModelOutputWithPooling:
         hidden_states = self.embeddings(
             pixel_values,
@@ -728,7 +728,7 @@ class KeyeSiglipVisionModel(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -754,18 +754,18 @@ class KeyeSiglipVisionModel(nn.Module):
     def forward(
         self,
         pixel_values,
-        sample_indices: torch.Tensor | None = None,
-        output_attentions: bool | None = None,
-        output_hidden_states: bool | None = None,
+        sample_indices: torch.Optional[Tensor] = None,
+        output_attentions: Optional[bool] = None,
+        output_hidden_states: Optional[bool] = None,
         interpolate_pos_encoding: bool = False,
-        position_ids: torch.Tensor | None = None,
-        vision_return_embed_list: bool | None = False,
-        image_grid_thw: list[tuple[int, int, int] | list[tuple[int, int, int]]]
+        position_ids: torch.Optional[Tensor] = None,
+        vision_return_embed_list: Optional[bool] = False,
+        image_grid_thw: Union[list[tuple[int, int, int], list[tuple[int, int, int]]]]
         | None = None,
         cu_seqlens: list[torch.Tensor] | None = None,
-        return_pooler_output: bool | None = True,
-        use_rope: bool | None = False,
-        window_size: bool | None = -1,
+        return_pooler_output: Optional[bool] = True,
+        use_rope: Optional[bool] = False,
+        window_size: Optional[bool] = -1,
     ) -> BaseModelOutputWithPooling:
         return self.vision_model(
             pixel_values=pixel_values,
@@ -792,7 +792,7 @@ class Projector(nn.Module):
         self,
         text_config: PretrainedConfig,
         vision_config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -826,9 +826,9 @@ class Projector(nn.Module):
 
     def forward(
         self,
-        image_features: torch.Tensor | list[torch.Tensor],
+        image_features: torch.Union[Tensor, list][torch.Tensor],
         image_grid_thw: list[tuple[int, int, int]],
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         m1, m2 = self.merge_kernel_size
         if isinstance(image_features, (list, tuple)):
             processed_features = list()
@@ -893,7 +893,7 @@ class KeyeMultiModalDataParser(MultiModalDataParser):
 
     def _parse_image_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[ImageItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[ImageItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             required, optional = self.embedding_field_sets("image")
@@ -909,7 +909,7 @@ class KeyeMultiModalDataParser(MultiModalDataParser):
 
     def _parse_video_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[VideoItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[VideoItem]],
     ) -> ModalityDataItems[Any, Any] | None:
         if isinstance(data, dict):
             required, optional = self.embedding_field_sets("video")
@@ -942,7 +942,7 @@ class KeyeProcessingInfo(BaseProcessingInfo):
 
     def get_supported_mm_limits(
         self,
-    ) -> Mapping[str, int | None]:
+    ) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": None}
 
     def get_mm_max_tokens_per_item(
@@ -974,7 +974,7 @@ class KeyeProcessingInfo(BaseProcessingInfo):
         mm_kwargs = self.ctx.get_merged_mm_kwargs(mm_kwargs)
         size = image_processor.size
         if override_size := mm_kwargs.get("size"):
-            size = size | override_size
+            size = Union[size, override_size]
         if (override_min_pixels := mm_kwargs.get("min_pixels")) is not None:
             size = size | {"min_pixels": override_min_pixels}
         if (override_max_pixels := mm_kwargs.get("max_pixels")) is not None:
@@ -1231,7 +1231,7 @@ class BaseKeyeModule(nn.Module, SupportsMultiModal):
     supports_tower_connector_lora = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|vision_start|><|image_pad|><|vision_end|>"
         if modality.startswith("video"):
@@ -1275,7 +1275,7 @@ class BaseKeyeModule(nn.Module, SupportsMultiModal):
         self,
         text_config: PretrainedConfig,
         vision_config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         raise NotImplementedError("Need projector")
@@ -1347,8 +1347,8 @@ class BaseKeyeModule(nn.Module, SupportsMultiModal):
         self,
         video_type: Literal["video_embeds", "pixel_values_videos"],
         video_grid_thw: list[torch.Tensor],
-        pixel_values_videos: torch.Tensor | None = None,
-    ) -> torch.Tensor | list[torch.Tensor]:
+        pixel_values_videos: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         siglip_position_ids = list()
         video_grid_hws = list()
         sample_indices = list()
@@ -1426,7 +1426,7 @@ class BaseKeyeModule(nn.Module, SupportsMultiModal):
 
         return modalities
 
-    def embed_multimodal(self, **kwargs: object) -> MultiModalEmbeddings | None:
+    def embed_multimodal(self, **kwargs: object) -> Optional[MultiModalEmbeddings]:
         modalities = self._parse_and_validate_multimodal_inputs(**kwargs)
         if not modalities:
             return None
@@ -1446,12 +1446,12 @@ class BaseKeyeModule(nn.Module, SupportsMultiModal):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for Keye-VL.
 
         Args:
@@ -1480,7 +1480,7 @@ class BaseKeyeModule(nn.Module, SupportsMultiModal):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
@@ -1516,14 +1516,14 @@ class KeyeForConditionalGeneration(
         self,
         text_config: PretrainedConfig,
         vision_config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> nn.Module:
         return Projector(text_config, vision_config, quant_config, prefix)
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> KeyeImageInputs | None:
+    ) -> Optional[KeyeImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -1547,7 +1547,7 @@ class KeyeForConditionalGeneration(
 
     def _parse_and_validate_video_input(
         self, **kwargs: object
-    ) -> KeyeVideoInputs | None:
+    ) -> Optional[KeyeVideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_embeds = kwargs.pop("video_embeds", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)
@@ -1582,7 +1582,7 @@ class KeyeForConditionalGeneration(
 
     @staticmethod
     def _split_video_grid_thw(
-        grid_thw: torch.Tensor | list[list[int]] | list[int],
+        grid_thw: torch.Union[Tensor, list][list[int]] | list[int],
     ) -> list[list[int]]:
         """
         Split video grid_thw along the t dimension into per-frame rows.

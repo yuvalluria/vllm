@@ -21,7 +21,7 @@ class DeepseekV4Renderer(BaseRenderer[DeepseekV4Tokenizer]):
     def __init__(
         self,
         config: VllmConfig,
-        tokenizer: DeepseekV4Tokenizer | None,
+        tokenizer: Optional[DeepseekV4Tokenizer],
     ) -> None:
         super().__init__(config, tokenizer)
 

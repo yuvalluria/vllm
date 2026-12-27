@@ -7,7 +7,7 @@ are packed along the last dim in the logical shape
 ``[num_blocks, num_kv_heads, block_size, head_size_qk + head_size_v]``.
 """
 
-from typing import ClassVar
+from typing import Optional, ClassVar
 
 import torch
 
@@ -159,8 +159,8 @@ class TritonAttentionDiffKVImpl(TritonAttentionImpl):
         kv_cache: torch.Tensor,
         attn_metadata: TritonAttentionMetadata,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Forward pass.
 

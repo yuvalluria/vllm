@@ -69,7 +69,7 @@ class GraniteSpeechPlusForConditionalGeneration(GraniteSpeechForConditionalGener
     def _build_encoder(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
     ) -> GraniteSpeechCTCEncoder:
         return GraniteSpeechPlusCTCEncoder(

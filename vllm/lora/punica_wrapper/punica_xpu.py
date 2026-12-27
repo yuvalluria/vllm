@@ -7,7 +7,7 @@ Punica: Multi-Tenant LoRA Serving.
 https://arxiv.org/abs/2310.18547
 """
 
-from typing import final
+from typing import Optional, Union, final
 
 import torch
 
@@ -39,7 +39,7 @@ class PunicaWrapperXPU(PunicaWrapperBase):
         self,
         max_num_batched_tokens: int,
         max_batches: int,
-        device: torch.device | str,
+        device: torch.Union[device, str],
         **kwargs,
     ):
         PunicaWrapperBase.__init__(self, max_num_batched_tokens, max_batches, device)
@@ -76,7 +76,7 @@ class PunicaWrapperXPU(PunicaWrapperBase):
     def update_metadata(
         self,
         mapping: LoRAMapping,
-        lora_index_to_id: list[int | None],
+        lora_index_to_id: list[Optional[int]],
         max_loras: int,
         vocab_size: int,
         **kwargs,
@@ -232,7 +232,7 @@ class PunicaWrapperXPU(PunicaWrapperBase):
         scale: float,
         output_slices: tuple[int, ...],
         *,
-        buffer: torch.Tensor | None = None,
+        buffer: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> None:
         """
@@ -300,7 +300,7 @@ class PunicaWrapperXPU(PunicaWrapperBase):
         lora_b_stacked: torch.Tensor,
         scale,
         *,
-        buffer: torch.Tensor | None = None,
+        buffer: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> None:
         """
@@ -341,10 +341,10 @@ class PunicaWrapperXPU(PunicaWrapperBase):
         num_experts: int,
         max_loras: int,
         adapter_enabled: torch.Tensor,
-        expert_map: torch.Tensor | None = None,
+        expert_map: torch.Optional[Tensor] = None,
         pad_sorted_ids: bool = False,
         naive_block_assignment: bool = False,
-        token_lora_mapping: torch.Tensor | None = None,
+        token_lora_mapping: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """
         Aligns tokens and experts into block-sized chunks for LoRA-based
@@ -432,9 +432,9 @@ class PunicaWrapperXPU(PunicaWrapperBase):
         lora_a_stacked: tuple[torch.Tensor, ...],
         lora_b_stacked: tuple[torch.Tensor, ...],
         topk_weights: torch.Tensor,
-        sorted_token_ids: torch.Tensor | None,
+        sorted_token_ids: torch.Optional[Tensor],
         expert_ids: torch.Tensor,
-        num_tokens_post_padded: torch.Tensor | None,
+        num_tokens_post_padded: torch.Optional[Tensor],
         max_lora_rank: int,
         top_k_num: int,
         shrink_config,
@@ -443,7 +443,7 @@ class PunicaWrapperXPU(PunicaWrapperBase):
         mul_routed_weight=False,
         fully_sharded: bool = False,
         offset: int = 0,
-        token_lora_mapping: torch.Tensor | None = None,
+        token_lora_mapping: torch.Optional[Tensor] = None,
         add_inputs: bool = True,
     ):
         """
@@ -511,7 +511,7 @@ class PunicaWrapperXPU(PunicaWrapperBase):
         lora_b_stacked: tuple[torch.Tensor, ...],
         topk_ids: torch.Tensor,
         topk_weights: torch.Tensor,
-        expert_map: torch.Tensor | None,
+        expert_map: torch.Optional[Tensor],
         w1: torch.Tensor,
         w2: torch.Tensor,
         num_tokens: int,
@@ -524,12 +524,12 @@ class PunicaWrapperXPU(PunicaWrapperBase):
         fully_sharded: bool,
         use_tuned_config: bool,
         add_inputs: bool = True,
-        token_lora_mapping: torch.Tensor | None = None,
+        token_lora_mapping: torch.Optional[Tensor] = None,
     ) -> tuple[
-        torch.Tensor | None,
-        torch.Tensor | None,
-        torch.Tensor | None,
-        torch.Tensor | None,
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
+        torch.Optional[Tensor],
     ]:
         import functools
 
@@ -646,10 +646,10 @@ class PunicaWrapperXPU(PunicaWrapperBase):
         lora_a_stacked: tuple[torch.Tensor, ...],
         lora_b_stacked: tuple[torch.Tensor, ...],
         topk_weights: torch.Tensor,
-        sorted_token_ids_lora: torch.Tensor | None,
-        expert_ids_lora: torch.Tensor | None,
-        num_tokens_post_padded_lora: torch.Tensor | None,
-        token_lora_mapping: torch.Tensor | None,
+        sorted_token_ids_lora: torch.Optional[Tensor],
+        expert_ids_lora: torch.Optional[Tensor],
+        num_tokens_post_padded_lora: torch.Optional[Tensor],
+        token_lora_mapping: torch.Optional[Tensor],
         num_tokens: int,
         w1: torch.Tensor,
         w2: torch.Tensor,

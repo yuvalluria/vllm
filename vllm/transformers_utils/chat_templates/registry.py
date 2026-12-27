@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Callable
 from pathlib import Path
-from typing import TypeAlias
+from typing import Optional, Union, TypeAlias
 
 from vllm.logger import init_logger
 
@@ -10,10 +10,10 @@ logger = init_logger(__file__)
 
 CHAT_TEMPLATES_DIR = Path(__file__).parent
 
-ChatTemplatePath: TypeAlias = Path | Callable[[str], Path | None]
+ChatTemplatePath: TypeAlias = Union[Path, Callable][[str], Optional[Path]]
 
 
-def _get_minicpmv_chat_template_fallback(tokenizer_name_or_path: str) -> Path | None:
+def _get_minicpmv_chat_template_fallback(tokenizer_name_or_path: str) -> Optional[Path]:
     # MiniCPM-V-4.5 version uses a dedicated template
     if "4.5" in tokenizer_name_or_path or "4_5" in tokenizer_name_or_path:
         return CHAT_TEMPLATES_DIR / "template_minicpmv45.jinja"
@@ -56,7 +56,7 @@ def register_chat_template_fallback_path(
 def get_chat_template_fallback_path(
     model_type: str,
     tokenizer_name_or_path: str,
-) -> Path | None:
+) -> Optional[Path]:
     chat_template = _MODEL_TYPE_TO_CHAT_TEMPLATE_FALLBACK.get(model_type)
     if callable(chat_template):
         chat_template = chat_template(tokenizer_name_or_path)

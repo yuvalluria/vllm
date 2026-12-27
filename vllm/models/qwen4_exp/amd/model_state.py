@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """Model-runner state for Qwen4Exp PLE inputs."""
 
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import torch.nn as nn
@@ -21,7 +21,7 @@ class Qwen4ExpModelState(MambaHybridModelState):
         self,
         vllm_config: VllmConfig,
         model: nn.Module,
-        encoder_cache: EncoderCache | None,
+        encoder_cache: Optional[EncoderCache],
         device: torch.device,
     ) -> None:
         super().__init__(vllm_config, model, encoder_cache, device)

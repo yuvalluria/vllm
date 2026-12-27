@@ -50,8 +50,8 @@ class Cosmos3EdgeImagesKwargs(  # type: ignore[call-arg]
     total=False,
 ):
     # global setting for all images, can be overridden by per-image kwargs
-    max_pixels: int | None
-    min_pixels: int | None
+    max_pixels: Optional[int]
+    min_pixels: Optional[int]
 
     per_image_kwargs: list[dict] | None
 
@@ -67,7 +67,7 @@ class Cosmos3EdgeImageProcessor(Siglip2ImageProcessor):
         self,
         image: torch.Tensor,
         max_ratio=200,
-        resample: PILImageResampling | InterpolationMode | int | None = None,
+        resample: Union[PILImageResampling, InterpolationMode] | Optional[int] = None,
         **kwargs,
     ) -> torch.Tensor:
         """
@@ -122,13 +122,13 @@ class Cosmos3EdgeImageProcessor(Siglip2ImageProcessor):
         do_resize: bool,
         patch_size: int,
         max_num_patches: int,
-        resample: PILImageResampling | InterpolationMode | int | None,
+        resample: Union[PILImageResampling, InterpolationMode] | Optional[int],
         do_rescale: bool,
         rescale_factor: float,
         do_normalize: bool,
-        image_mean: float | list[float] | None,
-        image_std: float | list[float] | None,
-        return_tensors: str | TensorType | None,
+        image_mean: Union[float, list][float] | None,
+        image_std: Union[float, list][float] | None,
+        return_tensors: Union[str, Optional][TensorType],
         **kwargs,
     ) -> BatchFeature:
         per_image_kwargs = kwargs.pop("per_image_kwargs", None)
@@ -193,18 +193,16 @@ class Cosmos3EdgeVideoProcessor(Qwen3VLVideoProcessor):
         videos: list[torch.Tensor],
         do_convert_rgb: bool = True,
         do_resize: bool = True,
-        size: SizeDict | None = None,
-        resample: PILImageResampling
-        | InterpolationMode
-        | int
-        | None = PILImageResampling.BICUBIC,
+        size: Optional[SizeDict] = None,
+        resample: Union[PILImageResampling, InterpolationMode]
+        | Optional[int] = PILImageResampling.BICUBIC,
         do_rescale: bool = True,
         rescale_factor: float = 1 / 255.0,
         do_normalize: bool = True,
-        image_mean: float | list[float] | None = None,
-        image_std: float | list[float] | None = None,
-        patch_size: int | None = None,
-        return_tensors: str | TensorType | None = None,
+        image_mean: Union[float, list][float] | None = None,
+        image_std: Union[float, list][float] | None = None,
+        patch_size: Optional[int] = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs,
     ):
         assert patch_size is not None

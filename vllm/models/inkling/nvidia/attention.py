@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from __future__ import annotations
 
-from typing import cast
+from typing import Optional, cast
 
 import torch
 from torch import nn
@@ -77,7 +77,7 @@ class InklingAttention(nn.Module, AttentionLayerBase):
         local_extent: int,
         is_local: bool,
         prefix: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         conv_owner: InklingConvState,
     ) -> None:
         super().__init__()
@@ -211,7 +211,7 @@ class InklingAttention(nn.Module, AttentionLayerBase):
         self,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        log_scaling: torch.Tensor | None = None,
+        log_scaling: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         num_tokens = hidden_states.shape[0]
         qkvr, _ = self.qkvr(hidden_states)

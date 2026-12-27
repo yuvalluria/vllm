@@ -61,8 +61,8 @@ class Dots3NoteMultiTokenPredictorLayer(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         previous_hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
-        embed_table: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        embed_table: torch.Optional[Tensor] = None,
         spec_step_index: int = 0,
     ) -> torch.Tensor:
         del spec_step_index
@@ -140,7 +140,7 @@ class Dots3NoteMultiTokenPredictor(DeepseekV32MultiTokenPredictor):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         previous_hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
     ) -> torch.Tensor:
         if inputs_embeds is None:

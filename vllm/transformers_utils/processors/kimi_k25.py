@@ -23,9 +23,9 @@ class KimiK25Processor(ProcessorMixin):
 
     def __call__(
         self,
-        text: str | list[str] | None = None,
+        text: Union[str, list][str] | None = None,
         vision_chunks: list[VisionChunk] | None = None,
-        return_tensors: str | TensorType | None = None,
+        return_tensors: Union[str, Optional][TensorType] = None,
         **kwargs,
     ) -> BatchFeature:
         """

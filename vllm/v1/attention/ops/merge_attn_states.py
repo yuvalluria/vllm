@@ -12,9 +12,9 @@ def _merge_attn_states_torch(
     prefix_lse: torch.Tensor,
     suffix_output: torch.Tensor,
     suffix_lse: torch.Tensor,
-    output_lse: torch.Tensor | None = None,
-    prefill_tokens_with_context: int | None = None,
-    output_scale: torch.Tensor | None = None,
+    output_lse: torch.Optional[Tensor] = None,
+    prefill_tokens_with_context: Optional[int] = None,
+    output_scale: torch.Optional[Tensor] = None,
 ) -> None:
     assert output_scale is None, "CPU fallback does not support FP8 output"
 
@@ -74,9 +74,9 @@ def merge_attn_states(
     prefix_lse: torch.Tensor,
     suffix_output: torch.Tensor,
     suffix_lse: torch.Tensor,
-    output_lse: torch.Tensor | None = None,
-    prefill_tokens_with_context: int | None = None,
-    output_scale: torch.Tensor | None = None,
+    output_lse: torch.Optional[Tensor] = None,
+    prefill_tokens_with_context: Optional[int] = None,
+    output_scale: torch.Optional[Tensor] = None,
 ) -> None:
     """Merge partial attention outputs from prefix (KV cache) and suffix
     (new tokens) into a single output tensor using the log-sum-exp (LSE)

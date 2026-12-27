@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 from tqdm.auto import tqdm
 
@@ -40,7 +40,7 @@ class PoolingOfflineMixin(OfflineInferenceMixin):
     """Offline inference for pooling models"""
 
     runner_type: str
-    chat_template: str | None
+    chat_template: Optional[str]
     supported_tasks: tuple[SupportedTask, ...]
 
     def __init__(self):
@@ -61,12 +61,12 @@ class PoolingOfflineMixin(OfflineInferenceMixin):
 
     def encode(
         self,
-        prompts: PromptType | Sequence[PromptType] | DataPrompt,
-        pooling_params: PoolingParams | Sequence[PoolingParams] | None = None,
+        prompts: Union[PromptType, Sequence][PromptType] | DataPrompt,
+        pooling_params: Union[PoolingParams, Sequence][PoolingParams] | None = None,
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-        lora_request: list[LoRARequest] | LoRARequest | None = None,
-        pooling_task: PoolingTask | None = None,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+        lora_request: list[LoRARequest] | Optional[LoRARequest] = None,
+        pooling_task: Optional[PoolingTask] = None,
         tokenization_kwargs: dict[str, Any] | None = None,
     ) -> list[PoolingRequestOutput]:
         """Apply pooling to the hidden states corresponding to the input
@@ -133,7 +133,7 @@ class PoolingOfflineMixin(OfflineInferenceMixin):
         )
         return outputs
 
-    def _verify_pooling_task(self, pooling_task: PoolingTask | None):
+    def _verify_pooling_task(self, pooling_task: Optional[PoolingTask]):
         if self.runner_type != "pooling":
             raise ValueError(
                 "LLM.encode() is only supported for pooling models. "
@@ -196,11 +196,11 @@ class PoolingOfflineMixin(OfflineInferenceMixin):
 
     def embed(
         self,
-        prompts: PromptType | Sequence[PromptType],
+        prompts: Union[PromptType, Sequence][PromptType],
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-        pooling_params: PoolingParams | Sequence[PoolingParams] | None = None,
-        lora_request: list[LoRARequest] | LoRARequest | None = None,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+        pooling_params: Union[PoolingParams, Sequence][PoolingParams] | None = None,
+        lora_request: list[LoRARequest] | Optional[LoRARequest] = None,
         tokenization_kwargs: dict[str, Any] | None = None,
     ) -> list[EmbeddingRequestOutput]:
         """
@@ -241,11 +241,11 @@ class PoolingOfflineMixin(OfflineInferenceMixin):
 
     def classify(
         self,
-        prompts: PromptType | Sequence[PromptType],
+        prompts: Union[PromptType, Sequence][PromptType],
         *,
-        pooling_params: PoolingParams | Sequence[PoolingParams] | None = None,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-        lora_request: list[LoRARequest] | LoRARequest | None = None,
+        pooling_params: Union[PoolingParams, Sequence][PoolingParams] | None = None,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+        lora_request: list[LoRARequest] | Optional[LoRARequest] = None,
         tokenization_kwargs: dict[str, Any] | None = None,
     ) -> list[ClassificationRequestOutput]:
         """
@@ -286,15 +286,15 @@ class PoolingOfflineMixin(OfflineInferenceMixin):
 
     def score(
         self,
-        data_1: ScoreInput | list[ScoreInput],
-        data_2: ScoreInput | list[ScoreInput],
+        data_1: Union[ScoreInput, list][ScoreInput],
+        data_2: Union[ScoreInput, list][ScoreInput],
         /,
         *,
-        use_tqdm: bool | Callable[..., tqdm] = True,
-        pooling_params: PoolingParams | None = None,
-        lora_request: list[LoRARequest] | LoRARequest | None = None,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
+        pooling_params: Optional[PoolingParams] = None,
+        lora_request: list[LoRARequest] | Optional[LoRARequest] = None,
         tokenization_kwargs: dict[str, Any] | None = None,
-        chat_template: str | None = None,
+        chat_template: Optional[str] = None,
     ) -> list[ScoringRequestOutput]:
         """Generate similarity scores for all pairs `<text,text_pair>` or
           `<multi-modal data, multi-modal data pair>`.
@@ -342,7 +342,7 @@ class PoolingOfflineMixin(OfflineInferenceMixin):
                 "pooling model."
             )
 
-        score_type: str | None = SCORE_TYPE_MAP.get(self.pooling_task, None)  # type: ignore[arg-type]
+        score_type: Optional[str] = SCORE_TYPE_MAP.get(self.pooling_task, None)  # type: ignore[arg-type]
         if (
             score_type == "cross-encoder"
             and getattr(self.model_config.hf_config, "num_labels", 0) != 1
@@ -397,7 +397,7 @@ class PoolingOfflineMixin(OfflineInferenceMixin):
         io_processor: PoolingIOProcessor,
         request_factory: RequestFactory,
         num_requests: int,
-        use_tqdm: bool | Callable[..., tqdm] = True,
+        use_tqdm: Union[bool, Callable][..., tqdm] = True,
     ):
         if num_requests == 0:
             raise ValueError("You must pass at least one prompt")

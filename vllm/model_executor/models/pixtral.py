@@ -4,7 +4,7 @@
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields
-from typing import Annotated, Literal
+from typing import Optional, Union, Annotated, Literal
 
 import numpy as np
 import torch
@@ -98,7 +98,7 @@ def _make_packed_sequence_metadata(
     hidden_size: int,
     tp_size: int,
     device: torch.device,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
     lengths = np.array(sequence_lengths, dtype=np.int32)
     cu_seqlens = np.concatenate(
         [np.zeros(1, dtype=np.int32), lengths.cumsum(dtype=np.int32)]
@@ -138,7 +138,7 @@ class PixtralImagePixelInputs(TensorSchema):
     type: Literal["pixel_values"] = "pixel_values"
 
     images: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("bn", 3, "h", "w", dynamic_dims={"h", "w"}),
     ]
 
@@ -160,7 +160,7 @@ class PixtralProcessingInfo(BaseProcessingInfo):
             image_processor=self.get_image_processor(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_image_size_with_most_features(self) -> ImageSize:
@@ -200,7 +200,7 @@ class PixtralDummyInputsBuilder(BaseDummyInputsBuilder[PixtralProcessingInfo]):
         seq_len: int,
         mm_counts: Mapping[str, int],
         mm_options: Mapping[str, BaseDummyOptions],
-        mm_data: MultiModalDataDict | None = None,
+        mm_data: Optional[MultiModalDataDict] = None,
     ) -> ProcessorInputs:
         tokenizer = self.info.get_tokenizer()
 
@@ -353,7 +353,7 @@ class PixtralForConditionalGeneration(
     supports_tower_connector_lora = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return None
 
@@ -412,7 +412,7 @@ class PixtralForConditionalGeneration(
 
     def _parse_and_validate_image_input(
         self, **kwargs: object
-    ) -> PixtralImagePixelInputs | None:
+    ) -> Optional[PixtralImagePixelInputs]:
         images = kwargs.pop("images", None)
         if images is None:
             return None
@@ -459,12 +459,12 @@ class PixtralForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for pixtral."""
         if intermediate_tensors is not None:
             inputs_embeds = None
@@ -478,7 +478,7 @@ class PixtralForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def _require_language_model_eagle3(self) -> None:
@@ -716,7 +716,7 @@ class FeedForward(nn.Module):
         self,
         hidden_size: int,
         intermediate_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         bias: bool = False,
         prefix: str = "",
         reduce_results: bool = True,
@@ -755,7 +755,7 @@ class Attention(nn.Module):
     def __init__(
         self,
         args: VisionEncoderArgs,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         disable_tp: bool = False,
     ):
@@ -796,7 +796,7 @@ class Attention(nn.Module):
         freqs_cis: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: torch.Tensor,
-        sequence_lengths: torch.Tensor | None,
+        sequence_lengths: torch.Optional[Tensor],
     ) -> torch.Tensor:
         batch, patches, _ = x.shape
 
@@ -825,7 +825,7 @@ class TransformerBlock(nn.Module):
     def __init__(
         self,
         args: VisionEncoderArgs,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         disable_tp: bool = False,
     ):
@@ -852,7 +852,7 @@ class TransformerBlock(nn.Module):
         freqs_cis: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: torch.Tensor,
-        sequence_lengths: torch.Tensor | None,
+        sequence_lengths: torch.Optional[Tensor],
     ) -> torch.Tensor:
         r = self.attention.forward(
             self.attention_norm(x),
@@ -871,7 +871,7 @@ class Transformer(nn.Module):
     def __init__(
         self,
         args: VisionEncoderArgs,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         disable_tp: bool = False,
     ):
@@ -890,10 +890,10 @@ class Transformer(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        freqs_cis: torch.Tensor | None,
+        freqs_cis: torch.Optional[Tensor],
         cu_seqlens: torch.Tensor,
         max_seqlen: torch.Tensor,
-        sequence_lengths: torch.Tensor | None,
+        sequence_lengths: torch.Optional[Tensor],
     ) -> torch.Tensor:
         for layer in self.layers:
             x = layer(
@@ -929,7 +929,7 @@ class VisionTransformer(nn.Module):
     def __init__(
         self,
         args: VisionEncoderArgs,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -952,7 +952,7 @@ class VisionTransformer(nn.Module):
 
         head_dim = self.args.hidden_size // self.args.num_attention_heads
         assert head_dim % 2 == 0, "ROPE requires even head_dim"
-        self._freqs_cis: torch.Tensor | None = None
+        self._freqs_cis: torch.Optional[Tensor] = None
 
     @property
     def max_patches_per_side(self) -> int:
@@ -1210,7 +1210,7 @@ class PixtralHFMLP(nn.Module):
     def __init__(
         self,
         config: PixtralVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
         prefix: str = "",
     ) -> None:
@@ -1248,7 +1248,7 @@ class PixtralHFAttention(nn.Module):
     def __init__(
         self,
         config: PixtralVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
         prefix: str = "",
     ) -> None:
@@ -1295,8 +1295,8 @@ class PixtralHFAttention(nn.Module):
         position_embeddings: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: torch.Tensor,
-        sequence_lengths: torch.Tensor | None,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        sequence_lengths: torch.Optional[Tensor],
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         batch, patches, _ = hidden_states.size()
 
         qkv_states, _ = self.qkv_proj(hidden_states)
@@ -1327,7 +1327,7 @@ class PixtralHFTransformerBlock(nn.Module):
     def __init__(
         self,
         config: PixtralVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
         prefix: str = "",
     ) -> None:
@@ -1352,7 +1352,7 @@ class PixtralHFTransformerBlock(nn.Module):
         position_embeddings: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: torch.Tensor,
-        sequence_lengths: torch.Tensor | None,
+        sequence_lengths: torch.Optional[Tensor],
     ) -> torch.Tensor:
         r, _ = self.attention.forward(
             self.attention_norm(hidden_states),
@@ -1371,9 +1371,9 @@ class PixtralHFTransformer(nn.Module):
     def __init__(
         self,
         config: PixtralVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
-        num_hidden_layers_override: int | None = None,
+        num_hidden_layers_override: Optional[int] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -1400,7 +1400,7 @@ class PixtralHFTransformer(nn.Module):
         position_embeddings: torch.Tensor,
         cu_seqlens: torch.Tensor,
         max_seqlen: torch.Tensor,
-        sequence_lengths: torch.Tensor | None,
+        sequence_lengths: torch.Optional[Tensor],
         return_all_hidden_states: bool,
     ) -> torch.Tensor:
         hidden_states_pool = [x]
@@ -1426,10 +1426,10 @@ class PixtralHFVisionModel(nn.Module):
     def __init__(
         self,
         config: PixtralVisionConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         *,
-        num_hidden_layers_override: int | None = None,
-        require_post_norm: bool | None = None,
+        num_hidden_layers_override: Optional[int] = None,
+        require_post_norm: Optional[bool] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -1472,7 +1472,7 @@ class PixtralHFVisionModel(nn.Module):
         pixel_values: list[torch.Tensor],
         *,
         select_layers: list[int] | None = None,
-        feature_select_strategy: VisionFeatureSelectStrategy | None = None,
+        feature_select_strategy: Optional[VisionFeatureSelectStrategy] = None,
     ) -> tuple[torch.Tensor, ...]:
         """
         Args:

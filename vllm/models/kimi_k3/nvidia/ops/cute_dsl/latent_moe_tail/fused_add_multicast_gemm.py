@@ -37,7 +37,7 @@ inputs after the producer collective.
 """
 
 import math
-from typing import Any
+from typing import Optional, Union, Any
 
 import cuda.bindings.driver as cuda
 import cutlass
@@ -509,7 +509,7 @@ class FusedAddMulticastGemm:
         cluster_layout_vmnk: cute.Layout,
         a_smem_layout_staged: cute.ComposedLayout,
         b_smem_layout_staged: cute.ComposedLayout,
-        c_smem_layout_staged: cute.Layout | cute.ComposedLayout,
+        c_smem_layout_staged: cute.Union[Layout, cute].ComposedLayout,
         epi_tile: cute.Tile,
         tile_sched_params: utils.PersistentTileSchedulerParams,
         shared_shard: cute.Tensor,
@@ -544,7 +544,7 @@ class FusedAddMulticastGemm:
         cluster_layout_vmnk: cute.Layout,
         a_smem_layout_staged: cute.ComposedLayout,
         b_smem_layout_staged: cute.ComposedLayout,
-        c_smem_layout_staged: cute.Layout | cute.ComposedLayout,
+        c_smem_layout_staged: cute.Union[Layout, cute].ComposedLayout,
         epi_tile: cute.Tile,
         tile_sched_params: utils.PersistentTileSchedulerParams,
         shared_shard: cute.Tensor,
@@ -1123,7 +1123,7 @@ class AdaptiveUpProjectionKernel:
         self.b_prime_stages = b_prime_stages
         device = torch.device("cuda", torch.accelerator.current_device_index())
         self._device = device
-        self._dynamic: Any | None = None
+        self._dynamic: Optional[Any] = None
         self._skinny_by_m: dict[int, FusedAddMulticastSkinnyGemmKernel] = {}
         validate_configuration(
             latent_dim=latent_dim,

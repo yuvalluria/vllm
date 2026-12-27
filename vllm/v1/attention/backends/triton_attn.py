@@ -3,7 +3,7 @@
 """High-Performance Triton-only Attention layer."""
 
 from dataclasses import dataclass, replace
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 
@@ -78,22 +78,22 @@ class TritonAttentionMetadata:
     softmax_segm_max: torch.Tensor
     softmax_segm_expsum: torch.Tensor
 
-    causal: bool | torch.Tensor
+    causal: Union[bool, torch].Tensor
 
     # For cascade attention.
     use_cascade: bool
     common_prefix_len: int
-    cu_prefix_query_lens: torch.Tensor | None
-    prefix_kv_lens: torch.Tensor | None
-    suffix_kv_lens: torch.Tensor | None
+    cu_prefix_query_lens: torch.Optional[Tensor]
+    prefix_kv_lens: torch.Optional[Tensor]
+    suffix_kv_lens: torch.Optional[Tensor]
 
     # Optional aot scheduling
-    scheduler_metadata: torch.Tensor | None = None
-    prefix_scheduler_metadata: torch.Tensor | None = None
+    scheduler_metadata: torch.Optional[Tensor] = None
+    prefix_scheduler_metadata: torch.Optional[Tensor] = None
     mm_prefix_range: dict[int, list[tuple[int, int]]] | None = None
-    mm_prefix_range_tensor: torch.Tensor | None = None
-    rswa_prefix_lens: torch.Tensor | None = None
-    rswa_window: int | None = None
+    mm_prefix_range_tensor: torch.Optional[Tensor] = None
+    rswa_prefix_lens: torch.Optional[Tensor] = None
+    rswa_window: Optional[int] = None
 
 
 class TritonAttentionMetadataBuilder(AttentionMetadataBuilder[TritonAttentionMetadata]):
@@ -174,7 +174,7 @@ class TritonAttentionMetadataBuilder(AttentionMetadataBuilder[TritonAttentionMet
             device=device,
         )
         self.rswa_window = model_config.rswa_window
-        self.persistent_rswa_prefix_lens: torch.Tensor | None = None
+        self.persistent_rswa_prefix_lens: torch.Optional[Tensor] = None
         if self.rswa_window is not None:
             self.persistent_rswa_prefix_lens = torch.empty(
                 vllm_config.scheduler_config.max_num_seqs,
@@ -304,11 +304,11 @@ class TritonAttentionBackend(AttentionBackend):
     ]
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [MultipleOf(16)]
 
     @classmethod
-    def supports_block_size(cls, block_size: int | None) -> bool:
+    def supports_block_size(cls, block_size: Optional[int]) -> bool:
         if block_size is None:
             return True
         return block_size % 16 == 0
@@ -376,8 +376,8 @@ class TritonAttentionBackend(AttentionBackend):
 
 class TritonAttentionImpl(AttentionImpl):
     # Per-token-head quant: scale views carved from inline head padding.
-    _k_scale_cache: torch.Tensor | None = None
-    _v_scale_cache: torch.Tensor | None = None
+    _k_scale_cache: torch.Optional[Tensor] = None
+    _v_scale_cache: torch.Optional[Tensor] = None
 
     def _ensure_scale_caches(self, kv_cache: torch.Tensor) -> None:
         """Extract per-head scale views from the padded content dimension.
@@ -452,12 +452,12 @@ class TritonAttentionImpl(AttentionImpl):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None = None,
+        logits_soft_cap: Optional[float] = None,
         attn_type: AttentionType = AttentionType.DECODER,
-        kv_sharing_target_layer_name: int | None = None,
-        sinks: torch.Tensor | None = None,
+        kv_sharing_target_layer_name: Optional[int] = None,
+        sinks: torch.Optional[Tensor] = None,
         use_alibi_sqrt: bool = False,
         chunk_lookback: int = -1,
     ) -> None:
@@ -547,8 +547,8 @@ class TritonAttentionImpl(AttentionImpl):
         kv_cache: torch.Tensor,
         attn_metadata: TritonAttentionMetadata,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Forward pass with Paged Attention impl. in Triton.
 

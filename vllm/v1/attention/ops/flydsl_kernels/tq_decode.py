@@ -97,7 +97,7 @@ def build_tq_decode_module(
     num_kv_heads: int,
     num_partitions: int,
     max_blocks_per_seq: int = 512,
-    softmax_scale: float | None = None,
+    softmax_scale: Optional[float] = None,
     query_group_size: int = QUERY_GROUP_SIZE,
     kv_block_size: int = KV_BLOCK_SIZE,
     use_hw_v_transpose: bool = False,

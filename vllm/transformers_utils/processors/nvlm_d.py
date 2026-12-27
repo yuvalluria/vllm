@@ -35,8 +35,8 @@ class NVLMProcessor(InternVLProcessor):
 
     def get_image_repl(
         self,
-        num_patches: int | None,
-        num_features: int | None = None,
+        num_patches: Optional[int],
+        num_features: Optional[int] = None,
     ) -> PromptUpdateDetails:
         if num_patches is None:
             raise NotImplementedError("Embedding inputs are not supported")

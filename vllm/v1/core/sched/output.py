@@ -4,7 +4,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from vllm.config.ec_manager_config import EncoderCacheManagerMetadata
 from vllm.multimodal.utils import strip_covered_mm_data
@@ -38,12 +38,12 @@ class NewRequestData:
     req_id: str
     prompt_token_ids: list[int] | None
     mm_features: list[MultiModalFeatureSpec]
-    sampling_params: SamplingParams | None
-    pooling_params: PoolingParams | None
+    sampling_params: Optional[SamplingParams]
+    pooling_params: Optional[PoolingParams]
     block_ids: tuple[list[int], ...]
     num_computed_tokens: int
-    lora_request: LoRARequest | None
-    prompt_embeds: "torch.Tensor | None" = None
+    lora_request: Optional[LoRARequest]
+    prompt_embeds: "torch.Optional[Tensor]" = None
     prompt_is_token_ids: list[bool] | None = None
 
     # Only used for v2 model runner.
@@ -258,7 +258,7 @@ class SchedulerOutput:
     # freed from the encoder cache.
     free_encoder_mm_hashes: list[str]
 
-    scheduled_encoder_input_stats: ScheduledEncoderInputStats | None = None
+    scheduled_encoder_input_stats: Optional[ScheduledEncoderInputStats] = None
 
     # Request IDs that are preempted in this step.
     # Only used for v2 model runner.
@@ -276,16 +276,16 @@ class SchedulerOutput:
     num_invalid_spec_tokens: dict[str, int] | None = None
 
     # KV Cache Connector metadata.
-    kv_connector_metadata: KVConnectorMetadata | None = None
+    kv_connector_metadata: Optional[KVConnectorMetadata] = None
 
     # Whether any scheduled request consumes KV that the connector loads
     # synchronously during this step (load_async=False).
     has_sync_kv_loads: bool = False
 
     # EC Cache Connector metadata
-    ec_connector_metadata: ECConnectorMetadata | None = None
+    ec_connector_metadata: Optional[ECConnectorMetadata] = None
     # EC Cache Manager metadata
-    ec_manager_metadata: EncoderCacheManagerMetadata | None = None
+    ec_manager_metadata: Optional[EncoderCacheManagerMetadata] = None
     # Block IDs freshly allocated from the pool during this scheduling step.
     # The worker zeros the corresponding GPU memory before the blocks are used,
     # preventing stale NaN/data from corrupting attention or SSM computation.
@@ -295,7 +295,7 @@ class SchedulerOutput:
     kv_cache_block_copies: list[KVCacheBlockCopy] | None = None
 
     # Scheduler-local; always None by the time this reaches a worker.
-    kv_connector_block_state: KVConnectorBlockState | None = None
+    kv_connector_block_state: Optional[KVConnectorBlockState] = None
 
     # Dynamic speculative decoding: optimal K chosen by scheduler.
     # Number of spec tokens to schedule for the next step.

@@ -79,8 +79,8 @@ class ColQwen3ProcessingInfo(Qwen3VLProcessingInfo):
             )
         return self.get_hf_processor(**kwargs).video_processor  # type: ignore[attr-defined]
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
-        limits: dict[str, int | None] = {"image": None}
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
+        limits: dict[str, Optional[int]] = {"image": None}
         if self._supports_video:
             limits["video"] = None
         return limits
@@ -177,7 +177,7 @@ class ColQwen3Model(Qwen3VLForConditionalGeneration, SupportsLateInteraction):
         self._proj_hidden_size = hidden_size
 
         # (TomoroAI: embed_dim, OpenSearch: dims, ColPali: dim)
-        self.embed_dim: int | None = (
+        self.embed_dim: Optional[int] = (
             getattr(config, "embed_dim", None)
             or getattr(config, "dims", None)
             or getattr(config, "dim", None)
@@ -206,10 +206,10 @@ class ColQwen3Model(Qwen3VLForConditionalGeneration, SupportsLateInteraction):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
         intermediate_tensors=None,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
     ) -> torch.Tensor:
         """Run forward pass producing per-token embeddings."""

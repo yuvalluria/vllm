@@ -5,7 +5,7 @@
 import ast
 import operator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, TYPE_CHECKING, ClassVar
 
 from torch import fx, nn
 from transformers.activations import ACT2CLS
@@ -51,7 +51,7 @@ class GLUFuser(MergedColumnParallelFuser):
     """Fuser for the GLU pattern `act(gate(x)) * up(x)`."""
 
     act_name: str
-    down_name: str | None
+    down_name: Optional[str]
     merged_name: ClassVar[str] = "gate_up_proj"
 
     @property
@@ -101,7 +101,7 @@ class GLUFuser(MergedColumnParallelFuser):
         return None
 
     @staticmethod
-    def _get_act_and_mul_name(act: nn.Module) -> str | None:
+    def _get_act_and_mul_name(act: nn.Module) -> Optional[str]:
         """Get the name of `act` if it has an `...AndMul` equivalent."""
         for name in CLS2ACT.get(type(act), []):
             if name in ACT_AND_MUL_NAMES:
@@ -119,7 +119,7 @@ class GLUFuser(MergedColumnParallelFuser):
         raise ValueError(f"No AndMul equivalent for {type(act)}")
 
     @classmethod
-    def match(cls, graph: fx.Graph, module: nn.Module) -> "GLUFuser | None":
+    def match(cls, graph: fx.Graph, module: nn.Module) -> "Optional[GLUFuser]":
         if (glu_nodes := cls._get_glu_nodes(graph, module)) is None:
             return None
         act_node, gate_node, up_node, mul_node = glu_nodes

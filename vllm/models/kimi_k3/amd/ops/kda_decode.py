@@ -57,7 +57,7 @@ def make_decode_conv1d_weight_loader(
     dims: list[int],
     tp_size: int,
     tp_rank: int,
-    decode_conv1d_weight: torch.Tensor | None,
+    decode_conv1d_weight: torch.Optional[Tensor],
 ) -> Callable[..., None]:
     """Load the packed conv1d weight, mirroring a width-major fp32 copy.
 

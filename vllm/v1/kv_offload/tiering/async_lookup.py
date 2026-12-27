@@ -46,7 +46,7 @@ logger = init_logger(__name__)
 @dataclass(slots=True)
 class LookupState:
     generation: int
-    result: bool | None = None  # True (found), False (not found), None
+    result: Optional[bool] = None  # True (found), False (not found), None
     request_ids: set[str] = field(default_factory=set)  # requests asking for the lookup
 
 
@@ -126,7 +126,7 @@ class AsyncLookupManager(ABC):
     # Scheduler-thread API
     # ------------------------------------------------------------------
 
-    def lookup(self, key: OffloadKey, req_context: ReqContext) -> bool | None:
+    def lookup(self, key: OffloadKey, req_context: ReqContext) -> Optional[bool]:
         """
         Non-blocking lookup called from the scheduler thread.
 

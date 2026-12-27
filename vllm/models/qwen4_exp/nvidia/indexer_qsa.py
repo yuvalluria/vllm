@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """Qwen4Exp weight-free QSA indexer."""
 
-from typing import cast
+from typing import Optional, cast
 
 import torch
 from torch import nn
@@ -102,7 +102,7 @@ class QSAIndexer(nn.Module):
         config: Qwen4ExpTextConfig,
         layer_id: int,
         rotary_emb: nn.Module,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -235,7 +235,7 @@ class QSAIndexer(nn.Module):
         self,
         projected_qk: torch.Tensor,
         positions: torch.Tensor,
-        out: torch.Tensor | None = None,
+        out: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Update side caches and select token indices from pre-projected Q/K.
 

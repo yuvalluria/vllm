@@ -60,7 +60,7 @@ _MTP_QUANT_EXCLUSION_ATTRS = ("ignored_layers", "exclude_modules")
 
 def _get_spec_layer_idx_from_weight_name(
     config: PretrainedConfig, weight_name: str
-) -> int | None:
+) -> Optional[int]:
     """Return the MTP layer index a checkpoint weight belongs to, or None.
 
     Compatible with``num_nextn_predict_layers`` of 1 and 2 for a single MTP
@@ -77,7 +77,7 @@ def _get_spec_layer_idx_from_weight_name(
 
 
 def _should_skip_missing_mtp_scale_param(
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
     name: str,
 ) -> bool:
     """Whether an unmatched scale parameter can be silently ignored."""
@@ -90,7 +90,7 @@ def _resolve_fused_expert_param(
     param_base: str,
     ckpt_suffix: str,
     params_dict: dict,
-) -> str | None:
+) -> Optional[str]:
     """Map a fused expert checkpoint suffix onto a draft parameter name.
 
     Fused checkpoints pack every expert into one tensor and name the companion
@@ -121,7 +121,7 @@ def _resolve_fused_expert_param(
 
 
 def _prepare_mtp_fp8_expert_scale(
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
     name: str,
     loaded_weight: torch.Tensor,
 ) -> tuple[str, torch.Tensor]:
@@ -147,8 +147,8 @@ def _prepare_mtp_fp8_expert_scale(
 
 def _create_mtp_quant_config(
     hf_config: PretrainedConfig,
-    backbone_quant_config: QuantizationConfig | None = None,
-) -> QuantizationConfig | None:
+    backbone_quant_config: Optional[QuantizationConfig] = None,
+) -> Optional[QuantizationConfig]:
     """Create the quantization config for the MTP layers.
 
     The MTP quantization algorithm is given by the ``mtp_quant_algo`` field in
@@ -216,10 +216,10 @@ def _create_mtp_quant_config(
 
 
 def _remap_mtp_quant_exclusions(
-    quant_config: QuantizationConfig | None,
+    quant_config: Optional[QuantizationConfig],
     mtp_start_layer_idx: int,
     num_mtp_layers: int,
-) -> QuantizationConfig | None:
+) -> Optional[QuantizationConfig]:
     """Translate checkpoint-named MTP quant exclusions to draft prefixes.
 
     ``modules_to_not_convert`` / ``exclude_modules`` name MTP modules the way
@@ -250,7 +250,7 @@ def _remap_mtp_quant_exclusions(
     # the backbone config governs which draft modules stay unquantized. For
     # ModelOpt checkpoints (``quant_method: modelopt`` and friends) this is
     # ``exclude_modules``; for the legacy fp8 path it is ``ignored_layers``.
-    exclusion_attr: str | None = None
+    exclusion_attr: Optional[str] = None
     patterns: list[str] | None = None
     for attr in _MTP_QUANT_EXCLUSION_ATTRS:
         value = getattr(quant_config, attr, None)
@@ -301,7 +301,7 @@ class HYV4SharedHead(nn.Module):
     def __init__(
         self,
         config: PretrainedConfig,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
     ) -> None:
         super().__init__()
         # Use the same ``lm_head`` prefix as the backbone so that quant-config
@@ -330,9 +330,9 @@ class HYV4MultiTokenPredictorLayer(nn.Module):
         prefix: str,
         vllm_config: VllmConfig,
         model_config: ModelConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
-        topk_indices_buffer: torch.Tensor | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
     ) -> None:
         super().__init__()
         del model_config  # kept for signature parity with the other MTP heads
@@ -371,7 +371,7 @@ class HYV4MultiTokenPredictorLayer(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         previous_hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         del input_ids  # embeddings are resolved by the caller
         assert inputs_embeds is not None
@@ -427,7 +427,7 @@ class HYV4MultiTokenPredictor(nn.Module):
         # Sparse DSA draft blocks must share the target model's top-k buffer.
         # The proposer injects it through HYV4MTP.set_topk_indices_buffer()
         # before any draft forward.
-        self.topk_indices_buffer: torch.Tensor | None = None
+        self.topk_indices_buffer: torch.Optional[Tensor] = None
         if hasattr(config, "index_topk"):
             from vllm.platforms import current_platform
 
@@ -493,7 +493,7 @@ class HYV4MultiTokenPredictor(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         previous_hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if inputs_embeds is None:
             inputs_embeds = self.embed_tokens(input_ids)
@@ -570,8 +570,8 @@ class HYV4MTP(nn.Module):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         spec_step_idx: int = 0,
     ) -> torch.Tensor:
         del intermediate_tensors  # the MTP head is single-stage
@@ -591,7 +591,7 @@ class HYV4MTP(nn.Module):
         self,
         hidden_states: torch.Tensor,
         spec_step_idx: int = 0,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         self.model.spec_step_idx = spec_step_idx
         return self.model.compute_logits(hidden_states)
 
@@ -599,7 +599,7 @@ class HYV4MTP(nn.Module):
         self,
         logits: torch.Tensor,
         sampling_metadata: SamplingMetadata,
-    ) -> SamplerOutput | None:
+    ) -> Optional[SamplerOutput]:
         return self.sampler(logits, sampling_metadata)
 
     def _rewrite_spec_layer_name(self, spec_layer: int, name: str) -> str:

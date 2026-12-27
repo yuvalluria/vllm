@@ -6,7 +6,7 @@ import ast
 import inspect
 import textwrap
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import Optional, TYPE_CHECKING, ClassVar
 
 from torch import fx, nn
 
@@ -117,14 +117,14 @@ def _single_expand_call(
 class MLAFuser(StackedFuser):
     """Fuser for the MLA attention pattern."""
 
-    q_proj_name: str | None
-    q_a_proj_name: str | None
-    q_a_layernorm_name: str | None
-    q_b_proj_name: str | None
+    q_proj_name: Optional[str]
+    q_a_proj_name: Optional[str]
+    q_a_layernorm_name: Optional[str]
+    q_b_proj_name: Optional[str]
     kv_a_proj_name: str
     kv_a_layernorm_name: str
     kv_b_proj_name: str
-    o_proj_name: str | None
+    o_proj_name: Optional[str]
     merged_name: ClassVar[str] = "fused_qkv_a_proj"
     merged_cls_name: ClassVar[str] = "MergedColumnParallelLinear"
 
@@ -154,7 +154,7 @@ class MLAFuser(StackedFuser):
         return {}
 
     @classmethod
-    def match(cls, graph: fx.Graph, module: nn.Module) -> "MLAFuser | None":
+    def match(cls, graph: fx.Graph, module: nn.Module) -> "Optional[MLAFuser]":
         # Find all `rms_norm(linear(placeholder))` chains.
         chains = []
         for node in graph.nodes:

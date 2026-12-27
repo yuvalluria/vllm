@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, TypeGuard
+from typing import Optional, TYPE_CHECKING, TypeGuard
 
 from vllm.tokenizers import TokenizerLike
 from vllm.utils.import_utils import LazyLoader
@@ -16,7 +16,7 @@ else:
     mt = LazyLoader("mt", globals(), "vllm.tokenizers.mistral")
 
 
-def is_mistral_tokenizer(obj: TokenizerLike | None) -> TypeGuard[mt.MistralTokenizer]:
+def is_mistral_tokenizer(obj: Optional[TokenizerLike]) -> TypeGuard[mt.MistralTokenizer]:
     """Return true if the tokenizer is a MistralTokenizer instance."""
     cls = type(obj)
     # Check for special class attribute, this avoids importing the class to
@@ -28,7 +28,7 @@ def is_mistral_tokenizer(obj: TokenizerLike | None) -> TypeGuard[mt.MistralToken
     )
 
 
-def is_mistral_tool_parser(cls: type | None) -> bool:
+def is_mistral_tool_parser(cls: Optional[type]) -> bool:
     """Return true if *cls* carries the ``IS_MISTRAL_TOOL_PARSER`` marker.
 
     The marker is set on the engine-adapter subclass registered under the

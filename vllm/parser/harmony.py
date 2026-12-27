@@ -7,7 +7,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import Enum, auto
-from typing import TYPE_CHECKING, NamedTuple
+from typing import Optional, Union, TYPE_CHECKING, NamedTuple
 
 from openai_harmony import HarmonyError, Message, Role
 from xgrammar import StructuralTag
@@ -68,7 +68,7 @@ class _SegmentType(Enum):
 
     @staticmethod
     def from_channel_and_recipient(
-        channel: str | None, recipient: str | None
+        channel: Optional[str], recipient: Optional[str]
     ) -> _SegmentType:
         if recipient and is_function_recipient(recipient):
             return _SegmentType.TOOL
@@ -80,10 +80,10 @@ class _SegmentType(Enum):
 
 
 class Segment(NamedTuple):
-    channel: str | None
-    recipient: str | None
+    channel: Optional[str]
+    recipient: Optional[str]
     delta: str
-    completed_message: Message | None = None
+    completed_message: Optional[Message] = None
 
 
 @dataclass
@@ -110,7 +110,7 @@ class HarmonyParser(DelegatingParser):
                 f"got {self.tool_parser.__class__.__name__}."
             )
 
-        self._parser: StreamableParser | None = None
+        self._parser: Optional[StreamableParser] = None
         self._next_tool_call_index = 0
         self._num_processed_messages = 0
 
@@ -124,7 +124,7 @@ class HarmonyParser(DelegatingParser):
             self._parser = get_streamable_parser_for_assistant()
         return self._parser
 
-    def _poll_completed_message(self) -> Message | None:
+    def _poll_completed_message(self) -> Optional[Message]:
         messages = self._harmony_parser.messages
         if len(messages) <= self._num_processed_messages:
             return None
@@ -179,10 +179,10 @@ class HarmonyParser(DelegatingParser):
     def parse(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         enable_auto_tools: bool = False,
         model_output_token_ids: Sequence[int] = (),
-    ) -> tuple[str | None, str | None, list[FunctionCall] | None]:
+    ) -> tuple[Optional[str], Optional[str], list[FunctionCall] | None]:
         """Parse Harmony output from token IDs.
 
         Tool calls are always extracted regardless of ``enable_auto_tools``.
@@ -238,11 +238,11 @@ class HarmonyParser(DelegatingParser):
         self,
         delta_text: str,
         delta_token_ids: list[int],
-        request: ChatCompletionRequest | ResponsesRequest,
+        request: Union[ChatCompletionRequest, ResponsesRequest],
         prompt_token_ids: list[int] | None = None,
         *,
         finished: bool,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         prev_recipient = self._normalize_recipient(
             self._harmony_parser.current_recipient
         )
@@ -370,13 +370,13 @@ class HarmonyParser(DelegatingParser):
         )
 
     def adjust_request(
-        self, request: ChatCompletionRequest | ResponsesRequest
-    ) -> ChatCompletionRequest | ResponsesRequest:
+        self, request: Union[ChatCompletionRequest, ResponsesRequest]
+    ) -> Union[ChatCompletionRequest, ResponsesRequest]:
         request = _adjust_output_format(request)
         return super().adjust_request(request)
 
     @staticmethod
-    def _normalize_recipient(recipient: str | None) -> str | None:
+    def _normalize_recipient(recipient: Optional[str]) -> Optional[str]:
         """Remove constrained formats misparsed into recipients by older Harmony."""
         if recipient is None:
             return None
@@ -505,7 +505,7 @@ def get_harmony_structural_tag(
     )
 
 
-def _params_to_final_content(params: StructuredOutputsParams) -> Format | None:
+def _params_to_final_content(params: StructuredOutputsParams) -> Optional[Format]:
     """Map StructuredOutputsParams in a XGrammar Format."""
     if params.json_object:
         return _JSON_CONTENT
@@ -543,8 +543,8 @@ def _params_to_final_content(params: StructuredOutputsParams) -> Format | None:
 
 
 def _adjust_output_format(
-    request: ChatCompletionRequest | ResponsesRequest,
-) -> ChatCompletionRequest | ResponsesRequest:
+    request: Union[ChatCompletionRequest, ResponsesRequest],
+) -> Union[ChatCompletionRequest, ResponsesRequest]:
     """Canonicalize request constraints into a reasoning-aware StructuralTag."""
     params = request.extract_structured_outputs()
     if params is None:

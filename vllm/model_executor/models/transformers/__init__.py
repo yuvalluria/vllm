@@ -16,7 +16,7 @@
 # limitations under the License.
 """Wrapper around `transformers` models"""
 
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch.nn.functional as F
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
@@ -45,8 +45,8 @@ if TYPE_CHECKING:
 
 def check_sinks(
     module: "torch.nn.Module",
-    self_attn: "Attention | MLAAttention",
-    s_aux: "torch.Tensor | None",
+    self_attn: "Union[Attention, MLAAttention]",
+    s_aux: "torch.Optional[Tensor]",
 ):
     """Fail loudly if the model applies a sink the attention layer will not.
 

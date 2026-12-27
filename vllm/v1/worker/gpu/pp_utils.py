@@ -31,10 +31,10 @@ class PendingRecv:
     # Snapshot of slot generation counters at receive time, used to
     # detect requests aborted since then.
     gen_at_receive_np: np.ndarray  # [num_reqs]
-    draft_tokens: torch.Tensor | None = None  # [num_reqs, num_speculative_steps]
+    draft_tokens: torch.Optional[Tensor] = None  # [num_reqs, num_speculative_steps]
 
 
-def compute_need_sampled_mask(input_batch: InputBatch) -> np.ndarray | None:
+def compute_need_sampled_mask(input_batch: InputBatch) -> np.Optional[ndarray]:
     """Return a bool array of shape `[input_batch.num_reqs]` marking requests
     that produce a sampled token this step, and therefore must have that token
     (and the draft block proposed from it) propagated to the earlier PP stages.
@@ -72,7 +72,7 @@ class PPHandler:
         # pushed by step T's `receive` is consumed pp_size steps later. Pre-seeded
         # with pp_size None placeholders so the first pp_size consumes are no-ops.
         # None means no postprocess is pending for that step (broadcast skipped).
-        self.queue: deque[PendingRecv | None] = (
+        self.queue: deque[Optional[PendingRecv]] = (
             deque() if self.is_last_rank else deque([None] * get_pp_group().world_size)
         )
 
@@ -99,7 +99,7 @@ class PPHandler:
 
     def relay_aux_hidden_states(
         self,
-        intermediate_tensors: IntermediateTensors | None,
+        intermediate_tensors: Optional[IntermediateTensors],
         output_intermediate_tensors: IntermediateTensors,
     ) -> IntermediateTensors:
         if not self.aux_hidden_state_relay_keys:
@@ -114,7 +114,7 @@ class PPHandler:
         )
 
     def get_prev_sampled_outputs(
-        self, draft_tokens_to_update: torch.Tensor | None = None
+        self, draft_tokens_to_update: torch.Optional[Tensor] = None
     ) -> dict[str, torch.Tensor] | None:
         """Consume the entry from pp_size steps ago and wait for its recv event,
         then filter out entries whose request was freed since `receive`.

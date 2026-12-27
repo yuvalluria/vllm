@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Optional, Literal
 
 import torch
 from torch import nn
@@ -23,7 +23,7 @@ from vllm.model_executor.layers.linear import (
 from vllm.platforms import current_platform
 
 Backend = Literal["cute", "dsv3_fused_a"]
-ResolvedCall = tuple[Backend, SkinnyGemmConfig | None]
+ResolvedCall = tuple[Backend, Optional[SkinnyGemmConfig]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,7 +111,7 @@ def run_glm52_plan(
     plan: dict[int, ResolvedCall] | None,
     x: torch.Tensor,
     weight: torch.Tensor,
-) -> torch.Tensor | None:
+) -> torch.Optional[Tensor]:
     if plan is None or not _runtime_ok(x, weight):
         return None
     entry = plan.get(x.shape[0])
@@ -141,7 +141,7 @@ def _request_warmup(dtype: torch.dtype, configs: set[SkinnyGemmConfig]) -> None:
 
 
 def build_glm52_plan(
-    weight: torch.Tensor | None, dtype: torch.dtype
+    weight: torch.Optional[Tensor], dtype: torch.dtype
 ) -> dict[int, ResolvedCall] | None:
     """Plan for a weight the walk below cannot reach (a plain ``nn.Linear``)."""
     if dtype != torch.bfloat16 or not _is_sm103():
@@ -164,7 +164,7 @@ class GLM52LowLatencyLinearMethod(UnquantizedLinearMethod):
         self,
         layer: nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if bias is None:
             output = run_glm52_plan(self._plan, x, layer.weight)

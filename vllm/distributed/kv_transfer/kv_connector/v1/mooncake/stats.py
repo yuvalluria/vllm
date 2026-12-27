@@ -4,7 +4,7 @@
 
 import threading
 from dataclasses import dataclass
-from typing import Any
+from typing import Union, Any
 
 import numpy as np
 
@@ -43,7 +43,7 @@ class MooncakeKVConnectorStats(KVConnectorStats):
         self._lock = threading.Lock()
 
     def reset(self):
-        self.data: dict[str, list[float | int]] = {
+        self.data: dict[str, list[Union[float, int]]] = {
             "transfer_duration": [],
             "bytes_transferred": [],
             "num_descriptors": [],
@@ -76,7 +76,7 @@ class MooncakeKVConnectorStats(KVConnectorStats):
         # Copy lists under the lock for length alignment; return a fresh
         # instance so the snapshot has its own _lock.
         with self._lock:
-            snapshot_data: dict[str, list[float | int]] = {
+            snapshot_data: dict[str, list[Union[float, int]]] = {
                 k: list(v) for k, v in self.data.items()
             }
             self.reset()
@@ -98,7 +98,7 @@ class MooncakeKVConnectorStats(KVConnectorStats):
                 accumulator.extend(v)
         return self
 
-    def reduce(self) -> dict[str, int | float]:
+    def reduce(self) -> dict[str, Union[int, float]]:
         num_failed_transfers = len(self.data["num_failed_transfers"])
         num_failed_recvs = len(self.data["num_failed_recvs"])
         num_kv_expired_reqs = len(self.data["num_kv_expired_reqs"])

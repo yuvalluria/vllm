@@ -28,7 +28,7 @@ max_blocks_per_seq, scale)`` shape and cached.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -43,7 +43,7 @@ logger = init_logger(__name__)
 # decode, so vLLM startup is unaffected on hosts without FlyDSL.
 
 
-_FLYDSL_AVAILABLE: bool | None = None
+_FLYDSL_AVAILABLE: Optional[bool] = None
 _TQ_MOD: Any = None  # kernels.tq_decode module (Qwen GQA-{8,16})
 _TQ_MOD_GQA6: Any = None  # kernels.tq_decode_gqa6 module (MiniMax GQA-6, optional)
 _FLYC: Any = None  # flydsl.compiler
@@ -198,7 +198,7 @@ class _SegmBufPool:
 
     def __init__(self) -> None:
         self._bufs: dict[tuple, dict[str, torch.Tensor]] = {}
-        self._max_B: int | None = None  # lazy-init on first get()
+        self._max_B: Optional[int] = None  # lazy-init on first get()
 
     def get(
         self,
@@ -334,7 +334,7 @@ class _SegmBufPool:
 _SEGM_POOL = _SegmBufPool()
 
 
-_HW_TR_CACHED: bool | None = None
+_HW_TR_CACHED: Optional[bool] = None
 
 
 def _hw_tr_enabled() -> bool:
@@ -570,14 +570,14 @@ def flydsl_turboquant_decode_attention(
     value_packed_size: int,
     key_fp8: bool = False,
     norm_correction: bool = False,
-    PiT: torch.Tensor | None = None,
+    PiT: torch.Optional[Tensor] = None,
     max_seq_len: int = 0,
     mid_o_buf: Any = None,
-    output_buf: torch.Tensor | None = None,
+    output_buf: torch.Optional[Tensor] = None,
     lse_buf: Any = None,
     buf_holder: Any = None,
     max_num_kv_splits: int = 32,
-    sinks: torch.Tensor | None = None,
+    sinks: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """SoA-decode-compatible launcher backed by the FlyDSL decode kernel.
 

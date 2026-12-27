@@ -28,7 +28,7 @@ import gc
 import threading
 import weakref
 from collections.abc import Callable
-from typing import Any, ClassVar, TypeVar
+from typing import Optional, Any, ClassVar, TypeVar
 
 import torch
 
@@ -140,19 +140,19 @@ class BreakableCUDAGraphCapture:
     _tls = threading.local()
 
     @classmethod
-    def current(cls) -> BreakableCUDAGraphCapture | None:
+    def current(cls) -> Optional[BreakableCUDAGraphCapture]:
         return getattr(cls._tls, "active", None)
 
     @classmethod
     def is_active(cls) -> bool:
         return cls.current() is not None
 
-    def __init__(self, pool: Any | None = None) -> None:
+    def __init__(self, pool: Optional[Any] = None) -> None:
         self.pool = pool
         self.segments: list[Callable[[], Any]] = []
         self._num_graphs: int = 0
         self._num_eager_breaks: int = 0
-        self._current_graph: torch.cuda.CUDAGraph | None = None
+        self._current_graph: torch.cuda.Optional[CUDAGraph] = None
         self._capturing: bool = False
 
     # --- context manager protocol ----------------------------------------
@@ -238,7 +238,7 @@ class BreakableCUDAGraphCapture:
 @dataclasses.dataclass
 class _BreakableEntry:
     batch_descriptor: BatchDescriptor
-    capture: BreakableCUDAGraphCapture | None = None
+    capture: Optional[BreakableCUDAGraphCapture] = None
     output: Any = None
     input_addresses: list[int] | None = None
 

@@ -7,7 +7,7 @@ import importlib.util
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass, fields, is_dataclass
 from types import ModuleType
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -22,7 +22,7 @@ class B12xWarmupUnit:
 _HAS_B12X = importlib.util.find_spec("b12x") is not None
 
 
-def _import_submodule(module_name: str) -> ModuleType | None:
+def _import_submodule(module_name: str) -> Optional[ModuleType]:
     if not _HAS_B12X:
         return None
     try:
@@ -50,31 +50,31 @@ def has_b12x() -> bool:
     return _HAS_B12X
 
 
-def _get_submodule(module_name: str) -> ModuleType | None:
+def _get_submodule(module_name: str) -> Optional[ModuleType]:
     return _B12X_SUBMODULES.get(module_name)
 
 
-def get_b12x_blockscaled() -> ModuleType | None:
+def get_b12x_blockscaled() -> Optional[ModuleType]:
     return _get_submodule("b12x.gemm.blockscaled")
 
 
-def get_b12x_intrinsics() -> ModuleType | None:
+def get_b12x_intrinsics() -> Optional[ModuleType]:
     return _get_submodule("b12x._lib.intrinsics")
 
 
-def get_b12x_mxfp8_linear() -> ModuleType | None:
+def get_b12x_mxfp8_linear() -> Optional[ModuleType]:
     return _get_submodule("b12x.gemm.mxfp8_linear")
 
 
-def get_b12x_tensor_fp8_linear() -> ModuleType | None:
+def get_b12x_tensor_fp8_linear() -> Optional[ModuleType]:
     return _get_submodule("b12x.gemm.tensor_fp8_linear")
 
 
-def get_b12x_fused_moe() -> ModuleType | None:
+def get_b12x_fused_moe() -> Optional[ModuleType]:
     return _get_submodule("b12x.moe.fused_moe")
 
 
-def get_b12x_paged_attention() -> ModuleType | None:
+def get_b12x_paged_attention() -> Optional[ModuleType]:
     return _get_submodule("b12x.attention.paged")
 
 

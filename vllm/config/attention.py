@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from dataclasses import field
-from typing import Any, Literal
+from typing import Optional, Any, Literal
 
 from pydantic import field_validator
 
@@ -21,7 +21,7 @@ MiniMaxM3MSADecodeBackend = Literal["triton", "cutlass"]
 class AttentionConfig:
     """Configuration for attention mechanisms in vLLM."""
 
-    backend: AttentionBackendEnum | None = None
+    backend: Optional[AttentionBackendEnum] = None
     """Attention backend to use. Use "auto" or None for automatic selection."""
 
     minimax_m3_msa_decode_backend: MiniMaxM3MSADecodeBackend = "triton"
@@ -50,21 +50,21 @@ class AttentionConfig:
     Fixes the split count so grid dimensions are constant across captures,
     and buffers can be pre-allocated to avoid inflating the memory estimate."""
 
-    use_trtllm_attention: bool | None = None
+    use_trtllm_attention: Optional[bool] = None
     """If set to True/False, use or don't use the TRTLLM attention backend
     in flashinfer. If None, auto-detect the attention backend in flashinfer."""
 
     disable_flashinfer_q_quantization: bool = False
     """If set, when using fp8 kv, do not quantize Q to fp8."""
 
-    mla_prefill_backend: MLAPrefillBackendEnum | None = None
+    mla_prefill_backend: Optional[MLAPrefillBackendEnum] = None
     """MLA prefill backend to use. If None, will be selected automatically.
     Valid options: FLASH_ATTN (FA3/FA4), FLASHINFER, TRTLLM_RAGGED."""
 
     use_prefill_query_quantization: bool = False
     """If set, quantize query for attention in prefill."""
 
-    use_fp4_indexer_cache: bool | None = None
+    use_fp4_indexer_cache: Optional[bool] = None
     """Deprecated alias for `indexer_kv_dtype`; use that instead. True maps to
     `mxfp4`, False is a no-op (it selected the model default already)."""
 
@@ -82,23 +82,23 @@ class AttentionConfig:
     When False (default), pure prefill batches use forward_mha when implemented.
     Set to True to always use the MQA path."""
 
-    flex_attn_block_m: int | None = None
+    flex_attn_block_m: Optional[int] = None
     """Triton kernel BLOCK_M tile size for flex attention.
     Must be a power of 2 >= 16. If None and VLLM_BATCH_INVARIANT=1,
     defaults to 16."""
 
-    flex_attn_block_n: int | None = None
+    flex_attn_block_n: Optional[int] = None
     """Triton kernel BLOCK_N tile size for flex attention.
     Must be a power of 2 >= 16. If None and VLLM_BATCH_INVARIANT=1,
     defaults to 16."""
 
-    flex_attn_q_block_size: int | None = None
+    flex_attn_q_block_size: Optional[int] = None
     """Logical Q block size for the flex attention block mask.
     Must be a power of 2 and divisible by flex_attn_block_m.
     If None, uses 16 for paged KV attention on PyTorch >= 2.9, and 128
     for encoder-only attention or older PyTorch versions."""
 
-    flex_attn_kv_block_size: int | None = None
+    flex_attn_kv_block_size: Optional[int] = None
     """Logical KV block size for the flex attention block mask.
     Must be a power of 2 and divisible by flex_attn_block_n.
     If None, uses the KV cache block size for paged KV attention on

@@ -45,7 +45,7 @@
 from collections.abc import Sequence
 from copy import deepcopy
 from functools import cached_property
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import torch
@@ -158,7 +158,7 @@ class MoonVisionPatchEmbed(nn.Module):
         self,
         out_dim: int,
         in_dim: int = 3,
-        patch_size: int | tuple[int, int] = (14, 14),
+        patch_size: Union[int, tuple][int, int] = (14, 14),
         pos_emb_height: int = 14,
         pos_emb_width: int = 14,
     ):
@@ -184,9 +184,9 @@ class MoonVisionPatchEmbed(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        grid_hw: torch.Tensor | None = None,
+        grid_hw: torch.Optional[Tensor] = None,
         *,
-        pos_embeds: torch.Tensor | None = None,
+        pos_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """
         Args:
@@ -438,8 +438,8 @@ class MoonVitEncoderLayer(nn.Module):
         self,
         x: torch.Tensor,
         cu_seqlens: torch.Tensor,
-        rope_freqs_cis: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,
+        rope_freqs_cis: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,
     ):
         """
         Args:
@@ -484,8 +484,8 @@ class MoonVitEncoderLayer(nn.Module):
         self,
         hidden_states: torch.Tensor,
         cu_seqlens: torch.Tensor,
-        rope_freqs_cis: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,
+        rope_freqs_cis: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """
         Args:
@@ -544,11 +544,11 @@ class MoonVitEncoder(nn.Module):
     def forward(
         self,
         hidden_states: torch.Tensor,
-        grid_hw: torch.Tensor | None = None,
+        grid_hw: torch.Optional[Tensor] = None,
         *,
-        cu_seqlens: torch.Tensor | None = None,
-        rope_freqs_cis: torch.Tensor | None = None,
-        max_seqlen: torch.Tensor | None = None,
+        cu_seqlens: torch.Optional[Tensor] = None,
+        rope_freqs_cis: torch.Optional[Tensor] = None,
+        max_seqlen: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if rope_freqs_cis is None:
             assert grid_hw is not None
@@ -698,9 +698,9 @@ class MoonVitPretrainedModel(PreTrainedModel):
         self,
         grid_hws_list: list[list[int]] | list[tuple[int, int]],
         *,
-        max_batch_size: int | None = None,
-        max_seqlen_override: int | None = None,
-        device: torch.device | None = None,
+        max_batch_size: Optional[int] = None,
+        max_seqlen_override: Optional[int] = None,
+        device: torch.Optional[device] = None,
     ) -> dict[str, Any]:
         """Precompute every grid-dependent input the encoder needs.
 
@@ -784,7 +784,7 @@ class MoonVitPretrainedModel(PreTrainedModel):
         grid_hw: torch.Tensor,
         *,
         encoder_metadata: dict[str, Any] | None = None,
-    ) -> torch.Tensor | list[torch.Tensor]:
+    ) -> torch.Union[Tensor, list][torch.Tensor]:
         """
         Args:
             pixel_values (torch.Tensor): The input pixel values.

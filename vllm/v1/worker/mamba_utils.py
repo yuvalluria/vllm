@@ -3,7 +3,7 @@
 import dataclasses
 import itertools
 from collections.abc import Callable
-from typing import Any, NamedTuple
+from typing import Optional, Any, NamedTuple
 
 import torch
 
@@ -815,18 +815,18 @@ class MambaSpecDecodeGPUContext:
 
     # persistent output for the once-per-step, all-group aligned-index launch.
     # shape: [num_groups, max_num_reqs, 1 + num_speculative_blocks].
-    aligned_state_indices: torch.Tensor | None = None
+    aligned_state_indices: torch.Optional[Tensor] = None
 
     # Per-request staging buffers (CPU+GPU mirrors). The runner stages
     # values into the CPU view in ``_prepare_inputs`` and the fused kernel
     # reads the GPU side. These only exist when the postprocess kernel is
     # enabled (spec decode + hybrid + align mode).
-    mamba_state_idx_buf: CpuGpuBuffer | None = None
-    num_scheduled_tokens_buf: CpuGpuBuffer | None = None
-    num_computed_tokens_buf: CpuGpuBuffer | None = None
-    num_draft_tokens_buf: CpuGpuBuffer | None = None
-    precopy_src_col_buf: CpuGpuBuffer | None = None
-    precopy_token_bias_buf: CpuGpuBuffer | None = None
+    mamba_state_idx_buf: Optional[CpuGpuBuffer] = None
+    num_scheduled_tokens_buf: Optional[CpuGpuBuffer] = None
+    num_computed_tokens_buf: Optional[CpuGpuBuffer] = None
+    num_draft_tokens_buf: Optional[CpuGpuBuffer] = None
+    precopy_src_col_buf: Optional[CpuGpuBuffer] = None
+    precopy_token_bias_buf: Optional[CpuGpuBuffer] = None
 
     # Flag to track if metadata has been populated
     is_initialized: bool = False
@@ -1194,7 +1194,7 @@ class MambaSpecDecodeGPUContext:
         state_idx_gpu: torch.Tensor,
         src_col_gpu: torch.Tensor,
         token_bias_gpu: torch.Tensor,
-        idx_mapping: torch.Tensor | None,
+        idx_mapping: torch.Optional[Tensor],
     ) -> None:
         """Pre-copy each request's previous running block into its new window
         block before the forward pass (align boundary migration).
@@ -1300,7 +1300,7 @@ class MambaBuffers:
     """
 
     preprocess: MambaCopyBuffers
-    postprocess_align: MambaSpecDecodeGPUContext | None
+    postprocess_align: Optional[MambaSpecDecodeGPUContext]
 
     @classmethod
     def create(
@@ -1411,8 +1411,8 @@ class _FusedPrecopy(NamedTuple):
 
 
 def _resolve_fused_precopy(
-    align_ctx: "MambaSpecDecodeGPUContext | None",
-) -> _FusedPrecopy | None:
+    align_ctx: "Optional[MambaSpecDecodeGPUContext]",
+) -> Optional[_FusedPrecopy]:
     """Bundle the fused-path buffers, or None for the scalar path.
 
     Returning one non-None bundle lets callers narrow all four members with a
@@ -1441,7 +1441,7 @@ def preprocess_mamba(
     forward_context: dict[str, Any],
     mamba_state_copy_funcs: MambaStateCopyFuncsByType,
     copy_bufs: MambaCopyBuffers,
-    align_ctx: MambaSpecDecodeGPUContext | None = None,
+    align_ctx: Optional[MambaSpecDecodeGPUContext] = None,
 ):
     """
     Copy the mamba state of previous step to the last

@@ -38,7 +38,7 @@ class CohereEagleDecoderLayer(CohereDecoderLayer):
         self,
         config: CohereConfig,
         cache_config=None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__(
@@ -147,7 +147,7 @@ class EagleCohereForCausalLM(CohereForCausalLM):
         self.has_own_embed_tokens = False
         self.has_own_lm_head = False
         if self.config.tie_word_embeddings:
-            self.hf_to_vllm_mapper = self.hf_to_vllm_mapper | WeightsMapper(
+            self.hf_to_vllm_mapper = self.Union[hf_to_vllm_mapper, WeightsMapper](
                 orig_to_new_prefix={"model.embed_tokens.": None}
             )
         target_layer_num = vllm_config.model_config.get_num_layers(
@@ -172,7 +172,7 @@ class EagleCohereForCausalLM(CohereForCausalLM):
         input_ids: torch.Tensor,
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         if inputs_embeds is not None:
             raise NotImplementedError(

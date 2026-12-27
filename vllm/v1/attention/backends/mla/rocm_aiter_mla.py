@@ -4,7 +4,7 @@
 import functools
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar, Final
+from typing import Optional, Union, ClassVar, Final
 
 import torch
 
@@ -240,7 +240,7 @@ class AiterMLABackend(MLACommonBackend):
         return []
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         # The aiter MLA decode kernel always operates with page_size=1
         # internally (the wrapper flattens kv_buffer via .view(-1, 1, 1, H)).
         # We support any kernel_block_size by expanding block-level indices
@@ -288,22 +288,22 @@ class AiterMLADCPVerifyMetadata:
 @dataclass
 class AiterMLADecodeMetadata(MLACommonDecodeMetadata):
     # The indptr of the paged kv cache, shape: [batch_size + 1]
-    paged_kv_indptr: torch.Tensor | None = None
+    paged_kv_indptr: torch.Optional[Tensor] = None
     # The page indices of the paged kv cache
-    paged_kv_indices: torch.Tensor | None = None
+    paged_kv_indices: torch.Optional[Tensor] = None
     # The number of entries in the last page of each request in
     # the paged kv cache, shape: [batch_size]
-    paged_kv_last_page_len: torch.Tensor | None = None
+    paged_kv_last_page_len: torch.Optional[Tensor] = None
     # The query indptr, shape : [num_decode + 1]
-    qo_indptr: torch.Tensor | None = None
+    qo_indptr: torch.Optional[Tensor] = None
     # The dtype of MLA out tensor
     attn_out_dtype: torch.dtype = torch.bfloat16
     # The max query output length: int
-    max_qo_len: int | None = None
+    max_qo_len: Optional[int] = None
     # Minimum KV length used by Gluon to choose a safe split count.
     min_kv_seq_len: int = 1
     # Set exactly when this batch routes to segmented DCP verification.
-    dcp_verify: AiterMLADCPVerifyMetadata | None = None
+    dcp_verify: Optional[AiterMLADCPVerifyMetadata] = None
     # Small-head decode uses Gluon (avoids padding to 16).
     use_gluon_decode: bool = False
     # Small-head non-DCP multi-token verify uses Gluon's native MTP entry.
@@ -314,27 +314,27 @@ class AiterMLADecodeMetadata(MLACommonDecodeMetadata):
 
 @dataclass
 class AiterMLAMetadata(MLACommonMetadata[AiterMLADecodeMetadata]):
-    work_meta_data: torch.Tensor | None = None
-    work_indptr: torch.Tensor | None = None
-    work_info_set: torch.Tensor | None = None
-    reduce_indptr: torch.Tensor | None = None
-    reduce_final_map: torch.Tensor | None = None
-    reduce_partial_map: torch.Tensor | None = None
+    work_meta_data: torch.Optional[Tensor] = None
+    work_indptr: torch.Optional[Tensor] = None
+    work_info_set: torch.Optional[Tensor] = None
+    reduce_indptr: torch.Optional[Tensor] = None
+    reduce_final_map: torch.Optional[Tensor] = None
+    reduce_partial_map: torch.Optional[Tensor] = None
 
     # FP8 ASM prefill persistent-scheduling (PS) metadata.  Populated by
     # AiterMLAMetadataBuilder._build_fp8_prefill_ps_metadata when prefill
     # tokens are present and FP8 MLA prefill is supported on the device.
     # Left as None on hosts/configs that fall back to flash_attn_varlen_func.
-    fp8_prefill_qo_indptr: torch.Tensor | None = None
-    fp8_prefill_kv_indptr: torch.Tensor | None = None
-    fp8_prefill_kv_indices: torch.Tensor | None = None
-    fp8_prefill_work_indptr: torch.Tensor | None = None
-    fp8_prefill_work_info_set: torch.Tensor | None = None
-    fp8_prefill_reduce_indptr: torch.Tensor | None = None
-    fp8_prefill_reduce_final_map: torch.Tensor | None = None
-    fp8_prefill_reduce_partial_map: torch.Tensor | None = None
-    fp8_prefill_max_q_len: int | None = None
-    fp8_prefill_num_partial_tiles: int | None = None
+    fp8_prefill_qo_indptr: torch.Optional[Tensor] = None
+    fp8_prefill_kv_indptr: torch.Optional[Tensor] = None
+    fp8_prefill_kv_indices: torch.Optional[Tensor] = None
+    fp8_prefill_work_indptr: torch.Optional[Tensor] = None
+    fp8_prefill_work_info_set: torch.Optional[Tensor] = None
+    fp8_prefill_reduce_indptr: torch.Optional[Tensor] = None
+    fp8_prefill_reduce_final_map: torch.Optional[Tensor] = None
+    fp8_prefill_reduce_partial_map: torch.Optional[Tensor] = None
+    fp8_prefill_max_q_len: Optional[int] = None
+    fp8_prefill_num_partial_tiles: Optional[int] = None
 
 
 # Tile size used by the mla_prefill_ps_asm_fwd assembly kernel.
@@ -545,8 +545,8 @@ class AiterMLAMetadataBuilder(MLACommonMetadataBuilder[AiterMLAMetadata]):
 
         # Persistent buffers for segmented DCP verification. Captured graphs
         # require stable addresses while row lengths vary between replays.
-        self._dcp_verify_buffers: AiterMLADCPVerifyMetadata | None = None
-        self._graph_seq_lens: torch.Tensor | None = None
+        self._dcp_verify_buffers: Optional[AiterMLADCPVerifyMetadata] = None
+        self._graph_seq_lens: torch.Optional[Tensor] = None
         if self.compilation_config.cudagraph_mode.has_full_cudagraphs():
             self.paged_kv_indptr = torch.zeros(
                 max_num_reqs + 1, dtype=torch.int32, device=device
@@ -915,7 +915,7 @@ class AiterMLAMetadataBuilder(MLACommonMetadataBuilder[AiterMLAMetadata]):
         query_start_loc_cpu: torch.Tensor,
         query_start_loc_device: torch.Tensor,
         num_decode_tokens: int,
-        dcp_tot_seq_lens_device: torch.Tensor | None,
+        dcp_tot_seq_lens_device: torch.Optional[Tensor],
     ) -> AiterMLADecodeMetadata:
         device = self.device
         num_reqs = seq_lens_device.size(0)
@@ -1295,7 +1295,7 @@ class AiterMLAHelper:
 
     @staticmethod
     def get_mla_padded_q(
-        num_heads: int, q: torch.Tensor, target_heads: int | None = None
+        num_heads: int, q: torch.Tensor, target_heads: Optional[int] = None
     ) -> torch.Tensor:
         m = (
             target_heads
@@ -1440,11 +1440,11 @@ class AiterMLAImpl(MLACommonImpl[AiterMLAMetadata]):
         scale: float,
         num_kv_heads: int,
         alibi_slopes: list[float] | None,
-        sliding_window: int | None,
+        sliding_window: Optional[int],
         kv_cache_dtype: str,
-        logits_soft_cap: float | None,
+        logits_soft_cap: Optional[float],
         attn_type: str,
-        kv_sharing_target_layer_name: str | None,
+        kv_sharing_target_layer_name: Optional[str],
         # MLA Specific Arguments
         **mla_args,
     ) -> None:
@@ -1647,7 +1647,7 @@ class AiterMLAImpl(MLACommonImpl[AiterMLAMetadata]):
         attn_metadata: MLACommonMetadata,
         k_scale: torch.Tensor,
         output: torch.Tensor,
-        output_scale: torch.Tensor | None = None,
+        output_scale: torch.Optional[Tensor] = None,
     ) -> None:
         """Dispatch prefill to the FP8 ASM kernel when available.
 
@@ -1759,11 +1759,11 @@ class AiterMLAImpl(MLACommonImpl[AiterMLAMetadata]):
 
     def forward_mqa(
         self,
-        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+        q: torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor],
         kv_c_and_k_pe_cache: torch.Tensor,
         attn_metadata: AiterMLAMetadata,
         layer: AttentionLayer,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         assert kv_c_and_k_pe_cache.numel() > 0
         assert attn_metadata.decode is not None
 

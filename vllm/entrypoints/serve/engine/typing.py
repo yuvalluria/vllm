@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import Protocol, TypeAlias
+from typing import Optional, Union, Protocol, TypeAlias
 
 from vllm.config import ModelConfig
 from vllm.entrypoints.chat_utils import ChatTemplateContentFormatOption
@@ -45,42 +45,34 @@ class RendererRequest(Protocol):
 class RendererChatRequest(RendererRequest, Protocol):
     def build_chat_params(
         self,
-        default_template: str | None,
+        default_template: Optional[str],
         default_template_content_format: ChatTemplateContentFormatOption,
     ) -> ChatParams:
         raise NotImplementedError
 
 
 CompletionLikeRequest: TypeAlias = (
-    CompletionRequest
-    | TokenizeCompletionRequest
-    | DetokenizeRequest
-    | DerenderCompletionRequest
+    Union[CompletionRequest, TokenizeCompletionRequest]
+    | Union[DetokenizeRequest, DerenderCompletionRequest]
     | DerenderCompletionStreamRequest
 )
 
 ChatLikeRequest: TypeAlias = (
-    ChatCompletionRequest
-    | BatchChatCompletionRequest
-    | TokenizeChatRequest
-    | DerenderChatRequest
+    Union[ChatCompletionRequest, BatchChatCompletionRequest]
+    | Union[TokenizeChatRequest, DerenderChatRequest]
     | DerenderChatStreamRequest
 )
 
-SpeechToTextRequest: TypeAlias = TranscriptionRequest | TranslationRequest
+SpeechToTextRequest: TypeAlias = Union[TranscriptionRequest, TranslationRequest]
 
 AnyRequest: TypeAlias = (
-    CompletionLikeRequest
-    | ChatLikeRequest
-    | SpeechToTextRequest
-    | ResponsesRequest
+    Union[CompletionLikeRequest, ChatLikeRequest]
+    | Union[SpeechToTextRequest, ResponsesRequest]
     | GenerateRequest
 )
 
 AnyResponse: TypeAlias = (
-    CompletionResponse
-    | ChatCompletionResponse
-    | TranscriptionResponse
-    | TokenizeResponse
+    Union[CompletionResponse, ChatCompletionResponse]
+    | Union[TranscriptionResponse, TokenizeResponse]
     | GenerateResponse
 )

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
-from typing import Any, NamedTuple
+from typing import Optional, Any, NamedTuple
 
 import torch
 import torch._inductor.pattern_matcher as pm
@@ -42,7 +42,7 @@ FP4_DTYPE = torch.uint8
 
 _RMS_NORM_OP = torch.ops.vllm_ir.rms_norm.default
 _FUSED_ADD_RMS_NORM_OP = torch.ops.vllm_ir.fused_add_rms_norm.default
-_FLASHINFER_ADD_RMSNORM_FP4QUANT: Any | None = None
+_FLASHINFER_ADD_RMSNORM_FP4QUANT: Optional[Any] = None
 
 
 def _flashinfer_fused_add_rms_norm_nvfp4_quant(
@@ -88,7 +88,7 @@ def _flashinfer_fused_add_rms_norm_nvfp4_quant_fake(
     return None
 
 
-_FLASHINFER_NVFP4_RMS_QUANT_OP: OpOverload | None = None
+_FLASHINFER_NVFP4_RMS_QUANT_OP: Optional[OpOverload] = None
 if (
     current_platform.is_cuda()
     and hasattr(torch, "float4_e2m1fn_x2")

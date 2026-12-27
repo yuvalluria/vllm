@@ -36,7 +36,7 @@ import threading
 import time
 from collections import defaultdict
 from concurrent.futures import Future
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import msgspec
 
@@ -126,7 +126,7 @@ class NixlPushConnectorWorker(NixlBaseConnectorWorker):
         self._push_writer_wake = threading.Event()
 
         self._push_writer_stop = threading.Event()
-        self._push_writer_thread: threading.Thread | None = None
+        self._push_writer_thread: threading.Optional[Thread] = None
 
     # --- Lifecycle ----------------------------------------------------- #
 
@@ -608,7 +608,7 @@ class NixlPushConnectorWorker(NixlBaseConnectorWorker):
         remote_request_id: str,
         local_xfer_side_handle: int,
         remote_xfer_side_handle: int,
-    ) -> int | None:
+    ) -> Optional[int]:
         """Post a WRITE point-to-point xfer request.
 
         Returns the in-flight transfer handle (so the caller can track all of

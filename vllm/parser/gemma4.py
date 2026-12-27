@@ -15,7 +15,7 @@ from __future__ import annotations
 import functools
 import json
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from vllm.entrypoints.generate.base.protocol import DeltaMessage
 from vllm.logger import init_logger
@@ -417,9 +417,9 @@ class Gemma4Parser(ParserEngine):
             **kwargs,
         )
         vocab = self.vocab
-        self._tool_call_token_id: int | None = vocab.get("<|tool_call>")
-        self._new_turn_token_id: int | None = vocab.get("<|turn>")
-        self._tool_response_token_id: int | None = vocab.get("<|tool_response>")
+        self._tool_call_token_id: Optional[int] = vocab.get("<|tool_call>")
+        self._new_turn_token_id: Optional[int] = vocab.get("<|turn>")
+        self._tool_response_token_id: Optional[int] = vocab.get("<|tool_response>")
         self._reasoning_text: str = ""
         self._prefix_stripped: bool = False
         self._is_first_feed: bool = True
@@ -540,7 +540,7 @@ class Gemma4Parser(ParserEngine):
         self,
         events: list[SemanticEvent],
         finished: bool = False,
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         delta = super()._events_to_delta(events, finished=finished)
         if delta is None or delta.reasoning is None:
             return delta
@@ -581,8 +581,8 @@ class Gemma4Parser(ParserEngine):
     def extract_reasoning(
         self,
         model_output: str,
-        request: ChatCompletionRequest | ResponsesRequest,
-    ) -> tuple[str | None, str | None]:
+        request: Union[ChatCompletionRequest, ResponsesRequest],
+    ) -> tuple[Optional[str], Optional[str]]:
         reasoning, content = super().extract_reasoning(model_output, request)
         if reasoning:
             if reasoning.startswith(_GEMMA4_THOUGHT_PREFIX):

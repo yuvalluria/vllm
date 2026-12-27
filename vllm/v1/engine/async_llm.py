@@ -7,7 +7,7 @@ import time
 import warnings
 from collections.abc import AsyncGenerator, Iterable, Mapping
 from copy import copy
-from typing import Any
+from typing import Optional, Union, Any
 
 import vllm.envs as envs
 from vllm import TokensPrompt
@@ -91,7 +91,7 @@ class AsyncLLM(EngineClient):
         client_addresses: dict[str, Any] | None = None,
         client_count: int = 1,
         client_index: int = 0,
-        profiler: TorchProfilerWrapper | None = None,
+        profiler: Optional[TorchProfilerWrapper] = None,
     ) -> None:
         """
         Create an AsyncLLM.
@@ -168,7 +168,7 @@ class AsyncLLM(EngineClient):
         )
 
         # Loggers.
-        self.logger_manager: StatLoggerManager | None = None
+        self.logger_manager: Optional[StatLoggerManager] = None
         if self.log_stats:
             self.logger_manager = StatLoggerManager(
                 vllm_config=vllm_config,
@@ -182,7 +182,7 @@ class AsyncLLM(EngineClient):
 
         self._client_count = client_count
 
-        self.output_handler: asyncio.Task | None = None
+        self.output_handler: asyncio.Optional[Task] = None
         try:
             # Start output handler eagerly if we are in the asyncio eventloop.
             asyncio.get_running_loop()
@@ -265,7 +265,7 @@ class AsyncLLM(EngineClient):
     def __del__(self):
         self.shutdown()
 
-    def shutdown(self, timeout: float | None = None) -> None:
+    def shutdown(self, timeout: Optional[float] = None) -> None:
         """Shutdown, cleaning up the background proc and IPC."""
         shutdown_prometheus()
 
@@ -285,7 +285,7 @@ class AsyncLLM(EngineClient):
     def get_num_queued_tokens(self) -> int:
         return self.output_processor.get_num_queued_tokens()
 
-    def check_admission(self, n: int = 1, request_id: str | None = None) -> None:
+    def check_admission(self, n: int = 1, request_id: Optional[str] = None) -> None:
         """Reject the request if it would exceed queue limits.
 
         Both limits return HTTP 503 (Service Unavailable) so that load
@@ -347,20 +347,18 @@ class AsyncLLM(EngineClient):
     async def add_request(
         self,
         request_id: str,
-        prompt: EngineCoreRequest
-        | PromptType
-        | EngineInput
-        | AsyncGenerator[StreamingInput, None],
-        params: SamplingParams | PoolingParams,
-        arrival_time: float | None = None,
-        lora_request: LoRARequest | None = None,
+        prompt: Union[EngineCoreRequest, PromptType]
+        | Union[EngineInput, AsyncGenerator][StreamingInput, None],
+        params: Union[SamplingParams, PoolingParams],
+        arrival_time: Optional[float] = None,
+        lora_request: Optional[LoRARequest] = None,
         tokenization_kwargs: dict[str, Any] | None = None,
         trace_headers: Mapping[str, str] | None = None,
         priority: int = 0,
-        data_parallel_rank: int | None = None,
-        session_id: str | None = None,
-        prompt_text: str | None = None,
-        reasoning_ended: bool | None = None,
+        data_parallel_rank: Optional[int] = None,
+        session_id: Optional[str] = None,
+        prompt_text: Optional[str] = None,
+        reasoning_ended: Optional[bool] = None,
         reasoning_parser_kwargs: dict[str, Any] | None = None,
     ) -> RequestOutputCollector:
         """Add new request to the AsyncLLM."""
@@ -493,8 +491,8 @@ class AsyncLLM(EngineClient):
     async def _add_request(
         self,
         request: EngineCoreRequest,
-        prompt: str | None,
-        parent_req: ParentRequest | None,
+        prompt: Optional[str],
+        parent_req: Optional[ParentRequest],
         index: int,
         queue: RequestOutputCollector,
     ):
@@ -516,14 +514,14 @@ class AsyncLLM(EngineClient):
         self,
         request_id: str,
         input_stream: AsyncGenerator[StreamingInput, None],
-        sampling_params: SamplingParams | PoolingParams,
-        arrival_time: float | None = None,
-        lora_request: LoRARequest | None = None,
+        sampling_params: Union[SamplingParams, PoolingParams],
+        arrival_time: Optional[float] = None,
+        lora_request: Optional[LoRARequest] = None,
         tokenization_kwargs: dict[str, Any] | None = None,
         trace_headers: Mapping[str, str] | None = None,
         priority: int = 0,
-        data_parallel_rank: int | None = None,
-        session_id: str | None = None,
+        data_parallel_rank: Optional[int] = None,
+        session_id: Optional[str] = None,
     ) -> RequestOutputCollector:
         self._validate_streaming_input_sampling_params(sampling_params)
 
@@ -602,7 +600,7 @@ class AsyncLLM(EngineClient):
 
     @staticmethod
     def _validate_streaming_input_sampling_params(
-        params: SamplingParams | PoolingParams,
+        params: Union[SamplingParams, PoolingParams],
     ):
         if (
             not isinstance(params, SamplingParams)
@@ -623,21 +621,19 @@ class AsyncLLM(EngineClient):
     # re-multiplexed in the API server anyhow.
     async def generate(
         self,
-        prompt: EngineCoreRequest
-        | PromptType
-        | EngineInput
-        | AsyncGenerator[StreamingInput, None],
+        prompt: Union[EngineCoreRequest, PromptType]
+        | Union[EngineInput, AsyncGenerator][StreamingInput, None],
         sampling_params: SamplingParams,
         request_id: str,
         *,
-        prompt_text: str | None = None,
-        lora_request: LoRARequest | None = None,
+        prompt_text: Optional[str] = None,
+        lora_request: Optional[LoRARequest] = None,
         tokenization_kwargs: dict[str, Any] | None = None,
         trace_headers: Mapping[str, str] | None = None,
         priority: int = 0,
-        data_parallel_rank: int | None = None,
-        session_id: str | None = None,
-        reasoning_ended: bool | None = None,
+        data_parallel_rank: Optional[int] = None,
+        session_id: Optional[str] = None,
+        reasoning_ended: Optional[bool] = None,
         reasoning_parser_kwargs: dict[str, Any] | None = None,
     ) -> AsyncGenerator[RequestOutput, None]:
         """
@@ -666,7 +662,7 @@ class AsyncLLM(EngineClient):
             >>> gen = self.generate(engine_input, sampling_params, request_id)
         """
 
-        q: RequestOutputCollector | None = None
+        q: Optional[RequestOutputCollector] = None
         try:
             q = await self.add_request(
                 request_id,
@@ -832,7 +828,7 @@ class AsyncLLM(EngineClient):
         self.output_handler = asyncio.create_task(output_handler())
 
     async def abort(
-        self, request_id: str | Iterable[str], internal: bool = False
+        self, request_id: Union[str, Iterable][str], internal: bool = False
     ) -> None:
         """Abort RequestId in OutputProcessor and EngineCore."""
 
@@ -850,7 +846,7 @@ class AsyncLLM(EngineClient):
         request_id: str,
         kv_transfer_params: dict[str, Any],
         *,
-        data_parallel_rank: int | None = None,
+        data_parallel_rank: Optional[int] = None,
     ) -> None:
         """Submit a pre-aborted request so the connector's request_finished
         hook runs to free any pre-admission KV-transfer resources (e.g. NIXL
@@ -876,7 +872,7 @@ class AsyncLLM(EngineClient):
         self,
         *,
         mode: PauseMode = "abort",
-        wait_for_inflight_requests: bool | None = None,
+        wait_for_inflight_requests: Optional[bool] = None,
         clear_cache: bool = True,
     ) -> None:
         """
@@ -927,14 +923,14 @@ class AsyncLLM(EngineClient):
 
     async def encode(
         self,
-        prompt: PromptType | EngineInput,
+        prompt: Union[PromptType, EngineInput],
         pooling_params: PoolingParams,
         request_id: str,
-        lora_request: LoRARequest | None = None,
+        lora_request: Optional[LoRARequest] = None,
         trace_headers: Mapping[str, str] | None = None,
         priority: int = 0,
         tokenization_kwargs: dict[str, Any] | None = None,
-        reasoning_ended: bool | None = None,
+        reasoning_ended: Optional[bool] = None,
     ) -> AsyncGenerator[PoolingRequestOutput, None]:
         """
         Main function called by the API server to kick off a request
@@ -950,7 +946,7 @@ class AsyncLLM(EngineClient):
         returning the RequestOutput back to the caller.
         """
 
-        q: RequestOutputCollector | None = None
+        q: Optional[RequestOutputCollector] = None
         try:
             q = await self.add_request(
                 request_id,
@@ -1009,7 +1005,7 @@ class AsyncLLM(EngineClient):
                 q.close()
 
     @property
-    def tokenizer(self) -> TokenizerLike | None:
+    def tokenizer(self) -> Optional[TokenizerLike]:
         return self.renderer.tokenizer
 
     def get_tokenizer(self) -> TokenizerLike:
@@ -1027,7 +1023,7 @@ class AsyncLLM(EngineClient):
         if self.errored:
             raise self.dead_error
 
-    async def start_profile(self, profile_prefix: str | None = None) -> None:
+    async def start_profile(self, profile_prefix: Optional[str] = None) -> None:
         coros = [self.engine_core.profile_async(True, profile_prefix)]
         if self.profiler is not None:
             coros.append(asyncio.to_thread(self.profiler.start))
@@ -1098,9 +1094,9 @@ class AsyncLLM(EngineClient):
     async def collective_rpc(
         self,
         method: str,
-        timeout: float | None = None,
+        timeout: Optional[float] = None,
         args: tuple = (),
-        kwargs: dict | None = None,
+        kwargs: Optional[dict] = None,
     ):
         """
         Perform a collective RPC call to the given path.
@@ -1239,7 +1235,7 @@ class AsyncLLM(EngineClient):
             "update_weights", kwargs={"update_info": request.update_info}
         )
 
-    async def finish_weight_update(self, weight_version: str | None = None) -> None:
+    async def finish_weight_update(self, weight_version: Optional[str] = None) -> None:
         """Finish the weight update and set its version if provided."""
         await self.collective_rpc("finish_weight_update")
         if weight_version is not None:

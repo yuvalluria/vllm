@@ -151,8 +151,8 @@ def _parse_chat_format_message(chat_msg: dict) -> list[Message]:
 
 def response_input_to_harmony(
     response_msg: ResponseInputOutputItem,
-    prev_responses: list[ResponseOutputItem | ResponseReasoningItem],
-) -> Message | None:
+    prev_responses: list[Union[ResponseOutputItem, ResponseReasoningItem]],
+) -> Optional[Message]:
     """Convert a single ResponseInputOutputItem into a Harmony Message.
 
     Returns None for reasoning items with empty or absent content so
@@ -179,7 +179,7 @@ def response_input_to_harmony(
             msg = msg.with_channel("final")
     elif response_msg["type"] == "function_call_output":
         call_id = response_msg["call_id"]
-        call_response: ResponseFunctionToolCall | None = None
+        call_response: Optional[ResponseFunctionToolCall] = None
         for prev_response in reversed(prev_responses):
             if (
                 isinstance(prev_response, ResponseFunctionToolCall)

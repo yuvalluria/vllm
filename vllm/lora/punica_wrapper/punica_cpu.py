@@ -30,7 +30,7 @@ class PunicaWrapperCPU(PunicaWrapperBase):
         self,
         max_num_batched_tokens: int,
         max_batches: int,
-        device: torch.device | str,
+        device: torch.Union[device, str],
         **kwargs,
     ):
         PunicaWrapperBase.__init__(self, max_num_batched_tokens, max_batches, device)
@@ -319,7 +319,7 @@ class PunicaWrapperCPU(PunicaWrapperBase):
         lora_b_stacked: torch.Tensor,
         scale,
         *,
-        buffer: torch.Tensor | None = None,
+        buffer: torch.Optional[Tensor] = None,
         **kwargs,
     ) -> None:
         """

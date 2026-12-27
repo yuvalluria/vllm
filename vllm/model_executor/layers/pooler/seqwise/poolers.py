@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Callable, Set
-from typing import TypeAlias
+from typing import Optional, Union, TypeAlias
 
 import torch
 
@@ -38,7 +38,7 @@ SequencePoolingHeadFn: TypeAlias = Callable[
     SequencePoolerHeadOutput,
 ]
 
-SequencePoolerOutput: TypeAlias = torch.Tensor | list[torch.Tensor]
+SequencePoolerOutput: TypeAlias = torch.Union[Tensor, list][torch.Tensor]
 
 
 class SequencePooler(Pooler):
@@ -53,8 +53,8 @@ class SequencePooler(Pooler):
 
     def __init__(
         self,
-        pooling: SequencePoolingMethod | SequencePoolingFn,
-        head: SequencePoolerHead | SequencePoolingHeadFn,
+        pooling: Union[SequencePoolingMethod, SequencePoolingFn],
+        head: Union[SequencePoolerHead, SequencePoolingHeadFn],
     ) -> None:
         super().__init__()
 
@@ -112,9 +112,9 @@ def pooler_for_embed(pooler_config: PoolerConfig) -> SequencePooler:
 def pooler_for_classify(
     pooler_config: PoolerConfig,
     *,
-    pooling: SequencePoolingMethod | SequencePoolingFn | None = None,
-    classifier: ClassifierFn | None = None,
-    act_fn: PoolerActivation | None = None,
+    pooling: Union[SequencePoolingMethod, Optional][SequencePoolingFn] = None,
+    classifier: Optional[ClassifierFn] = None,
+    act_fn: Optional[PoolerActivation] = None,
 ) -> SequencePooler:
     if pooling is None:
         pooling = get_seq_pooling_method(pooler_config.get_seq_pooling_type())

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """Per-batch thinking token budget state; applied after penalties at sample time."""
 
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -18,12 +18,12 @@ if TYPE_CHECKING:
 
 
 def maybe_create_thinking_budget_state_holder(
-    reasoning_config: "ReasoningConfig | None",
+    reasoning_config: "Optional[ReasoningConfig]",
     max_num_seqs: int,
     num_spec_tokens: int,
     device: torch.device,
     is_pin_memory: bool,
-) -> "ThinkingBudgetStateHolder | None":
+) -> "Optional[ThinkingBudgetStateHolder]":
     if reasoning_config is None:
         return None
     return ThinkingBudgetStateHolder(
@@ -39,7 +39,7 @@ class ThinkingBudgetStateHolder:
 
     def __init__(
         self,
-        reasoning_config: "ReasoningConfig | None",
+        reasoning_config: "Optional[ReasoningConfig]",
         max_num_seqs: int,
         num_spec_tokens: int,
         device: torch.device,
@@ -80,7 +80,7 @@ class ThinkingBudgetStateHolder:
         """
         return bool(self._state)
 
-    def sync_batch(self, batch_update: BatchUpdate | None) -> None:
+    def sync_batch(self, batch_update: Optional[BatchUpdate]) -> None:
         """Add/remove/move per-request state only (no _update_think_state)."""
         if not self.is_enabled or not batch_update:
             return
@@ -115,7 +115,7 @@ class ThinkingBudgetStateHolder:
         self,
         output_token_ids: list[list[int]],
         spec_token_ids: list[list[int]] | None,
-        repeat_indices: torch.Tensor | None = None,
+        repeat_indices: torch.Optional[Tensor] = None,
     ) -> None:
         """Refresh output/spec from sampling rows and recompute think state."""
         if not self.is_enabled or not self._state:
@@ -131,7 +131,7 @@ class ThinkingBudgetStateHolder:
 
         for seq_idx, state in list(self._state.items()):
             if last_row_for_req is not None:
-                output_row: int | None = last_row_for_req.get(seq_idx)
+                output_row: Optional[int] = last_row_for_req.get(seq_idx)
                 if output_row is None or output_row >= len(output_token_ids):
                     continue
                 state["output_tok_ids"] = output_token_ids[output_row]

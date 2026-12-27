@@ -33,7 +33,7 @@ class PromptEmbedsState:
 
         # req_id -> (embeds, is_token_ids mask or None). Holds the references
         # that keep the pointer table below valid.
-        self.gpu_tensors: dict[str, tuple[torch.Tensor, torch.Tensor | None]] = {}
+        self.gpu_tensors: dict[str, tuple[torch.Tensor, torch.Optional[Tensor]]] = {}
 
         # Indexed by req_state index. Stale entries after removal are
         # harmless: add_request rewrites all fields for every index it claims.

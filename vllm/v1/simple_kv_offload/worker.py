@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """Worker-side handler for SimpleCPUOffloadConnector."""
 
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 import torch
 
@@ -29,10 +29,10 @@ class SimpleCPUOffloadWorker:
     def __init__(
         self,
         vllm_config: VllmConfig,
-        kv_cache_config: "KVCacheConfig | None",
+        kv_cache_config: "Optional[KVCacheConfig]",
         cpu_capacity_bytes: int,
         kv_offload_backend: str = "cpu",
-        disk_path: str | None = None,
+        disk_path: Optional[str] = None,
         disk_capacity_bytes: int = 0,
         disk_buffer_slots: int = 2,
         use_page_cache: bool = False,
@@ -48,14 +48,14 @@ class SimpleCPUOffloadWorker:
 
         self.gpu_kv_caches: dict[str, torch.Tensor] | None = None
         self.cpu_kv_caches: dict[str, torch.Tensor] | None = None
-        self.device: torch.device | None = None
+        self.device: torch.Optional[device] = None
         self.num_cpu_blocks: int = 0
 
         # CUDA streams for the async transfers
-        self.load_stream: torch.cuda.Stream | None = None
-        self.store_stream: torch.cuda.Stream | None = None
+        self.load_stream: torch.cuda.Optional[Stream] = None
+        self.store_stream: torch.cuda.Optional[Stream] = None
 
-        self._backend: DmaCopyBackend | DiskBackend | None = None
+        self._backend: Union[DmaCopyBackend, Optional][DiskBackend] = None
 
         # Ordered (event_idx, Event). Events pre-allocated on main thread.
         self._load_events: list[tuple[int, torch.Event]] = []
@@ -66,11 +66,11 @@ class SimpleCPUOffloadWorker:
         self._store_hwm: int = -1
 
         # Metadata for the current step
-        self._connector_metadata: SimpleCPUOffloadMetadata | None = None
+        self._connector_metadata: Optional[SimpleCPUOffloadMetadata] = None
 
         # Compute-done event recorded before each store; reused across steps
         # (get_finished runs once per step, copy queue is FIFO).
-        self._store_compute_done: torch.Event | None = None
+        self._store_compute_done: torch.Optional[Event] = None
 
         # Pending event index sets, populated in bind_connector_metadata
         self._pending_load_event_indices: set[int] = set()
@@ -326,7 +326,7 @@ class SimpleCPUOffloadWorker:
 
         return None, finished_recving or None
 
-    def build_connector_worker_meta(self) -> SimpleCPUOffloadWorkerMetadata | None:
+    def build_connector_worker_meta(self) -> Optional[SimpleCPUOffloadWorkerMetadata]:
         """Return completed store events since the last call."""
         if not self._completed_store_events:
             return None

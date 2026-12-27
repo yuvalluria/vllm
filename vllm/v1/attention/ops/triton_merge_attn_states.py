@@ -17,9 +17,9 @@ def merge_attn_states(
     prefix_lse: torch.Tensor,
     suffix_output: torch.Tensor,
     suffix_lse: torch.Tensor,
-    output_lse: torch.Tensor | None = None,
-    prefill_tokens_with_context: int | None = None,
-    output_scale: torch.Tensor | None = None,
+    output_lse: torch.Optional[Tensor] = None,
+    prefill_tokens_with_context: Optional[int] = None,
+    output_scale: torch.Optional[Tensor] = None,
 ) -> None:
     num_tokens = output.shape[0]
     num_query_heads = output.shape[1]

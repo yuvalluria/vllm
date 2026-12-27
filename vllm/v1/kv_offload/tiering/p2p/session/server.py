@@ -20,7 +20,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, NamedTuple
+from typing import Optional, TYPE_CHECKING, NamedTuple
 
 from vllm.logger import init_logger
 from vllm.v1.kv_offload.base import LookupResult, OffloadKey, ReqContext
@@ -891,7 +891,7 @@ class ServerRole:
         self._inflight[tid] = xfer
         self._get_or_create_request(xfer.kv_request_id).inflight_tids.add(tid)
 
-    def _inflight_pop(self, tid: int) -> _InflightXfer | None:
+    def _inflight_pop(self, tid: int) -> Optional[_InflightXfer]:
         """Pop an inflight transfer and drop it from the request's set.
 
         Callers are responsible for the ``_maybe_prune`` that may follow once
@@ -943,7 +943,7 @@ class ServerRole:
         self,
         kv_request_id: str,
         round_key: int,
-        success: bool | None = None,
+        success: Optional[bool] = None,
         send_done: bool = True,
     ) -> None:
         """Pop one round and emit its terminal results.

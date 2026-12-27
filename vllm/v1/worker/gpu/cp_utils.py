@@ -13,8 +13,8 @@ def maybe_prepare_dcp_local_seq_lens(
     dcp_rank: int,
     cp_interleave: int,
     *,
-    num_reqs_padded: int | None = None,
-) -> torch.Tensor | None:
+    num_reqs_padded: Optional[int] = None,
+) -> torch.Optional[Tensor]:
     """Populate caller-owned storage and return its padded view, or None without DCP."""
     if dcp_size == 1:
         return None

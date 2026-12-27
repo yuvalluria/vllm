@@ -10,7 +10,7 @@ import math
 import os
 import random
 from dataclasses import dataclass
-from typing import Literal
+from typing import Optional, Union, Literal
 
 import numpy as np
 from PIL import Image
@@ -32,7 +32,7 @@ _AUDIO_CHUNK_SECONDS = 30
 @dataclass(frozen=True)
 class Dots3NoteVideoPart:
     kind: Literal["text", "image", "audio"]
-    value: str | Image.Image | np.ndarray
+    value: Union[str, Image].Union[Image, np].ndarray
 
 
 def _token_len(tokenizer, text: str) -> int:
@@ -163,7 +163,7 @@ def _audio_tokens(duration: float, sample_rate: int) -> int:
 def _decode_audio(
     video_bytes: bytes,
     sample_rate: int,
-) -> tuple[np.ndarray | None, float]:
+) -> tuple[np.Optional[ndarray], float]:
     from torchcodec.decoders import AudioDecoder
 
     try:
@@ -386,7 +386,7 @@ def preprocess_dots3_note_video(
     tokenizer,
     question: str,
     seq: int,
-    output_reserve: int | None = None,
+    output_reserve: Optional[int] = None,
     audio_cap: float = 1.0,
     audio_sample_rate: int = _AUDIO_SAMPLE_RATE,
     k_mode: str = "eval_ek",
@@ -408,7 +408,7 @@ def preprocess_dots3_note_video(
 
     seq_length = seq - effective_reserve
     jpeg_quality = int(os.environ.get("XHS_VIDEO_JPEG_QUALITY", "85"))
-    pcm: np.ndarray | None = None
+    pcm: np.Optional[ndarray] = None
     audio_duration = 0.0
     if isinstance(video, bytes) and audio_cap > 0:
         pcm, audio_duration = _decode_audio(video, audio_sample_rate)
@@ -470,7 +470,7 @@ def preprocess_dots3_note_video(
 
     video_id = hashlib.sha1(video).hexdigest()
     record_key = hashlib.sha1(f"{video_id}|{question}".encode()).hexdigest()
-    seed_hex = hashlib.sha1(f"42|flatten|{record_key}".encode()).hexdigest()
+    seed_hex = hashlib.sha1(f"Union[42, flatten]|{record_key}".encode()).hexdigest()
     rng = random.Random(int(seed_hex[:8], 16))
     bounds = _group_bounds(len(frames), audio_duration, k_mode, rng)
     parts = []

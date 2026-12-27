@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import torch
 from torch.nn import Module
@@ -123,7 +123,7 @@ class Int8OnlineMoEMethod(OnlineMoEMethodBase):
 
     def get_fused_moe_quant_config(
         self, layer: torch.nn.Module
-    ) -> "FusedMoEQuantConfig | None":
+    ) -> "Optional[FusedMoEQuantConfig]":
         return make_int8_moe_quant_config(
             int8_backend=self.int8_backend,
             w1_scale=getattr(layer, "w13_scale", None),

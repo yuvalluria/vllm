@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from functools import partial
-from typing import TYPE_CHECKING, Any, TypeVar, cast
+from typing import Optional, TYPE_CHECKING, Any, TypeVar, cast
 
 import torch
 
@@ -69,7 +69,7 @@ _CONTROL_WORKERS = 8
 class _FanoutError(RuntimeError):
     """Retain shard outcomes after every started task settles."""
 
-    def __init__(self, error: BaseException, results: list[Any | None]) -> None:
+    def __init__(self, error: BaseException, results: list[Optional[Any]]) -> None:
         self.results = results
         super().__init__(str(error))
 
@@ -106,7 +106,7 @@ class ECMooncakeWorker:
         self._is_receiving_rank = True
         self._tp_rank = 0
         self._tp_size = 1
-        self._control_server: ConsumerControlServer | None = None
+        self._control_server: Optional[ConsumerControlServer] = None
         # Worker producer
         self._producer_memory = ProducerMemoryPool(
             config.pool_size,
@@ -122,12 +122,12 @@ class ECMooncakeWorker:
             max_workers=_CONTROL_WORKERS,
             thread_name_prefix="ec-mooncake-control",
         )
-        self._shard_pool: ThreadPoolExecutor | None = None
+        self._shard_pool: Optional[ThreadPoolExecutor] = None
         self._shard_pool_lock = threading.Lock()
         self._push_ready = threading.Event()
         self._producer_pushes = ProducerPushManager(self._push_ready.set)
         self._dispatch_stop = threading.Event()
-        self._dispatcher: threading.Thread | None = None
+        self._dispatcher: threading.Optional[Thread] = None
         self._failed_saves: set[str] = set()
         self._collecting_sources = False
         self._completed_loads: set[str] = set()
@@ -307,8 +307,8 @@ class ECMooncakeWorker:
         if not tasks:
             return []
         futures: list[tuple[int, Future[_T]]] = []
-        results: list[_T | None] = [None] * len(tasks)
-        error: BaseException | None = None
+        results: list[Optional[_T]] = [None] * len(tasks)
+        error: Optional[BaseException] = None
         for index, task in enumerate(tasks[1:], 1):
             try:
                 future = self._shard_executor().submit(task)
@@ -339,7 +339,7 @@ class ECMooncakeWorker:
         reservations: list[dict[str, Any]],
         *,
         refresh: bool = False,
-        record: ProducerPushRecord | None = None,
+        record: Optional[ProducerPushRecord] = None,
     ) -> None:
         reservations = [
             shard for shard in reservations if not shard.get("cancelled", False)
@@ -379,10 +379,10 @@ class ECMooncakeWorker:
         spec: ECMooncakePushSpec,
         reservations: list[dict[str, Any]],
         *,
-        record: ProducerPushRecord | None = None,
+        record: Optional[ProducerPushRecord] = None,
     ) -> None:
         pending = [shard for shard in reservations if not shard.get("cancelled", False)]
-        error: _FanoutError | None = None
+        error: Optional[_FanoutError] = None
         for _ in range(_CANCEL_ATTEMPTS):
             try:
                 self._cancel_reservations(spec, pending, record=record)
@@ -409,7 +409,7 @@ class ECMooncakeWorker:
         self,
         spec: ECMooncakePushSpec,
         reservations: list[dict[str, Any]],
-        record: ProducerPushRecord | None = None,
+        record: Optional[ProducerPushRecord] = None,
     ) -> list[dict[str, Any]]:
         stale = [
             shard
@@ -608,7 +608,7 @@ class ECMooncakeWorker:
         started_at = time.monotonic()
         ready: list[tuple[ProducerPushRecord, dict[str, Any]]] = []
         written_pushes: dict[str, ProducerPushRecord] = {}
-        failure: Exception | None = None
+        failure: Optional[Exception] = None
         try:
             for push in pushes:
                 self._validate_push_source(push)
@@ -813,7 +813,7 @@ class ECMooncakeWorker:
         self._producer_pushes.bind_source(mm_hash, tensor, ready_event)
 
     def _cancel_orphaned_reservation(self, record: ProducerPushRecord) -> None:
-        resolution_error: Exception | None = None
+        resolution_error: Optional[Exception] = None
         try:
             reservations = self._producer_pushes.resolve_reservations(record)
         except Exception as exc:
@@ -867,7 +867,7 @@ class ECMooncakeWorker:
         tensor = encoder_cache[mm_hash]
         self._bind_push_source(tensor, mm_hash)
 
-    def build_connector_worker_meta(self) -> ECMooncakeWorkerMetadata | None:
+    def build_connector_worker_meta(self) -> Optional[ECMooncakeWorkerMetadata]:
         if self.is_consumer and not self._is_receiving_rank:
             # `loaded` is intersected across reporting ranks, so a stage that
             # never loads must not report at all rather than report nothing.

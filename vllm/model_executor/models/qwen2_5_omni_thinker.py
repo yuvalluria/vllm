@@ -24,7 +24,7 @@
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from functools import partial
-from typing import Annotated, Any, Literal
+from typing import Optional, Union, Annotated, Any, Literal
 
 import numpy as np
 import torch
@@ -153,7 +153,7 @@ def check_interleaved_audio_video(
     if num_video == 0 or num_audio == 0:
         return False
 
-    va_pos = (is_video | is_audio).nonzero(as_tuple=True)[0]
+    va_pos = (Union[is_video, is_audio]).nonzero(as_tuple=True)[0]
     if len(va_pos) == 0:
         return False
 
@@ -264,14 +264,14 @@ class Qwen2_5OmniAudioFeatureInputs(TensorSchema):
 
     type: Literal["audio_features"]
     input_features: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("nmb", "tsl", dynamic_dims={"tsl"}),
     ]
 
     audio_feature_lengths: Annotated[torch.Tensor, TensorShape("na")]
 
     feature_attention_mask: Annotated[
-        torch.Tensor | list[torch.Tensor],
+        torch.Union[Tensor, list][torch.Tensor],
         TensorShape("na", "msl", dynamic_dims={"msl"}),
     ]
 
@@ -338,7 +338,7 @@ class Qwen2_5OmniThinkerMultiModalDataParser(Qwen2VLMultiModalDataParser):
 
     def _parse_audio_data(
         self,
-        data: dict[str, torch.Tensor] | ModalityData[ImageItem],
+        data: Union[dict[str, torch.Tensor], ModalityData[ImageItem]],
     ) -> ModalityDataItems[Any, Any]:
         if isinstance(data, dict):
             return DictEmbeddingItems(
@@ -387,7 +387,7 @@ class Qwen2_5OmniThinkerProcessingInfo(
         """Return target audio channels for Qwen2.5 Omni models (mono)."""
         return 1
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": None, "image": None, "video": None}
 
     def get_mm_max_tokens_per_item(
@@ -853,7 +853,7 @@ class Qwen2_5OmniThinkerMultiModalProcessor(
             video_size = dict(self.info.get_hf_processor().video_processor.size)
             size_override = merged.get("size")
             if size_override is not None:
-                video_size = video_size | size_override
+                video_size = Union[video_size, size_override]
             min_pixels = merged.get("min_pixels")
             if min_pixels is not None:
                 video_size["shortest_edge"] = min_pixels
@@ -899,7 +899,7 @@ class Qwen2_5OmniThinkerMultiModalProcessor(
 class Qwen2_5OmniConditionalGenerationMixin:
     def _parse_and_validate_audio_input(
         self, **kwargs: object
-    ) -> Qwen2_5OmniAudioFeatureInputs | None:
+    ) -> Optional[Qwen2_5OmniAudioFeatureInputs]:
         input_audio_features = kwargs.pop("input_audio_features", None)
         audio_feature_lengths = kwargs.pop("audio_feature_lengths", None)
         feature_attention_mask = kwargs.pop("feature_attention_mask", None)
@@ -927,7 +927,7 @@ class Qwen2_5OmniConditionalGenerationMixin:
     def _parse_and_validate_image_input(
         self,
         **kwargs: dict[str, Any],
-    ) -> Qwen2_5_VLImageInputs | None:
+    ) -> Optional[Qwen2_5_VLImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -952,7 +952,7 @@ class Qwen2_5OmniConditionalGenerationMixin:
     def _parse_and_validate_video_input(
         self,
         **kwargs: dict[str, Any],
-    ) -> Qwen2_5_VLVideoInputs | None:
+    ) -> Optional[Qwen2_5_VLVideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_embeds = kwargs.pop("video_embeds", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)
@@ -1081,7 +1081,7 @@ class Qwen2_5OmniThinkerForConditionalGeneration(
     }
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|vision_start|><|IMAGE|><|vision_end|>"
         if modality.startswith("video"):
@@ -1366,8 +1366,8 @@ class Qwen2_5OmniThinkerForConditionalGeneration(
         Example for use_audio_in_video case:
             (V_i are vision position ids, A_i are audio position ids)
 
-            |V_1 ...    V_n|A_1 ...   A_n|V_n+1 ... V_2n|A_n+1 ... A_2n|...
-            |vision chunk 1|audio chunk 1|vision chunk 2|audio chunk 2 |...
+            |V_1 ...    Union[V_n, A_1] ...   Union[A_n, V_n]+1 ... Union[V_2n, A_n]+1 ... A_2n|...
+            |vision chunk Union[1, audio] chunk Union[1, vision] chunk Union[2, audio] chunk 2 |...
         """
         llm_pos_ids_list: list[np.ndarray] = []
         st = 0
@@ -1466,9 +1466,9 @@ class Qwen2_5OmniThinkerForConditionalGeneration(
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if multimodal_embeddings is None or is_multimodal is None:
             return super().embed_input_ids(input_ids)
@@ -1517,12 +1517,12 @@ class Qwen2_5OmniThinkerForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -1534,7 +1534,7 @@ class Qwen2_5OmniThinkerForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:

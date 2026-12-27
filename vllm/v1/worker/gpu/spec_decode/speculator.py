@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import replace
-from typing import Any
+from typing import Optional, Union, Any
 
 import numpy as np
 import torch
@@ -76,7 +76,7 @@ class BaseSpeculator(ABC):
         temperature: torch.Tensor,
         # [max_num_reqs]
         seeds: torch.Tensor,
-        dp_sync: DPSyncState | None = None,
+        dp_sync: Optional[DPSyncState] = None,
         dummy_run: bool = False,
         skip_attn_for_dummy_run: bool = False,
         mm_inputs: tuple[list[torch.Tensor], torch.Tensor] | None = None,
@@ -126,7 +126,7 @@ class DraftModelSpeculator(BaseSpeculator):
         self.dp_size = vllm_config.parallel_config.data_parallel_size
         self.dp_rank = vllm_config.parallel_config.data_parallel_rank
 
-        self.eplb_state: EplbState | None = None
+        self.eplb_state: Optional[EplbState] = None
 
         self.input_buffers = InputBuffers(
             max_num_reqs=self.max_num_reqs,
@@ -150,7 +150,7 @@ class DraftModelSpeculator(BaseSpeculator):
             self.max_num_reqs + 1, dtype=torch.int32, device="cpu"
         )
 
-        self.draft_logits: torch.Tensor | None = None
+        self.draft_logits: torch.Optional[Tensor] = None
         if self.speculative_config.draft_sample_method == "probabilistic":
             # Pre-temperature logits, cached from the previous decode step.
             dtype, fill = self.draft_logits_spec(vllm_config)
@@ -257,9 +257,9 @@ class DraftModelSpeculator(BaseSpeculator):
         seq_lens_cpu_upper_bound: torch.Tensor,
         step: int,
         num_query_per_req: int = 1,
-        causal: bool | Mapping[int, bool] = True,
-        query_start_loc_np: np.ndarray | None = None,
-        dcp_local_seq_lens: torch.Tensor | None = None,
+        causal: Union[bool, Mapping][int, bool] = True,
+        query_start_loc_np: np.Optional[ndarray] = None,
+        dcp_local_seq_lens: torch.Optional[Tensor] = None,
     ) -> dict[str, Any] | None:
         if query_start_loc_np is not None:
             # Non-uniform query layout (e.g. multi-module MTP's mixed
@@ -369,7 +369,7 @@ class DraftModelSpeculator(BaseSpeculator):
         temperature: torch.Tensor,
         seeds: torch.Tensor,
         draft_step: torch.Tensor,
-        draft_logits: torch.Tensor | None,
+        draft_logits: torch.Optional[Tensor],
     ) -> torch.Tensor:
         if draft_logits is not None:
             logits = self.model.compute_logits(hidden_states)

@@ -4,7 +4,7 @@
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from functools import partial
-from typing import cast
+from typing import Optional, Union, cast
 
 import numpy as np
 import regex as re
@@ -109,7 +109,7 @@ class VoxtralProcessingInfo(BaseProcessingInfo):
             expected_hidden_size=self._get_expected_hidden_size(),
         )
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": 5}  # Performance tends to degrade after 5
 
     def get_mm_max_tokens_per_item(
@@ -159,7 +159,7 @@ class VoxtralDummyInputsBuilder(BaseDummyInputsBuilder[VoxtralProcessingInfo]):
         seq_len: int,
         mm_counts: Mapping[str, int],
         mm_options: Mapping[str, BaseDummyOptions],
-        mm_data: MultiModalDataDict | None = None,
+        mm_data: Optional[MultiModalDataDict] = None,
     ) -> ProcessorInputs:
         tokenizer = self.info.get_tokenizer()
         feature_extractor = self.info.get_feature_extractor()
@@ -380,12 +380,12 @@ class VoxtralForConditionalGeneration(
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -397,7 +397,7 @@ class VoxtralForConditionalGeneration(
 
     def embed_multimodal(
         self, **kwargs
-    ) -> list[torch.Tensor] | torch.Tensor | tuple[torch.Tensor, ...] | None:
+    ) -> list[torch.Tensor] | torch.Union[Tensor, tuple][torch.Tensor, ...] | None:
         audio_inputs = self._parse_and_validate_audio_arrays(**kwargs)
         if audio_inputs is None:
             return None
@@ -446,7 +446,7 @@ class VoxtralForConditionalGeneration(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     @classmethod
@@ -501,7 +501,7 @@ class VoxtralForConditionalGeneration(
         audio_duration_s: float,
         stt_config: SpeechToTextConfig,
         model_config: ModelConfig,
-    ) -> int | None:
+    ) -> Optional[int]:
         """
         Map from audio duration to number of audio tokens produced by the ASR
         model, without running a forward pass.
@@ -690,51 +690,51 @@ class VoxtralEncoderModel(nn.Module):
     mistral_remapping = [
         (r"mm_streams_embeddings.embedding_module\.(.*)", r"\1"),
         (
-            r"whisper_encoder\.conv_layers\.0\.(weight|bias)",
+            r"whisper_encoder\.conv_layers\.0\.(Union[weight, bias])",
             r"whisper_encoder.conv1.\1",
         ),
         (
-            r"whisper_encoder\.conv_layers\.1\.(weight|bias)",
+            r"whisper_encoder\.conv_layers\.1\.(Union[weight, bias])",
             r"whisper_encoder.conv2.\1",
         ),
         (
-            r"whisper_encoder\.conv_layers\.0\.conv\.(weight|bias)",
+            r"whisper_encoder\.conv_layers\.0\.conv\.(Union[weight, bias])",
             r"whisper_encoder.conv1.\1",
         ),  # noqa: E501
         (
-            r"whisper_encoder\.conv_layers\.1\.conv\.(weight|bias)",
+            r"whisper_encoder\.conv_layers\.1\.conv\.(Union[weight, bias])",
             r"whisper_encoder.conv2.\1",
         ),  # noqa: E501
         (
-            r"whisper_encoder\.transformer\.layers\.(\d+)\.attention\.w([qkv])\.(weight|bias)",  # noqa: E501
+            r"whisper_encoder\.transformer\.layers\.(\d+)\.attention\.w([qkv])\.(Union[weight, bias])",  # noqa: E501
             r"whisper_encoder.layers.\1.self_attn.\2_proj.\3",
         ),
         (
-            r"whisper_encoder\.transformer\.layers\.(\d+)\.attention\.wo\.(weight|bias)",  # noqa: E501
+            r"whisper_encoder\.transformer\.layers\.(\d+)\.attention\.wo\.(Union[weight, bias])",  # noqa: E501
             r"whisper_encoder.layers.\1.self_attn.out_proj.\2",
         ),
         (
-            r"whisper_encoder\.transformer\.layers\.(\d+)\.attention_norm\.(weight|bias)",  # noqa: E501
+            r"whisper_encoder\.transformer\.layers\.(\d+)\.attention_norm\.(Union[weight, bias])",  # noqa: E501
             r"whisper_encoder.layers.\1.self_attn_layer_norm.\2",
         ),
         (
-            r"whisper_encoder\.transformer\.layers\.(\d+)\.feed_forward\.w1\.(weight|bias)",  # noqa: E501
+            r"whisper_encoder\.transformer\.layers\.(\d+)\.feed_forward\.w1\.(Union[weight, bias])",  # noqa: E501
             r"whisper_encoder.layers.\1.mlp.fc1.\2",
         ),
         (
-            r"whisper_encoder\.transformer\.layers\.(\d+)\.feed_forward\.w2\.(weight|bias)",  # noqa: E501
+            r"whisper_encoder\.transformer\.layers\.(\d+)\.feed_forward\.w2\.(Union[weight, bias])",  # noqa: E501
             r"whisper_encoder.layers.\1.mlp.fc2.\2",
         ),
         (
-            r"whisper_encoder\.transformer\.layers\.(\d+)\.feed_forward\.w3\.(weight|bias)",
+            r"whisper_encoder\.transformer\.layers\.(\d+)\.feed_forward\.w3\.(Union[weight, bias])",
             r"whisper_encoder.layers.\1.mlp.fc3.\2",
         ),  # noqa: E501
         (
-            r"whisper_encoder\.transformer\.layers\.(\d+)\.ffn_norm\.(weight|bias)",
+            r"whisper_encoder\.transformer\.layers\.(\d+)\.ffn_norm\.(Union[weight, bias])",
             r"whisper_encoder.layers.\1.final_layer_norm.\2",
         ),
         (
-            r"whisper_encoder\.transformer\.norm\.(weight|bias)",
+            r"whisper_encoder\.transformer\.norm\.(Union[weight, bias])",
             r"whisper_encoder.layer_norm.\1",
         ),
     ]
@@ -833,7 +833,7 @@ class VoxtralEncoderModel(nn.Module):
         return torch.stack(chunked_features), chunks_per_example
 
     def forward(
-        self, input_features: torch.Tensor | list[torch.Tensor]
+        self, input_features: torch.Union[Tensor, list][torch.Tensor]
     ) -> list[torch.Tensor]:
         if not isinstance(input_features, list):
             input_features = [input_features]

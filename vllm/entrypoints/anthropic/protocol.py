@@ -3,7 +3,7 @@
 """Pydantic models for Anthropic API protocol"""
 
 import time
-from typing import Annotated, Any, Literal
+from typing import Optional, Union, Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -29,8 +29,8 @@ class AnthropicUsage(BaseModel):
 
     input_tokens: int
     output_tokens: int
-    cache_creation_input_tokens: int | None = None
-    cache_read_input_tokens: int | None = None
+    cache_creation_input_tokens: Optional[int] = None
+    cache_read_input_tokens: Optional[int] = None
 
 
 class AnthropicContentBlock(BaseModel):
@@ -45,40 +45,40 @@ class AnthropicContentBlock(BaseModel):
         "thinking",
         "redacted_thinking",
     ]
-    text: str | None = None
+    text: Optional[str] = None
     # For image content
     source: dict[str, Any] | None = None
     # For tool use/result
-    id: str | None = None
-    tool_use_id: str | None = None
-    name: str | None = None
+    id: Optional[str] = None
+    tool_use_id: Optional[str] = None
+    name: Optional[str] = None
     input: dict[str, Any] | None = None
-    content: str | list[dict[str, Any]] | None = None
-    is_error: bool | None = None
+    content: Union[str, list][dict[str, Any]] | None = None
+    is_error: Optional[bool] = None
     # For tool_reference content
-    tool_name: str | None = None
+    tool_name: Optional[str] = None
     # For thinking content
-    thinking: str | None = None
-    signature: str | None = None
+    thinking: Optional[str] = None
+    signature: Optional[str] = None
     # For redacted thinking content (safety-filtered by the API)
-    data: str | None = None
+    data: Optional[str] = None
 
 
 class AnthropicMessage(BaseModel):
     """Message structure"""
 
     role: Literal["user", "assistant", "system"]
-    content: str | list[AnthropicContentBlock]
+    content: Union[str, list][AnthropicContentBlock]
 
 
 class AnthropicTool(BaseModel):
     """Tool definition"""
 
     name: str
-    description: str | None = None
+    description: Optional[str] = None
     input_schema: dict[str, Any]
-    strict: bool | None = None
-    defer_loading: bool | None = None
+    strict: Optional[bool] = None
+    defer_loading: Optional[bool] = None
 
     @field_validator("input_schema")
     @classmethod
@@ -94,8 +94,8 @@ class AnthropicToolChoice(BaseModel):
     """Tool Choice definition"""
 
     type: Literal["auto", "any", "tool", "none"]
-    name: str | None = None
-    disable_parallel_tool_use: bool | None = None
+    name: Optional[str] = None
+    disable_parallel_tool_use: Optional[bool] = None
 
     @model_validator(mode="after")
     def validate_name_required_for_tool(self) -> "AnthropicToolChoice":
@@ -115,7 +115,7 @@ class AnthropicOutputConfig(BaseModel):
     """Configuration options for the model's output, such as the output format."""
 
     effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
-    format: AnthropicJsonOutputFormat | None = None
+    format: Optional[AnthropicJsonOutputFormat] = None
 
 
 class AnthropicMessagesRequest(BaseModel):
@@ -125,20 +125,20 @@ class AnthropicMessagesRequest(BaseModel):
     messages: list[AnthropicMessage]
     max_tokens: int
     metadata: dict[str, Any] | None = None
-    output_config: AnthropicOutputConfig | None = None
+    output_config: Optional[AnthropicOutputConfig] = None
     stop_sequences: (
         Annotated[list[str], Field(max_length=envs.VLLM_MAX_STOP_STRINGS)] | None
     ) = None
-    stream: bool | None = False
-    system: str | list[AnthropicContentBlock] | None = None
-    temperature: float | None = None
-    tool_choice: AnthropicToolChoice | None = None
+    stream: Optional[bool] = False
+    system: Union[str, list][AnthropicContentBlock] | None = None
+    temperature: Optional[float] = None
+    tool_choice: Optional[AnthropicToolChoice] = None
     tools: list[AnthropicTool] | None = None
-    top_k: int | None = None
-    top_p: float | None = None
+    top_k: Optional[int] = None
+    top_p: Optional[float] = None
 
     # vLLM-specific fields that are not in Anthropic spec
-    cache_salt: str | None = Field(
+    cache_salt: Optional[str] = Field(
         default=None,
         min_length=1,
         max_length=1024,
@@ -161,7 +161,7 @@ class AnthropicMessagesRequest(BaseModel):
             "ECTransfer parameters used for encoder-cache disaggregated serving."
         ),
     )
-    vllm_xargs: dict[str, str | int | float | list[str | int | float]] | None = Field(
+    vllm_xargs: dict[str, Union[str, int] | Union[float, list][Union[str, int] | float]] | None = Field(
         default=None,
         description=(
             "Additional request parameters with (list of) string or "
@@ -198,16 +198,16 @@ class AnthropicDelta(BaseModel):
         Literal["text_delta", "input_json_delta", "thinking_delta", "signature_delta"]
         | None
     ) = None
-    text: str | None = None
-    thinking: str | None = None
-    partial_json: str | None = None
-    signature: str | None = None
+    text: Optional[str] = None
+    thinking: Optional[str] = None
+    partial_json: Optional[str] = None
+    signature: Optional[str] = None
 
     # Message delta
     stop_reason: (
         Literal["end_turn", "max_tokens", "stop_sequence", "tool_use"] | None
     ) = None
-    stop_sequence: str | None = None
+    stop_sequence: Optional[str] = None
 
 
 class AnthropicStreamEvent(BaseModel):
@@ -223,12 +223,12 @@ class AnthropicStreamEvent(BaseModel):
         "ping",
         "error",
     ]
-    message: "AnthropicMessagesResponse | None" = None
-    delta: AnthropicDelta | None = None
-    content_block: AnthropicContentBlock | None = None
-    index: int | None = None
-    error: AnthropicError | None = None
-    usage: AnthropicUsage | None = None
+    message: "Optional[AnthropicMessagesResponse]" = None
+    delta: Optional[AnthropicDelta] = None
+    content_block: Optional[AnthropicContentBlock] = None
+    index: Optional[int] = None
+    error: Optional[AnthropicError] = None
+    usage: Optional[AnthropicUsage] = None
 
 
 class AnthropicMessagesResponse(BaseModel):
@@ -242,8 +242,8 @@ class AnthropicMessagesResponse(BaseModel):
     stop_reason: (
         Literal["end_turn", "max_tokens", "stop_sequence", "tool_use"] | None
     ) = None
-    stop_sequence: str | None = None
-    usage: AnthropicUsage | None = None
+    stop_sequence: Optional[str] = None
+    usage: Optional[AnthropicUsage] = None
 
     # vLLM-specific fields that are not in Anthropic spec
     kv_transfer_params: dict[str, Any] | None = Field(
@@ -269,8 +269,8 @@ class AnthropicCountTokensRequest(BaseModel):
 
     model: str
     messages: list[AnthropicMessage]
-    system: str | list[AnthropicContentBlock] | None = None
-    tool_choice: AnthropicToolChoice | None = None
+    system: Union[str, list][AnthropicContentBlock] | None = None
+    tool_choice: Optional[AnthropicToolChoice] = None
     tools: list[AnthropicTool] | None = None
 
     # vLLM-specific fields that are not in Anthropic spec
@@ -294,4 +294,4 @@ class AnthropicCountTokensResponse(BaseModel):
     """Anthropic messages.count_tokens response"""
 
     input_tokens: int
-    context_management: AnthropicContextManagement | None = None
+    context_management: Optional[AnthropicContextManagement] = None

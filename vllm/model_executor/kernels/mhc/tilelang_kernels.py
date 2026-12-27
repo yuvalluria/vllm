@@ -16,7 +16,7 @@ ENABLE_PDL = current_platform.is_arch_support_pdl() and current_platform.is_cuda
 
 
 @cache
-def compute_num_split(block_k: int, k: int | None, grid_size: int) -> int:
+def compute_num_split(block_k: int, k: Optional[int], grid_size: int) -> int:
     device_props = torch.cuda.get_device_properties(0)
     n_sms = device_props.multi_processor_count
     split_k = n_sms // grid_size

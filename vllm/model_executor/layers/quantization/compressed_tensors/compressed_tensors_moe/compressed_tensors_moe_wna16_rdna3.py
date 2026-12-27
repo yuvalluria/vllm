@@ -128,8 +128,8 @@ class CompressedTensorsWNA16RDNA3MoEMethod(CompressedTensorsWNA16MoEMethod):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         activation = (
             layer.activation
@@ -156,7 +156,7 @@ def _rdna3_fused_moe(
     activation: MoEActivation,
     apply_router_weight_on_input: bool,
     global_num_experts: int,
-    expert_map: torch.Tensor | None,
+    expert_map: torch.Optional[Tensor],
 ) -> torch.Tensor:
     """Fused MoE forward using the RDNA3 W4A16 HIP kernel.
 

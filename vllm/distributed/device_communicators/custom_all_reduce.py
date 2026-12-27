@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from contextlib import contextmanager
-from typing import cast
+from typing import Optional, Union, cast
 
 import torch
 import torch.distributed as dist
@@ -121,7 +121,7 @@ class CustomAllreduce:
     def __init__(
         self,
         group: ProcessGroup,
-        device: int | str | torch.device,
+        device: Union[int, str] | torch.device,
         max_size=8192 * 1024,
         max_all_gather_size=_DEFAULT_ALL_GATHER_MAX_SIZE,
         max_mnnvl_all_gather_size=None,
@@ -438,7 +438,7 @@ class CustomAllreduce:
             )
         return out
 
-    def custom_all_reduce(self, input: torch.Tensor) -> torch.Tensor | None:
+    def custom_all_reduce(self, input: torch.Tensor) -> torch.Optional[Tensor]:
         """The main allreduce API that provides support for cuda graph."""
         # When custom allreduce is disabled, this will be None.
         if self.disabled or not self.should_custom_ar(input):
@@ -480,7 +480,7 @@ class CustomAllreduce:
             and (self.fully_connected or bool(self.mnnvl_multicast_ptr))
         )
 
-    def custom_all_gather(self, inp: torch.Tensor) -> torch.Tensor | None:
+    def custom_all_gather(self, inp: torch.Tensor) -> torch.Optional[Tensor]:
         if not self.should_custom_all_gather(inp):
             return None
         out_shape = (inp.shape[0] * self.world_size,) + inp.shape[1:]
@@ -533,7 +533,7 @@ class CustomAllreduce:
             and (self.fully_connected or bool(self.mnnvl_multicast_ptr))
         )
 
-    def custom_reduce_scatter(self, inp: torch.Tensor) -> torch.Tensor | None:
+    def custom_reduce_scatter(self, inp: torch.Tensor) -> torch.Optional[Tensor]:
         if not self.should_custom_reduce_scatter(inp):
             return None
         out_shape = (inp.shape[0] // self.world_size,) + inp.shape[1:]
@@ -579,8 +579,8 @@ class CustomAllreduce:
     @staticmethod
     def create_shared_buffer(
         size_in_bytes: int,
-        group: ProcessGroup | None = None,
-        uncached: bool | None = False,
+        group: Optional[ProcessGroup] = None,
+        uncached: Optional[bool] = False,
     ) -> list[int]:
         pointer, handle = ops.allocate_shared_buffer_and_handle(size_in_bytes)
 
@@ -600,8 +600,8 @@ class CustomAllreduce:
     @staticmethod
     def free_shared_buffer(
         pointers: list[int],
-        group: ProcessGroup | None = None,
-        rank: int | None = None,
+        group: Optional[ProcessGroup] = None,
+        rank: Optional[int] = None,
     ) -> None:
         if rank is None:
             rank = dist.get_rank(group=group)

@@ -227,10 +227,10 @@ def _embed_rmsnorm_kernel(
 def embed_rmsnorm(
     input_ids: torch.Tensor,
     embed_table: torch.Tensor,
-    weight: torch.Tensor | None,
+    weight: torch.Optional[Tensor],
     eps: float,
-    chain_weight: torch.Tensor | None = None,
-) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    chain_weight: torch.Optional[Tensor] = None,
+) -> torch.Union[Tensor, tuple][torch.Tensor, torch.Tensor]:
     """Fused ``rmsnorm(embed_table[input_ids], weight)`` row gather + norm.
 
     Requires the full vocab on-rank (replicated or tp_size == 1).
@@ -320,10 +320,10 @@ def embed_dual_rmsnorm_cat(
     embed_weight: torch.Tensor,
     eps: float,
     *,
-    embeds: torch.Tensor | None = None,
-    input_ids: torch.Tensor | None = None,
-    embed_table: torch.Tensor | None = None,
-    pre_norm_weight: torch.Tensor | None = None,
+    embeds: torch.Optional[Tensor] = None,
+    input_ids: torch.Optional[Tensor] = None,
+    embed_table: torch.Optional[Tensor] = None,
+    pre_norm_weight: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """The MTP depth-layer input in one launch:
     ``cat([rmsnorm(hidden, w_h), rmsnorm(pre?(emb), w_e)], -1)``.

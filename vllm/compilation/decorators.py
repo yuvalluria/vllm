@@ -7,7 +7,7 @@ import inspect
 import os
 import sys
 from collections.abc import Callable, Generator
-from typing import TYPE_CHECKING, Any, TypeVar, overload
+from typing import Optional, Union, TYPE_CHECKING, Any, TypeVar, overload
 from unittest.mock import patch
 
 import torch
@@ -92,22 +92,22 @@ def support_torch_compile(
 @overload
 def support_torch_compile(
     *,
-    dynamic_arg_dims: dict[str, int | list[int] | dict[int, str]] | None,
+    dynamic_arg_dims: Union[dict[str, Union[int, list][int], dict[int, str]]] | None,
 ) -> Callable[[type[_T]], type[_T]]: ...
 
 
 @overload
 def support_torch_compile(
     *,
-    mark_unbacked_dims: dict[str, int | list[int]] | None,
+    mark_unbacked_dims: dict[str, Union[int, list][int]] | None,
 ) -> Callable[[type[_T]], type[_T]]: ...
 
 
 @overload
 def support_torch_compile(
     *,
-    dynamic_arg_dims: dict[str, int | list[int] | dict[int, str]] | None = None,
-    mark_unbacked_dims: dict[str, int | list[int]] | None = None,
+    dynamic_arg_dims: Union[dict[str, Union[int, list][int], dict[int, str]]] | None = None,
+    mark_unbacked_dims: dict[str, Union[int, list][int]] | None = None,
     enable_if: Callable[[VllmConfig], bool] | None = None,
     is_encoder: bool = False,
 ) -> Callable[[type[_T]], type[_T]]: ...
@@ -120,8 +120,8 @@ def support_torch_compile(cls: type[_T]) -> type[_T]: ...
 def support_torch_compile(
     cls: type[_T] | None = None,
     *,
-    dynamic_arg_dims: dict[str, int | list[int] | dict[int, str]] | None = None,
-    mark_unbacked_dims: dict[str, int | list[int]] | None = None,
+    dynamic_arg_dims: Union[dict[str, Union[int, list][int], dict[int, str]]] | None = None,
+    mark_unbacked_dims: dict[str, Union[int, list][int]] | None = None,
     enable_if: Callable[[VllmConfig], bool] | None = None,
     is_encoder: bool = False,
 ) -> Callable[[type[_T]], type[_T]] | type[_T]:
@@ -212,11 +212,11 @@ def support_torch_compile(
             for k, v in sig.parameters.items():
                 if v.annotation in [
                     torch.Tensor,
-                    torch.Tensor | None,
+                    torch.Optional[Tensor],
                     torch.FloatTensor,
-                    torch.FloatTensor | None,
+                    torch.Optional[FloatTensor],
                     IntermediateTensors,
-                    IntermediateTensors | None,
+                    Optional[IntermediateTensors],
                 ]:
                     inferred_dynamic_arg_dims[k] = 0
 
@@ -286,7 +286,7 @@ def _verify_source_unchanged(
 def _try_load_aot_compiled_fn(
     model: Any,
     aot_compilation_path: str,
-) -> Any | None:
+) -> Optional[Any]:
     """Try to load an AOT-compiled function from disk.
 
     Returns the loaded callable on success, or None on failure.
@@ -332,8 +332,8 @@ def _try_load_aot_compiled_fn(
 
 def _support_torch_compile(
     cls: type[_T],
-    dynamic_arg_dims: dict[str, int | list[int] | dict[int, str]],
-    mark_unbacked_dims: dict[str, int | list[int]] | None = None,
+    dynamic_arg_dims: Union[dict[str, Union[int, list][int], dict[int, str]]],
+    mark_unbacked_dims: dict[str, Union[int, list][int]] | None = None,
     enable_if: Callable[[VllmConfig], bool] | None = None,
     is_encoder: bool = False,
 ) -> type[_T]:
@@ -355,7 +355,7 @@ def _support_torch_compile(
     def __init__(
         self: _T,
         *args,
-        vllm_config: VllmConfig | None = None,
+        vllm_config: Optional[VllmConfig] = None,
         prefix: str = "",
         **kwargs: Any,
     ) -> None:
@@ -417,7 +417,7 @@ def _support_torch_compile(
         mod: type[_T], ds_type: DynamicShapesType, *args: Any, **kwargs: Any
     ) -> None:
         def mark_dynamic(
-            arg: torch.Tensor, dim_shape_pairs: list[tuple[int, str | None]]
+            arg: torch.Tensor, dim_shape_pairs: list[tuple[int, Optional[str]]]
         ) -> None:
             if ds_type == DynamicShapesType.UNBACKED:
                 if is_torch_equal_or_newer("2.10.0"):
@@ -451,8 +451,8 @@ def _support_torch_compile(
         bound_args = sig.bind(mod, *args, **kwargs)
         bound_args.apply_defaults()
 
-        # Normalize dynamic_arg_dims to dict[str, dict[int, str | None]]
-        normalized_dims: dict[str, dict[int, str | None]] = {}
+        # Normalize dynamic_arg_dims to dict[str, dict[int, Optional[str]]]
+        normalized_dims: dict[str, dict[int, Optional[str]]] = {}
         for k, v in dynamic_arg_dims.items():
             if isinstance(v, dict):
                 normalized_dims[k] = {dim: shape_id for dim, shape_id in v.items()}

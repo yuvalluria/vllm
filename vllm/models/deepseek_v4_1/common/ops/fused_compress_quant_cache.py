@@ -21,10 +21,10 @@ _JOIN_ROW_PTRS = not current_platform.is_rocm()
 def fused_save_compress_norm(
     kv_score: torch.Tensor,
     positions: torch.Tensor,
-    state_cache: torch.Tensor | None,
+    state_cache: torch.Optional[Tensor],
     slot_mapping: torch.Tensor,
-    query_start_loc: torch.Tensor | None,
-    token_to_req_indices: torch.Tensor | None,
+    query_start_loc: torch.Optional[Tensor],
+    token_to_req_indices: torch.Optional[Tensor],
     rms_norm_weight: torch.Tensor,
     rms_norm_eps: float,
     compress_ratio: int,
@@ -226,7 +226,7 @@ def rope_quant_insert(
     kv_cache: torch.Tensor,
     slot_mapping: torch.Tensor,
     compress_ratio: int,
-    fp8_scale: torch.Tensor | None = None,
+    fp8_scale: torch.Optional[Tensor] = None,
 ) -> None:
     """Apply GPT-J RoPE and publish a latent to the compressed KV cache.
 
@@ -234,7 +234,7 @@ def rope_quant_insert(
     only for valid slots at group boundaries. The cache dtype selects the
     layout: ``uint8`` is the fp8_ds_mla paged layout (576 value bytes and eight
     segregated UE8M0 scale bytes per token, including one zero padding scale);
-    ``bfloat16`` and ``float8_e4m3fn`` are the plain [448 NoPE | 64 RoPE] rows
+    ``bfloat16`` and ``float8_e4m3fn`` are the plain [448 Union[NoPE, 64] RoPE] rows
     read by FlashInfer, the latter scaled by the per-tensor ``fp8_scale``.
     """
     assert compress_ratio in (1, 2)

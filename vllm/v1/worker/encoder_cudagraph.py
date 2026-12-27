@@ -6,7 +6,7 @@ import itertools
 import math
 from collections.abc import Hashable
 from dataclasses import dataclass
-from typing import Any, TypeAlias
+from typing import Optional, Union, Any, TypeAlias
 
 import torch
 
@@ -34,7 +34,7 @@ logger = init_logger(__name__)
 
 CaptureAxisKeys: TypeAlias = tuple[Hashable, ...]
 
-BudgetGraphMapKey: TypeAlias = int | tuple[int, CaptureAxisKeys]
+BudgetGraphMapKey: TypeAlias = Union[int, tuple][int, CaptureAxisKeys]
 
 # Warn when capture axes multiply the captured graph count past this point.
 _CAPTURE_GRAPH_COUNT_WARNING_THRESHOLD = 64
@@ -180,7 +180,7 @@ class EncoderCudaGraphManager:
         )
 
         self.budget_graphs: dict[str, dict[BudgetGraphMapKey, BudgetGraphMetadata]] = {}
-        self.graph_pool: Any | None = None
+        self.graph_pool: Optional[Any] = None
         self.graph_hits = 0
         self.graph_misses = 0
         self.log_stats_interval = 100
@@ -346,7 +346,7 @@ class EncoderCudaGraphManager:
 
     def _find_smallest_fitting_budget_given_tokens(
         self, total_tokens: int, budgets: list[int] | None = None
-    ) -> int | None:
+    ) -> Optional[int]:
         """Find smallest budget >= total_tokens.
 
         Returns:
@@ -404,7 +404,7 @@ class EncoderCudaGraphManager:
         token_budget: int,
         path: str = "default",
         axis_keys: CaptureAxisKeys = (),
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         """Execute budget graph.
 
         Args:
@@ -467,7 +467,7 @@ class EncoderCudaGraphManager:
         max_path_budgets = {path: max(self.path_token_budgets[path]) for path in paths}
 
         sorted_indices = sorted(range(num_items), key=lambda i: per_item_out_tokens[i])
-        batches: list[tuple[list[int], dict[str, int | None]]] = []
+        batches: list[tuple[list[int], dict[str, Optional[int]]]] = []
         current_batch: list[int] = []
         current_tokens = dict.fromkeys(paths, 0)
 
@@ -659,7 +659,7 @@ class EncoderCudaGraphManager:
 
         # Reorder to original sequence
         total_items = len(per_item_out_tokens)
-        result: list[torch.Tensor | None] = [None] * total_items
+        result: list[torch.Optional[Tensor]] = [None] * total_items
         current_idx = 0
         for rank in range(tp_size):
             count = images_per_rank[rank]

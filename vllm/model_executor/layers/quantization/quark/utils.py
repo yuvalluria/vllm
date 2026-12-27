@@ -3,7 +3,7 @@
 
 from collections.abc import Iterable, Mapping
 from types import MappingProxyType
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -11,7 +11,7 @@ from vllm.model_executor.layers.quantization.utils.config_utils import (
     find_matching_patterns,
 )
 
-QuarkQTensorHint = dict[str, Any] | list[dict[str, Any]] | None
+QuarkQTensorHint = Union[dict[str, Any], list[dict[str, Any]]] | None
 
 
 def deep_compare(dict1: Any, dict2: Any) -> bool:
@@ -29,7 +29,7 @@ def deep_compare(dict1: Any, dict2: Any) -> bool:
 
 
 def should_ignore_layer(
-    layer_name: str | None,
+    layer_name: Optional[str],
     ignore: Iterable[str],
     fused_mapping: Mapping[str, list[str]] = MappingProxyType({}),
     *,

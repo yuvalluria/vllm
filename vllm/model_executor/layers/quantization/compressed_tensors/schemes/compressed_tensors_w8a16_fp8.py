@@ -155,6 +155,6 @@ class CompressedTensorsW8A16Fp8(CompressedTensorsScheme):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.linear_kernel.apply_weights(layer, x, bias)

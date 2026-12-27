@@ -81,7 +81,7 @@ class Glm5NextVisionMLP(nn.Module):
         hidden_features: int,
         swiglu_limit: float,
         bias: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -118,7 +118,7 @@ class Glm5NextVisionAttention(nn.Module):
         embed_dim: int,
         num_heads: int,
         projection_size: int,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -187,7 +187,7 @@ class Glm5NextVisionAttention(nn.Module):
         cu_seqlens: torch.Tensor,
         rotary_pos_emb_cos: torch.Tensor,
         rotary_pos_emb_sin: torch.Tensor,
-        max_seqlen: torch.Tensor | None = None,
+        max_seqlen: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         x, _ = self.qkv(x)
         q, k, v = self.split_qkv(x)
@@ -237,7 +237,7 @@ class Glm5NextVisionBlock(nn.Module):
         mlp_hidden_dim: int,
         swiglu_limit: float,
         norm_layer: partial[nn.Module] | None = None,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -267,7 +267,7 @@ class Glm5NextVisionBlock(nn.Module):
         cu_seqlens: torch.Tensor,
         rotary_pos_emb_cos: torch.Tensor,
         rotary_pos_emb_sin: torch.Tensor,
-        max_seqlen: int | None = None,
+        max_seqlen: Optional[int] = None,
     ) -> torch.Tensor:
         x_attn = self.attn(
             self.norm1(x),
@@ -287,7 +287,7 @@ class Glm5NextPatchMerger(nn.Module):
         d_model: int,
         context_dim: int,
         swiglu_limit: float,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         bias: bool = False,
         prefix: str = "",
     ) -> None:
@@ -350,7 +350,7 @@ class Glm5NextVisionTransformer(nn.Module):
         text_config,  # noqa: ANN001
         vision_config,
         norm_eps: float = 1e-6,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         super().__init__()
@@ -481,7 +481,7 @@ class Glm5NextVisionTransformer(nn.Module):
     def compute_attn_mask_seqlen(
         self,
         cu_seqlens: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         max_seqlen = None
         if self.attn_backend in {
             AttentionBackendEnum.FLASH_ATTN,
@@ -495,16 +495,16 @@ class Glm5NextVisionTransformer(nn.Module):
         self,
         grid_thw_list: list[list[int]],
         *,
-        max_batch_size: int | None = None,
-        max_frames_per_batch: int | None = None,
-        max_seqlen_override: int | None = None,
-        device: torch.device | None = None,
-    ) -> dict[str, torch.Tensor | None]:
+        max_batch_size: Optional[int] = None,
+        max_frames_per_batch: Optional[int] = None,
+        max_seqlen_override: Optional[int] = None,
+        device: torch.Optional[device] = None,
+    ) -> dict[str, torch.Optional[Tensor]]:
         """Compute encoder metadata for eager and CUDA graph execution."""
         if device is None:
             device = self.device
 
-        metadata: dict[str, torch.Tensor | None] = {}
+        metadata: dict[str, torch.Optional[Tensor]] = {}
 
         rotary_cos, rotary_sin, _ = self.rot_pos_emb(grid_thw_list)
         metadata["rotary_pos_emb_cos"] = rotary_cos
@@ -559,7 +559,7 @@ class Glm5NextVisionTransformer(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        grid_thw: torch.Tensor | list[list[int]],
+        grid_thw: torch.Union[Tensor, list][list[int]],
         *,
         encoder_metadata: dict[str, torch.Tensor] | None = None,
     ) -> torch.Tensor:

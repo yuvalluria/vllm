@@ -8,7 +8,7 @@ The public wrappers provide the C4 fused and C128 split kernels.
 from __future__ import annotations
 
 from functools import cache
-from typing import Any
+from typing import Optional, Any
 
 import cutlass
 import cutlass.cute as cute
@@ -1886,7 +1886,7 @@ def split_kv_compress_norm_rope_insert_sparse_attn_cutedsl(
     overlap: bool = False,
     store_full_kv: bool = False,
     store_full_fp8: bool = False,
-    fp8_scale: torch.Tensor | None = None,
+    fp8_scale: torch.Optional[Tensor] = None,
 ) -> None:
     if k_cache.ndim != 3:
         raise ValueError(
@@ -1990,7 +1990,7 @@ def fused_kv_compress_norm_rope_insert_sparse_attn_cutedsl(
     overlap: bool = True,
     store_full_kv: bool = False,
     store_full_fp8: bool = False,
-    fp8_scale: torch.Tensor | None = None,
+    fp8_scale: torch.Optional[Tensor] = None,
 ) -> None:
     if positions.numel() == 0:
         return
@@ -2096,7 +2096,7 @@ def compress_norm_rope_store_cutedsl(
     scale_dim: int,
     store_full_kv: bool = False,
     store_full_fp8: bool = False,
-    fp8_scale: torch.Tensor | None = None,
+    fp8_scale: torch.Optional[Tensor] = None,
 ) -> None:
     if compress_ratio == 4:
         # For C4A, the single fused kernel is faster than the two-kernel version.

@@ -33,10 +33,10 @@ class SymmMemCommunicator:
     def __init__(
         self,
         group: ProcessGroup,
-        device: int | str | torch.device,
+        device: Union[int, str] | torch.device,
         # add options for testing
-        force_multimem: bool | None = None,
-        max_size_override: int | None = None,
+        force_multimem: Optional[bool] = None,
+        max_size_override: Optional[int] = None,
     ):
         self.disabled = True
 
@@ -125,8 +125,8 @@ class SymmMemCommunicator:
         return inp_size <= self.max_size
 
     def all_reduce(
-        self, inp: torch.Tensor, *, out: torch.Tensor | None = None
-    ) -> torch.Tensor | None:
+        self, inp: torch.Tensor, *, out: torch.Optional[Tensor] = None
+    ) -> torch.Optional[Tensor]:
         if not self.should_use_symm_mem(inp):
             return None
         if out is None:

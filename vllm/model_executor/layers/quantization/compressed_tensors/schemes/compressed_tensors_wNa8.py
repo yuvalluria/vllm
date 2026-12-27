@@ -51,9 +51,9 @@ class CompressedTensorsWNA8Int(CompressedTensorsScheme):
         self,
         num_bits: int,
         strategy: str,
-        group_size: int | None = None,
-        input_quant: QuantizationArgs | None = None,
-        layer_name: str | None = None,
+        group_size: Optional[int] = None,
+        input_quant: Optional[QuantizationArgs] = None,
+        layer_name: Optional[str] = None,
         quant_format: str = "pack-quantized",
     ):
         self.num_bits = num_bits
@@ -95,7 +95,7 @@ class CompressedTensorsWNA8Int(CompressedTensorsScheme):
     def get_min_capability(cls) -> int:
         return 75
 
-    def _build_input_quant_config(self) -> dict | None:
+    def _build_input_quant_config(self) -> Optional[dict]:
         """Build the config dict that BaseInputSchema.from_config expects."""
         if self.input_quant is None:
             return None
@@ -222,6 +222,6 @@ class CompressedTensorsWNA8Int(CompressedTensorsScheme):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None,
+        bias: torch.Optional[Tensor],
     ) -> torch.Tensor:
         return self.kernel.apply_weights(layer, x, bias)

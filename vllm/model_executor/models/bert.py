@@ -78,7 +78,7 @@ class BertEmbedding(nn.Module):
         self,
         input_ids: torch.Tensor,
         position_ids: torch.Tensor,
-        inputs_embeds: torch.Tensor | None = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         token_type_ids = _decode_token_type_ids(input_ids)
 
@@ -155,8 +155,8 @@ class BertLayer(nn.Module):
     def __init__(
         self,
         config: BertConfig,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -199,8 +199,8 @@ class BertAttention(nn.Module):
         hidden_size: int,
         num_attention_heads: int,
         layer_norm_eps: float,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -233,8 +233,8 @@ class BertSelfAttention(nn.Module):
         self,
         hidden_size: int,
         num_attention_heads: int,
-        cache_config: CacheConfig | None = None,
-        quant_config: QuantizationConfig | None = None,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -289,7 +289,7 @@ class BertSelfOutput(nn.Module):
         self,
         hidden_size: int,
         layer_norm_eps: float,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -316,7 +316,7 @@ class BertIntermediate(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -341,7 +341,7 @@ class BertOutput(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         layer_norm_eps: float,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -406,8 +406,8 @@ class BertModel(nn.Module, SupportsQuant):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         hidden_states = self.embeddings(
             input_ids=input_ids,
@@ -480,8 +480,8 @@ class BertEmbeddingModel(nn.Module, SupportsQuant):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         return self.model(
             input_ids=input_ids,
@@ -493,7 +493,7 @@ class BertEmbeddingModel(nn.Module, SupportsQuant):
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]):
         weights_list = list(weights)
 
-        orig_to_new_prefix: dict[str, str | None] = {"lm_head.": None}
+        orig_to_new_prefix: dict[str, Optional[str]] = {"lm_head.": None}
         has_model_prefix = any(name.startswith("model.") for name, _ in weights_list)
         if not has_model_prefix:
             orig_to_new_prefix[""] = "model."
@@ -579,7 +579,7 @@ class SPLADESparsePooler(Pooler):
     SPLADE sparse pooling:
     logits = mlm_head(hidden_states)
             -> log1p(relu(logits))
-            -> (max|sum over L)
+            -> (Union[max, sum] over L)
             -> [V]
 
     Padding is masked with an attention mask,
@@ -590,8 +590,8 @@ class SPLADESparsePooler(Pooler):
     def __init__(
         self,
         mlm_head: nn.Module,
-        cls_token_id: int | None = 101,
-        sep_token_id: int | None = 102,
+        cls_token_id: Optional[int] = 101,
+        sep_token_id: Optional[int] = 102,
         pooling: str = "max",
         remove_cls_sep: bool = True,
     ):
@@ -818,11 +818,11 @@ class BertForSequenceClassification(nn.Module, SupportsCrossEncoding, SupportsQu
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        token_type_ids: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        token_type_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if token_type_ids is not None:
             assert self.bert.config.vocab_size < (1 << TOKEN_TYPE_SHIFT)
@@ -871,11 +871,11 @@ class BertForTokenClassification(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        token_type_ids: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        token_type_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if token_type_ids is not None:
             assert self.bert.config.vocab_size < (1 << TOKEN_TYPE_SHIFT)
@@ -967,11 +967,11 @@ class BertForMaskedLM(nn.Module):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-        token_type_ids: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+        token_type_ids: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if token_type_ids is not None:
             assert self.bert.config.vocab_size < (1 << TOKEN_TYPE_SHIFT)

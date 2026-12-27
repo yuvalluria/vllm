@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from collections.abc import Iterable, Sequence
-from typing import TYPE_CHECKING
+from typing import Optional, Union, TYPE_CHECKING
 
 from vllm.entrypoints.generate.base.protocol import DeltaMessage
 from vllm.logger import init_logger
@@ -46,7 +46,7 @@ class HYV3ReasoningParser(BaseThinkingReasoningParser):
 
         logger.debug("reasoning_effort for choosing parser: %s", reasoning_effort)
 
-        self._identity_parser: IdentityReasoningParser | None
+        self._identity_parser: Optional[IdentityReasoningParser]
         if reasoning_effort == "no_think":
             self._identity_parser = IdentityReasoningParser(tokenizer, *args, **kwargs)
         else:
@@ -85,8 +85,8 @@ class HYV3ReasoningParser(BaseThinkingReasoningParser):
         return super().extract_content_ids(input_ids)
 
     def extract_reasoning(
-        self, model_output: str, request: "ChatCompletionRequest | ResponsesRequest"
-    ) -> tuple[str | None, str | None]:
+        self, model_output: str, request: "Union[ChatCompletionRequest, ResponsesRequest]"
+    ) -> tuple[Optional[str], Optional[str]]:
         if self._identity_parser is not None:
             return self._identity_parser.extract_reasoning(model_output, request)
 
@@ -100,7 +100,7 @@ class HYV3ReasoningParser(BaseThinkingReasoningParser):
         previous_token_ids: Sequence[int],
         current_token_ids: Sequence[int],
         delta_token_ids: Sequence[int],
-    ) -> DeltaMessage | None:
+    ) -> Optional[DeltaMessage]:
         if self._identity_parser is not None:
             return self._identity_parser.extract_reasoning_streaming(
                 previous_text,

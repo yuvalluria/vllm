@@ -6,7 +6,7 @@
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Optional, Union, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 import torch
@@ -80,8 +80,8 @@ class UltravoxAudioFeatureInputs(TensorSchema):
     """
 
     type: Literal["audio_features"]
-    data: Annotated[
-        torch.Tensor | list[torch.Tensor] | list[list[torch.Tensor]],
+    data: Union[Annotated[
+        torch.Union[Tensor, list][torch.Tensor], list[list[torch.Tensor]]],
         TensorShape("bn", "nmb", "t"),
     ]
     lens: Annotated[torch.Tensor, TensorShape("bn")]
@@ -105,12 +105,12 @@ class UltravoxAudioEmbeddingInputs(TensorSchema):
 
     type: Literal["audio_embeds"]
     data: Annotated[
-        torch.Tensor | list[torch.Tensor], TensorShape("b", "na", "afs", "hs")
+        torch.Union[Tensor, list][torch.Tensor], TensorShape("b", "na", "afs", "hs")
     ]
 
 
 UltravoxAudioInputs: TypeAlias = (
-    UltravoxAudioFeatureInputs | UltravoxAudioEmbeddingInputs
+    Union[UltravoxAudioFeatureInputs, UltravoxAudioEmbeddingInputs]
 )
 
 
@@ -155,7 +155,7 @@ class UltravoxProcessingInfo(BaseProcessingInfo):
         """Return target audio channels for Ultravox models (mono)."""
         return 1
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"audio": None}
 
 
@@ -365,7 +365,7 @@ def _build_chunk_attn_metadata(
     seq_len: int,
     hidden_size: int,
     device: torch.device,
-) -> dict[str, torch.Tensor | None]:
+) -> dict[str, torch.Optional[Tensor]]:
     """Segmented varlen attention metadata for a padded batch of audio chunks.
 
     Each padded row contributes up to two sequences to `cu_seqlens`: its valid
@@ -433,7 +433,7 @@ class UltravoxFeedForwardProjector(nn.Module):
         self,
         config: UltravoxConfig,
         *,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ):
         super().__init__()
@@ -666,7 +666,7 @@ class UltravoxModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
     supports_tower_connector_lora = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("audio"):
             return "<|audio|>"
 
@@ -827,7 +827,7 @@ class UltravoxModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
 
     def _parse_and_validate_audio_input(
         self, **kwargs: object
-    ) -> UltravoxAudioInputs | None:
+    ) -> Optional[UltravoxAudioInputs]:
         audio_features = kwargs.pop("audio_features", None)
         audio_embeds = kwargs.pop("audio_embeds", None)
         audio_lens = kwargs.pop("audio_lens", None)
@@ -854,7 +854,7 @@ class UltravoxModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
     def _process_audio_input(
         self,
         audio_input: UltravoxAudioInputs,
-    ) -> NestedTensors | tuple[torch.Tensor, ...]:
+    ) -> Union[NestedTensors, tuple][torch.Tensor, ...]:
         if audio_input["type"] == "audio_embeds":
             return audio_input["data"]
 
@@ -914,9 +914,9 @@ class UltravoxModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
     def embed_input_ids(
         self,
         input_ids: torch.Tensor,
-        multimodal_embeddings: MultiModalEmbeddings | None = None,
+        multimodal_embeddings: Optional[MultiModalEmbeddings] = None,
         *,
-        is_multimodal: torch.Tensor | None = None,
+        is_multimodal: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         # This is to satisfy the type checker for each overload
         if multimodal_embeddings is None or is_multimodal is None:
@@ -930,12 +930,12 @@ class UltravoxModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
 
     def forward(
         self,
-        input_ids: torch.Tensor | None,
+        input_ids: torch.Optional[Tensor],
         positions: torch.Tensor,
-        intermediate_tensors: torch.Tensor | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: torch.Optional[Tensor] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         """Run forward pass for Ultravox
 
         One key thing to understand is the `input_ids` already accounts for the
@@ -975,7 +975,7 @@ class UltravoxModel(nn.Module, SupportsMultiModal, SupportsPP, SupportsLoRA):
 
 
 def pad_and_concat_to_dim3(
-    features: torch.Tensor | list[torch.Tensor] | list[list[torch.Tensor]],
+    features: torch.Union[Tensor, Union][list[torch.Tensor], list[list[torch.Tensor]]],
 ) -> torch.Tensor:
     """
     Pad and concatenate a list of tensors.

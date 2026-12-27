@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable
 from functools import cache
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Optional, Union, Any, TypeVar
 
 import huggingface_hub
 from huggingface_hub import HfApi, try_to_load_from_cache
@@ -27,7 +27,7 @@ from vllm.version import __version__ as VLLM_VERSION
 
 logger = init_logger(__name__)
 
-_hf_api: HfApi | None = None
+_hf_api: Optional[HfApi] = None
 
 
 def hf_api() -> HfApi:
@@ -51,9 +51,9 @@ def hf_fs() -> "huggingface_hub.HfFileSystem":
 
 def resolve_revision(
     repo_id: str,
-    revision: str | None = None,
-    token: str | bool | None = None,
-) -> str | None:
+    revision: Optional[str] = None,
+    token: Union[str, Optional][bool] = None,
+) -> Optional[str]:
     """Best-effort attempt to resolve a Hub revision to a commit hash.
 
     Resolving the commit hash once prevents repeated HTTP calls downstream and
@@ -130,9 +130,9 @@ def with_retry(
 def list_repo_files(
     repo_id: str,
     *,
-    revision: str | None = None,
-    repo_type: str | None = None,
-    token: str | bool | None = None,
+    revision: Optional[str] = None,
+    repo_type: Optional[str] = None,
+    token: Union[str, Optional][bool] = None,
 ) -> list[str]:
     def lookup_files() -> list[str]:
         # directly list files if model is local
@@ -167,9 +167,9 @@ def list_repo_files(
 def list_filtered_repo_files(
     model_name_or_path: str,
     allow_patterns: list[str],
-    revision: str | None = None,
-    repo_type: str | None = None,
-    token: str | bool | None = None,
+    revision: Optional[str] = None,
+    repo_type: Optional[str] = None,
+    token: Union[str, Optional][bool] = None,
 ) -> list[str]:
     try:
         all_files = list_repo_files(
@@ -202,9 +202,9 @@ def list_filtered_repo_files(
 def any_pattern_in_repo_files(
     model_name_or_path: str,
     allow_patterns: list[str],
-    revision: str | None = None,
-    repo_type: str | None = None,
-    token: str | bool | None = None,
+    revision: Optional[str] = None,
+    repo_type: Optional[str] = None,
+    token: Union[str, Optional][bool] = None,
 ):
     return (
         len(
@@ -222,9 +222,9 @@ def any_pattern_in_repo_files(
 
 def is_mistral_model_repo(
     model_name_or_path: str,
-    revision: str | None = None,
-    repo_type: str | None = None,
-    token: str | bool | None = None,
+    revision: Optional[str] = None,
+    repo_type: Optional[str] = None,
+    token: Union[str, Optional][bool] = None,
 ) -> bool:
     return any_pattern_in_repo_files(
         model_name_or_path=model_name_or_path,
@@ -239,9 +239,9 @@ def file_exists(
     repo_id: str,
     file_name: str,
     *,
-    repo_type: str | None = None,
-    revision: str | None = None,
-    token: str | bool | None = None,
+    repo_type: Optional[str] = None,
+    revision: Optional[str] = None,
+    token: Union[str, Optional][bool] = None,
 ) -> bool:
     # `list_repo_files` is cached and retried on error, so this is more efficient than
     # huggingface_hub.file_exists default implementation when looking for multiple files
@@ -253,7 +253,7 @@ def file_exists(
 
 # In offline mode the result can be a false negative
 def file_or_path_exists(
-    model: str | Path, config_name: str, revision: str | None
+    model: Union[str, Path], config_name: str, revision: Optional[str]
 ) -> bool:
     if (local_path := Path(model)).exists():
         return (local_path / config_name).is_file()
@@ -276,7 +276,7 @@ def file_or_path_exists(
     return False
 
 
-def get_model_path(model: str | Path, revision: str | None = None):
+def get_model_path(model: Union[str, Path], revision: Optional[str] = None):
     if os.path.exists(model):
         return model
     assert huggingface_hub.constants.HF_HUB_OFFLINE
@@ -298,8 +298,8 @@ def get_model_path(model: str | Path, revision: str | None = None):
 
 
 def _try_download_from_hf_hub(
-    model: str | Path, file_name: str, revision: str | None
-) -> Path | None:
+    model: Union[str, Path], file_name: str, revision: Optional[str]
+) -> Optional[Path]:
     """Try to download a file from HuggingFace Hub.
 
     Returns the local path on success, None on failure.
@@ -335,8 +335,8 @@ def _try_download_from_hf_hub(
 
 
 def get_hf_file_bytes(
-    file_name: str, model: str | Path, revision: str | None = "main"
-) -> bytes | None:
+    file_name: str, model: Union[str, Path], revision: Optional[str] = "main"
+) -> Optional[bytes]:
     """Get file contents from HuggingFace repository as bytes."""
     file_path = try_get_local_file(model=model, file_name=file_name, revision=revision)
 
@@ -351,8 +351,8 @@ def get_hf_file_bytes(
 
 
 def try_get_local_file(
-    model: str | Path, file_name: str, revision: str | None = "main"
-) -> Path | Any | None:
+    model: Union[str, Path], file_name: str, revision: Optional[str] = "main"
+) -> Union[Path, Optional][Any]:
     """
     Try to get a local file from the HuggingFace repository.
 
@@ -383,7 +383,7 @@ def try_get_local_file(
 
 
 def get_hf_file_to_dict(
-    file_name: str, model: str | Path, revision: str | None = "main"
+    file_name: str, model: Union[str, Path], revision: Optional[str] = "main"
 ):
     """
     Downloads a file from the Hugging Face Hub and returns

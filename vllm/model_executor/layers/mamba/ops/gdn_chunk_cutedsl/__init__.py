@@ -152,7 +152,7 @@ def chunk_gated_delta_rule_cutedsl(
     cu_seqlens: torch.Tensor,
     chunk_indices: torch.Tensor,
     chunk_offsets: torch.Tensor,
-    core_attn_out: torch.Tensor | None = None,
+    core_attn_out: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Run the GDN chunk CuteDSL prefill kernels.
 

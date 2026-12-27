@@ -22,7 +22,7 @@ from functools import lru_cache
 from itertools import chain
 from operator import attrgetter
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, TypeVar
+from typing import Optional, Union, TYPE_CHECKING, Literal, TypeVar
 
 import torch
 from torch import nn
@@ -110,10 +110,10 @@ Style = Literal[
 def replace_linear_class(
     linear: nn.Linear,
     style: Style = "replicate",
-    quant_config: "QuantizationConfig | None" = None,
+    quant_config: "Optional[QuantizationConfig]" = None,
     *,
     prefix: str = "",
-) -> ColumnParallelLinear | RowParallelLinear | ReplicatedLinear:
+) -> Union[ColumnParallelLinear, RowParallelLinear] | ReplicatedLinear:
     """
     Replace nn.Linear with one of vLLM's tensor parallel linear classes.
 
@@ -147,11 +147,11 @@ def replace_linear_class(
     )
 
 
-TorchConv = nn.Conv2d | nn.Conv3d
-VllmConv = Conv2dLayer | Conv3dLayer
+TorchConv = nn.Union[Conv2d, nn].Conv3d
+VllmConv = Union[Conv2dLayer, Conv3dLayer]
 
 
-def replace_conv_class(conv: TorchConv) -> VllmConv | TorchConv:
+def replace_conv_class(conv: TorchConv) -> Union[VllmConv, TorchConv]:
     """Replace a Transformers Conv2d/Conv3d with vLLM's Conv2d/Conv3d.
 
     Args:
@@ -225,7 +225,7 @@ def _rebase_on_vocab_parallel(cls: type[nn.Embedding]) -> type[VocabParallelEmbe
 
 def replace_embedding_class(
     embedding: nn.Embedding,
-    quant_config: "QuantizationConfig | None" = None,
+    quant_config: "Optional[QuantizationConfig]" = None,
     *,
     prefix: str = "",
 ) -> nn.Module:
@@ -261,7 +261,7 @@ def replace_embedding_class(
 
 def recursive_replace_linear(
     model: nn.Module,
-    quant_config: "QuantizationConfig | None",
+    quant_config: "Optional[QuantizationConfig]",
     prefix: str = "",
 ):
     """Recursively replace linear modules in the model as needed."""
@@ -290,7 +290,7 @@ def recursive_replace_linear(
 T = TypeVar("T")
 
 
-def maybe_per_layer(value: T | list[T], layer_idx: int) -> T:
+def maybe_per_layer(value: Union[T, list][T], layer_idx: int) -> T:
     """Pick `layer_idx`'s entry from a config field that may be sized per layer."""
     return value[layer_idx] if isinstance(value, list) else value
 
@@ -329,7 +329,7 @@ def can_enable_torch_compile(vllm_config: "VllmConfig") -> bool:
     """
     text_config = vllm_config.model_config.hf_config.get_text_config()
     # Dynamic rope scaling is not compatible with torch.compile
-    rope_parameters: dict | None = getattr(text_config, "rope_parameters", None) or {}
+    rope_parameters: Optional[dict] = getattr(text_config, "rope_parameters", None) or {}
     if rope_parameters:
         # Nest rope_parameters if not nested already to simplify logic
         if not is_rope_parameters_nested(rope_parameters):

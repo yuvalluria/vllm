@@ -7,7 +7,7 @@ Abstract interfaces and data types for the secondary tiering layer.
 from abc import ABC, abstractmethod
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Optional, TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
@@ -78,7 +78,7 @@ class JobResult:
     # keys that were successfully loaded. None means all keys share the fate
     # indicated by `success`. Must be a subset of the job's original keys.
     successful_keys: Collection[OffloadKey] | None = None
-    transfer_time: float | None = None
+    transfer_time: Optional[float] = None
 
 
 class ParentManager(ABC):
@@ -132,7 +132,7 @@ class SecondaryTierManager(ABC):
     async jobs; get_finished_jobs() polls for completion.
     """
 
-    medium: ClassVar[Medium | None] = None
+    medium: ClassVar[Optional[Medium]] = None
 
     def __init__(
         self,
@@ -150,7 +150,7 @@ class SecondaryTierManager(ABC):
         self._offloading_spec = offloading_spec
         self._primary_kv_view: memoryview = primary_kv_view
         self.tier_type = tier_type
-        self.locality: Locality | None = None
+        self.locality: Optional[Locality] = None
 
     @abstractmethod
     def lookup(self, key: OffloadKey, req_context: ReqContext) -> LookupResult:
@@ -331,6 +331,6 @@ class SecondaryTierManager(ABC):
         """Return Prometheus metric definitions emitted by this tier."""
         return {}
 
-    def get_stats(self) -> "OffloadingConnectorStats | None":
+    def get_stats(self) -> "Optional[OffloadingConnectorStats]":
         """Return and reset metric observations collected by this tier."""
         return None

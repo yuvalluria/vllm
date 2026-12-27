@@ -3,7 +3,7 @@
 
 from collections.abc import Callable
 from enum import Enum
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -18,7 +18,7 @@ def maybe_execute_in_parallel(
     fn1: Callable[[], Any],
     event0: torch.cuda.Event,
     event1: torch.cuda.Event,
-    aux_stream: torch.cuda.Stream | None = None,
+    aux_stream: torch.cuda.Optional[Stream] = None,
 ) -> tuple[Any, Any]:
     """Run two functions potentially in parallel on separate CUDA streams.
 

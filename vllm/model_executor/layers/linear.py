@@ -3,7 +3,7 @@
 
 from abc import abstractmethod
 from collections.abc import Callable, Iterable
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 from torch.nn.parameter import Parameter
@@ -74,7 +74,7 @@ def adjust_marlin_shard(
     shard_size: int,
     shard_offset: int,
 ) -> tuple[int, int]:
-    marlin_tile_size: int | None = getattr(param, "marlin_tile_size", None)
+    marlin_tile_size: Optional[int] = getattr(param, "marlin_tile_size", None)
     if marlin_tile_size is None:
         return shard_size, shard_offset
 
@@ -96,7 +96,7 @@ def adjust_block_scale_shard(
 def adjust_scalar_to_fused_array(
     param_data: torch.Tensor,
     loaded_weight: torch.Tensor,
-    shard_id: int | str,
+    shard_id: Union[int, str],
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """For fused modules (QKV and MLP) we have an array of length
     N that holds 1 scale for each "logical" matrix. So the param
@@ -154,7 +154,7 @@ class LinearMethodBase(QuantizeMethodBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Apply the weights in layer to the input tensor.
         Expects create_weights to have been called before on the layer."""
@@ -229,7 +229,7 @@ class UnquantizedLinearMethod(LinearMethodBase):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         if envs.VLLM_BATCH_INVARIANT and (
             current_platform.is_cuda_alike() or current_platform.is_xpu()
@@ -258,14 +258,14 @@ class LinearBase(PluggableLayer):
         output_size: int,
         bias: bool = False,
         skip_bias_add: bool = False,
-        params_dtype: torch.dtype | None = None,
-        quant_config: QuantizationConfig | None = None,
+        params_dtype: torch.Optional[dtype] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         *,
         return_bias: bool = True,
         disable_tp: bool = False,
-        tp_rank: int | None = None,
-        tp_size: int | None = None,
+        tp_rank: Optional[int] = None,
+        tp_size: Optional[int] = None,
     ):
         super().__init__()
 
@@ -343,8 +343,8 @@ class ReplicatedLinear(LinearBase):
         output_size: int,
         bias: bool = True,
         skip_bias_add: bool = False,
-        params_dtype: torch.dtype | None = None,
-        quant_config: QuantizationConfig | None = None,
+        params_dtype: torch.Optional[dtype] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         *,
         return_bias: bool = True,
@@ -405,7 +405,7 @@ class ReplicatedLinear(LinearBase):
     def forward(
         self,
         x: torch.Tensor,
-    ) -> torch.Tensor | tuple[torch.Tensor, Parameter | None]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, Optional[Parameter]]:
         bias = self.bias if not self.skip_bias_add else None
 
         output = self.quant_method.apply(self, x, bias)
@@ -462,14 +462,14 @@ class ColumnParallelLinear(LinearBase):
         bias: bool = True,
         gather_output: bool = False,
         skip_bias_add: bool = False,
-        params_dtype: torch.dtype | None = None,
-        quant_config: QuantizationConfig | None = None,
+        params_dtype: torch.Optional[dtype] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         *,
         return_bias: bool = True,
         disable_tp: bool = False,
-        tp_rank: int | None = None,
-        tp_size: int | None = None,
+        tp_rank: Optional[int] = None,
+        tp_size: Optional[int] = None,
     ):
         # Divide the weight matrix along the last dimension.
         if disable_tp:
@@ -595,7 +595,7 @@ class ColumnParallelLinear(LinearBase):
     def forward(
         self,
         input_,
-    ) -> torch.Tensor | tuple[torch.Tensor, Parameter | None]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, Optional[Parameter]]:
         bias = self.bias if not self.skip_bias_add else None
 
         # Matrix multiply.
@@ -695,8 +695,8 @@ class MergedColumnParallelLinear(ColumnParallelLinear):
         bias: bool = True,
         gather_output: bool = False,
         skip_bias_add: bool = False,
-        params_dtype: torch.dtype | None = None,
-        quant_config: QuantizationConfig | None = None,
+        params_dtype: torch.Optional[dtype] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         *,
         return_bias: bool = True,
@@ -720,7 +720,7 @@ class MergedColumnParallelLinear(ColumnParallelLinear):
             disable_tp=disable_tp,
         )
 
-    def validate_shard_id(self, shard_id: Any) -> TypeIs[int | tuple[int, ...] | None]:
+    def validate_shard_id(self, shard_id: Any) -> TypeIs[Union[int, tuple][int, ...] | None]:
         if isinstance(shard_id, int):
             if shard_id < 0 or shard_id >= len(self.output_sizes):
                 raise ValueError(
@@ -751,7 +751,7 @@ class MergedColumnParallelLinear(ColumnParallelLinear):
         self,
         param: Parameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: tuple[int, ...] | int | None = None,
+        loaded_shard_id: tuple[int, ...] | Optional[int] = None,
     ):
         self.validate_shard_id(loaded_shard_id)
 
@@ -901,7 +901,7 @@ class MergedColumnParallelLinear(ColumnParallelLinear):
         self,
         param: BasevLLMParameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: tuple[int, ...] | int | None = None,
+        loaded_shard_id: tuple[int, ...] | Optional[int] = None,
     ):
         self.validate_shard_id(loaded_shard_id)
         if loaded_shard_id is None or isinstance(loaded_shard_id, tuple):
@@ -1021,16 +1021,16 @@ class QKVParallelLinear(ColumnParallelLinear):
         hidden_size: int,
         head_size: int,
         total_num_heads: int,
-        total_num_kv_heads: int | None = None,
+        total_num_kv_heads: Optional[int] = None,
         bias: bool = True,
         skip_bias_add: bool = False,
-        params_dtype: torch.dtype | None = None,
-        quant_config: QuantizationConfig | None = None,
+        params_dtype: torch.Optional[dtype] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         *,
         return_bias: bool = True,
         disable_tp: bool = False,
-        v_head_size: int | None = None,
+        v_head_size: Optional[int] = None,
     ):
         self.hidden_size = hidden_size
         self.head_size = head_size
@@ -1069,7 +1069,7 @@ class QKVParallelLinear(ColumnParallelLinear):
             disable_tp=disable_tp,
         )
 
-    def validate_shard_id(self, shard_id: Any) -> TypeIs[str | None]:
+    def validate_shard_id(self, shard_id: Any) -> TypeIs[Optional[str]]:
         if shard_id in {"q", "k", "v"} or shard_id is None:
             return True
         raise ValueError(
@@ -1148,7 +1148,7 @@ class QKVParallelLinear(ColumnParallelLinear):
         self,
         param: BasevLLMParameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: str | None = None,
+        loaded_shard_id: Optional[str] = None,
     ):
         self.validate_shard_id(loaded_shard_id)
         if loaded_shard_id is None:  # special case for certain models
@@ -1192,7 +1192,7 @@ class QKVParallelLinear(ColumnParallelLinear):
         self,
         param: Parameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: str | None = None,
+        loaded_shard_id: Optional[str] = None,
     ):
         self.validate_shard_id(loaded_shard_id)
 
@@ -1353,7 +1353,7 @@ class MinimaxM3QKVParallelLinearWithIndexer(QKVParallelLinear):
 
     A single column-parallel GEMM emits, per rank::
 
-        [q | k | v | index_q | index_k]
+        [Union[q, k] | Union[v, index_q] | index_k]
 
     ``index_q`` must have the same head count as the KV heads
     (``total_num_index_heads == total_num_kv_heads``) and ``index_head_size ==
@@ -1372,7 +1372,7 @@ class MinimaxM3QKVParallelLinearWithIndexer(QKVParallelLinear):
         total_num_index_heads: int,
         index_head_size: int,
         bias: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         # index_q rides the KV-head sharding/replication path, so its head count
@@ -1426,7 +1426,7 @@ class MinimaxM3QKVParallelLinearWithIndexer(QKVParallelLinear):
             prefix=prefix,
         )
 
-    def validate_shard_id(self, shard_id: Any) -> TypeIs[str | None]:
+    def validate_shard_id(self, shard_id: Any) -> TypeIs[Optional[str]]:
         if shard_id in {"q", "k", "v", "index_q", "index_k"} or shard_id is None:
             return True
         raise ValueError(
@@ -1435,7 +1435,7 @@ class MinimaxM3QKVParallelLinearWithIndexer(QKVParallelLinear):
             f"{shard_id}."
         )
 
-    def _get_shard_offset_mapping(self, loaded_shard_id: str) -> int | None:
+    def _get_shard_offset_mapping(self, loaded_shard_id: str) -> Optional[int]:
         h = self.head_size
         nq, nkv, nidx = self.num_heads, self.num_kv_heads, self.num_index_heads
         return {
@@ -1446,7 +1446,7 @@ class MinimaxM3QKVParallelLinearWithIndexer(QKVParallelLinear):
             "index_k": (nq + 2 * nkv + nidx) * h,
         }.get(loaded_shard_id)
 
-    def _get_shard_size_mapping(self, loaded_shard_id: str) -> int | None:
+    def _get_shard_size_mapping(self, loaded_shard_id: str) -> Optional[int]:
         h = self.head_size
         return {
             "q": self.num_heads * h,
@@ -1460,7 +1460,7 @@ class MinimaxM3QKVParallelLinearWithIndexer(QKVParallelLinear):
         self,
         param: BasevLLMParameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: str | None = None,
+        loaded_shard_id: Optional[str] = None,
     ) -> None:
         self.validate_shard_id(loaded_shard_id)
         # Index checkpoints are never pre-fused on disk; a shard id is always given.
@@ -1493,7 +1493,7 @@ class MinimaxM3QKVParallelLinearWithIndexer(QKVParallelLinear):
         self,
         param: Parameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: str | None = None,
+        loaded_shard_id: Optional[str] = None,
     ) -> None:
         # Unquantized (bf16) path. MXFP8 checkpoints use weight_loader_v2; this
         # keeps an unquantized load correct too.
@@ -1533,7 +1533,7 @@ class KimiK3MergedQKVGateLinear(MergedColumnParallelLinear):
     linear layer. It lives here alongside ``MergedColumnParallelLinear``, whose
     sharding and weight-loading machinery it reuses.
 
-    The per-rank shard layout is ``[q_a | kv_a | gate]``. The latent shards
+    The per-rank shard layout is ``[Union[q_a, kv_a] | gate]``. The latent shards
     stay replicated across tensor-parallel ranks while the gate shard is
     tensor-parallel, matching the standalone projections they replace.
     """
@@ -1547,7 +1547,7 @@ class KimiK3MergedQKVGateLinear(MergedColumnParallelLinear):
         total_num_heads: int,
         v_head_dim: int,
         bias: bool = False,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
     ) -> None:
         tp_size = get_tensor_model_parallel_world_size()
@@ -1572,7 +1572,7 @@ class KimiK3MergedQKVGateLinear(MergedColumnParallelLinear):
         loader: Callable[..., None],
         param: Parameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: tuple[int, ...] | int | None,
+        loaded_shard_id: tuple[int, ...] | Optional[int],
     ) -> None:
         is_replicated = isinstance(loaded_shard_id, int) and loaded_shard_id < 2
         if not is_replicated:
@@ -1597,7 +1597,7 @@ class KimiK3MergedQKVGateLinear(MergedColumnParallelLinear):
         self,
         param: Parameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: tuple[int, ...] | int | None = None,
+        loaded_shard_id: tuple[int, ...] | Optional[int] = None,
     ) -> None:
         self._load_with_replicated_latents(
             super().weight_loader, param, loaded_weight, loaded_shard_id
@@ -1607,7 +1607,7 @@ class KimiK3MergedQKVGateLinear(MergedColumnParallelLinear):
         self,
         param: BasevLLMParameter,
         loaded_weight: torch.Tensor,
-        loaded_shard_id: tuple[int, ...] | int | None = None,
+        loaded_shard_id: tuple[int, ...] | Optional[int] = None,
     ) -> None:
         self._load_with_replicated_latents(
             super().weight_loader_v2, param, loaded_weight, loaded_shard_id
@@ -1658,9 +1658,9 @@ class RowParallelLinear(LinearBase):
         bias: bool = True,
         input_is_parallel: bool = True,
         skip_bias_add: bool = False,
-        params_dtype: torch.dtype | None = None,
+        params_dtype: torch.Optional[dtype] = None,
         reduce_results: bool = True,
-        quant_config: QuantizationConfig | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
         prefix: str = "",
         *,
         return_bias: bool = True,
@@ -1750,7 +1750,7 @@ class RowParallelLinear(LinearBase):
     def forward(
         self,
         input_,
-    ) -> torch.Tensor | tuple[torch.Tensor, Parameter | None]:
+    ) -> torch.Union[Tensor, tuple][torch.Tensor, Optional[Parameter]]:
         if self.input_is_parallel:
             input_parallel = input_
         else:

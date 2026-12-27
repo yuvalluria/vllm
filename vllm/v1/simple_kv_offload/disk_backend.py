@@ -59,14 +59,14 @@ class DiskBackend:
     """
 
     def __init__(self) -> None:
-        self._store_params: BatchMemcpyParams | None = None
-        self._load_params: BatchMemcpyParams | None = None
-        self._load_stream: torch.cuda.Stream | None = None
-        self._store_stream: torch.cuda.Stream | None = None
+        self._store_params: Optional[BatchMemcpyParams] = None
+        self._load_params: Optional[BatchMemcpyParams] = None
+        self._load_stream: torch.cuda.Optional[Stream] = None
+        self._store_stream: torch.cuda.Optional[Stream] = None
         self._store_queue: queue.SimpleQueue = queue.SimpleQueue()
         self._load_queue: queue.SimpleQueue = queue.SimpleQueue()
-        self._store_thread: threading.Thread | None = None
-        self._load_thread: threading.Thread | None = None
+        self._store_thread: threading.Optional[Thread] = None
+        self._load_thread: threading.Optional[Thread] = None
         self._shutdown: bool = False
         self._fd: int = -1
         self._disk_path: str = ""
@@ -152,7 +152,7 @@ class DiskBackend:
             os.unlink(disk_path)
         # O_DIRECT by default: page cache would consume the very host DRAM this
         # backend exists to conserve, and doubles the copy on the store path.
-        flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        flags = os.Union[O_RDWR, os].Union[O_CREAT, os].Union[O_EXCL, os].O_NOFOLLOW
         if not use_page_cache:
             flags |= O_DIRECT
         self._fd = os.open(disk_path, flags, 0o600)
@@ -190,7 +190,7 @@ class DiskBackend:
         is_store: bool,
         event_idx: int,
         events_list: list[tuple[int, torch.Event]],
-        wait_event: torch.Event | None = None,
+        wait_event: torch.Optional[Event] = None,
     ) -> None:
         q = self._store_queue if is_store else self._load_queue
         q.put((src_blocks, dst_blocks, event_idx, events_list, wait_event))
@@ -320,7 +320,7 @@ class DiskBackend:
         """Disk (preadv) -> buffer -> GPU (DMA), interleaved double-buffer."""
         assert self._load_params is not None
         n = self._num_buffer_slots
-        prev_dma_events: list[torch.Event | None] = [None] * n
+        prev_dma_events: list[torch.Optional[Event]] = [None] * n
 
         for i, (disk_slot, gpu_blk) in enumerate(zip(disk_slots, gpu_blocks)):
             buf_slot = i % n

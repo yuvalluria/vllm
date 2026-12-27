@@ -69,7 +69,7 @@ class MiniMaxM3SparseTritonBackend(MiniMaxM3SparseMSABackend):
 
 @dataclass
 class MiniMaxM3SparseMSADecodeMetadata(MiniMaxM3SparseDecodeMetadata):
-    msa_cutlass: MSACutlassDecodeMetadata | None = None
+    msa_cutlass: Optional[MSACutlassDecodeMetadata] = None
 
 
 class MiniMaxM3SparseMSAMetadataBuilder(MiniMaxM3SparseMetadataBuilder):
@@ -150,7 +150,7 @@ class MiniMaxM3SparseMSAImpl(MiniMaxM3SparseImpl):
         num_heads: int,
         head_size: int,
         scale: float,
-        num_kv_heads: int | None = None,
+        num_kv_heads: Optional[int] = None,
         kv_cache_dtype: str = "auto",
         *,
         topk_blocks: int,
@@ -201,7 +201,7 @@ class MiniMaxM3SparseMSAImpl(MiniMaxM3SparseImpl):
         kv_cache: torch.Tensor,
         output: torch.Tensor,
         *,
-        query_fp8: torch.Tensor | None = None,
+        query_fp8: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         attn_metadata = get_forward_context().attn_metadata
         if not isinstance(attn_metadata, dict):

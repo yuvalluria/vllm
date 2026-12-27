@@ -3,7 +3,7 @@
 """SimpleCPUOffloadConnector: minimal CPU KV cache offloading."""
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any
+from typing import Optional, TYPE_CHECKING, Any
 
 import torch
 
@@ -125,8 +125,8 @@ class SimpleCPUOffloadConnector(KVConnectorBase_V1, SupportsHMA):
                 )
             disk_path = None
 
-        self.scheduler_manager: SimpleCPUOffloadScheduler | None = None
-        self.worker_handler: SimpleCPUOffloadWorker | None = None
+        self.scheduler_manager: Optional[SimpleCPUOffloadScheduler] = None
+        self.worker_handler: Optional[SimpleCPUOffloadWorker] = None
 
         if not enable_prefix_caching:
             logger.warning(
@@ -242,7 +242,7 @@ class SimpleCPUOffloadConnector(KVConnectorBase_V1, SupportsHMA):
         self,
         request: "Request",
         num_computed_tokens: int,
-    ) -> tuple[int | None, bool]:
+    ) -> tuple[Optional[int], bool]:
         if self.scheduler_manager is not None:
             return self.scheduler_manager.get_num_new_matched_tokens(
                 request, num_computed_tokens
@@ -308,7 +308,7 @@ class SimpleCPUOffloadConnector(KVConnectorBase_V1, SupportsHMA):
     # NOTE: Workers are not contacted. In-flight transfers drain naturally,
     # and stale completions are ignored by the guarded
     # SimpleCPUOffloadScheduler._process_store_event().
-    def reset_cache(self) -> bool | None:
+    def reset_cache(self) -> Optional[bool]:
         if self.scheduler_manager is not None:
             return self.scheduler_manager.reset()
         return None

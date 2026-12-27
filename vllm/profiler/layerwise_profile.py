@@ -5,7 +5,7 @@ import copy
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from typing import Any, Generic, TypeAlias, TypeVar
+from typing import Optional, Union, Any, Generic, TypeAlias, TypeVar
 
 from torch._C._autograd import DeviceType, _KinetoEvent, _ProfilerResult
 from torch._C._profiler import _EventType, _ExperimentalConfig, _ProfilerEvent
@@ -31,7 +31,7 @@ except ImportError:
 @dataclass
 class _ModuleTreeNode:
     event: _ProfilerEvent
-    parent: "_ModuleTreeNode | None" = None
+    parent: "Optional[_ModuleTreeNode]" = None
     children: list["_ModuleTreeNode"] = field(default_factory=list)
     trace: str = ""
 
@@ -68,7 +68,7 @@ class ModelStatsEntry:
     trace: str
 
 
-StatsEntry: TypeAlias = ModelStatsEntry | SummaryStatsEntry
+StatsEntry: TypeAlias = Union[ModelStatsEntry, SummaryStatsEntry]
 StatsEntryT = TypeVar("StatsEntryT", bound=StatsEntry)
 
 
@@ -89,7 +89,7 @@ class LayerwiseProfileResults(profile):
     _summary_stats_tree: list[_StatsTreeNode[SummaryStatsEntry]] = field(init=False)
 
     # profile metadata
-    num_running_seqs: int | None = None
+    num_running_seqs: Optional[int] = None
 
     def __post_init__(self):
         self._build_correlation_map()
@@ -178,7 +178,7 @@ class LayerwiseProfileResults(profile):
         event_tree = self._kineto_results.experimental_event_tree()
 
         def _df_traversal(
-            event: _ProfilerEvent, curr_node: _ModuleTreeNode | None = None
+            event: _ProfilerEvent, curr_node: Optional[_ModuleTreeNode] = None
         ):
             # For the tensor parallel case for now only look at task 1
             if event.start_tid != 1:
@@ -371,7 +371,7 @@ class LayerwiseProfileResults(profile):
 
 
 class layerwise_profile(profile):
-    def __init__(self, num_running_seqs: int | None = None):
+    def __init__(self, num_running_seqs: Optional[int] = None):
         """
         layerwise profile constructor.
 

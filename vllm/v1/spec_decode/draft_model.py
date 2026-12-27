@@ -46,7 +46,7 @@ class DraftModelProposer(SpecDecodeBaseProposer):
                 spec.draft_model_config.model,
                 trust_remote_code=spec.draft_model_config.trust_remote_code,
             )
-            self.vocab_mapping: VocabMapping | None = VocabMapping(
+            self.vocab_mapping: Optional[VocabMapping] = VocabMapping(
                 target_tokenizer=target_tokenizer,
                 draft_tokenizer=draft_tokenizer,
                 target_vocab_size=spec.target_model_config.get_vocab_size(),

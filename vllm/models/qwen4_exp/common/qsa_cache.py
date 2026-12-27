@@ -14,7 +14,7 @@ shared by the generic cache-layout planner.
 import math
 from dataclasses import dataclass
 from functools import cache
-from typing import ClassVar
+from typing import Optional, Union, ClassVar
 
 import torch
 from torch import nn
@@ -51,7 +51,7 @@ def canonical_qsa_rope_positions(positions: torch.Tensor) -> torch.Tensor:
     if positions.ndim == 1:
         positions = positions.unsqueeze(0).expand(3, -1)
     elif positions.ndim != 2 or positions.shape[0] not in (1, 3):
-        raise ValueError("QSA RoPE positions must be [tokens] or [1|3, tokens]")
+        raise ValueError("QSA RoPE positions must be [tokens] or [Union[1, 3], tokens]")
     if positions.shape[0] == 1:
         positions = positions.expand(3, -1)
     return positions.transpose(0, 1).unsqueeze(1).to(torch.int64)
@@ -111,8 +111,8 @@ def circular_qsa_slot_mapping(
     token_to_req: torch.Tensor,
     logical_positions: torch.Tensor,
     compressor_state_size: int,
-    query_start_loc: torch.Tensor | None = None,
-    out: torch.Tensor | None = None,
+    query_start_loc: torch.Optional[Tensor] = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Map each request to its fixed physical block as a circular token ring."""
 
@@ -164,7 +164,7 @@ def compressed_qsa_slot_mapping(
     logical_positions: torch.Tensor,
     storage_block_size: int,
     compress_ratio: int,
-    out: torch.Tensor | None = None,
+    out: torch.Optional[Tensor] = None,
 ) -> torch.Tensor:
     """Build boundary-only slots for an ``MLAAttentionSpec`` QSA cache."""
 
@@ -396,8 +396,8 @@ def build_qsa_metadata_triton(
     storage_block_size: int,
     compress_ratio: int,
     circular_buffer_size: int = 0,
-    k_work_metadata_buffer: torch.Tensor | None = None,
-    request_capacity: int | None = None,
+    k_work_metadata_buffer: torch.Optional[Tensor] = None,
+    request_capacity: Optional[int] = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Build QSA side-cache and optional pre-indexer work metadata."""
     num_tokens = common_attn_metadata.num_actual_tokens
@@ -474,8 +474,8 @@ def _build_qsa_metadata_torch(
     storage_block_size: int,
     compress_ratio: int,
     circular_buffer_size: int = 0,
-    k_work_metadata_buffer: torch.Tensor | None = None,
-    request_capacity: int | None = None,
+    k_work_metadata_buffer: torch.Optional[Tensor] = None,
+    request_capacity: Optional[int] = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     del request_capacity
     num_tokens = common_attn_metadata.num_actual_tokens

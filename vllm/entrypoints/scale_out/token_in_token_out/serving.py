@@ -65,7 +65,7 @@ class ServingTokens(GenerateBaseServing):
         models: OpenAIServingModels,
         online_renderer: OnlineRenderer,
         *,
-        request_logger: RequestLogger | None,
+        request_logger: Optional[RequestLogger],
         force_no_detokenize: bool = False,
         return_tokens_as_token_ids: bool = False,
         enable_prompt_tokens_details: bool = False,
@@ -102,8 +102,8 @@ class ServingTokens(GenerateBaseServing):
     async def serve_tokens(
         self,
         request: GenerateRequest,
-        raw_request: Request | None = None,
-    ) -> GenerateResponse | ErrorResponse | AsyncGenerator[str, None]:
+        raw_request: Optional[Request] = None,
+    ) -> Union[GenerateResponse, ErrorResponse] | AsyncGenerator[str, None]:
         error_check_ret = await self._check_model(request)
         if error_check_ret is not None:
             logger.error("Error with model %s", error_check_ret)
@@ -277,9 +277,9 @@ class ServingTokens(GenerateBaseServing):
         request_id: str,
         model_name: str,
         request_metadata: RequestResponseMetadata,
-    ) -> ErrorResponse | GenerateResponse:
+    ) -> Union[ErrorResponse, GenerateResponse]:
         created_time = int(time.time())
-        final_res: RequestOutput | None = None
+        final_res: Optional[RequestOutput] = None
         sampling_params: SamplingParams = request.sampling_params
 
         try:
@@ -498,7 +498,7 @@ class ServingTokens(GenerateBaseServing):
         self,
         token_ids: GenericSequence[int],
         top_logprobs: GenericSequence[dict[int, Logprob] | None],
-        num_output_top_logprobs: int | None = None,
+        num_output_top_logprobs: Optional[int] = None,
     ) -> ChatCompletionLogProbs:
         """Create OpenAI-style logprobs."""
         logprobs_content: list[ChatCompletionLogProbsContent] = []

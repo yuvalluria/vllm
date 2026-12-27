@@ -4,7 +4,7 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
-from typing import ClassVar
+from typing import Optional, ClassVar
 
 import torch
 import torch.nn.functional as F
@@ -109,7 +109,7 @@ class Qwen4ExpPLEEmbedding(PLEVocabParallelEmbedding, ABC):
         """Return the per-DP slot size and this rank's slot offset."""
         if self.etp_data_parallel_size == 1:
             return local_num_tokens, 0
-        dp_metadata: DPMetadata | None = get_forward_context().dp_metadata
+        dp_metadata: Optional[DPMetadata] = get_forward_context().dp_metadata
         if dp_metadata is None:
             raise RuntimeError("ETP spanning DP requires DP token metadata")
         group_start = (self.data_parallel_rank // self.etp_data_parallel_size) * (
@@ -166,9 +166,9 @@ class Qwen4ExpPLEEmbeddingMethod(QuantizeMethodBase):
 
     @staticmethod
     def from_quant_config(
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         prefix: str,
-        embedding_dtype: str | None = None,
+        embedding_dtype: Optional[str] = None,
     ) -> "Qwen4ExpPLEEmbeddingMethod":
         """Select the concrete PLE embedding format for a layer."""
         if embedding_dtype == "float8_e4m3fn":
@@ -211,7 +211,7 @@ class Qwen4ExpPLEEmbeddingMethod(QuantizeMethodBase):
         self,
         layer: nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         raise NotImplementedError("PLE weights only support embedding lookup")
 
@@ -445,7 +445,7 @@ class Qwen4ExpPLEPinnedHostEmbedding(Qwen4ExpPLEEmbedding):
     def _lookup(
         self,
         input_ids: torch.Tensor,
-        output: torch.Tensor | None = None,
+        output: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Look up local ETP rows while preserving the weight storage dtype."""
         expected_shape = (*input_ids.shape, self.embedding_dim)
@@ -638,8 +638,8 @@ class Qwen4ExpNGramEmbedding(nn.Module):
         *,
         data_parallel_rank: int,
         prefix: str,
-        quant_config: QuantizationConfig | None = None,
-        params_dtype: torch.dtype | None = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        params_dtype: torch.Optional[dtype] = None,
     ) -> None:
         super().__init__()
         self.embedding_dim = embedding_dim
@@ -767,7 +767,7 @@ class Qwen4ExpNGramEmbedding(nn.Module):
         input_ids: torch.Tensor,
         query_start_loc: torch.Tensor,
         ngram_context: torch.Tensor,
-        output: torch.Tensor | None = None,
+        output: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Compute n-gram embedding indices for the current request layout."""
         input_ids = input_ids.reshape(-1)

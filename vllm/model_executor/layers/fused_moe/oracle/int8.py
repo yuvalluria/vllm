@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 from enum import Enum
-from typing import Any
+from typing import Optional, Any
 
 import torch
 
@@ -97,8 +97,8 @@ def map_int8_backend(runner_backend: MoEBackend) -> Int8MoeBackend:
 
 def select_int8_moe_backend(
     config: FusedMoEConfig,
-    weight_key: QuantKey | None = kInt8StaticChannelSym,
-    activation_key: QuantKey | None = kInt8DynamicTokenSym,
+    weight_key: Optional[QuantKey] = kInt8StaticChannelSym,
+    activation_key: Optional[QuantKey] = kInt8DynamicTokenSym,
 ) -> tuple[Int8MoeBackend, type[mk.FusedMoEExperts]]:
     """
     Select the primary Int8 MoE backend.
@@ -120,7 +120,7 @@ def select_int8_moe_backend(
             f"of potential backends: {available_backend_strs}."
         )
 
-    def _make_log_unsupported(backend: Int8MoeBackend, reason: str | None) -> str:
+    def _make_log_unsupported(backend: Int8MoeBackend, reason: Optional[str]) -> str:
         if reason:
             return (
                 f"Int8 MoE backend {backend.value} does not support the "
@@ -177,12 +177,12 @@ def make_int8_moe_quant_config(
     int8_backend: Int8MoeBackend,
     w1_scale: torch.Tensor,
     w2_scale: torch.Tensor,
-    a1_scale: torch.Tensor | None = None,
-    a2_scale: torch.Tensor | None = None,
-    w1_bias: torch.Tensor | None = None,
-    w2_bias: torch.Tensor | None = None,
+    a1_scale: torch.Optional[Tensor] = None,
+    a2_scale: torch.Optional[Tensor] = None,
+    w1_bias: torch.Optional[Tensor] = None,
+    w2_bias: torch.Optional[Tensor] = None,
     per_act_token_quant: bool = False,
-    layer: torch.nn.Module | None = None,
+    layer: torch.nn.Optional[Module] = None,
 ) -> FusedMoEQuantConfig:
     if (a1_scale is None) != (a2_scale is None):
         raise ValueError("a1_scale and a2_scale must both be provided or both be None")
@@ -247,8 +247,8 @@ def convert_to_int8_moe_kernel_format(
     int8_backend: Int8MoeBackend,
     w13: torch.Tensor,
     w2: torch.Tensor,
-    layer: torch.nn.Module | None = None,
-    w13_scale: torch.Tensor | None = None,
+    layer: torch.nn.Optional[Module] = None,
+    w13_scale: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Convert INT8 MoE weights to backend-specific kernel format."""
     if int8_backend == Int8MoeBackend.HUMMING:

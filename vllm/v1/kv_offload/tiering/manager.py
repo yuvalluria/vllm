@@ -23,7 +23,7 @@ Key Design Principles:
 import time
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import NamedTuple
+from typing import Optional, NamedTuple
 
 import numpy as np
 from typing_extensions import override
@@ -97,7 +97,7 @@ class CPUPrimaryTierOffloadingManager(CPUOffloadingManager):
         num_chunks: int,
         mmap_region: SharedOffloadRegion,
         cache_policy: str = "lru",
-        cache_policy_module_path: str | None = None,
+        cache_policy_module_path: Optional[str] = None,
         enable_events: bool = False,
     ):
         super().__init__(
@@ -246,7 +246,7 @@ class TieringOffloadingManager(OffloadingManager):
         self._jobs[transfer_job.job_id] = job_metadata
         self._metrics.on_job_registered(job_metadata)
 
-    def _pop_job(self, job_id: JobId) -> JobMetadata | None:
+    def _pop_job(self, job_id: JobId) -> Optional[JobMetadata]:
         return self._jobs.pop(job_id, None)
 
     def _maybe_process_finished_jobs(self):
@@ -339,7 +339,7 @@ class TieringOffloadingManager(OffloadingManager):
         key: OffloadKey,
         req_context: ReqContext,
         *,
-        exclude_tier_idx: int | None = None,
+        exclude_tier_idx: Optional[int] = None,
     ) -> LookupResult:
         """
         Check whether a single chunk is offloaded and ready.
@@ -544,7 +544,7 @@ class TieringOffloadingManager(OffloadingManager):
     @override
     def prepare_store(
         self, keys: Collection[OffloadKey], req_context: ReqContext
-    ) -> PrepareStoreOutput | None:
+    ) -> Optional[PrepareStoreOutput]:
         """
         Prepare chunks to be stored from GPU to primary tier.
 
@@ -737,7 +737,7 @@ class TieringOffloadingManager(OffloadingManager):
         self,
         req_context: ReqContext,
         *,
-        exclude_tier_idx: int | None = None,
+        exclude_tier_idx: Optional[int] = None,
     ) -> RequestOffloadingContext:
         """
         Query each secondary tier for its offload policy preference.
@@ -769,7 +769,7 @@ class TieringOffloadingManager(OffloadingManager):
         self,
         req_context: ReqContext,
         *,
-        exclude_tier_idx: int | None = None,
+        exclude_tier_idx: Optional[int] = None,
     ) -> None:
         self.primary_tier.on_request_finished(req_context)
         state = self._req_state[req_context.req_id]
@@ -779,7 +779,7 @@ class TieringOffloadingManager(OffloadingManager):
     def _maybe_finalize_request(
         self,
         req_id: str,
-        exclude_tier_idx: int | None = None,
+        exclude_tier_idx: Optional[int] = None,
     ) -> None:
         """Finalize secondary tiers once no more store cascades can be submitted.
 
@@ -901,7 +901,7 @@ class TieringOffloadingManager(OffloadingManager):
         self._processed_jobs_this_step = False
 
     @override
-    def get_stats(self) -> OffloadingConnectorStats | None:
+    def get_stats(self) -> Optional[OffloadingConnectorStats]:
         stats = self.primary_tier.get_stats()
 
         if stats is not None and stats.is_empty():
@@ -932,7 +932,7 @@ class TieringOffloadingManager(OffloadingManager):
         Every secondary tier is given a shutdown attempt. If any shutdown
         fails, preserve the primary mmap because a failed tier may still use it.
         """
-        shutdown_error: Exception | None = None
+        shutdown_error: Optional[Exception] = None
         for tier_idx, tier in enumerate(self.secondary_tiers):
             try:
                 tier.shutdown()

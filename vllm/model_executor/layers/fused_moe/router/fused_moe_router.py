@@ -15,12 +15,12 @@ class FusedMoERouter(ABC):
     method that is used for routing hidden states based on router logits.
     """
 
-    def __init__(self, eplb_state: EplbLayerState | None = None):
-        self._routing_replay_out: torch.Tensor | None = None
+    def __init__(self, eplb_state: Optional[EplbLayerState] = None):
+        self._routing_replay_out: torch.Optional[Tensor] = None
         self.eplb_state = eplb_state
         # Deepseek V4.1 vision checkpoints carry a second per-expert routing
         # bias for image sentinel tokens; attached by model code when present.
-        self.bias_vl: torch.Tensor | None = None
+        self.bias_vl: torch.Optional[Tensor] = None
         self.image_sentinel_lo: int = 0
 
     @abstractmethod
@@ -40,9 +40,9 @@ class FusedMoERouter(ABC):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        topk_indices_dtype: torch.dtype | None = None,
+        topk_indices_dtype: torch.Optional[dtype] = None,
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         raise NotImplementedError
 
@@ -50,9 +50,9 @@ class FusedMoERouter(ABC):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        topk_indices_dtype: torch.dtype | None = None,
+        topk_indices_dtype: torch.Optional[dtype] = None,
         *,
-        input_ids: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """
         Route the input hidden states to the top-k experts based on the

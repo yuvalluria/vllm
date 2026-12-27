@@ -6,7 +6,7 @@ import functools
 import json
 import os
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import Optional, Union, Any
 
 import torch
 
@@ -44,13 +44,13 @@ logger = init_logger(__name__)
 FP8_SCALE_SENTINEL = torch.finfo(torch.float32).min
 
 
-def is_fp8(x: torch.dtype | torch.Tensor) -> bool:
+def is_fp8(x: torch.Union[dtype, torch].Tensor) -> bool:
     if isinstance(x, torch.Tensor):
         x = x.dtype
     return x == torch.float8_e4m3fn or x == torch.float8_e4m3fnuz
 
 
-def get_fp8_block_weight_scale(layer: torch.nn.Module) -> torch.Tensor | None:
+def get_fp8_block_weight_scale(layer: torch.nn.Module) -> torch.Optional[Tensor]:
     """Return the block-FP8 weight scale for supported quant methods."""
     # Local import avoids a circular import: quark_w8a8_fp8 imports this module.
     from vllm.model_executor.layers.quantization.quark.schemes.quark_w8a8_fp8 import (
@@ -66,7 +66,7 @@ def get_fp8_block_weight_scale(layer: torch.nn.Module) -> torch.Tensor | None:
 
 
 def input_to_float8(
-    x: torch.Tensor, dtype: torch.dtype | None = None
+    x: torch.Tensor, dtype: torch.Optional[dtype] = None
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """This function quantizes input values to float8 values "
     "with tensor-wise quantization."""
@@ -250,8 +250,8 @@ def _silu_mul_quant_fp8_packed_kernel(
 def silu_mul_quant_fp8_packed_triton(
     input: torch.Tensor,
     group_size: int = 128,
-    output_q: torch.Tensor | None = None,
-    clamp_limit: float | None = None,
+    output_q: torch.Optional[Tensor] = None,
+    clamp_limit: Optional[float] = None,
     alpha: float = 1.0,
     beta: float = 0.0,
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -413,10 +413,10 @@ def _silu_mul_per_token_group_quant_fp8_colmajor(
 
 def silu_mul_per_token_group_quant_fp8_colmajor(
     input: torch.Tensor,  # [M, N]
-    output: torch.Tensor | None = None,  # [M, N // 2]
-    use_ue8m0: bool | None = None,
+    output: torch.Optional[Tensor] = None,  # [M, N // 2]
+    use_ue8m0: Optional[bool] = None,
     eps: float = 1e-10,
-    clamp_limit: float | None = None,
+    clamp_limit: Optional[float] = None,
     group_size: int = 128,
     alpha: float = 1.0,
     beta: float = 0.0,
@@ -555,11 +555,11 @@ def per_token_group_quant_fp8(
     x: torch.Tensor,
     group_size: int,
     eps: float = 1e-10,
-    dtype: torch.dtype | None = None,
+    dtype: torch.Optional[dtype] = None,
     column_major_scales: bool = False,
     tma_aligned_scales: bool = False,
-    out_q: torch.Tensor | None = None,
-    use_ue8m0: bool | None = None,
+    out_q: torch.Optional[Tensor] = None,
+    use_ue8m0: Optional[bool] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Function to perform per-token-group quantization on an input tensor `x`.
     It converts the tensor values into signed float8 values and returns the
@@ -684,8 +684,8 @@ def per_token_group_quant_fp8_packed_for_deepgemm(
     x: torch.Tensor,
     group_size: int,
     eps: float = 1e-10,
-    use_ue8m0: bool | None = None,
-    out_q: torch.Tensor | None = None,
+    use_ue8m0: Optional[bool] = None,
+    out_q: torch.Optional[Tensor] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """FP8 per-token-group quantization for DeepGEMM.
 
@@ -1297,7 +1297,7 @@ def validate_fp8_block_shape_moe(
 def create_fp8_weight_parameter(
     output_size_per_partition: int,
     input_size_per_partition: int,
-    weight_loader: Callable | None,
+    weight_loader: Optional[Callable],
 ) -> torch.nn.Parameter:
     """Create FP8 weight parameter."""
     from vllm.model_executor.parameter import ModelWeightParameter
@@ -1319,8 +1319,8 @@ def create_fp8_scale_parameter(
     output_partition_sizes: list[int],
     input_size_per_partition: int,
     block_size: list[int] | None,
-    weight_loader: Callable | None,
-    scale_dtype: torch.dtype | None = None,
+    weight_loader: Optional[Callable],
+    scale_dtype: torch.Optional[dtype] = None,
 ) -> torch.nn.Parameter:
     """Create scale parameter based on quantization strategy."""
     dtype = scale_dtype if scale_dtype is not None else torch.float32
@@ -1359,7 +1359,7 @@ def create_fp8_scale_parameter(
 
 
 def create_fp8_input_scale(
-    output_partition_sizes: list[int], weight_loader: Callable | None
+    output_partition_sizes: list[int], weight_loader: Optional[Callable]
 ) -> torch.nn.Parameter:
     """Create input scale parameter for static activation quantization."""
     from vllm.model_executor.parameter import PerTensorScaleParameter
@@ -1376,8 +1376,8 @@ def process_fp8_weight_tensor_strategy(
     weight: torch.Tensor,
     weight_scale: torch.Tensor,
     logical_widths: list[int],
-    input_scale: torch.Tensor | None = None,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+    input_scale: torch.Optional[Tensor] = None,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
     """Process weights for tensor-wise quantization strategy."""
     from vllm.model_executor.layers.quantization.utils.w8a8_utils import (
         normalize_e4m3fn_to_e4m3fnuz,
@@ -1403,8 +1403,8 @@ def process_fp8_weight_tensor_strategy(
 def process_fp8_weight_channel_strategy(
     weight: torch.Tensor,
     weight_scale: torch.Tensor,
-    input_scale: torch.Tensor | None = None,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+    input_scale: torch.Optional[Tensor] = None,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Optional[Tensor]]:
     """Process weights for channel-wise quantization strategy."""
     from vllm.model_executor.layers.quantization.utils.w8a8_utils import (
         normalize_e4m3fn_to_e4m3fnuz,

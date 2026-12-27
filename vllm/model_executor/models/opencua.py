@@ -8,7 +8,7 @@
 """Inference-only OpenCUA-7B model compatible with HuggingFace weights."""
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Optional, Any
 
 import torch
 import torch.nn as nn
@@ -63,7 +63,7 @@ class OpenCUAProcessingInfo(Qwen2VLProcessingInfo):
     def get_hf_config(self):
         return self.ctx.get_hf_config()
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None}
 
     def get_hf_processor(self, **kwargs: object):
@@ -211,7 +211,7 @@ class OpenCUAForConditionalGeneration(Qwen2_5_VLForConditionalGeneration):
     supports_encoder_tp_data = True
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return "<|media_placeholder|>"
         raise ValueError("Only image modality is supported")

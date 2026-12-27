@@ -104,8 +104,8 @@ class DeepseekV4MLP(nn.Module):
         hidden_size: int,
         intermediate_size: int,
         hidden_act: str,
-        swiglu_limit: float | None = None,
-        quant_config: QuantizationConfig | None = None,
+        swiglu_limit: Optional[float] = None,
+        quant_config: Optional[QuantizationConfig] = None,
         reduce_results: bool = True,
         is_sequence_parallel: bool = False,
         prefix: str = "",
@@ -192,7 +192,7 @@ class DeepseekV4MegaMoEExperts(nn.Module):
         intermediate_size: int,
         num_shared_experts: int = 0,
         prefix: str = "",
-        num_logical_experts: int | None = None,
+        num_logical_experts: Optional[int] = None,
     ):
         super().__init__()
         self.prefix = prefix
@@ -294,7 +294,7 @@ class DeepseekV4MegaMoEExperts(nn.Module):
         shard_id: str,
         expert_id: int,
         return_success: bool = False,
-    ) -> bool | None:
+    ) -> Optional[bool]:
         local_expert_ids = self._map_global_expert_id(expert_id)
         if not local_expert_ids:
             return False if return_success else None
@@ -463,7 +463,7 @@ class DeepseekV4MegaMoEExperts(nn.Module):
         scale: torch.Tensor,
         mn: int,
         k: int,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         block_size = getattr(linear, "weight_block_size", None)
         if block_size is None or len(block_size) != 2:
             logger.warning(
@@ -508,7 +508,7 @@ class DeepseekV4MegaMoEExperts(nn.Module):
             1,
         ).squeeze(0)
 
-    def finalize_weights(self, shared_experts: DeepseekV4MLP | None = None) -> None:
+    def finalize_weights(self, shared_experts: Optional[DeepseekV4MLP] = None) -> None:
         from vllm.utils.deep_gemm import _import_deep_gemm
 
         deep_gemm = _import_deep_gemm()
@@ -671,7 +671,7 @@ class DeepseekV4MegaMoEExperts(nn.Module):
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
         *,
-        activation_clamp: float | None,
+        activation_clamp: Optional[float],
         fast_math: bool = True,
     ) -> torch.Tensor:
         if hidden_states.shape[0] > self.max_num_tokens:
@@ -779,8 +779,8 @@ class DeepseekV4MoE(nn.Module):
         use_sequence_parallel: bool = False,
         *,
         num_hash_layers: int,
-        n_routed_experts: int | None = None,
-        n_activated_experts: int | None = None,
+        n_routed_experts: Optional[int] = None,
+        n_activated_experts: Optional[int] = None,
         image_sentinel_lo: int = IMAGE_SENTINEL_BASE_ID,
     ):
         super().__init__()
@@ -1017,7 +1017,7 @@ class DeepseekV4MoE(nn.Module):
         )
 
     def forward(
-        self, hidden_states: torch.Tensor, input_ids: torch.Tensor | None = None
+        self, hidden_states: torch.Tensor, input_ids: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         if self.gate.tid2eid is not None and input_ids is None:
             raise ValueError("DeepSeek V4 hash MoE routing requires input_ids.")
@@ -1067,7 +1067,7 @@ class DeepseekV4MoE(nn.Module):
         return final_hidden_states.view(org_shape)
 
     def _forward_fused_moe(
-        self, hidden_states: torch.Tensor, input_ids: torch.Tensor | None = None
+        self, hidden_states: torch.Tensor, input_ids: torch.Optional[Tensor] = None
     ) -> torch.Tensor:
         org_shape = hidden_states.shape
         final_hidden_states = self.experts(
@@ -1133,7 +1133,7 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         vllm_config,
         prefix,
-        topk_indices_buffer: torch.Tensor | None = None,
+        topk_indices_buffer: torch.Optional[Tensor] = None,
         aux_stream_list: list[torch.cuda.Stream] | None = None,
     ):
         super().__init__()
@@ -1173,7 +1173,7 @@ class DeepseekV4DecoderLayer(nn.Module):
             ),
             requires_grad=False,
         )
-        self.hc_attn_fn_broadcast: torch.Tensor | None = None
+        self.hc_attn_fn_broadcast: torch.Optional[Tensor] = None
         self.hc_ffn_fn = nn.Parameter(
             torch.empty(
                 (mix_hc, hc_dim),
@@ -1214,10 +1214,10 @@ class DeepseekV4DecoderLayer(nn.Module):
         self,
         x: torch.Tensor,
         positions: torch.Tensor,
-        input_ids: torch.Tensor | None,
-        post_mix: torch.Tensor | None = None,
-        res_mix: torch.Tensor | None = None,
-        residual: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor],
+        post_mix: torch.Optional[Tensor] = None,
+        res_mix: torch.Optional[Tensor] = None,
+        residual: torch.Optional[Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         attn_norm_weight = self.attn_norm.weight.data
         attn_norm_eps = self.attn_norm.variance_epsilon
@@ -1429,9 +1429,9 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors],
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if get_pp_group().is_first_rank:
             if inputs_embeds is not None:
                 hidden_states = inputs_embeds
@@ -1457,7 +1457,7 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
         residual, post_mix, res_mix = None, None, None
         remote_aux = self.collect_remote_aux_hidden_states(intermediate_tensors)
         aux_hidden_states: list[torch.Tensor] = []
-        final_aux_recon: torch.Tensor | None = None  # avoid duplicate mhc_post call
+        final_aux_recon: torch.Optional[Tensor] = None  # avoid duplicate mhc_post call
         for idx, layer in enumerate(
             islice(self.layers, self.start_layer, self.end_layer),
             start=self.start_layer,
@@ -1643,7 +1643,7 @@ class DeepseekV4Model(nn.Module, EagleModelMixin):
 
     @staticmethod
     def _pad_shared_expert_weight(
-        quant_config: QuantizationConfig | None,
+        quant_config: Optional[QuantizationConfig],
         name: str,
         loaded_weight: torch.Tensor,
     ) -> torch.Tensor:
@@ -1749,7 +1749,7 @@ def _make_deepseek_v4_weights_mapper(expert_dtype: str) -> WeightsMapper:
 class DeepseekV4MixtureOfExperts(MixtureOfExperts):
     moe_mlp_layers: list["DeepseekV4MoE"]
 
-    def extract_moe_parameters(self, example_moe: "DeepseekV4MoE | None") -> None:
+    def extract_moe_parameters(self, example_moe: "Optional[DeepseekV4MoE]") -> None:
         if example_moe is None:
             self.num_moe_layers = 0
             self.num_expert_groups = 0
@@ -1837,7 +1837,7 @@ class DeepseekV4ForCausalLM(
         self.num_moe_layers = self.config.num_hidden_layers
         self.moe_layers: list[nn.Module] = []
         self.moe_mlp_layers: list[DeepseekV4MoE] = []
-        example_moe: DeepseekV4MoE | None = None
+        example_moe: Optional[DeepseekV4MoE] = None
         for layer in self.model.layers:
             if isinstance(layer, PPMissingLayer):
                 continue
@@ -1857,7 +1857,7 @@ class DeepseekV4ForCausalLM(
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         logits = self.logits_processor(self.lm_head, hidden_states)
         return logits
 
@@ -1871,15 +1871,15 @@ class DeepseekV4ForCausalLM(
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
-    ) -> torch.Tensor | IntermediateTensors:
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         hidden_states = self.model(
             input_ids, positions, intermediate_tensors, inputs_embeds
         )
         return hidden_states
 
-    def get_mtp_target_hidden_states(self) -> torch.Tensor | None:
+    def get_mtp_target_hidden_states(self) -> torch.Optional[Tensor]:
         """Pre-hc_head residual stream buffer (max_num_batched_tokens,
         hc_mult * hidden_size) for the MTP draft model. Populated by
         forward(); valid after each target step."""

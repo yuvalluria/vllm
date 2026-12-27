@@ -24,7 +24,7 @@ logger = init_logger(__name__)
 router = APIRouter()
 
 
-def derender(request: Request) -> ServingDerender | None:
+def derender(request: Request) -> Optional[ServingDerender]:
     return getattr(request.app.state, "serving_derender", None)
 
 

@@ -11,7 +11,7 @@ from enum import Enum, IntEnum
 from fractions import Fraction
 from functools import cached_property
 from math import prod
-from typing import TYPE_CHECKING, TypeVar
+from typing import Optional, Union, TYPE_CHECKING, TypeVar
 
 import torch
 from typing_extensions import Self
@@ -166,7 +166,7 @@ class KVCacheSpec:
         raise NotImplementedError
 
     @property
-    def tokens_per_state(self) -> int | Fraction:
+    def tokens_per_state(self) -> Union[int, Fraction]:
         raise NotImplementedError
 
     @property
@@ -261,7 +261,7 @@ def group_kernel_blocks(cache: torch.Tensor, num_blocks: int) -> torch.Tensor:
 def compute_layer_kv_cache_shape_bytes(
     spec: KVCacheSpec,
     num_blocks: int,
-    kernel_block_size: int | None = None,
+    kernel_block_size: Optional[int] = None,
 ) -> tuple[int, ...]:
     """Return the 4D logical shape ``(B, H, N, C)`` where C is in bytes."""
     bs = kernel_block_size if kernel_block_size is not None else spec.block_size
@@ -282,8 +282,8 @@ def compute_layout_strides(
     num_blocks: int,
     num_layers: int,
     layout: KVCacheLayout,
-    kernel_block_size: int | None = None,
-    fixed_strides: tuple[int | None, ...] = (None,) * 5,
+    kernel_block_size: Optional[int] = None,
+    fixed_strides: tuple[Optional[int], ...] = (None,) * 5,
 ) -> tuple[int, ...]:
     """Byte strides in logical ``[L, B, H, N, C]`` axis order."""
     assert len(fixed_strides) == 5
@@ -322,7 +322,7 @@ def create_kv_cache_views(
     num_blocks: int,
     layout: KVCacheLayout,
     kv_cache_tensor: KVCacheTensor,
-    kernel_block_size: int | None = None,
+    kernel_block_size: Optional[int] = None,
 ) -> list[torch.Tensor]:
     """View a flat int8 buffer as one 4D ``[B, H, N, C]`` view per layer.
 
@@ -390,14 +390,14 @@ class AttentionSpec(KVCacheSpec):
     dtype: torch.dtype
     head_size_v: int = None  # type: ignore[assignment]
     kv_quant_mode: KVQuantMode = KVQuantMode.NONE
-    page_size_padded: int | None = None
-    num_head_slots: int | None = None
+    page_size_padded: Optional[int] = None
+    num_head_slots: Optional[int] = None
     """H of the logical ``[B, H, N, C]`` page when packing diverges from one
     slot per KV head. None means one slot per KV head. Published by the backend.
     """
-    state_content_bytes: int | None = None
+    state_content_bytes: Optional[int] = None
     """C in bytes when packed; None means dense K/V content."""
-    tokens_per_state: int | Fraction = 1
+    tokens_per_state: Union[int, Fraction] = 1
     """Tokens covered by one stored state. Ints > 1 compress multiple tokens
     into one state (DSv4 sparse MLA); fractions < 1 store multiple states per
     token (Whisper block pooling: ``Fraction(1, block_pool_size)``)."""
@@ -454,11 +454,11 @@ class FullAttentionSpec(AttentionSpec):
     In this case, we use FullAttentionSpec and record the sliding window size.
     """
 
-    sliding_window: int | None = None
+    sliding_window: Optional[int] = None
     """
     Default to None for not using sliding window attention.
     """
-    attention_chunk_size: int | None = None
+    attention_chunk_size: Optional[int] = None
 
     non_causal: bool = False
     """
@@ -477,7 +477,7 @@ class FullAttentionSpec(AttentionSpec):
         return cdiv(max_model_len, self.block_size) * self.page_size_bytes
 
     @classmethod
-    def merge_window_sizes(cls, window_sizes: set[int]) -> int | None:
+    def merge_window_sizes(cls, window_sizes: set[int]) -> Optional[int]:
         if len(window_sizes) == 0:
             return None
         elif len(window_sizes) == 1:
@@ -541,7 +541,7 @@ class FullAttentionSpec(AttentionSpec):
         return merged_spec
 
 
-def _apply_alignment_padding(spec: MLAAttentionSpec | SlidingWindowMLASpec):
+def _apply_alignment_padding(spec: Union[MLAAttentionSpec, SlidingWindowMLASpec]):
     if spec.alignment is None:
         return
     actual_page_size = spec.real_page_size_bytes
@@ -553,11 +553,11 @@ def _apply_alignment_padding(spec: MLAAttentionSpec | SlidingWindowMLASpec):
 @dataclass(frozen=True, kw_only=True)
 class MLAAttentionSpec(FullAttentionSpec):
     # TODO(Lucas/Chen): less hacky way to do this
-    cache_dtype_str: str | None = None
+    cache_dtype_str: Optional[str] = None
     # DeepseekV4 only fields. Non-DeepseekV4 MLA models leave these at defaults.
-    alignment: int | None = None  # Default to None for no padding.
-    model_version: str | None = None
-    storage_block_size: int | None = None
+    alignment: Optional[int] = None  # Default to None for no padding.
+    model_version: Optional[str] = None
+    storage_block_size: Optional[int] = None
     """Token width used to view storage when it differs from the kernel block."""
     # Group capability enabled when any member flattens a non-causal query block
     # into decode rows. Runtime metadata still selects causal vs. non-causal mode.
@@ -797,10 +797,10 @@ class CircularBufferSpec(AttentionSpec):
 class SlidingWindowMLASpec(SlidingWindowSpec):
     """Sliding window attention with MLA cache format."""
 
-    cache_dtype_str: str | None = None
+    cache_dtype_str: Optional[str] = None
     # DeepseekV4-only: see MLAAttentionSpec.model_version.
-    alignment: int | None = None  # Default to None for no padding.
-    model_version: str | None = None
+    alignment: Optional[int] = None  # Default to None for no padding.
+    model_version: Optional[str] = None
 
     # MLA stores a single latent vector per state; there is no separate V.
     head_size_v: int = 0
@@ -885,12 +885,12 @@ class KpoolTailSpec(SlidingWindowSpec):
 class MambaSpec(KVCacheSpec):
     shapes: tuple[tuple[int, ...], ...]
     dtypes: tuple[torch.dtype, ...]
-    page_size_padded: int | None = None
+    page_size_padded: Optional[int] = None
     mamba_type: MambaAttentionBackendEnum = MambaAttentionBackendEnum.MAMBA2
     mamba_cache_mode: str = "none"
     num_speculative_blocks: int = 0
     num_prefill_checkpoint_blocks: int = 0
-    prefill_checkpoint_alignment: int | None = None
+    prefill_checkpoint_alignment: Optional[int] = None
     num_heads: int = 1
     tokens_per_state: int = -1
     # False: the state is sharded across TP ranks (e.g. GDN). True: every TP
@@ -976,7 +976,7 @@ def is_mamba_prefill_checkpoint_valid(
     checkpoint_position: int,
     hash_block_size: int,
     mamba_block_size: int,
-    checkpoint_alignment: int | None,
+    checkpoint_alignment: Optional[int],
 ) -> bool:
     """Whether a backend can export the checkpoint in this query."""
     if checkpoint_alignment is None:
@@ -1016,7 +1016,7 @@ class CrossAttentionSpec(AttentionSpec):
 
 @dataclass(frozen=True)
 class SinkFullAttentionSpec(FullAttentionSpec):
-    sink_len: int | None = None
+    sink_len: Optional[int] = None
 
     @classmethod
     def merge(cls, specs: list[Self]) -> Self:
@@ -1130,7 +1130,7 @@ class UniformTypeKVCacheSpecs(KVCacheSpec):
         return first_spec.is_uniform_with_collection(kv_cache_specs)
 
     @classmethod
-    def from_specs(cls, kv_cache_specs: dict[str, KVCacheSpec]) -> Self | None:
+    def from_specs(cls, kv_cache_specs: dict[str, KVCacheSpec]) -> Optional[Self]:
         """
         Return a SameTypeKVCacheSpecs object if all layers have the same type
         of KV cache spec. Return None if not.
@@ -1225,7 +1225,7 @@ def get_kv_cache_spec_kind(kv_cache_spec: KVCacheSpec) -> KVCacheSpecKind:
     return KVCacheSpecKind.UNKNOWN
 
 
-def get_kv_cache_spec_sliding_window(kv_cache_spec: KVCacheSpec) -> int | None:
+def get_kv_cache_spec_sliding_window(kv_cache_spec: KVCacheSpec) -> Optional[int]:
     if isinstance(kv_cache_spec, UniformTypeKVCacheSpecs):
         inner_windows = {
             get_kv_cache_spec_sliding_window(spec)
@@ -1296,9 +1296,9 @@ class KVCacheConfig:
     For models with multiple types of attention, there will be multiple groups,
     see `_get_kv_cache_config_uniform_page_size` for more details.
     """
-    prefix_cache_retention_interval: int | None = None
+    prefix_cache_retention_interval: Optional[int] = None
     """Resolved retention policy for local prefix-cache checkpoints."""
-    kv_cache_layout: str | None = None
+    kv_cache_layout: Optional[str] = None
     """The KV cache layout resolved by the engine core, adopted by all workers."""
 
     @cached_property

@@ -12,7 +12,7 @@ Supports:
 
 from collections.abc import Iterable, Mapping, Sequence
 from functools import partial
-from typing import Annotated, Literal, TypedDict
+from typing import Optional, Union, Annotated, Literal, TypedDict
 
 import torch
 import torch.nn as nn
@@ -86,7 +86,7 @@ class HCXVisionV2ImageEmbeddingInputs(TensorSchema):
     image_grid_thw: Annotated[torch.Tensor, TensorShape("ni", 3)]
 
 
-HCXVisionV2ImageInputs = HCXVisionV2ImagePixelInputs | HCXVisionV2ImageEmbeddingInputs
+HCXVisionV2ImageInputs = Union[HCXVisionV2ImagePixelInputs, HCXVisionV2ImageEmbeddingInputs]
 
 
 class HCXVisionV2VideoPixelInputs(TensorSchema):
@@ -119,18 +119,18 @@ class HCXVisionV2VideoEmbeddingInputs(TensorSchema):
     video_grid_thw: Annotated[torch.Tensor, TensorShape("nv", 3)]
 
 
-HCXVisionV2VideoInputs = HCXVisionV2VideoPixelInputs | HCXVisionV2VideoEmbeddingInputs
+HCXVisionV2VideoInputs = Union[HCXVisionV2VideoPixelInputs, HCXVisionV2VideoEmbeddingInputs]
 
 
 class HCXVisionV2MultiModalInputs(TypedDict, total=False):
-    image: HCXVisionV2ImageInputs | None
-    video: HCXVisionV2VideoInputs | None
+    image: Optional[HCXVisionV2ImageInputs]
+    video: Optional[HCXVisionV2VideoInputs]
 
 
 class HCXVisionV2ProcessingInfo(BaseProcessingInfo):
     """Processing info for HyperCLOVAX V2 (32B Think model)."""
 
-    def get_supported_mm_limits(self) -> Mapping[str, int | None]:
+    def get_supported_mm_limits(self) -> Mapping[str, Optional[int]]:
         return {"image": None, "video": None}
 
     def get_num_image_tokens(
@@ -507,7 +507,7 @@ class HCXVisionV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
         )
 
     @classmethod
-    def get_placeholder_str(cls, modality: str, i: int) -> str | None:
+    def get_placeholder_str(cls, modality: str, i: int) -> Optional[str]:
         if modality.startswith("image"):
             return V2_IMAGE_TOKEN
         if modality.startswith("video"):
@@ -518,7 +518,7 @@ class HCXVisionV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
     def _parse_and_validate_image_input(
         self,
         **kwargs: object,
-    ) -> HCXVisionV2ImageInputs | None:
+    ) -> Optional[HCXVisionV2ImageInputs]:
         pixel_values = kwargs.pop("pixel_values", None)
         image_embeds = kwargs.pop("image_embeds", None)
         image_grid_thw = kwargs.pop("image_grid_thw", None)
@@ -543,7 +543,7 @@ class HCXVisionV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
     def _parse_and_validate_video_input(
         self,
         **kwargs: object,
-    ) -> HCXVisionV2VideoInputs | None:
+    ) -> Optional[HCXVisionV2VideoInputs]:
         pixel_values_videos = kwargs.pop("pixel_values_videos", None)
         video_embeds = kwargs.pop("video_embeds", None)
         video_grid_thw = kwargs.pop("video_grid_thw", None)
@@ -660,10 +660,10 @@ class HCXVisionV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
         self,
         input_ids: torch.Tensor,
         positions: torch.Tensor,
-        intermediate_tensors: IntermediateTensors | None = None,
-        inputs_embeds: torch.Tensor | None = None,
+        intermediate_tensors: Optional[IntermediateTensors] = None,
+        inputs_embeds: torch.Optional[Tensor] = None,
         **kwargs: object,
-    ) -> torch.Tensor | IntermediateTensors:
+    ) -> torch.Union[Tensor, IntermediateTensors]:
         if intermediate_tensors is not None:
             inputs_embeds = None
 
@@ -675,7 +675,7 @@ class HCXVisionV2ForCausalLM(nn.Module, SupportsMultiModal, SupportsPP):
     def compute_logits(
         self,
         hidden_states: torch.Tensor,
-    ) -> torch.Tensor | None:
+    ) -> torch.Optional[Tensor]:
         return self.language_model.compute_logits(hidden_states)
 
     def load_weights(

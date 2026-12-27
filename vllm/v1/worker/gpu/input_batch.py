@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 import numpy as np
 import torch
@@ -63,7 +63,7 @@ class InputBatch:
     # Sum of draft tokens scheduled across requests.
     num_draft_tokens: int
     # [num_reqs] number of draft tokens scheduled for each request, if any.
-    num_draft_tokens_per_req: np.ndarray | None
+    num_draft_tokens_per_req: np.Optional[ndarray]
 
     # [num_reqs + 1]
     query_start_loc: torch.Tensor
@@ -73,7 +73,7 @@ class InputBatch:
     # [num_reqs] CPU upper bound on seq_lens (see CommonAttentionMetadata).
     seq_lens_cpu_upper_bound: torch.Tensor
     # [num_reqs]
-    dcp_local_seq_lens: torch.Tensor | None
+    dcp_local_seq_lens: torch.Optional[Tensor]
     # [num_reqs]
     num_computed_tokens_np: np.ndarray
     # [num_reqs]
@@ -102,12 +102,12 @@ class InputBatch:
     has_structured_output_reqs: bool
 
     # [num_reqs] per-request prompt length, only populated for R-SWA.
-    prompt_lens: torch.Tensor | None
+    prompt_lens: torch.Optional[Tensor]
 
     # Longest query the batch may contain. Set when a cudagraph descriptor promises
     # a query length this batch's own split does not reach, so attention metadata
     # stays valid for every replay the graph serves.
-    max_query_len: int | None = None
+    max_query_len: Optional[int] = None
 
     @classmethod
     def make_dummy(
@@ -115,7 +115,7 @@ class InputBatch:
         num_reqs: int,
         num_tokens: int,
         input_buffers: InputBuffers,
-        max_query_len: int | None = None,
+        max_query_len: Optional[int] = None,
     ) -> "InputBatch":
         assert 0 < num_reqs <= num_tokens
         device = input_buffers.device
@@ -605,7 +605,7 @@ def post_update(
     # [max_num_reqs]
     last_sampled_tokens: torch.Tensor,
     # [max_num_reqs, vocab_size]
-    output_bin_counts: torch.Tensor | None,
+    output_bin_counts: torch.Optional[Tensor],
     # [num_reqs, num_speculative_steps + 1]
     sampled_tokens: torch.Tensor,
     # [num_reqs]
@@ -613,7 +613,7 @@ def post_update(
     # [num_reqs]
     num_rejected: torch.Tensor,
     # [num_reqs + 1]
-    query_start_loc: torch.Tensor | None,
+    query_start_loc: torch.Optional[Tensor],
     # [max_num_reqs, max_model_len]
     all_token_ids: torch.Tensor,
     # [max_num_reqs]

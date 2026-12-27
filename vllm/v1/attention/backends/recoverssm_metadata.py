@@ -12,7 +12,7 @@ class RecoverSSMPostprocessMetadata:
     """Metadata used during postprocessing for align-mode prefix caching."""
 
     num_spec_decodes: int
-    request_indices: torch.Tensor | None
+    request_indices: torch.Optional[Tensor]
     block_table: torch.Tensor
     num_computed_tokens: torch.Tensor
     block_size: int
@@ -22,5 +22,5 @@ class RecoverSSMMetadata(abc.ABC):
     @abc.abstractmethod
     def commit_recoverssm_state(
         self, num_accepted_tokens: torch.Tensor
-    ) -> RecoverSSMPostprocessMetadata | None:
+    ) -> Optional[RecoverSSMPostprocessMetadata]:
         raise NotImplementedError

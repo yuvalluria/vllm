@@ -3,7 +3,7 @@
 """Metadata dataclasses and helpers for the NIXL connector."""
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Optional, Any
 
 from vllm.config import VllmConfig
 from vllm.distributed.kv_transfer.kv_connector.utils import BlockIds, EngineId
@@ -226,7 +226,7 @@ class RemoteMeta:
     port: int
     engine_id: str
     request_id: str
-    blocks_expiry_time: float | None = None
+    blocks_expiry_time: Optional[float] = None
 
 
 @dataclass
@@ -241,9 +241,9 @@ class ReqMeta:
     # the remote's; kept per-group since hybrid models (e.g. SWA+FA) can have
     # different cache-hit counts per group.
     local_num_computed_blocks: tuple[int, ...] = ()
-    remote: RemoteMeta | None = None
+    remote: Optional[RemoteMeta] = None
     # Remote block size, discovered during NIXL handshake (push mode).
-    remote_block_size: int | None = None
+    remote_block_size: Optional[int] = None
     # Remote producer pipeline-parallel size (push mode, D side).
     pp_size: int = 1
 

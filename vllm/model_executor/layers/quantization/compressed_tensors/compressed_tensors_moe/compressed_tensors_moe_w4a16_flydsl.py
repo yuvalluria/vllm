@@ -88,9 +88,9 @@ class CompressedTensorsW4A16FlydslMoEMethod(CompressedTensorsMoEMethod):
     def __init__(
         self,
         weight_quant: QuantizationArgs,
-        input_quant: QuantizationArgs | None,
+        input_quant: Optional[QuantizationArgs],
         moe: FusedMoEConfig,
-        layer_name: str | None = None,
+        layer_name: Optional[str] = None,
     ):
         super().__init__(moe)
         self.weight_quant = weight_quant
@@ -252,7 +252,7 @@ class CompressedTensorsW4A16FlydslMoEMethod(CompressedTensorsMoEMethod):
 
     def get_fused_moe_quant_config(
         self, layer: torch.nn.Module
-    ) -> FusedMoEQuantConfig | None:
+    ) -> Optional[FusedMoEQuantConfig]:
         assert self.num_bits == 4
         return int4_w4a16_moe_quant_config(
             w1_scale=layer.w13_weight_scale,
@@ -268,8 +268,8 @@ class CompressedTensorsW4A16FlydslMoEMethod(CompressedTensorsMoEMethod):
         x: torch.Tensor,
         topk_weights: torch.Tensor,
         topk_ids: torch.Tensor,
-        shared_experts: SharedExperts | None,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts: Optional[SharedExperts],
+        shared_experts_input: torch.Optional[Tensor],
     ) -> torch.Tensor:
         from vllm.model_executor.layers.fused_moe.fused_flydsl_moe import (
             fused_flydsl_moe,

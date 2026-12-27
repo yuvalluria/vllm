@@ -5,7 +5,7 @@ import copy
 import json
 import os
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Optional, Union, TYPE_CHECKING, Any
 
 import torch
 from transformers import MistralCommonBackend
@@ -75,7 +75,7 @@ def has_guidance_unsupported_json_features(schema: dict[str, Any]) -> bool:
 
 
 def process_for_additional_properties(
-    guide_json: str | dict[str, Any],
+    guide_json: Union[str, dict][str, Any],
 ) -> dict[str, Any]:
     if isinstance(guide_json, str):
         guide_json_obj = json.loads(guide_json)
@@ -232,12 +232,12 @@ class GuidanceGrammar(StructuredOutputGrammar):
 
 def serialize_guidance_grammar(
     request_type: StructuredOutputOptions,
-    grammar_spec: str | dict[str, Any],
+    grammar_spec: Union[str, dict][str, Any],
     disable_any_whitespace: bool = False,
     disable_additional_properties: bool = False,
 ) -> str:
     def _process_schema(
-        grammar_spec: str | dict[str, Any],
+        grammar_spec: Union[str, dict][str, Any],
     ) -> str:
         if disable_additional_properties:
             grammar_spec = process_for_additional_properties(grammar_spec)
@@ -302,7 +302,7 @@ def serialize_guidance_grammar(
 
 
 def validate_guidance_grammar(
-    sampling_params: SamplingParams, tokenizer: llguidance.LLTokenizer | None = None
+    sampling_params: SamplingParams, tokenizer: llguidance.Optional[LLTokenizer] = None
 ) -> None:
     # if structured output is not enabled, there is nothing to validate
     if sampling_params.structured_outputs is None:

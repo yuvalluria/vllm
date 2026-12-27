@@ -27,7 +27,7 @@ from functools import cache
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Any, cast
+from typing import Optional, Union, Any, cast
 
 import numpy as np
 import pybase64 as base64
@@ -79,13 +79,13 @@ class SampleRequest:
     Represents a single inference request for benchmarking.
     """
 
-    prompt: str | list[str] | list[int] | list[list[int]] | list[dict]
+    prompt: Union[str, Union][list[str], list[int]] | list[list[int]] | list[dict]
     prompt_len: int
     expected_output_len: int = 0
-    multi_modal_data: MultiModalDataDict | dict | list[dict] | None = None
-    lora_request: LoRARequest | None = None
-    request_id: str | None = None
-    timestamp: float | None = None
+    multi_modal_data: Union[MultiModalDataDict, dict] | list[dict] | None = None
+    lora_request: Optional[LoRARequest] = None
+    request_id: Optional[str] = None
+    timestamp: Optional[float] = None
     # Pre-built chat messages. When set, the chat backend uses this list
     # directly and skips constructing messages from `prompt` + multimodal
     # content. Mutually exclusive with the `prompt`-based path.
@@ -93,7 +93,7 @@ class SampleRequest:
     # Per-request fields merged into the request body (e.g. tools,
     # tool_choice, response_format). Shallow-merged with --extra-body at
     # dispatch time; per-request keys win.
-    request_overrides: dict | None = None
+    request_overrides: Optional[dict] = None
 
 
 # -----------------------------------------------------------------------------
@@ -107,7 +107,7 @@ class BenchmarkDataset(ABC):
 
     def __init__(
         self,
-        dataset_path: str | None = None,
+        dataset_path: Optional[str] = None,
         random_seed: int = DEFAULT_SEED,
         disable_shuffle: bool = False,
         **kwargs,
@@ -127,12 +127,12 @@ class BenchmarkDataset(ABC):
         # default seed.
         self.random_seed = random_seed if random_seed is not None else self.DEFAULT_SEED
         self.disable_shuffle = disable_shuffle
-        self.data: Any | None = None
+        self.data: Optional[Any] = None
 
     def apply_multimodal_chat_transformation(
         self,
         prompt: str,
-        mm_content: MultiModalDataDict | dict | list[dict] | None = None,
+        mm_content: Union[MultiModalDataDict, dict] | list[dict] | None = None,
     ) -> list[dict]:
         """
         Transform a prompt and optional multimodal content into a chat format.
@@ -166,9 +166,9 @@ class BenchmarkDataset(ABC):
 
     @staticmethod
     def get_random_lora_request(
-        max_loras: int | None = None,
-        lora_path: str | None = None,
-    ) -> LoRARequest | None:
+        max_loras: Optional[int] = None,
+        lora_path: Optional[str] = None,
+    ) -> Optional[LoRARequest]:
         """
         Optionally select a random LoRA request.
 
@@ -200,9 +200,9 @@ class BenchmarkDataset(ABC):
     @staticmethod
     def get_round_robin_lora_request(
         index: int,
-        max_loras: int | None = None,
-        lora_path: str | None = None,
-    ) -> LoRARequest | None:
+        max_loras: Optional[int] = None,
+        lora_path: Optional[str] = None,
+    ) -> Optional[LoRARequest]:
         """
         Optionally select a LoRA request using deterministic round-robin.
 
@@ -235,10 +235,10 @@ class BenchmarkDataset(ABC):
     @staticmethod
     def get_lora_request(
         index: int,
-        max_loras: int | None = None,
-        lora_path: str | None = None,
+        max_loras: Optional[int] = None,
+        lora_path: Optional[str] = None,
         lora_assignment: str = "random",
-    ) -> LoRARequest | None:
+    ) -> Optional[LoRARequest]:
         """
         Select a LoRA request using the specified assignment strategy.
 
@@ -500,7 +500,7 @@ def gen_prompt_decode_to_target_len(
     target_token_len: int,
     max_retry: int = 10,
     add_special_tokens: bool = False,
-    rng: np.random.Generator | None = None,
+    rng: np.random.Optional[Generator] = None,
 ) -> tuple[str, list[int], int]:
     """
     Ensure decoded-then-encoded prompt length matches the target token length.
@@ -594,8 +594,8 @@ class RandomDataset(BenchmarkDataset):
         input_len: int = DEFAULT_INPUT_LEN,
         output_len: int = DEFAULT_OUTPUT_LEN,
         batchsize: int = 1,
-        max_loras: int | None = None,
-        lora_path: str | None = None,
+        max_loras: Optional[int] = None,
+        lora_path: Optional[str] = None,
         lora_assignment: str = "random",
         **kwargs,
     ) -> list[SampleRequest]:
@@ -798,8 +798,8 @@ class RandomDatasetForReranking(RandomDataset):
         input_len: int = RandomDataset.DEFAULT_INPUT_LEN,
         output_len: int = RandomDataset.DEFAULT_OUTPUT_LEN,
         batchsize: int = 1,
-        max_loras: int | None = None,
-        lora_path: str | None = None,
+        max_loras: Optional[int] = None,
+        lora_path: Optional[str] = None,
         lora_assignment: str = "random",
         is_reranker: bool = True,
         **kwargs,
@@ -1211,8 +1211,8 @@ class RandomMultiModalDataset(RandomDataset):
         input_len: int = RandomDataset.DEFAULT_INPUT_LEN,
         output_len: int = RandomDataset.DEFAULT_OUTPUT_LEN,
         batchsize: int = 1,
-        max_loras: int | None = None,
-        lora_path: str | None = None,
+        max_loras: Optional[int] = None,
+        lora_path: Optional[str] = None,
         lora_assignment: str = "random",
         limit_mm_per_prompt: dict[str, int] = DEFAULT_LIMIT_MM_PER_PROMPT,
         base_items_per_request: int = DEFAULT_BASE_ITEMS_PER_REQUEST,
@@ -1377,9 +1377,9 @@ class ShareGPTDataset(BenchmarkDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        lora_path: str | None = None,
-        max_loras: int | None = None,
-        output_len: int | None = None,
+        lora_path: Optional[str] = None,
+        max_loras: Optional[int] = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         lora_assignment: str = "random",
         **kwargs,
@@ -1477,7 +1477,7 @@ class TimedTrace(BenchmarkDataset):
             self.data = f.readlines()
 
     def _sample_token(
-        self, num_tokens: int, tokenizer: TokenizerLike, seed: int | None = None
+        self, num_tokens: int, tokenizer: TokenizerLike, seed: Optional[int] = None
     ) -> list[int]:
         # Initialize vocab only if it doesn't exist yet
         if not hasattr(self, "vocab"):
@@ -1916,7 +1916,7 @@ def add_dataset_parser(parser: FlexibleArgumentParser):
 
 
 def add_random_dataset_base_args(
-    parser_or_group: FlexibleArgumentParser | argparse._ArgumentGroup,
+    parser_or_group: Union[FlexibleArgumentParser, argparse]._ArgumentGroup,
 ) -> None:
     """Add CLI arguments for base random dataset options.
 
@@ -1979,7 +1979,7 @@ def add_random_dataset_base_args(
 
 
 def add_random_multimodal_dataset_args(
-    parser_or_group: FlexibleArgumentParser | argparse._ArgumentGroup,
+    parser_or_group: Union[FlexibleArgumentParser, argparse]._ArgumentGroup,
 ) -> None:
     """Add CLI arguments for random multimodal dataset options.
 
@@ -2094,7 +2094,7 @@ def _parse_range_ratio(value: str) -> RangeRatio:
 
 def get_samples(
     args,
-    tokenizer: TokenizerLike | None,
+    tokenizer: Optional[TokenizerLike],
     *,
     multimodal_backends: tuple[str, ...] = ("openai-chat", "openai-audio"),
 ) -> list[SampleRequest]:
@@ -2555,16 +2555,16 @@ class CustomDataset(BenchmarkDataset):
 
     def sample(
         self,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        lora_path: str | None = None,
-        max_loras: int | None = None,
-        output_len: int | None = None,
+        lora_path: Optional[str] = None,
+        max_loras: Optional[int] = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         skip_chat_template: bool = False,
-        chat_template_kwargs: dict | None = None,
+        chat_template_kwargs: Optional[dict] = None,
         **kwargs,
     ) -> list[SampleRequest]:
         # load all data if needed
@@ -2812,7 +2812,7 @@ class CustomImageDataset(CustomDataset):
         images: Any,
         *,
         ensure_client_side_data: bool = False,
-    ) -> dict[str, Any] | list[dict[str, Any]]:
+    ) -> Union[dict[str, Any], list[dict[str, Any]]]:
         if not isinstance(images, list) or not images:
             raise ValueError("'image_files' must be a non-empty list.")
 
@@ -2832,16 +2832,16 @@ class CustomImageDataset(CustomDataset):
 
     def sample(
         self,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        lora_path: str | None = None,
-        max_loras: int | None = None,
-        output_len: int | None = None,
+        lora_path: Optional[str] = None,
+        max_loras: Optional[int] = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         skip_chat_template: bool = False,
-        chat_template_kwargs: dict | None = None,
+        chat_template_kwargs: Optional[dict] = None,
         ensure_client_side_data: bool = False,
         **kwargs,
     ) -> list[SampleRequest]:
@@ -2930,16 +2930,16 @@ class CustomAudioDataset(CustomDataset):
 
     def sample(
         self,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        lora_path: str | None = None,
-        max_loras: int | None = None,
-        output_len: int | None = None,
+        lora_path: Optional[str] = None,
+        max_loras: Optional[int] = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         skip_chat_template: bool = False,
-        chat_template_kwargs: dict | None = None,
+        chat_template_kwargs: Optional[dict] = None,
         **kwargs,
     ) -> list[SampleRequest]:
         self.num_available_samples = len(self.data)
@@ -3063,16 +3063,16 @@ class SpecBench(CustomDataset):
 
     def sample(
         self,
-        tokenizer: TokenizerLike | None,
+        tokenizer: Optional[TokenizerLike],
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        lora_path: str | None = None,
-        max_loras: int | None = None,
-        output_len: int | None = None,
+        lora_path: Optional[str] = None,
+        max_loras: Optional[int] = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         skip_chat_template: bool = False,
-        chat_template_kwargs: dict | None = None,
+        chat_template_kwargs: Optional[dict] = None,
         **kwargs,
     ) -> list[SampleRequest]:
         # leverage CustomDataset sample
@@ -3242,8 +3242,8 @@ class BurstGPTDataset(BenchmarkDataset):
         request_id_prefix: str = "",
         no_oversample: bool = False,
         lora_assignment: str = "random",
-        max_loras: int | None = None,
-        lora_path: str | None = None,
+        max_loras: Optional[int] = None,
+        lora_path: Optional[str] = None,
         **kwargs,
     ) -> list[SampleRequest]:
         samples = []
@@ -3280,15 +3280,15 @@ class BurstGPTDataset(BenchmarkDataset):
 class HuggingFaceDataset(BenchmarkDataset):
     """Base class for datasets hosted on HuggingFace."""
 
-    SUPPORTED_DATASET_PATHS: set[str] | dict[str, Callable] = set()
+    SUPPORTED_DATASET_PATHS: Union[set[str], dict[str, Callable]] = set()
 
     def __init__(
         self,
         dataset_path: str,
         dataset_split: str,
         no_stream: bool = False,
-        dataset_subset: str | None = None,
-        hf_name: str | None = None,
+        dataset_subset: Optional[str] = None,
+        hf_name: Optional[str] = None,
         trust_remote_code: bool = False,
         **kwargs,
     ) -> None:
@@ -3333,7 +3333,7 @@ class ConversationDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         **kwargs,
     ) -> list[SampleRequest]:
@@ -3394,7 +3394,7 @@ class MultiModalConversationDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         **kwargs,
     ) -> list[SampleRequest]:
@@ -3464,7 +3464,7 @@ class VisionArenaDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         **kwargs,
     ) -> list[SampleRequest]:
@@ -3537,7 +3537,7 @@ class MMVUDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         **kwargs,
     ) -> list[SampleRequest]:
@@ -3606,7 +3606,7 @@ class InstructCoderDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         skip_chat_template: bool = False,
         **kwargs,
@@ -3675,7 +3675,7 @@ class MTBenchDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         skip_chat_template: bool = False,
         **kwargs,
@@ -3736,7 +3736,7 @@ class HumanEvalDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         skip_chat_template: bool = False,
         **kwargs,
@@ -3797,7 +3797,7 @@ class GSM8KDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         skip_chat_template: bool = False,
         **kwargs,
@@ -3864,7 +3864,7 @@ class BlazeditDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         skip_chat_template: bool = False,
         min_distance: float = 0.0,
         max_distance: float = 1.0,
@@ -3948,7 +3948,7 @@ class AIMODataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         **kwargs,
     ) -> list[SampleRequest]:
         assert self.data is not None, "Dataset must be loaded before sampling"
@@ -4097,17 +4097,17 @@ class ASRDataset(HuggingFaceDataset):
     Tested on the following set:
 
     +---------------------------+----------------------------------------+--------------------------+-----------------------------+
-    | Dataset                   | Domain                                 | Speaking Style           | hf-subset                   |
+    | Union[Dataset, Domain]                                 | Speaking Union[Style, hf]-subset                   |
     +---------------------------+----------------------------------------+--------------------------+-----------------------------+
-    | TED-LIUM                  | TED talks                              | Oratory                  | release1, release2, release3|
+    | TED-Union[LIUM, TED] Union[talks, Oratory]                  | release1, release2, release3|
     |                           |                                        |                          | release3-speaker-adaptation |
-    | VoxPopuli                 | European Parliament                    | Oratory                  | en, de, it, fr,  ...        |
-    | LibriSpeech               | Audiobook                              | Narrated                 | "LIUM/tedlium"              |
-    | GigaSpeech                | Audiobook, podcast, YouTube            | Narrated, spontaneous    | xs, s, m, l, xl, dev, test  |
-    | SPGISpeech                | Financial meetings                     | Oratory, spontaneous     | S, M, L, dev, test          |
-    | Earnings22-Cleaned-AA     | Long form earnings calls               | Prepared remarks, Q&A    | test                        |
-    | Earnings22-Tiny-Filtered  | Earnings calls                         | Prepared remarks, Q&A    | validation                  |
-    | AMI                       | Meetings                               | Spontaneous              | ihm, sdm                    |
+    | Union[VoxPopuli, European] Union[Parliament, Oratory]                  | en, de, it, fr,  ...        |
+    | Union[LibriSpeech, Audiobook]                              | Narrated                 | "LIUM/tedlium"              |
+    | Union[GigaSpeech, Audiobook], podcast, Union[YouTube, Narrated], Union[spontaneous, xs], s, m, l, xl, dev, test  |
+    | Union[SPGISpeech, Financial] Union[meetings, Oratory], Union[spontaneous, S], M, L, dev, test          |
+    | Earnings22-Cleaned-Union[AA, Long] form earnings Union[calls, Prepared] remarks, Q&Union[A, test]                        |
+    | Earnings22-Tiny-Union[Filtered, Earnings] Union[calls, Prepared] remarks, Q&Union[A, validation]                  |
+    | Union[AMI, Meetings]                               | Union[Spontaneous, ihm], sdm                    |
     +---------------------------+----------------------------------------+--------------------------+-----------------------------+
 
     """  # noqa: E501
@@ -4182,7 +4182,7 @@ class ASRDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         **kwargs,
     ) -> list[SampleRequest]:
         output_len = output_len if output_len is not None else self.DEFAULT_OUTPUT_LEN
@@ -4318,7 +4318,7 @@ class MLPerfDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         **kwargs,
     ) -> list[SampleRequest]:
         assert self.data is not None, "Dataset must be loaded before sampling"
@@ -4485,7 +4485,7 @@ class MMStarDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         enable_multimodal_chat: bool = False,
         **kwargs,
     ) -> list[SampleRequest]:
@@ -4509,7 +4509,7 @@ class MMStarDataset(HuggingFaceDataset):
             # if enable_multimodal_chat is False).
             prompt_len = len(tokenizer(question_text).input_ids)
 
-            prompt: str | list[dict]
+            prompt: Union[str, list][dict]
             if enable_multimodal_chat:
                 # If multimodal content should be embedded in the chat message,
                 # convert to [{"role":"user","content":[...]}]
@@ -4650,7 +4650,7 @@ class BFCLDataset(HuggingFaceDataset):
         num_requests: int,
         request_id_prefix: str = "",
         no_oversample: bool = False,
-        output_len: int | None = None,
+        output_len: Optional[int] = None,
         categories: list[str] | None = None,
         **kwargs,
     ) -> list[SampleRequest]:
@@ -4765,7 +4765,7 @@ class SpeedBench(CustomDataset):
 
     Download the dataset using:
 
-    `curl -LsSf https://raw.githubusercontent.com/NVIDIA-NeMo/Skills/refs/heads/main/nemo_skills/dataset/speed-bench/prepare.py | python3 -`
+    `curl -LsSf https://raw.githubusercontent.com/NVIDIA-NeMo/Skills/refs/heads/main/nemo_skills/dataset/speed-bench/prepare.Union[py, python3] -`
     """  # noqa: E501
 
     DOWNLOAD_SCRIPT_URL = "https://raw.githubusercontent.com/NVIDIA-NeMo/Skills/refs/heads/main/nemo_skills/dataset/speed-bench/prepare.py"

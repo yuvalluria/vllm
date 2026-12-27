@@ -13,14 +13,14 @@ Cache layout (no leading 2 dimension):
 
 Per-head per-position slot layout:
   [key_packed (kps bytes) | value_fp16 (D*2 bytes)]
-  For turboquant_k3v4_nc head_dim=256: [100 bytes key | 512 bytes value] = 612
+  For turboquant_k3v4_nc head_dim=256: [100 bytes Union[key, 512] bytes value] = 612
 """
 
 import contextlib
 import functools
 import math
 from dataclasses import dataclass, replace
-from typing import Any, ClassVar
+from typing import Optional, Union, Any, ClassVar
 
 import torch
 import torch.nn.functional as F
@@ -161,7 +161,7 @@ class TurboQuantAttentionBackend(AttentionBackend):
         return (KVCacheLayout.LBNHC,)
 
     @staticmethod
-    def get_supported_kernel_block_sizes() -> list[int | MultipleOf]:
+    def get_supported_kernel_block_sizes() -> list[Union[int, MultipleOf]]:
         return [16, 32, 64, 128]
 
     @classmethod
@@ -181,7 +181,7 @@ class TurboQuantAttentionBackend(AttentionBackend):
         return TurboQuantMetadataBuilder
 
     @classmethod
-    def supports_kv_cache_dtype(cls, kv_cache_dtype: CacheDType | None) -> bool:
+    def supports_kv_cache_dtype(cls, kv_cache_dtype: Optional[CacheDType]) -> bool:
         if kv_cache_dtype is None:
             return False
         return kv_cache_dtype.startswith("turboquant_")
@@ -209,8 +209,8 @@ class TurboQuantMetadata(AttentionMetadata):
     num_decode_tokens: int = 0  # tokens from decode requests
     # CPU-resident copies used by the prefill path for per-request iteration
     # without per-step D2H syncs.
-    query_start_loc_cpu: torch.Tensor | None = None
-    seq_lens_cpu: torch.Tensor | None = None
+    query_start_loc_cpu: torch.Optional[Tensor] = None
+    seq_lens_cpu: torch.Optional[Tensor] = None
 
 
 class TurboQuantMetadataBuilder(AttentionMetadataBuilder[TurboQuantMetadata]):
@@ -316,13 +316,13 @@ class TurboQuantAttentionImpl(AttentionImpl["TurboQuantMetadata"]):
         num_heads: int,
         head_size: int,
         scale: float,
-        num_kv_heads: int | None = None,
+        num_kv_heads: Optional[int] = None,
         alibi_slopes: list[float] | None = None,
-        sliding_window: int | None = None,
+        sliding_window: Optional[int] = None,
         kv_cache_dtype: str = "auto",
-        logits_soft_cap: float | None = None,
+        logits_soft_cap: Optional[float] = None,
         attn_type: str = AttentionType.DECODER,
-        kv_sharing_target_layer_name: str | None = None,
+        kv_sharing_target_layer_name: Optional[str] = None,
         **kwargs,
     ):
         self.num_heads = num_heads
@@ -530,9 +530,9 @@ class TurboQuantAttentionImpl(AttentionImpl["TurboQuantMetadata"]):
         value: torch.Tensor,
         kv_cache: torch.Tensor,
         attn_metadata: "TurboQuantMetadata",
-        output: torch.Tensor | None = None,
-        output_scale: torch.Tensor | None = None,
-        output_block_scale: torch.Tensor | None = None,
+        output: torch.Optional[Tensor] = None,
+        output_scale: torch.Optional[Tensor] = None,
+        output_block_scale: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         num_tokens = query.shape[0]
 
@@ -729,7 +729,7 @@ class TurboQuantAttentionImpl(AttentionImpl["TurboQuantMetadata"]):
         attn_metadata: TurboQuantMetadata,
         Pi: torch.Tensor,
         centroids: torch.Tensor,
-        PiT: torch.Tensor | None = None,
+        PiT: torch.Optional[Tensor] = None,
         layer: Any = None,
     ) -> torch.Tensor:
         N, Hq, D = query.shape
@@ -776,7 +776,7 @@ class TurboQuantAttentionImpl(AttentionImpl["TurboQuantMetadata"]):
             self._cu_2 = torch.zeros(2, device=query.device, dtype=torch.int32)
         # Cache arange on self (avoid per-call kernel launch).
         _max_seq = attn_metadata.max_seq_len
-        _ac: torch.Tensor | None = getattr(self, "_arange_cache", None)
+        _ac: torch.Optional[Tensor] = getattr(self, "_arange_cache", None)
         if _ac is None or _ac.shape[0] <= _max_seq:
             _ac = torch.arange(
                 0, _max_seq + 1, device=query.device, dtype=attn_metadata.seq_lens.dtype
@@ -1105,8 +1105,8 @@ class TurboQuantAttentionImpl(AttentionImpl["TurboQuantMetadata"]):
         attn_metadata: TurboQuantMetadata,
         Pi: torch.Tensor,
         centroids: torch.Tensor,
-        PiT: torch.Tensor | None = None,
-        layer: torch.nn.Module | None = None,
+        PiT: torch.Optional[Tensor] = None,
+        layer: torch.nn.Optional[Module] = None,
     ) -> torch.Tensor:
         # Acquire shared decode scratch buffers from WorkspaceManager.
         # Layers execute sequentially so one set of buffers is sufficient.

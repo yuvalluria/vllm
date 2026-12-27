@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 from collections.abc import Callable, Iterable
 from contextlib import nullcontext
-from typing import TYPE_CHECKING, cast
+from typing import Optional, Union, TYPE_CHECKING, cast
 
 import torch
 import torch.nn.functional as F
@@ -90,15 +90,15 @@ def get_layer_from_name(layer_name: str) -> MoERunnerInterface:
 # On torch >= 2.11, layer_name is a hoisted LayerName opaque object;
 # on older versions it remains a plain str.
 if TYPE_CHECKING:
-    from typing import TypeAlias
+    from typing import Optional, Union, TypeAlias
 
-    _layer_name_type: TypeAlias = str | LayerName
+    _layer_name_type: TypeAlias = Union[str, LayerName]
 else:
     _layer_name_type = LayerName if _USE_LAYERNAME else str
 
 
 @torch.compiler.assume_constant_result
-def _resolve_layer_name(layer_name: str | LayerName) -> str:
+def _resolve_layer_name(layer_name: Union[str, LayerName]) -> str:
     from torch._library.fake_class_registry import FakeScriptObject
 
     if isinstance(layer_name, LayerName):
@@ -116,8 +116,8 @@ def _resolve_layer_name(layer_name: str | LayerName) -> str:
 def _moe_forward(
     hidden_states: torch.Tensor,
     router_logits: torch.Tensor,
-    shared_experts_input: torch.Tensor | None,
-    input_ids: torch.Tensor | None,
+    shared_experts_input: torch.Optional[Tensor],
+    input_ids: torch.Optional[Tensor],
     layer_name: _layer_name_type,
     hidden_dim_unpadded: int,
 ) -> torch.Tensor:
@@ -136,8 +136,8 @@ def _moe_forward(
 def _moe_forward_fake(
     hidden_states: torch.Tensor,
     router_logits: torch.Tensor,
-    shared_experts_input: torch.Tensor | None,
-    input_ids: torch.Tensor | None,
+    shared_experts_input: torch.Optional[Tensor],
+    input_ids: torch.Optional[Tensor],
     layer_name: _layer_name_type,
     hidden_dim_unpadded: int,
 ) -> torch.Tensor:
@@ -153,8 +153,8 @@ def _moe_forward_fake(
 def _moe_forward_shared(
     hidden_states: torch.Tensor,
     router_logits: torch.Tensor,
-    shared_experts_input: torch.Tensor | None,
-    input_ids: torch.Tensor | None,
+    shared_experts_input: torch.Optional[Tensor],
+    input_ids: torch.Optional[Tensor],
     layer_name: _layer_name_type,
     hidden_dim_unpadded: int,
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -173,8 +173,8 @@ def _moe_forward_shared(
 def _moe_forward_shared_fake(
     hidden_states: torch.Tensor,
     router_logits: torch.Tensor,
-    shared_experts_input: torch.Tensor | None,
-    input_ids: torch.Tensor | None,
+    shared_experts_input: torch.Optional[Tensor],
+    input_ids: torch.Optional[Tensor],
     layer_name: _layer_name_type,
     hidden_dim_unpadded: int,
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -214,10 +214,9 @@ direct_register_custom_op(
 
 
 def _unpack(
-    result: torch.Tensor
-    | UnfinalizedMoEOutput
-    | tuple[torch.Tensor, torch.Tensor | UnfinalizedMoEOutput],
-) -> tuple[torch.Tensor | None, torch.Tensor | UnfinalizedMoEOutput]:
+    result: torch.Union[Tensor, UnfinalizedMoEOutput]
+    | tuple[torch.Tensor, torch.Union[Tensor, UnfinalizedMoEOutput]],
+) -> tuple[torch.Optional[Tensor], torch.Union[Tensor, UnfinalizedMoEOutput]]:
     if isinstance(result, tuple):
         return result
     else:
@@ -254,11 +253,11 @@ class MoERunner(MoERunnerInterface):
         router: FusedMoERouter,
         routed_experts: RoutedExperts,
         enable_dbo: bool = False,
-        gate: torch.nn.Module | None = None,
-        shared_experts: torch.nn.Module | None = None,
-        shared_expert_gate: torch.nn.Module | None = None,
-        routed_input_transform: torch.nn.Module | None = None,
-        routed_output_transform: torch.nn.Module | None = None,
+        gate: torch.nn.Optional[Module] = None,
+        shared_experts: torch.nn.Optional[Module] = None,
+        shared_expert_gate: torch.nn.Optional[Module] = None,
+        routed_input_transform: torch.nn.Optional[Module] = None,
+        routed_output_transform: torch.nn.Optional[Module] = None,
         routed_scaling_factor: float = 1.0,
     ):
         super().__init__()
@@ -278,9 +277,9 @@ class MoERunner(MoERunnerInterface):
         # apply routing softmax and shared expert activation (sigmoid)
         # in a single launch.
         self._fse_fuse_gate = gate is not None and shared_expert_gate is not None
-        self._combined_gate_weight: torch.Tensor | None = None
+        self._combined_gate_weight: torch.Optional[Tensor] = None
 
-        self._shared_experts: SharedExperts | None = None
+        self._shared_experts: Optional[SharedExperts] = None
         if shared_experts is not None:
             can_overlap = lambda: self._quant_method.mk_can_overlap_shared_experts
             # When unquantized, shared expert inputs alias the hidden states,
@@ -337,7 +336,7 @@ class MoERunner(MoERunnerInterface):
         )
 
     @property
-    def shared_experts(self) -> SharedExperts | None:
+    def shared_experts(self) -> Optional[SharedExperts]:
         return self._shared_experts
 
     # TODO(bnell): Temporary hack. Get rid of this.
@@ -372,7 +371,7 @@ class MoERunner(MoERunnerInterface):
     def apply_routed_input_transform(
         self,
         hidden_states: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Optional[Tensor]]:
         """Apply transform for routed experts (e.g., latent projection).
 
         This is called by MoERunner.forward_native. The original hidden_states
@@ -412,9 +411,9 @@ class MoERunner(MoERunnerInterface):
 
     def _maybe_apply_routed_scale_to_output(
         self,
-        shared_output: torch.Tensor | None,
+        shared_output: torch.Optional[Tensor],
         fused_output: torch.Tensor,
-    ) -> tuple[torch.Tensor | None, torch.Tensor]:
+    ) -> tuple[torch.Optional[Tensor], torch.Tensor]:
         """Apply routed_scaling_factor to the output with FP16 overflow
         protection.
 
@@ -438,9 +437,9 @@ class MoERunner(MoERunnerInterface):
 
     def _maybe_reduce_shared_expert_output(
         self,
-        shared_output: torch.Tensor | None,
-        fused_output_is_reduced: bool | None = None,
-    ) -> torch.Tensor | None:
+        shared_output: torch.Optional[Tensor],
+        fused_output_is_reduced: Optional[bool] = None,
+    ) -> torch.Optional[Tensor]:
         """All-reduce shared expert output when the combine kernel already
         reduced fused output.
 
@@ -484,8 +483,8 @@ class MoERunner(MoERunnerInterface):
     def _maybe_reduce_final_output(
         self,
         states: torch.Tensor,
-        trunc_size: int | None,
-        output_is_reduced: bool | None = None,
+        trunc_size: Optional[int],
+        output_is_reduced: Optional[bool] = None,
     ) -> torch.Tensor:
         """All-reduce the combined output if needed.
 
@@ -517,7 +516,7 @@ class MoERunner(MoERunnerInterface):
 
         return states[..., :trunc_size] if trunc_size is not None else states
 
-    def _encode_layer_name(self) -> str | LayerName:
+    def _encode_layer_name(self) -> Union[str, LayerName]:
         if _USE_LAYERNAME:
             return LayerName(self.layer_name)
         # Can be unavailable or None in unittests
@@ -530,9 +529,9 @@ class MoERunner(MoERunnerInterface):
 
     def _maybe_pad_hidden_states(
         self,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts_input: torch.Optional[Tensor],
         hidden_states: torch.Tensor,
-    ) -> tuple[torch.Tensor, int | None, int | None]:
+    ) -> tuple[torch.Tensor, Optional[int], Optional[int]]:
         """Pad hidden_states to moe_config.hidden_dim and compute the
         original dimension for later truncation.
 
@@ -544,7 +543,7 @@ class MoERunner(MoERunnerInterface):
         shared_experts_hidden_dim = (
             shared_experts_input.shape[-1] if shared_experts_input is not None else 0
         )
-        transformed_hidden_dim: int | None = hidden_states.shape[-1]
+        transformed_hidden_dim: Optional[int] = hidden_states.shape[-1]
         if (
             not self._quant_method.skip_forward_padding
             and self.moe_config.hidden_dim != transformed_hidden_dim
@@ -589,7 +588,7 @@ class MoERunner(MoERunnerInterface):
 
     def _maybe_apply_shared_experts(
         self,
-        shared_experts_input: torch.Tensor | None,
+        shared_experts_input: torch.Optional[Tensor],
         order: SharedExpertsOrder,
     ):
         if self._shared_experts is not None:
@@ -600,10 +599,10 @@ class MoERunner(MoERunnerInterface):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        shared_experts_input: torch.Tensor | None,
-        input_ids: torch.Tensor | None = None,
+        shared_experts_input: torch.Optional[Tensor],
+        input_ids: torch.Optional[Tensor] = None,
         shared_experts_overlapping: bool = False,
-    ) -> tuple[torch.Tensor | None, torch.Tensor | UnfinalizedMoEOutput]:
+    ) -> tuple[torch.Optional[Tensor], torch.Union[Tensor, UnfinalizedMoEOutput]]:
         """Run expert routing and the fused MoE kernel via the quant method.
 
         Orchestrates shared expert execution (before/after), expert selection
@@ -686,8 +685,8 @@ class MoERunner(MoERunnerInterface):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        input_ids: torch.Tensor | None = None,
-        shared_experts_input: torch.Tensor | None = None,
+        input_ids: torch.Optional[Tensor] = None,
+        shared_experts_input: torch.Optional[Tensor] = None,
     ) -> torch.Tensor:
         """Invoke the fused moe layer.
 
@@ -829,12 +828,11 @@ class MoERunner(MoERunnerInterface):
 
     def _maybe_combine(
         self,
-        shared_output: torch.Tensor | None,
-        hidden_states: torch.Tensor | UnfinalizedMoEOutput,
+        shared_output: torch.Optional[Tensor],
+        hidden_states: torch.Union[Tensor, UnfinalizedMoEOutput],
     ) -> (
-        torch.Tensor
-        | UnfinalizedMoEOutput
-        | tuple[torch.Tensor | None, torch.Tensor | UnfinalizedMoEOutput]
+        torch.Union[Tensor, UnfinalizedMoEOutput]
+        | tuple[torch.Optional[Tensor], torch.Union[Tensor, UnfinalizedMoEOutput]]
     ):
         if self.do_naive_dispatch_combine:
             if isinstance(hidden_states, UnfinalizedMoEOutput):
@@ -867,12 +865,11 @@ class MoERunner(MoERunnerInterface):
         self,
         hidden_states: torch.Tensor,
         router_logits: torch.Tensor,
-        shared_experts_input: torch.Tensor | None,
-        input_ids: torch.Tensor | None = None,
+        shared_experts_input: torch.Optional[Tensor],
+        input_ids: torch.Optional[Tensor] = None,
     ) -> (
-        torch.Tensor
-        | UnfinalizedMoEOutput
-        | tuple[torch.Tensor, torch.Tensor | UnfinalizedMoEOutput]
+        torch.Union[Tensor, UnfinalizedMoEOutput]
+        | tuple[torch.Tensor, torch.Union[Tensor, UnfinalizedMoEOutput]]
     ):
         """Entry point called by the custom op to run the MoE computation.
 
@@ -973,24 +970,24 @@ class MoERunner(MoERunnerInterface):
         return self.expert_map_manager.placement_strategy
 
     @property
-    def expert_global_to_physical(self) -> torch.Tensor | None:
+    def expert_global_to_physical(self) -> torch.Optional[Tensor]:
         tables = self.expert_map_manager.routing_tables
         return tables[0] if tables else None
 
     @property
-    def expert_physical_to_global(self) -> torch.Tensor | None:
+    def expert_physical_to_global(self) -> torch.Optional[Tensor]:
         """Routing table: physical expert ID to global expert ID."""
         tables = self.expert_map_manager.routing_tables
         return tables[1] if tables else None
 
     @property
-    def expert_local_to_global(self) -> torch.Tensor | None:
+    def expert_local_to_global(self) -> torch.Optional[Tensor]:
         """Routing table: local expert ID to global expert ID."""
         tables = self.expert_map_manager.routing_tables
         return tables[2] if tables else None
 
     @property
-    def expert_map(self) -> torch.Tensor | None:
+    def expert_map(self) -> torch.Optional[Tensor]:
         return self.routed_experts.expert_map
 
     def _expert_routing_tables(
@@ -1013,7 +1010,7 @@ class MoERunner(MoERunnerInterface):
     #
 
     @property
-    def eplb_state(self) -> EplbLayerState | None:
+    def eplb_state(self) -> Optional[EplbLayerState]:
         return self.router.eplb_state
 
     def set_eplb_state(

@@ -3,7 +3,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, ClassVar, Generic, TypeVar
+from typing import Optional, Any, ClassVar, Generic, TypeVar
 
 import torch
 from typing_extensions import Self
@@ -54,7 +54,7 @@ class Params:
 
     weight: torch.Tensor
     weight_scale: torch.Tensor
-    input_scale: torch.Tensor | None
+    input_scale: torch.Optional[Tensor]
 
     # Attribute names on the layer
     WEIGHT: ClassVar[str] = "weight"
@@ -74,7 +74,7 @@ class Params:
 class FP8Params(Params):
     """FP8 layer parameters with typed fields"""
 
-    input_scale_ub: torch.Tensor | None
+    input_scale_ub: torch.Optional[Tensor]
 
     INPUT_SCALE_UB: ClassVar[str] = "input_scale_ub"
 
@@ -168,8 +168,8 @@ class MMLinearKernel(ABC, Generic[_ConfigT, _ParamsT]):
     @classmethod
     @abstractmethod
     def is_supported(
-        cls, compute_capability: int | None = None
-    ) -> tuple[bool, str | None]:
+        cls, compute_capability: Optional[int] = None
+    ) -> tuple[bool, Optional[str]]:
         """Check if this kernel is supported on the current hardware.
 
         This method checks hardware-level compatibility (e.g., GPU architecture,
@@ -189,7 +189,7 @@ class MMLinearKernel(ABC, Generic[_ConfigT, _ParamsT]):
 
     @classmethod
     @abstractmethod
-    def can_implement(cls, config: _ConfigT) -> tuple[bool, str | None]:
+    def can_implement(cls, config: _ConfigT) -> tuple[bool, Optional[str]]:
         """Check if this kernel can implement the given configuration.
 
         This method checks configuration-level compatibility (e.g., quantization
@@ -217,7 +217,7 @@ class MMLinearKernel(ABC, Generic[_ConfigT, _ParamsT]):
         """
         self.config = config
 
-    def input_quant_key(self) -> QuantKey | None:
+    def input_quant_key(self) -> Optional[QuantKey]:
         """Return the input quantization key supported by this kernel. If the kernel
         does not support input quantization outside of the kernel, return None.
         """
@@ -273,7 +273,7 @@ class MMLinearKernel(ABC, Generic[_ConfigT, _ParamsT]):
         """
         raise NotImplementedError
 
-    def get_output_padding(self) -> int | None:
+    def get_output_padding(self) -> Optional[int]:
         """Get the number of output tokens to pad for this kernel.
 
         Some kernels require input padding for optimal performance.
@@ -289,7 +289,7 @@ class MMLinearKernel(ABC, Generic[_ConfigT, _ParamsT]):
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
-        bias: torch.Tensor | None = None,
+        bias: torch.Optional[Tensor] = None,
         **kwargs: Any,
     ) -> torch.Tensor:
         """Apply the quantized weights to the input tensor.
