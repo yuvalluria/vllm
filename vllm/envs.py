@@ -9,7 +9,7 @@ import sys
 import tempfile
 import uuid
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Dict, Literal, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, Literal, Optional, Union
 
 if TYPE_CHECKING:
     VLLM_HOST_IP: str = ""
@@ -402,9 +402,9 @@ def use_mega_aot_artifact():
 def env_with_choices(
     env_name: str,
     default: Optional[str],
-    choices: list[str] | Callable[[], list[str]],
+    choices: Union[list[str], Callable[[], list[str]]],
     case_sensitive: bool = True,
-) -> Callable[[], str | None]:
+) -> Callable[[], Optional[str]]:
     """
     Create a lambda that validates environment variable against allowed choices
 
