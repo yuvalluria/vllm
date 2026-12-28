@@ -103,7 +103,7 @@ def import_plugin(plugin_path: str) -> Optional[ModuleType]:
             return None
 
 
-def import_from_path(module_name: str, file_path: Union[str, os].PathLike) -> ModuleType:
+def import_from_path(module_name: str, file_path: Union[str, os.PathLike]) -> ModuleType:
     """
     Import a Python file according to its file path.
 
