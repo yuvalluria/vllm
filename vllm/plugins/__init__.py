@@ -39,7 +39,12 @@ def load_plugins_by_group(group: str) -> dict[str, Callable[[], Any]]:
 
     allowed_plugins = envs.VLLM_PLUGINS
 
-    discovered_plugins = entry_points(group=group)
+    # Handle both old and new entry_points() API
+    try:
+        discovered_plugins = entry_points(group=group)
+    except TypeError:
+        # Fallback for older Python versions
+        discovered_plugins = entry_points().get(group, [])
     if len(discovered_plugins) == 0:
         logger.debug("No plugins for group %s found.", group)
         return {}
