@@ -432,8 +432,8 @@ def _generate_random_fp8(
 
 
 def get_kv_cache_torch_dtype(
-    cache_dtype: Union[str, torch].Optional[dtype],
-    model_dtype: Union[str, torch].Optional[dtype] = None,
+    cache_dtype: Union[str, Optional[torch.dtype]],
+    model_dtype: Union[str, Optional[torch.dtype]] = None,
 ) -> torch.dtype:
     if isinstance(cache_dtype, str):
         if cache_dtype == "auto":
@@ -610,8 +610,8 @@ def create_kv_caches_with_random_flash(
     num_layers: int,
     num_heads: int,
     head_size: int,
-    cache_dtype: Union[str, torch].Optional[dtype],
-    model_dtype: Union[str, torch].Optional[dtype] = None,
+    cache_dtype: Union[str, Optional[torch.dtype]],
+    model_dtype: Union[str, Optional[torch.dtype]] = None,
     seed: Optional[int] = None,
     device: Optional[str] = "cuda",
     cache_layout: Optional[str] = "NHD",
@@ -666,8 +666,8 @@ def create_kv_caches_with_random(
     num_layers: int,
     num_heads: int,
     head_size: int,
-    cache_dtype: Union[str, torch].Optional[dtype],
-    model_dtype: Union[str, torch].Optional[dtype] = None,
+    cache_dtype: Union[str, Optional[torch.dtype]],
+    model_dtype: Union[str, Optional[torch.dtype]] = None,
     seed: Optional[int] = None,
     device: Optional[str] = "cuda",
 ) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
@@ -760,7 +760,7 @@ def make_tensor_with_pad(
     dtype: torch.dtype,
     *,
     max_len: Optional[int] = None,
-    device: Union[str, torch].Optional[device] = None,
+    device: Union[str, Optional[torch.device]] = None,
     pin_memory: bool = False,
 ) -> torch.Tensor:
     """
