@@ -30,7 +30,7 @@ else:
 
 logger = init_logger(__name__)
 
-_assigned_physical_gpu_ids: list[int] | None = None
+_assigned_physical_gpu_ids: Optional[list[int]] = None
 
 
 def set_assigned_physical_gpu_ids(ids: list[int]) -> None:
@@ -54,7 +54,7 @@ def set_assigned_physical_gpu_ids(ids: list[int]) -> None:
     _assigned_physical_gpu_ids = ids
 
 
-def get_assigned_physical_gpu_ids() -> list[int] | None:
+def get_assigned_physical_gpu_ids() -> Optional[list[int]]:
     return _assigned_physical_gpu_ids
 
 
@@ -432,7 +432,7 @@ class Platform:
     @classmethod
     def has_device_capability(
         cls,
-        capability: tuple[int, int] | int,
+        capability: Union[tuple[int, int], int],
         device_id: int = 0,
     ) -> bool:
         """
@@ -456,7 +456,7 @@ class Platform:
     @classmethod
     def is_device_capability(
         cls,
-        capability: tuple[int, int] | int,
+        capability: Union[tuple[int, int], int],
         device_id: int = 0,
     ) -> bool:
         """
@@ -588,7 +588,7 @@ class Platform:
     @classmethod
     def _find_non_ssm_backend(
         cls, vllm_config: "VllmConfig"
-    ) -> "type[AttentionBackend] | None":
+    ) -> "Union[type[AttentionBackend], None]":
         """Find the first non-SSM attention backend from model layers."""
         from vllm.config.vllm import get_layers_from_vllm_config
         from vllm.model_executor.layers.attention_layer_base import (
