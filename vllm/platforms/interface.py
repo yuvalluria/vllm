@@ -14,9 +14,10 @@ import torch
 from vllm.logger import init_logger
 from vllm.v1.attention.backends.registry import AttentionBackendEnum
 
+Device = torch.device
+
 if TYPE_CHECKING:
     from torch.distributed import PrefixStore, ProcessGroup
-
     from vllm.config import VllmConfig
     from vllm.config.kernel import IrOpPriorityConfig
     from vllm.inputs import EngineInput
