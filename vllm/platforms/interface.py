@@ -1029,7 +1029,7 @@ class Platform:
 
     @classmethod
     def get_current_memory_usage(
-        cls, device: torch.types.Optional[Device] = None
+        cls, device: Optional[Device] = None
     ) -> float:
         """
         Return the memory usage in bytes.
