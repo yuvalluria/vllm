@@ -1044,7 +1044,7 @@ vllm_lib = Library("vllm", "FRAGMENT")  # noqa
 def direct_register_custom_op(
     op_name: str,
     op_func: Callable,
-    mutates_args: list[str] | None = None,
+    mutates_args: Optional[list[str]] = None,
     fake_impl: Optional[Callable] = None,
     target_lib: Optional[Library] = None,
     dispatch_key: Optional[str] = None,
