@@ -874,9 +874,8 @@ def weak_ref_tensor(tensor: Any) -> Any:
 
 
 def weak_ref_tensors(
-    tensors: torch.Union[Tensor, Union][list[torch.Tensor], tuple[torch.Tensor]]
-    | IntermediateTensors,
-) -> torch.Union[Tensor, Union][list[Any], tuple[Any]] | Any:
+    tensors: Union[torch.Tensor, list[torch.Tensor], tuple[torch.Tensor], IntermediateTensors],
+) -> Union[torch.Tensor, list[Any], tuple[Any], Any]:
     """
     Convenience function to create weak references to tensors,
     for single tensor, list of tensors or tuple of tensors.
