@@ -709,9 +709,9 @@ def create_kv_caches_with_random(
 
 
 def async_tensor_h2d(
-    data: Union[list, np].Union[ndarray, torch].Tensor,
-    device: Union[str, torch].device,
-    dtype: torch.Optional[dtype] = None,
+    data: Union[list, np.ndarray, torch.Tensor],
+    device: Union[str, torch.device],
+    dtype: Optional[torch.dtype] = None,
 ) -> torch.Tensor:
     """Copy list/numpy array/tensor async from host to device."""
     if isinstance(data, np.ndarray):
