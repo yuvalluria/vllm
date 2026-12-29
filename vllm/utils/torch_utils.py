@@ -843,7 +843,7 @@ def current_stream() -> torch.cuda.Stream:
 #
 # aux_stream() is currently used for:
 #   - MoE shared_expert overlap with router
-_aux_stream: torch.cuda.Optional[Stream] = None
+_aux_stream: Optional[torch.cuda.Stream] = None
 
 
 def aux_stream() -> torch.cuda.Optional[Stream]:
