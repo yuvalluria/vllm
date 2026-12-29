@@ -846,7 +846,7 @@ def current_stream() -> torch.cuda.Stream:
 _aux_stream: Optional[torch.cuda.Stream] = None
 
 
-def aux_stream() -> torch.cuda.Optional[Stream]:
+def aux_stream() -> Optional[torch.cuda.Stream]:
     """
     Ensures aux_stream is initialized only once
     """
