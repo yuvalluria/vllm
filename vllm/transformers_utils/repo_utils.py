@@ -52,7 +52,7 @@ def hf_fs() -> "huggingface_hub.HfFileSystem":
 def resolve_revision(
     repo_id: str,
     revision: Optional[str] = None,
-    token: Union[str, Optional][bool] = None,
+    token: Optional[Union[str, bool]] = None,
 ) -> Optional[str]:
     """Best-effort attempt to resolve a Hub revision to a commit hash.
 
@@ -132,7 +132,7 @@ def list_repo_files(
     *,
     revision: Optional[str] = None,
     repo_type: Optional[str] = None,
-    token: Union[str, Optional][bool] = None,
+    token: Optional[Union[str, bool]] = None,
 ) -> list[str]:
     def lookup_files() -> list[str]:
         # directly list files if model is local
@@ -169,7 +169,7 @@ def list_filtered_repo_files(
     allow_patterns: list[str],
     revision: Optional[str] = None,
     repo_type: Optional[str] = None,
-    token: Union[str, Optional][bool] = None,
+    token: Optional[Union[str, bool]] = None,
 ) -> list[str]:
     try:
         all_files = list_repo_files(
@@ -204,7 +204,7 @@ def any_pattern_in_repo_files(
     allow_patterns: list[str],
     revision: Optional[str] = None,
     repo_type: Optional[str] = None,
-    token: Union[str, Optional][bool] = None,
+    token: Optional[Union[str, bool]] = None,
 ):
     return (
         len(
@@ -224,7 +224,7 @@ def is_mistral_model_repo(
     model_name_or_path: str,
     revision: Optional[str] = None,
     repo_type: Optional[str] = None,
-    token: Union[str, Optional][bool] = None,
+    token: Optional[Union[str, bool]] = None,
 ) -> bool:
     return any_pattern_in_repo_files(
         model_name_or_path=model_name_or_path,
@@ -241,7 +241,7 @@ def file_exists(
     *,
     repo_type: Optional[str] = None,
     revision: Optional[str] = None,
-    token: Union[str, Optional][bool] = None,
+    token: Optional[Union[str, bool]] = None,
 ) -> bool:
     # `list_repo_files` is cached and retried on error, so this is more efficient than
     # huggingface_hub.file_exists default implementation when looking for multiple files
