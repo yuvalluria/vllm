@@ -352,7 +352,7 @@ def get_hf_file_bytes(
 
 def try_get_local_file(
     model: Union[str, Path], file_name: str, revision: Optional[str] = "main"
-) -> Union[Path, Optional][Any]:
+) -> Optional[Union[Path, Any]]:
     """
     Try to get a local file from the HuggingFace repository.
 
