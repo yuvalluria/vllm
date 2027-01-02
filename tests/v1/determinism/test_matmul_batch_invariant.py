@@ -16,6 +16,7 @@ from vllm.model_executor.determinism.batch_invariant import (
 )
 from vllm.model_executor.determinism.batch_invariant_configs import (
     _BATCH_INVARIANT_MATMUL_TUNED_CONFIGS,
+    _get_descriptor_matmul_config,
     _get_matmul_config,
     _get_tuned_matmul_arch_family,
     set_config_max_num_seqs,
@@ -202,6 +203,37 @@ def test_get_matmul_config_pinned_to_max_num_seqs():
         # Row 0 outputs are IDENTICAL because configs are now the same
         assert torch.equal(out_8_pinned[0], out_9_pinned[0]), (
             "Kernel output must be identical for M=8 and M=9 when pinned to same config"
+        )
+    finally:
+        set_config_max_num_seqs(0)
+
+
+def test_get_descriptor_matmul_config_pinned_to_max_num_seqs():
+    """_get_descriptor_matmul_config (Intel XPU descriptor matmul path) must
+    select the same config for all runtime M values once pinned, exactly
+    like _get_matmul_config above.
+
+    This only covers the pure bucket-selection logic (a plain Python
+    function, no GPU op). The kernel it feeds, matmul_descriptor_persistent,
+    is gated to XPU only (see batch_invariant.py), so whether a config
+    change actually alters the kernel's bitwise output cannot be verified
+    without Intel XPU hardware, which is unavailable in this environment.
+    """
+    N, K, dtype = 2048, 2048, torch.bfloat16
+
+    # Without pinning, M=16 and M=17 cross the <=16/<=64 bucket boundary.
+    set_config_max_num_seqs(0)
+    cfg_16 = _get_descriptor_matmul_config(16, N, K, dtype)
+    cfg_17 = _get_descriptor_matmul_config(17, N, K, dtype)
+    assert cfg_16 != cfg_17, "Test setup: configs should differ without pinning"
+
+    # Pinned to max_num_seqs=16, both must resolve to the same bucket.
+    set_config_max_num_seqs(16)
+    try:
+        pinned_16 = _get_descriptor_matmul_config(16, N, K, dtype)
+        pinned_17 = _get_descriptor_matmul_config(17, N, K, dtype)
+        assert pinned_16 == pinned_17, (
+            "Config must be identical for M=16 and M=17 when pinned to max_num_seqs=16"
         )
     finally:
         set_config_max_num_seqs(0)

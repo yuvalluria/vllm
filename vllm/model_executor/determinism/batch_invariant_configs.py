@@ -1620,11 +1620,21 @@ def _get_descriptor_matmul_config(
 
     Only BLOCK_SIZE_M/N and the launch parameters vary with M; dtype alone
     decides BLOCK_SIZE_K, so the K-reduction order never depends on batch size.
+
+    When VLLM_BATCH_INVARIANT=1, the bucket lookup uses max_num_seqs instead
+    of runtime M (see _config_max_num_seqs), for the same reason as
+    _get_matmul_config: continuous batching changes the occupied M from step
+    to step, and if that crosses one of the M<=16/M<=64 thresholds below, a
+    different BLOCK_SIZE_M/N/num_warps config is selected, which can change
+    the kernel's accumulation order. This has not been empirically validated
+    on Intel XPU hardware (unavailable in this environment); applied here for
+    parity with the CUDA path pending that validation.
     """
     # fp32 uses smaller BLOCK_SIZE_K due to register pressure
     block_k = 32 if dtype == torch.float32 else 64
+    lookup_m = _config_max_num_seqs if _config_max_num_seqs > 0 else M
 
-    if M <= 16:
+    if lookup_m <= 16:
         # Decode: M=1-16. Tiny M means most of a 128-row tile is wasted.
         # Use small M-block, wide N-block to maximize useful work per tile.
         return {
@@ -1635,7 +1645,7 @@ def _get_descriptor_matmul_config(
             "num_stages": 4,
             "num_warps": 8,
         }
-    elif M <= 64:
+    elif lookup_m <= 64:
         # Small batch decode or very short prefill.
         return {
             "BLOCK_SIZE_M": 32,
